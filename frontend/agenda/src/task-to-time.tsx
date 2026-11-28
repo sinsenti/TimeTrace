@@ -1,22 +1,27 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from "react";
 import { handleTaskSearchKey, preventRepeatedButtonActivation, type LauncherShortcuts } from "./agenda-keyboard";
 import type { components } from "./api.generated";
 import { timerTransport } from "./timer-transport";
 import { useTimerWorkspace, type TimerController, type TimerResult, type TimerState } from "./timer-workspace";
 
-type Task = components["schemas"]["TaskLauncherRead"]["suggestions"][number];
-type LauncherState = {
-  query: string; rows: Task[]; activeIndex: number; open: boolean; loading: boolean; pending: boolean;
-  message: string; actionMessage: string;
+export type LauncherTask = components["schemas"]["TaskLauncherSuggestionRead"];
+export type ActivityPriority = "all" | "high" | "medium" | "low" | "none";
+export type LauncherState = {
+  query: string; rows: LauncherTask[]; activeIndex: number; open: boolean; loading: boolean; pending: boolean;
+  message: string; actionMessage: string; includeCompleted: boolean; priority: ActivityPriority; collapsedGroups: string[];
 };
 declare global {
   function canStartTaskFromTimerState(state: TimerState): boolean;
   function createTimerTaskLauncher(options: {
-    api: typeof timerTransport; control: TimerController; view: "priority"; timezone: string;
+    api: typeof timerTransport; control: TimerController; view: "priority"; timezone: string; filterOnly?: boolean;
     available(): boolean; onState(state: LauncherState): void; pauseWhenIdle(): boolean;
   }): {
     snapshot(): LauncherState;
     input(value: string): Promise<void>;
+    tag(value: string): Promise<void>;
+    priority(value: ActivityPriority): Promise<void>;
+    includeCompleted(value: boolean): Promise<void>;
+    toggleGroup(match: "default", priority: Exclude<ActivityPriority, "all">): boolean;
     refresh(): Promise<void>;
     focus(): Promise<void>;
     key(event: KeyboardEvent): boolean | Promise<boolean>;
@@ -26,11 +31,10 @@ declare global {
   };
 }
 
-export function TaskToTime({ shortcuts }: { shortcuts: Ref<LauncherShortcuts> }) {
+export function TaskToTime({ shortcuts, idleValue }: { shortcuts: Ref<LauncherShortcuts>; idleValue: RefObject<boolean> }) {
   const { state, control, quick } = useTimerWorkspace();
   const [published, publish] = useState<LauncherState>();
-  const [idle, setIdle] = useState(true);
-  const idleValue = useRef(idle);
+  const [idle, setIdle] = useState(idleValue.current);
   const quickPending = useRef(quick.pending);
   const search = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLUListElement>(null);

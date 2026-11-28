@@ -6,8 +6,9 @@ supports task timer Start, selection, Pause, Resume and ±5 adjustments ([#88](h
 [reviewed Stop](#reviewed-stop-89) ([#89](https://github.com/sinsenti/TimeTrace/issues/89)), [scheduled-session actions](#scheduled-sessions-90) ([#90](https://github.com/sinsenti/TimeTrace/issues/90)),
 and [manual recording and saved-work corrections](react-agenda-recorded-work.md)
 ([#91](https://github.com/sinsenti/TimeTrace/issues/91)). The preview also supports targeted idle review
-and the timer-bound Entry note, plus Task to time keyboard selection and timer shortcuts, as part
-of [#92](https://github.com/sinsenti/TimeTrace/issues/92). Other not-yet-ported actions remain in the
+and the timer-bound Entry note, plus Task to time keyboard selection, timer shortcuts, and
+[Activity discovery and pins](#activity-discovery-and-pins-92) as part of
+[#92](https://github.com/sinsenti/TimeTrace/issues/92). Other not-yet-ported actions remain in the
 current Agenda.
 
 ## Build and run locally
@@ -86,6 +87,33 @@ inspector. Width emulation is not physical iPhone Safari or Android Chrome valid
   including unresolved idle review where present. Keep last-known measurements on a status failure;
   acknowledgement alone may show the timer without an elapsed measurement. Retry refreshes status,
   not intent, and only a fresh status read re-enables the selected timer's actions.
+
+## Activity discovery and pins (#92)
+
+**Filter activities** narrows the four collapsible priority groups, independently of **Task to time**
+and **History task title**. It uses the same bounded launcher API, with the selected priority and
+completion filter, but hides fuzzy matches. Neither Enter nor Escape launches a timer or clears the
+activity filter. Use a row’s **Start** button. **Task details** opens the owning task page without
+replacing the Agenda. A scheduled hint is informational, never a link on a new timer.
+
+The single **Task tag** filter applies to task metadata in the priority list and to saved entry/plan
+tags in History & Plans. It does not narrow pinned activities or Task to time; neither task tags nor
+task descriptions are folded into the ledger’s saved-note matching.
+
+**Manage pins** searches at most 20 tasks. The manager and Pinned activities read at most 20 exact
+task IDs per page in the order stored by the current Agenda (`timetrace.workspace.pins.v1`). These
+shortcuts stay on this browser, persist across reload, and can be unpinned without deleting a task.
+Unavailable identities remain removable. Read failures cannot launch an unknown task, and failed
+storage writes leave the previous pin order intact. Explicit pinned Starts recheck task identity and
+use the shared timer writer with the existing daemon preference, not the priority-list checkbox.
+
+To repeat the Orca discovery probe, use the isolated setup above with port `18202`, a disposable
+`react-design-review/<run>/daemon/scratch.db`, and an isolated browser origin/profile. This changes
+pins and creates synthetic tasks, a plan and timers; do not run it on personal state. On the built
+preview, run `probeReactAgendaDiscovery('Desktop')` from
+`tests/browser_react_agenda_discovery.js` via Orca `eval`. Repeat with a distinct fixture label and
+390px mobile emulation. The probe holds one real search response, fails one task metadata read, and
+simulates one storage quota error at the public boundaries; normal reads and Starts use FastAPI.
 
 ## Timer write boundary
 

@@ -1,6 +1,6 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./api.generated";
-import { dayWindow } from "./local-day";
+import { dayWindow } from "./local-day.ts";
 
 export const client = createClient<paths>({
   baseUrl: window.location.origin,

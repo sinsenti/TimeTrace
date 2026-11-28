@@ -51,7 +51,8 @@ export type TimerController = {
   select(id: string): boolean;
   discardSelected(target: { id: string; revision: number }): Promise<boolean>;
   start(payload: { task_id: string | null; pause_when_idle?: Schema["StartTimer"]["pause_when_idle"] },
-    onAcknowledged: ((result: TimerResult) => void) | null, options: { preservePage: boolean }): Promise<boolean>;
+    onAcknowledged: ((result: TimerResult) => void) | null,
+    options: { preservePage: boolean; selectionGeneration?: number }): Promise<boolean>;
   act(id: string, action: "pause" | "resume" | "stop", payload: { expected_revision: number },
     onAcknowledged?: (result: TimerResult) => void): Promise<boolean>;
   act(id: string, action: "idle_preference", payload: { expected_revision: number; pause_when_idle: boolean }): Promise<boolean>;

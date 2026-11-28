@@ -46,8 +46,9 @@ export function HistoryFilterFields({ filters, change }: {
     <legend>Filter history &amp; plans</legend>
     <label>History task title<input type="search" value={filters.title} maxLength={200}
       onChange={e => change({ ...filters, title: e.target.value })} /></label>
-    <label>Task tag on entry<input type="search" value={filters.tag}
-      onChange={e => change({ ...filters, tag: e.target.value })} /></label>
+    <label>Task tag<input id="agenda-task-tag" type="search" maxLength={200} value={filters.tag}
+      aria-describedby="agenda-task-tag-help" onChange={e => change({ ...filters, tag: e.target.value })} />
+      <small id="agenda-task-tag-help">Matches entry or plan tags here; task tags in priority activities.</small></label>
     <label>Entry or plan note<input type="search" value={filters.note}
       onChange={e => change({ ...filters, note: e.target.value })} /></label>
   </fieldset>;
