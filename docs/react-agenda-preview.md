@@ -6,8 +6,9 @@ supports task timer Start, selection, Pause, Resume and ±5 adjustments ([#88](h
 [reviewed Stop](#reviewed-stop-89) ([#89](https://github.com/sinsenti/TimeTrace/issues/89)), [scheduled-session actions](#scheduled-sessions-90) ([#90](https://github.com/sinsenti/TimeTrace/issues/90)),
 and [manual recording and saved-work corrections](react-agenda-recorded-work.md)
 ([#91](https://github.com/sinsenti/TimeTrace/issues/91)). The preview also supports targeted idle review
-and the timer-bound Entry note as part of [#92](https://github.com/sinsenti/TimeTrace/issues/92).
-Other not-yet-ported actions remain in the current Agenda.
+and the timer-bound Entry note, plus Task to time keyboard selection and timer shortcuts, as part
+of [#92](https://github.com/sinsenti/TimeTrace/issues/92). Other not-yet-ported actions remain in the
+current Agenda.
 
 ## Build and run locally
 
@@ -78,9 +79,9 @@ inspector. Width emulation is not physical iPhone Safari or Android Chrome valid
   read snapshot; no unbounded Tasks list or per-row requests. Calendar/default callers are unchanged.
   Plan originals, current schedules and virtual projections are shown as plans; legacy rows do not
   become recorded work. The UI does not calculate totals from the ledger.
-- `GET /api/tasks/launcher?view=priority&limit=20&q=…`: existing bounded discovery, configured
-  completion, ranking and timezone behavior. Typing only searches; choose a result's Start button to
-  launch. Discovery and selecting an unfinished timer are independent.
+- `GET /api/tasks/launcher?view=priority&limit=20&q=…`: bounded **Task to time** results, with the
+  existing completion, ranking and timezone behavior. Typing only searches; launch via the selected
+  result or its explicit **Start** button. Task to time and selecting an unfinished timer are independent.
 - `GET /timers`: display authoritative unfinished timer state and elapsed time as of `observed_at`,
   including unresolved idle review where present. Keep last-known measurements on a status failure;
   acknowledgement alone may show the timer without an elapsed measurement. Retry refreshes status,
@@ -125,6 +126,19 @@ separate `react-design-review/slice-88-review-*/scratch.db` fixture. It holds/fa
 and recovers a real Pause both with and without an independent daemon Resume in between.
 Physical devices, broader accessibility,
 full parity, busy-day performance gates and cutover remain later work.
+
+## Task to time and keyboard (#92)
+
+In **Task to time**, Up/Down moves the highlighted choice, Enter starts it, and Tab moves native
+focus. A close match isn't picked automatically: use an arrow key or its **Start** button. No
+shortcut starts an unassigned timer or links a schedule hint.
+
+The preview's **Agenda keyboard shortcuts** help lists the existing Agenda chords. Outside editors
+and dialogs, **Alt+Shift+1–9** selects a timer in the displayed order, **Alt+Shift+P** pauses or
+resumes the selected timer, **Alt+Shift+S** opens its reviewed Stop, **Alt+Shift+F** focuses Task to
+time, and **Alt+Shift+Enter** starts its picked task. Repeats don't issue another action. Shortcuts
+use the same controls, note-draft guards and receipt handling as the buttons. The current Agenda and
+other pages keep their own keyboard behavior.
 
 ## Idle review, timer Entry note and discard (#92)
 

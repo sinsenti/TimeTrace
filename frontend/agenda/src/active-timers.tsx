@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { preventRepeatedButtonActivation, type TimerShortcuts } from "./agenda-keyboard";
 import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./timer-workspace";
 import { formatTimerElapsed } from "./timer-display";
 import { IdleReview } from "./idle-review";
@@ -28,13 +29,15 @@ function TimerSummary({ timer, fresh }: { timer: ActiveTimer; fresh: boolean }) 
   </>;
 }
 
-export function ActiveTimers() {
+export function ActiveTimers({ shortcuts }: { shortcuts: Ref<TimerShortcuts> }) {
   const { state, control, quick, noteView, adjust } = useTimerWorkspace();
   const [openingStop, setOpeningStop] = useState(false);
   const [stopNotice, setStopNotice] = useState("");
   const [review, setReview] = useState<OpeningReview>();
   const opening = useRef(false);
   const refreshButton = useRef<HTMLButtonElement>(null);
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const stopButton = useRef<HTMLButtonElement>(null);
   const noteDetails = useRef<HTMLDetailsElement>(null);
   const current = state.timers.find(timer => timer.id === state.selectedTimerId);
   const currentLink = current ? `/agenda-view?${new URLSearchParams({ timer: current.id })}` : "/agenda-view";
@@ -48,6 +51,24 @@ export function ActiveTimers() {
   const hasInterval = current?.state === "running" ? Boolean(current.running_start) :
     current?.segments?.some(segment => segment.id === current.manual_pause_note_segment_id && !segment.recorded_work_id);
   const pauseOrResume = current?.state === "running" ? "pause" : "resume";
+
+  function selectTimer(id: string) {
+    setStopNotice("");
+    control.select(id);
+  }
+  useImperativeHandle(shortcuts, () => ({
+    select: index => {
+      const timer = control.snapshot().timers[index];
+      if (timer) selectTimer(timer.id);
+    },
+    toggle: () => {
+      const latest = control.snapshot();
+      if (current && latest.selectedTimerId === current.id &&
+        latest.timers.find(timer => timer.id === current.id)?.revision === current.revision) toggleButton.current?.click();
+    },
+    // Use the actual Stop button so review eligibility, draft guards and focus stay identical.
+    stop: () => stopButton.current?.click(),
+  }));
 
   function finishOpening() {
     opening.current = false;
@@ -118,7 +139,9 @@ export function ActiveTimers() {
     finishOpening();
   }
 
-  return <section className="panel timer-panel" aria-labelledby="timers-title">
+  return <section className="panel timer-panel" aria-labelledby="timers-title" onKeyDown={event => {
+    if (event.target instanceof Element && event.target.closest("button")) preventRepeatedButtonActivation(event.nativeEvent);
+  }}>
     <div className="section-heading">
       <h2 id="timers-title">Active timers</h2>
       <button type="button" ref={refreshButton} disabled={state.pending} onClick={() => void control.refresh()}>Refresh timers</button>
@@ -130,7 +153,8 @@ export function ActiveTimers() {
         <span className="muted">{current.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</span>
       </div>
       <div className="timer-actions">
-        <button type="button" disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
+        <button type="button" ref={toggleButton} aria-keyshortcuts="Alt+Shift+P"
+          disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
           onClick={() => void control.act(current.id, pauseOrResume, { expected_revision: current.revision })}>
           {pauseOrResume === "pause" ? "Pause" : "Resume"}
         </button>
@@ -140,7 +164,8 @@ export function ActiveTimers() {
           onClick={() => void adjust(current, 300)}>+5 min</button>
         <button type="button" disabled={blocked}
           onClick={() => void control.discardSelected({ id: current.id, revision: current.revision })}>Discard timer</button>
-        <button type="button" disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
+        <button type="button" ref={stopButton} aria-keyshortcuts="Alt+Shift+S"
+          disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
           onClick={event => void reviewStop(current, event.currentTarget)}>Stop &amp; record</button>
       </div>
       <label className="timer-idle-preference">Idle preference
@@ -155,12 +180,10 @@ export function ActiveTimers() {
     </div>}
     <TimerEntryNote details={noteDetails} view={noteView} blocked={quick.pending || openingStop} />
     {state.timers.length > 0 && <ul className="timers timer-choices" aria-label="Choose active timer">
-      {state.timers.map(timer => <li key={timer.id}>
+      {state.timers.map((timer, index) => <li key={timer.id}>
         <button type="button" aria-pressed={timer.id === current?.id}
-          aria-label={`Select ${label(timer)} · ${timer.id.slice(-8)}`} onClick={() => {
-            setStopNotice("");
-            control.select(timer.id);
-          }}>
+          aria-keyshortcuts={index < 9 ? `Alt+Shift+${index + 1}` : undefined}
+          aria-label={`Select ${label(timer)} · ${timer.id.slice(-8)}`} onClick={() => selectTimer(timer.id)}>
           <TimerSummary timer={timer} fresh={state.fresh} />
         </button>
       </li>)}

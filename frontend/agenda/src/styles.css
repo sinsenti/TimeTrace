@@ -70,7 +70,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 .day-field { display: grid; gap: .25rem; }
 .day-buttons { gap: .4rem; }
 .discovery label { display: block; margin: .65rem 0 .25rem; }
-.discovery input { width: min(100%, 30rem); }
+.discovery input[type="search"] { width: min(100%, 30rem); }
 .read-error p { color: var(--error); margin-bottom: .4rem; }
 ul { margin: .5rem 0 0; list-style: none; padding: 0; }
 .timers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem; }
