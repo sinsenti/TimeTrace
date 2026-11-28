@@ -165,8 +165,8 @@ export function ActiveTimers() {
         </button>
       </li>)}
     </ul>}
-    <IdleReview blocked={blocked} />
     {state.observed_at && <p className="muted">As of <time dateTime={state.observed_at}>{observedTime.format(new Date(state.observed_at))}</time></p>}
+    <IdleReview blocked={blocked} />
     {!state.fresh && state.message.includes("status unavailable") && <div className="read-error">
       <button type="button" aria-label="Retry active timers" onClick={() => void control.refresh()}>Retry</button>
     </div>}
