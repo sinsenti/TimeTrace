@@ -10,7 +10,11 @@ type TimerDetails = Pick<ReadTimer, "id" | "revision" | "idle_gaps" | "scheduled
   running_start?: string | null;
   running_segment_id?: string | null;
   manual_pause_note_segment_id?: string | null;
-  segments?: { id: string; recorded_work_id?: string | null }[];
+  segments?: TimerSegment[];
+};
+export type TimerSegment = {
+  id: string; start_time?: string; end_time?: string; recorded_work_id?: string | null;
+  task_id?: string | null; scheduled_session_id?: string | null; notes?: string | null;
 };
 type ReceiptTimer = TimerDetails & { state: ReadTimer["state"] | "stopped" };
 // The controller may adopt a receipt before the authoritative display GET.
@@ -46,7 +50,7 @@ export type TimerState = {
     { status: "ready"; plan: Schema["ScheduledSessionRead"] }
   ));
 };
-type Correction = Schema["CorrectionCommitRequest"]["preview"];
+export type Correction = Schema["CorrectionCommitRequest"]["preview"];
 export type IdleDecision = {
   timer_id: string; gap_id: string; expected_revision: number; decision: "claim" | "discard";
 };

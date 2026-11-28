@@ -121,8 +121,8 @@ simulates one storage quota error at the public boundaries; normal reads and Sta
 single workspace-wide `createTimerController` instance. It uses the same writer, session-storage
 journal, task launcher, and local quick-adjustment consent as the existing Agenda. The transport uses
 only allowlisted generated-client routes. New timer surfaces must use this provider instead of
-creating a controller. The signed correction transport is available to downstream surfaces; the
-preview exposes the signed editor for saved work only, not the full timer correction editor.
+creating a controller. The preview exposes signed correction editors for saved work and for the
+selected unfinished timer.
 
 Start captures only the explicit task ID and Pause when idle preference. The launcher checks task
 identity/completion; a discovered schedule hint never attaches the timer. Same-task Start selects the
@@ -187,6 +187,30 @@ other pages keep their own keyboard behavior.
   timers. A lost discard reply offers a read-only receipt check, not a replay.
 - **Start unassigned** uses the explicit Pause when idle choice and leaves Task to time text alone.
   The selected timer has its own idle preference. Changes do not resolve gaps, pause, or resume it.
+
+## Adjust recorded time on a timer (#92)
+
+- **Adjust time** pins the selected unfinished timer. Choose one actual interval for a dated start
+  edit, or explicitly select the running, buffered and/or related saved intervals affected by a
+  break. Related saved work is read by its recorded identity and revision, not inferred from task
+  or time overlap. Resolve pending idle review first. The existing ±5 controls and consent remain separate.
+- Enter complete local dates, the IANA zone and explicit UTC offsets (including the chosen offset
+  for a repeated hour). **Preview changes** does not write. The signed review shows the cutoff,
+  exact before/retained intervals, fragment identities and ownership effects. Only **Apply changes**
+  sends the signed envelope to the shared writer; corrections do not rewrite schedules or resume paused timers.
+- First-time initialization is explicit. A stale approval requires a fresh interval read and a
+  new preview. **Close (keep draft)** parks that timer's form without retaining approval;
+  changing the selected timer does not move the draft or erase Entry notes. Save or discard the
+  target timer's conflicting Entry note draft before Apply. Unconfirmed Apply uses **Check saved
+  operation** (read only) or **Retry same operation**; neither creates a new correction intent.
+  Acknowledging a previous correction does not change the newly selected timer or reopen a dialog.
+
+On a scratch daemon at **18205** with a private `react-design-review/slice-92-active-correction-*/daemon/scratch.db`,
+run `probeReactActiveCorrection()` and `probeReactActiveCorrectionMixed('check'|'retry'|'layout')`
+from `tests/browser_react_agenda_active_correction.js` in Orca. Use `probeReactActiveCorrectionInitialization()`
+first on a fresh daemon store to exercise explicit preparation. These probes use public API fixtures and
+real responses; only the named successful commit response is dropped to exercise recovery. Repeat
+at 390px; this is width emulation, not a physical-device check.
 
 ## History & Plans (#92)
 
