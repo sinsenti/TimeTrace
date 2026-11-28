@@ -356,6 +356,21 @@ commits. These widths are not physical devices.
   writes. This is a same-origin, same-tab browser safeguard, not an atomic commit record or
   cross-tab, cross-device, or offline reconciliation.
 
+The preview's scheduled-session dialogs start on their heading. **Shift+Tab** from the heading
+wraps to the last enabled control; **Tab** from the last control wraps to the first. The native
+order within the form (including date/time segments) is unchanged; backward navigation from the
+first control can reach the heading. When a pending request disables every control, focus stays on
+the heading and Escape cannot dismiss the pending action. On close, the dialog restores its opener
+when available. The current Agenda and other dialog families are unchanged.
+
+`tests/browser_react_agenda_plan_focus.cjs` exercises these boundaries with native Chromium keys,
+including draft discard, lost-response recovery, and the Edit/Extend/Removal owners. Use a fresh
+synthetic daemon on loopback **18215** with `TIMETRACE_DB_FILE` set before startup to the absolute
+`react-design-review/issue-93-18215.<unique>/daemon/scratch.db` path. Build the preview first, then
+run `node --test tests/browser_react_agenda_plan_focus.cjs` with the same DB path in the environment
+and an external Playwright installation (`PW` can name its absolute package path, `CHROME` an
+explicit Chromium executable). This desktop/390/320px probe is not a physical-device or AT check.
+
 The browser probe in `tests/browser_react_agenda_plans.js` uses the real preview and daemon on a
 scratch port **18190**, and seeds synthetic fixtures through public API calls. It fakes only response
 loss where explicitly named. For example, start on the preview and run:
