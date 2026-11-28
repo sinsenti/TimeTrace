@@ -145,6 +145,35 @@ full parity, busy-day performance gates and cutover remain later work.
 - **Start unassigned** uses the explicit Pause when idle choice and leaves Task to time text alone.
   The selected timer has its own idle preference. Changes do not resolve gaps, pause, or resume it.
 
+## History & Plans (#92)
+
+- The daily ledger includes rows that overlap the displayed day. Saved history is grouped by
+  the row's **local start date**, task identity and classification, not by title alone. Each
+  interval remains separately inspectable. Plans and projections stay outside those groups;
+  carry-ins are labeled even when the group is collapsed.
+- **History task title**, **Task tag on entry**, and **Entry or plan note** use the current
+  Agenda's literal matching rules. Filters affect the ledger and seed export, not Task to time,
+  Day progress, or the selected inspector. The activity-discovery slice can consume the controlled
+  `historyFilters.tag` value in `App` for its own **task** tag matching without changing the
+  ledger's **row** tag matching or the launcher's search input.
+- **Day progress** is the existing daemon-local start-day read, not a sum of overlapping or visible
+  rows. Its read-only breakdown explains task credit, elapsed coverage, unassigned interval sums,
+  and original/current plan fills. It keeps the existing timezone and non-additive measures.
+- **Start again** sends only the task (or unassigned) through the existing timer controller. It
+  does not reuse historical notes, tags, timestamps or a plan association. An existing unfinished
+  timer keeps its state and link. **Task details** and the existing read-only correction-rating
+  lineage link open the owning destinations without replacing the preview's drafts.
+- **Export saved history** opens the same export workflow as current Agenda, initialized with the
+  selected day and history filters. It reads bounded whole saved intervals by local **start day**,
+  not the overlap ledger. Exact selection, legacy opt-in, Markdown/CSV, and immutable preview bytes
+  retain their existing semantics. History filters are never encoded in a navigation URL.
+
+For the ledger browser probe, use a scratch daemon on **18198** with a private, disposable
+`react-design-review/<fixture>/daemon/scratch.db` and the same time zone as the browser. `probeReactAgendaLedger('2000-11-15')` from `tests/browser_react_agenda_ledger.js`
+seeds the requested historical day and checks grouping, filters, authoritative progress, export,
+Start again and rating lineage using the real API. Use a fresh date and disposable database for
+repeated runs. Desktop and phone-width checks are not physical-device acceptance.
+
 ## Reviewed Stop (#89)
 
 - **Stop & record** on the selected running or paused timer opens the same reviewed Stop flow as the

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { components } from "./api.generated";
-import { dayWindow, localDay, shiftDay } from "./local-day";
+import { localDay, shiftDay } from "./local-day";
 import { readDay } from "./reads";
 import { ActiveTimers } from "./active-timers";
 import { TaskDiscovery } from "./task-discovery";
@@ -13,36 +12,11 @@ import { PlanRecovery, usePlanSafetyHold } from "./plan-confirmation";
 import type { PlanRow } from "./work-api";
 import { SavedWorkRecovery, type WorkIntent, WorkInspectorActions, WorkInspectorEditor } from "./work-inspector";
 import { type WorkUpdate, useAgendaWork, ManualRecording, ManualRecordingRecovery } from "./work-recording";
+import { type AgendaItem, type HistoryFilters, HistoryFilterFields, LedgerEntries, interval, kindLabel, rowTitle } from "./ledger";
+import { LedgerProgress } from "./ledger-progress";
+import { LedgerActions } from "./ledger-actions";
+import { LedgerExport } from "./ledger-export";
 import "./styles.css";
-
-type AgendaItem = components["schemas"]["AgendaRead"]["items"][number];
-const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-const fullTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const preciseTime = new Intl.DateTimeFormat(undefined, {
-  year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
-});
-
-function interval(start: string, end: string | null, day?: string) {
-  const format = (value: string) => {
-    const date = new Date(value);
-    if (!day) return preciseTime.format(date);
-    return day === localDay(date) ? time.format(date) : fullTime.format(date);
-  };
-  return `${format(start)} – ${end ? format(end) : "End unknown"}`;
-}
-
-function kindLabel(row: AgendaItem) {
-  if (row.kind === "scheduled_session") return row.is_virtual ? "Projected occurrence" : "Scheduled plan";
-  return row.kind === "recorded_work" ? "Recorded work" : "Uncertain legacy";
-}
-
-function taskTitle(taskId: string | null, title?: string | null) {
-  return title ?? (taskId ? `Task unavailable · ${taskId.slice(-8)}` : "Unassigned");
-}
-
-function rowTitle(row: AgendaItem, titles: Record<string, string> | null | undefined) {
-  return taskTitle(row.task_id ?? null, row.task_id ? titles?.[row.task_id] : null);
-}
 
 function Retry({ noun, action }: { noun: string; action: () => void }) {
   return <div className="read-error">
@@ -51,8 +25,8 @@ function Retry({ noun, action }: { noun: string; action: () => void }) {
   </div>;
 }
 
-function Inspector({ row, title, goBack, onRecordPlan, onWorkIntent }: {
-  row: AgendaItem; title: string; goBack: () => void;
+function Inspector({ row, title, taskAvailable, goBack, onRecordPlan, onWorkIntent }: {
+  row: AgendaItem; title: string; taskAvailable: boolean; goBack: () => void;
   onRecordPlan?: (plan: PlanRow, title: string) => void;
   onWorkIntent: (intent: WorkIntent) => void;
 }) {
@@ -64,8 +38,8 @@ function Inspector({ row, title, goBack, onRecordPlan, onWorkIntent }: {
       <dd>{interval(row.start_time, row.end_time)}</dd>
       {row.kind === "scheduled_session" && <>
         <dt>{row.is_virtual ? "Original schedule (provisional)" : "Original schedule"}</dt><dd>{interval(row.original_start, row.original_end)}</dd>
-        {row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
       </>}
+      {row.kind !== "recorded_work" && row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
       {row.kind === "recorded_work" && <>
         <dt>Source</dt><dd>{row.provenance === "timer" ? "Timer" : "Manual recording"}</dd>
         <dt>Plan link</dt><dd>{row.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</dd>
@@ -76,21 +50,25 @@ function Inspector({ row, title, goBack, onRecordPlan, onWorkIntent }: {
       onClick={() => onRecordPlan?.(row, title)}>Record work from this plan</button>}
     {row.kind === "recorded_work" && <WorkInspectorActions row={row} title={title} onIntent={onWorkIntent} />}
     {row.kind === "legacy_uncertain" && <p className="muted">This entry is not confirmed recorded work.</p>}
+    <LedgerActions row={row} taskAvailable={taskAvailable} />
     <button type="button" onClick={goBack}>Back to selected entry</button>
   </>;
 }
 
 type PlanUpdate = { day: string; change: PlanLedgerChange };
 
-function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, onRecordPlan }: {
+function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, onRecordPlan, filters, changeFilters }: {
   day: string; planUpdate: PlanUpdate | null; holdPlanActions: boolean; workUpdate?: WorkUpdate;
+  filters: HistoryFilters; changeFilters: (filters: HistoryFilters) => void;
   onWorkChanged: (message: string, id: string | null) => void;
   onRecordPlan?: (plan: PlanRow, title: string) => void;
 }) {
   const { read, retry } = useRead(readDay, day);
   const [selection, setSelection] = useState<string | null>(null);
   const [workIntent, setWorkIntent] = useState<WorkIntent>();
+  const [exportRevision, setExportRevision] = useState(0);
   function refreshPlans({ saved, removedId }: PlanLedgerChange) {
+    setExportRevision(n => n + 1);
     setSelection(current => saved?.id ?? (removedId === current ? null : current));
     retry();
   }
@@ -108,50 +86,46 @@ function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, 
     appliedUpdate.current = workUpdate;
     retry();
     if (workUpdate.focus !== false) {
+      setExportRevision(n => n + 1);
       setSelection(workUpdate.id);
       requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
     }
   }, [workUpdate, retry]);
   const selected = read.status === "ready" ? read.data.items.find((row) => row.id === selection) : undefined;
-  const start = dayWindow(day).start;
+  const filterFields = useRef<HTMLDivElement>(null);
   return <section aria-labelledby="history-title" className="history">
     <div className="panel">
-      <h2 id="history-title">History &amp; Plans</h2>
+      <div className="section-heading">
+        <h2 id="history-title">History &amp; Plans</h2>
+        <LedgerExport day={day} filters={filters} revision={exportRevision} />
+      </div>
+      <div ref={filterFields}><HistoryFilterFields filters={filters} change={changeFilters} /></div>
       {read.status === "loading" && <p role="status">Loading day…</p>}
       {read.status === "failed" && <Retry noun="this day" action={retry} />}
-      {read.status === "ready" && (read.data.items.length === 0 ?
-        <p role="status">No history or plans for this day.</p> :
-        <>
-          <p className="muted">{read.data.items.length} {read.data.items.length === 1 ? "entry" : "entries"}</p>
-          <ul className="ledger" aria-label="Day entries">
-            {read.data.items.map((row) => <li key={row.id}>
-              <button type="button" aria-pressed={row.id === selection} aria-controls="entry-details"
-                ref={row.id === selection ? selectedButton : undefined}
-                onClick={() => {
-                  setSelection(row.id);
-                  requestAnimationFrame(() => {
-                    heading.current?.focus();
-                    if (matchMedia("(max-width: 44rem)").matches) {
-                      heading.current?.scrollIntoView({ block: "start" });
-                    }
-                  });
-                }}>
-                <strong>{rowTitle(row, read.data.task_titles)}</strong>
-                <span className="kind" data-kind={row.kind} data-projected={row.is_virtual}>{kindLabel(row)}</span>
-                <span>{interval(row.start_time, row.end_time, day)}
-                  {new Date(row.start_time) < new Date(start) && <> · <span className="carry-in">Carry-in</span></>}
-                </span>
-              </button>
-            </li>)}
-          </ul>
-        </>)}
+      {read.status === "ready" && <>
+        <LedgerProgress day={day} items={read.data.items} selected={selected} />
+        <LedgerEntries items={read.data.items} titles={read.data.task_titles} day={day}
+          filters={filters} selection={selection} selectedButton={selectedButton} onSelect={id => {
+            setSelection(id);
+            requestAnimationFrame(() => {
+              heading.current?.focus();
+              if (matchMedia("(max-width: 44rem)").matches) heading.current?.scrollIntoView({ block: "start" });
+            });
+          }} />
+      </>}
     </div>
     <aside id="entry-details" className="panel" aria-labelledby="details-title">
       <h2 id="details-title" tabIndex={-1} ref={heading}>Entry details</h2>
       {read.status === "ready" && selected ?
         <Inspector row={selected} title={rowTitle(selected, read.data.task_titles)}
+          taskAvailable={Boolean(selected.task_id && Object.hasOwn(read.data.task_titles ?? {}, selected.task_id))}
           onRecordPlan={onRecordPlan} onWorkIntent={setWorkIntent}
-          goBack={() => selectedButton.current?.focus()} /> :
+          goBack={() => {
+            const button = selectedButton.current;
+            const group = button?.closest("details");
+            if (group) group.open = true;
+            (button ?? filterFields.current?.querySelector("input"))?.focus();
+          }} /> :
         <p className="muted">Select an entry to inspect it.</p>}
       <PlanInspectorActions plan={selected?.kind === "scheduled_session" ? selected : undefined}
         title={read.status === "ready" && selected ? rowTitle(selected, read.data.task_titles) : ""}
@@ -164,6 +138,7 @@ function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, 
 
 function App() {
   const [day, setDay] = useState(localDay);
+  const [historyFilters, setHistoryFilters] = useState<HistoryFilters>({ title: "", tag: "", note: "" });
   const work = useAgendaWork(day);
   const [createFrom, setCreateFrom] = useState<HTMLButtonElement | null>(null);
   const [planUpdate, setPlanUpdate] = useState<PlanUpdate | null>(null);
@@ -201,7 +176,8 @@ function App() {
     </section>
     <TaskDiscovery />
     <History key={day} day={day} planUpdate={planUpdate} holdPlanActions={Boolean(planHold.operation || planHold.error)}
-      workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan} />
+      workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan}
+      filters={historyFilters} changeFilters={setHistoryFilters} />
     {createFrom && <PlanCreate day={day} launcher={createFrom} close={() => setCreateFrom(null)}
       acknowledge={saved => setPlanUpdate({ day, change: { saved } })} />}
     {work.recording && <ManualRecording {...work.recording} onClose={work.closeRecording} onSaved={work.recordingSaved}

@@ -222,6 +222,22 @@ def test_folio_progress_read_labels_local_start_cohort_and_union_bases(client):
     assert data["tasks"]["rows"][0]["value"] == 1.5
     assert data["measurement_at"]
     assert "local record-start" in data["cohort"]
+    assert "original" not in data and "current" not in data
+
+    # The preview consumes this same bounded read via the generated client.
+    schema = client.get("/openapi.json").json()
+    response_schema = schema["paths"]["/recorded-work-progress"]["get"]["responses"]["200"]["content"]
+    model_name = response_schema["application/json"]["schema"]["$ref"].split("/")[-1]
+    fields = schema["components"]["schemas"][model_name]
+    assert {
+        "measurement_at",
+        "cohort",
+        "recorded_task_time",
+        "elapsed_recorded_time",
+        "unassigned_recorded_time",
+        "tasks",
+    } == set(fields["required"])
+    assert {"original", "current"} <= fields["properties"].keys()
 
 
 def test_new_work_identity_survives_task_deletion_and_legacy_mutations_refuse(client):

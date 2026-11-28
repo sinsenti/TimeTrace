@@ -292,7 +292,7 @@ async function probeReactAgendaBusyPlan() {
         failRead = false;
         const retryStart = performance.now();
         retry.click();
-        await wait(() => document.querySelector('.ledger')?.children.length >= 200);
+        await wait(() => document.querySelectorAll('.ledger button').length >= 200);
         const retryMs = Math.round(performance.now() - retryStart);
         const actual = await api(`/scheduled-sessions/${plan.id}`);
         assert(actual.original_end === plan.original_end && Date.parse(actual.end_time) === Date.parse(at(day,'11:00')), 'Busy-day readback has wrong original/current times');

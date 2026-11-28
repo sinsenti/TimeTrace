@@ -38,6 +38,8 @@ async function reactAgendaEditorsHarness() {
         if (picker.value !== day) fill(picker, day);
         const row = await wait(() => [...document.querySelectorAll('.ledger button')].find(node =>
             node.textContent.includes(title) && node.querySelector(`[data-kind="${kind}"]`)), `Missing ${kind} ${title}`);
+        const group = row.closest('details');
+        if (group && !group.open) group.querySelector('summary').click();
         row.click();
         return row;
     }

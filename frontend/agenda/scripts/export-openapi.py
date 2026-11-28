@@ -36,6 +36,7 @@ def export():
         "/timers/correction-initialize": ("post",),
         "/timers/{timer_id}/correction-preview": ("post",),
         "/timers/{timer_id}/correction": ("post",),
+        "/recorded-work-progress": ("get",),
         "/recorded-work": ("post",),
         "/recorded-work/preview": ("post",),
         "/recorded-work/{work_id}": ("get", "delete"),

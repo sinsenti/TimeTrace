@@ -76,7 +76,7 @@ async function probeReactAgenda(day, projectionDay) {
         button('Retry this day').click();
         await wait(() => text('.ledger').includes('Carry-in'), 'Day Retry should recover real rows');
         const loadedInMs = Math.round(performance.now() - started);
-        const rows = document.querySelector('.ledger').children.length;
+        const rows = document.querySelectorAll('.ledger button').length;
         for (const label of ['Carry-in', 'Scheduled plan', 'Recorded work', 'Uncertain legacy']) {
             assert(text('.ledger').includes(label), `Missing ledger label: ${label}`);
         }

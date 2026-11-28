@@ -120,6 +120,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recorded-work-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recorded Work Progress */
+        get: operations["recorded_work_progress_recorded_work_progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recorded-work/preview": {
         parameters: {
             query?: never;
@@ -716,6 +733,62 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /** AnalyticsQueryResponse */
+        AnalyticsQueryResponse: {
+            /** Columns */
+            columns: components["schemas"]["ColumnSpec"][];
+            comparison?: components["schemas"]["ComparisonMeta"] | null;
+            /** Comparison Total */
+            comparison_total?: number | null;
+            meta: components["schemas"]["QueryMeta"];
+            /** Row Count */
+            row_count: number;
+            /** Rows */
+            rows: components["schemas"]["QueryRow"][];
+            /** Total */
+            total: number | null;
+        };
+        /** ColumnSpec */
+        ColumnSpec: {
+            dimension?: components["schemas"]["Dimension"] | null;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dimension" | "measure";
+            /** Label */
+            label: string;
+            measure?: components["schemas"]["Measure"] | null;
+            /** Unit */
+            unit?: ("hours" | "minutes" | "count" | "percent" | "score") | null;
+        };
+        /** ComparisonMeta */
+        ComparisonMeta: {
+            /**
+             * Alignment
+             * @enum {string}
+             */
+            alignment: "scalar" | "by_key" | "positional";
+            /**
+             * Dropped Keys
+             * @default 0
+             */
+            dropped_keys: number;
+            /** Label */
+            label: string;
+            mode: components["schemas"]["ComparisonMode"];
+            /** Range End Utc */
+            range_end_utc: string | null;
+            /** Range Start Utc */
+            range_start_utc: string | null;
+        };
+        /**
+         * ComparisonMode
+         * @enum {string}
+         */
+        ComparisonMode: "none" | "previous_period" | "same_period_last_year" | "custom";
         /** CorrectionBufferedTarget */
         CorrectionBufferedTarget: {
             /**
@@ -925,6 +998,11 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /**
+         * Dimension
+         * @enum {string}
+         */
+        Dimension: "plan_id" | "day" | "week" | "month" | "hour_of_day" | "weekday" | "tag" | "category" | "task" | "status" | "priority" | "habit" | "rating_type" | "estimation_bucket";
         /** DiscardTimerRequest */
         DiscardTimerRequest: {
             /** Expected Revision */
@@ -970,6 +1048,17 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * Measure
+         * @enum {string}
+         */
+        Measure: "inside_scheduled_task_time" | "outside_scheduled_task_time" | "plan_fill" | "summed_recorded_work" | "recorded_task_time" | "elapsed_recorded_time" | "unassigned_recorded_time" | "sum_duration" | "session_count" | "avg_session_length" | "task_count" | "completion_rate" | "avg_rating" | "habit_completion_rate" | "estimation_accuracy" | "sum_estimated_duration";
+        /** PlanProgress */
+        PlanProgress: {
+            fill: components["schemas"]["AnalyticsQueryResponse"];
+            inside: components["schemas"]["AnalyticsQueryResponse"];
+            outside: components["schemas"]["AnalyticsQueryResponse"];
+        };
         /** PlanRemovalRequest */
         PlanRemovalRequest: {
             /**
@@ -981,6 +1070,68 @@ export interface components {
             consent_token: string;
             /** Operation Id */
             operation_id: string;
+        };
+        /** QueryMeta */
+        QueryMeta: {
+            /** Attributed Total Seconds */
+            attributed_total_seconds?: number | null;
+            /** Basis */
+            basis?: string | null;
+            /** Cohort */
+            cohort?: string | null;
+            /** Cohort Count */
+            cohort_count?: number | null;
+            /** Cohort Predicate */
+            cohort_predicate?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** First Day Of Week */
+            first_day_of_week: number;
+            /** Measurement At */
+            measurement_at?: string | null;
+            /** Non Additive */
+            non_additive?: boolean | null;
+            /** Physical Cohort Seconds */
+            physical_cohort_seconds?: number | null;
+            /** Range End Utc */
+            range_end_utc: string | null;
+            /** Range Start Utc */
+            range_start_utc: string | null;
+            tag_attribution: components["schemas"]["TagAttribution"];
+            /** Timezone */
+            timezone: string;
+            /** Totals Overlap */
+            totals_overlap: boolean;
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /** QueryRow */
+        QueryRow: {
+            /** Comparison Value */
+            comparison_value?: number | null;
+            /** Count */
+            count: number;
+            /** Delta */
+            delta?: number | null;
+            /** Delta Pct */
+            delta_pct?: number | null;
+            /** Keys */
+            keys: string[];
+            /** Labels */
+            labels: string[];
+            /** Physical Cohort Seconds */
+            physical_cohort_seconds?: number | null;
+            /** Value */
+            value: number | null;
+            /** Value Seconds */
+            value_seconds?: number | null;
         };
         /**
          * RecordedWorkCreate
@@ -1118,6 +1269,22 @@ export interface components {
              * Format: date-time
              */
             start_time: string;
+        };
+        /** RecordedWorkProgress */
+        RecordedWorkProgress: {
+            /** Cohort */
+            cohort: string;
+            current?: components["schemas"]["PlanProgress"];
+            elapsed_recorded_time: components["schemas"]["AnalyticsQueryResponse"];
+            /**
+             * Measurement At
+             * Format: date-time
+             */
+            measurement_at: string;
+            original?: components["schemas"]["PlanProgress"];
+            recorded_task_time: components["schemas"]["AnalyticsQueryResponse"];
+            tasks: components["schemas"]["AnalyticsQueryResponse"];
+            unassigned_recorded_time: components["schemas"]["AnalyticsQueryResponse"];
         };
         /** RecordedWorkWarning */
         RecordedWorkWarning: {
@@ -1362,6 +1529,11 @@ export interface components {
             /** Operation Id */
             operation_id: string;
         };
+        /**
+         * TagAttribution
+         * @enum {string}
+         */
+        TagAttribution: "fan_out" | "split_evenly";
         /** Task */
         Task: {
             /** Assigned Date */
@@ -1762,6 +1934,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordedWorkCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recorded_work_progress_recorded_work_progress_get: {
+        parameters: {
+            query: {
+                start_date: string;
+                end_date: string;
+                plan_ids?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordedWorkProgress"];
                 };
             };
             /** @description Validation Error */
