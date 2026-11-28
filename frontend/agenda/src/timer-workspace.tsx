@@ -5,7 +5,7 @@ import { timerTransport } from "./timer-transport";
 type Schema = components["schemas"];
 type ReadTimer = Schema["ActiveTimerRead"];
 type Measurements = Pick<ReadTimer, "elapsed_seconds" | "remaining_seconds">;
-type TimerDetails = Pick<ReadTimer, "id" | "revision" | "idle_gaps" | "scheduled_session_id" | "task_id" | "task_title"> & {
+type TimerDetails = Pick<ReadTimer, "id" | "revision" | "idle_gaps" | "scheduled_session_id" | "task_id" | "task_title" | "stop_review"> & {
   running_start?: string | null;
   running_segment_id?: string | null;
   manual_pause_note_segment_id?: string | null;
@@ -18,6 +18,7 @@ export type TimerResult = {
   operation_id: string;
   timer?: ReceiptTimer | null;
   correction?: unknown;
+  recorded_work_ids?: string[];
 };
 type Receipt = {
   outcome: "acknowledged" | "uncertain" | "legacy" | "storage";
@@ -43,13 +44,14 @@ export type TimerController = {
   recover(): Promise<void>;
   retry(): Promise<boolean | Schema["ActiveTimerListRead"] | null> | undefined;
   select(id: string): boolean;
-  act(id: string, action: "pause" | "resume" | "stop", payload: { expected_revision: number }): Promise<boolean>;
+  act(id: string, action: "pause" | "resume" | "stop", payload: { expected_revision: number },
+    onAcknowledged?: (result: TimerResult) => void): Promise<boolean>;
   initializeCorrections(): Promise<boolean>;
   previewCorrection(resource: `/recorded-work/${string}`, request: Schema["SavedPreviewRequest"]): Promise<Schema["SavedCorrectionEnvelope"]>;
   previewCorrection(resource: string, request: Schema["CorrectionPreviewRequest"]): Promise<Correction>;
   commitCorrection(resource: string, preview: Correction): Promise<boolean>;
-  previewStop(id: string, payload: unknown): Promise<unknown>;
-  commitStop(id: string, payload: unknown): Promise<boolean>;
+  previewStop(id: string, payload: Schema["StopPreviewRequest"]): Promise<unknown>;
+  commitStop(id: string, payload: Omit<Schema["StopCommitRequest"], "operation_id">): Promise<boolean>;
 };
 type QuickState = { pending: boolean; message: string };
 type Workspace = {

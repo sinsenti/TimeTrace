@@ -1,9 +1,17 @@
-import { useTimerWorkspace, type ActiveTimer } from "./timer-workspace";
+import { useEffect, useRef, useState } from "react";
+import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./timer-workspace";
 import { formatTimerElapsed } from "./timer-display";
 import "./timer-workspace.css";
 
+// Reuse the legacy presenter so the exact preview evidence and policies stay aligned.
+declare function mountStopReview(options: {
+  document: Document; control: TimerController; id: string; timerLabel: string;
+  launcher: HTMLButtonElement; returnFocus(): HTMLButtonElement | null;
+}): Promise<HTMLDialogElement | null>;
+
 const stateLabels = { running: "Running", paused: "Paused", frozen: "Frozen · idle review needed" };
 const observedTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+type OpeningReview = { timerId: string; reviewId: string; generation: number; launcher: HTMLButtonElement; origin: Element | null };
 
 function label(timer: ActiveTimer) {
   return timer.task_title ?? (timer.task_id ? `Task unavailable · ${timer.task_id.slice(-8)}` : "Unassigned");
@@ -20,11 +28,16 @@ function TimerSummary({ timer, fresh }: { timer: ActiveTimer; fresh: boolean }) 
 
 export function ActiveTimers() {
   const { state, control, quick, adjust } = useTimerWorkspace();
+  const [openingStop, setOpeningStop] = useState(false);
+  const [stopNotice, setStopNotice] = useState("");
+  const [review, setReview] = useState<OpeningReview>();
+  const opening = useRef(false);
+  const refreshButton = useRef<HTMLButtonElement>(null);
   const current = state.timers.find(timer => timer.id === state.selectedTimerId);
   const currentLink = current ? `/agenda-view?${new URLSearchParams({ timer: current.id })}` : "/agenda-view";
   // Acknowledgement settles intent; a status GET, not the receipt, makes
   // targeted changes available again.
-  const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending;
+  const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending || openingStop;
   const loading = !state.fresh && !state.message && !state.receipt;
   const canRetry = state.receipt?.outcome === "uncertain" && state.receipt.url &&
     /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|correction))$/.test(state.receipt.url);
@@ -32,10 +45,75 @@ export function ActiveTimers() {
   const hasInterval = current?.state === "running" ? Boolean(current.running_start) :
     current?.segments?.some(segment => segment.id === current.manual_pause_note_segment_id && !segment.recorded_work_id);
   const pauseOrResume = current?.state === "running" ? "pause" : "resume";
+
+  function finishOpening() {
+    opening.current = false;
+    setOpeningStop(false);
+    setReview(undefined);
+  }
+
+  useEffect(() => {
+    if (!review) return;
+    const after = control.snapshot();
+    // The writer starts its own status GET. A later poll may supersede it;
+    // wait for the controller's published status, not a particular GET promise.
+    if (after.selectionGeneration === review.generation && (!after.fresh || after.pending || after.receipt) &&
+      !after.message.includes("Timer status unavailable")) return;
+    const paused = after.timers.find(item => item.id === review.timerId);
+    finishOpening();
+    // ACK/recovery never substitutes for a display read, or opens a late modal
+    // over a new selection, editor, or review created in another window.
+    if (!after.fresh || after.pending || after.receipt || after.selectionGeneration !== review.generation ||
+      after.selectedTimerId !== review.timerId || paused?.state !== "paused" ||
+      paused.stop_review?.id !== review.reviewId || paused.stop_review.timer_revision !== paused.revision ||
+      document.querySelector("dialog[open]") ||
+      (document.activeElement !== review.origin && document.activeElement !== document.body)) {
+      setStopNotice("Review not opened. Check current timer status, then choose Stop & record again.");
+      return;
+    }
+    void mountStopReview({ document, control, id: paused.id, timerLabel: label(paused), launcher: review.launcher,
+      returnFocus: () => refreshButton.current }).catch(() => {
+      setStopNotice("Could not open Stop review. Refresh status, then reopen Stop.");
+    });
+  }, [control, review, state]);
+
+  async function reviewStop(timer: ActiveTimer, launcher: HTMLButtonElement) {
+    const before = control.snapshot();
+    const target = before.timers.find(item => item.id === before.selectedTimerId);
+    if (opening.current || quick.pending || !before.fresh || before.pending || before.receipt ||
+      target?.id !== timer.id || target.revision !== timer.revision || target.state === "frozen" ||
+      target.idle_gaps.some(gap => !gap.decision)) return;
+    if (typeof mountStopReview !== "function") {
+      setStopNotice("Stop review unavailable. Reload before stopping.");
+      return;
+    }
+    const origin = document.activeElement;
+    opening.current = true;
+    setOpeningStop(true);
+    setStopNotice("");
+    let reviewId = target.state === "paused" && target.stop_review?.timer_revision === target.revision ?
+      target.stop_review.id : undefined;
+    const reopening = Boolean(reviewId);
+    try {
+      const prepared = await control.act(target.id, "stop", { expected_revision: target.revision }, result => {
+        reviewId = result.timer?.stop_review?.id;
+      });
+      if (prepared && reopening) await control.refresh();
+      if (prepared && reviewId) {
+        setReview({ timerId: target.id, reviewId, generation: before.selectionGeneration, launcher, origin });
+        return;
+      }
+      if (prepared) setStopNotice("Review not confirmed. Refresh status, then choose Stop & record again.");
+    } catch {
+      setStopNotice("Could not open Stop review. Refresh status, then choose Stop & record again.");
+    }
+    finishOpening();
+  }
+
   return <section className="panel timer-panel" aria-labelledby="timers-title">
     <div className="section-heading">
       <h2 id="timers-title">Active timers</h2>
-      <button type="button" disabled={state.pending} onClick={() => void control.refresh()}>Refresh timers</button>
+      <button type="button" ref={refreshButton} disabled={state.pending} onClick={() => void control.refresh()}>Refresh timers</button>
     </div>
     {loading && <p role="status">Loading active timers…</p>}
     {state.fresh && state.timers.length === 0 && <p role="status">No active timers.</p>}
@@ -52,12 +130,17 @@ export function ActiveTimers() {
           onClick={() => void adjust(current, -300)}>−5 min</button>
         <button type="button" aria-label="Add 5 minutes" disabled={blocked || !hasInterval || hasGap}
           onClick={() => void adjust(current, 300)}>+5 min</button>
+        <button type="button" disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
+          onClick={event => void reviewStop(current, event.currentTarget)}>Stop &amp; record</button>
       </div>
     </div>}
     {state.timers.length > 0 && <ul className="timers timer-choices" aria-label="Choose active timer">
       {state.timers.map(timer => <li key={timer.id}>
         <button type="button" aria-pressed={timer.id === current?.id}
-          aria-label={`Select ${label(timer)} · ${timer.id.slice(-8)}`} onClick={() => control.select(timer.id)}>
+          aria-label={`Select ${label(timer)} · ${timer.id.slice(-8)}`} onClick={() => {
+            setStopNotice("");
+            control.select(timer.id);
+          }}>
           <TimerSummary timer={timer} fresh={state.fresh} />
         </button>
       </li>)}
@@ -72,12 +155,13 @@ export function ActiveTimers() {
           state.receipt?.outcome === "acknowledged" ? "Timer operation acknowledged; refreshing status." : "")}
     </p>
     <p role="status" className="timer-notice">{quick.message}</p>
+    {(openingStop || stopNotice) && <p role="status" className="timer-notice">{openingStop ? "Opening Stop review…" : stopNotice}</p>}
     {state.receipt && <div className="timer-actions" aria-label="Operation recovery">
       {state.receipt.outcome === "uncertain" && state.receipt.payload && <button type="button"
         disabled={state.pending} onClick={() => void control.recover()}>Check saved operation</button>}
       {canRetry && <button type="button" disabled={state.pending} onClick={() => void control.retry()}>Retry same operation</button>}
       {state.receipt.outcome === "legacy" && <p>Resolve this hold in the existing timer controls.</p>}
     </div>}
-    <p><a className="timer-fallback" href={currentLink}>Stop &amp; record, review idle time, or manage timers in the current Agenda</a></p>
+    <p><a className="timer-fallback" href={currentLink}>Review idle time or manage timers in the current Agenda</a></p>
   </section>;
 }

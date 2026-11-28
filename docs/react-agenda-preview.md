@@ -3,10 +3,10 @@
 The **opt-in** preview at `/agenda-preview` shares the daemon and data with `/agenda-view`, which
 remains the default. It reads a local day ([#87](https://github.com/sinsenti/TimeTrace/issues/87)) and
 supports task timer Start, selection, Pause, Resume and ±5 adjustments ([#88](https://github.com/sinsenti/TimeTrace/issues/88)),
-[scheduled-session actions](#scheduled-sessions-90) ([#90](https://github.com/sinsenti/TimeTrace/issues/90)),
+[reviewed Stop](#reviewed-stop-89) ([#89](https://github.com/sinsenti/TimeTrace/issues/89)), [scheduled-session actions](#scheduled-sessions-90) ([#90](https://github.com/sinsenti/TimeTrace/issues/90)),
 and [manual recording and saved-work corrections](react-agenda-recorded-work.md)
-([#91](https://github.com/sinsenti/TimeTrace/issues/91)). Use the current Agenda for reviewed Stop & record,
-idle review, and other actions not yet ported.
+([#91](https://github.com/sinsenti/TimeTrace/issues/91)). Use the current Agenda for idle review and
+other actions not yet ported.
 
 ## Build and run locally
 
@@ -92,7 +92,7 @@ single workspace-wide `createTimerController` instance. It uses the same writer,
 journal, task launcher, and local quick-adjustment consent as the existing Agenda. The transport uses
 only allowlisted generated-client routes. New timer surfaces must use this provider instead of
 creating a controller. The signed correction transport is available to downstream surfaces; the
-preview exposes the signed editor for saved work only, not the full timer correction editor or reviewed Stop.
+preview exposes the signed editor for saved work only, not the full timer correction editor.
 
 Start captures only the explicit task ID and Pause when idle preference. The launcher checks task
 identity/completion; a discovered schedule hint never attaches the timer. Same-task Start selects the
@@ -124,6 +124,34 @@ separate `react-design-review/slice-88-review-*/scratch.db` fixture. It holds/fa
 and recovers a real Pause both with and without an independent daemon Resume in between.
 Physical devices, broader accessibility,
 full parity, busy-day performance gates and cutover remain later work.
+
+## Reviewed Stop (#89)
+
+- **Stop & record** on the selected running or paused timer opens the same reviewed Stop flow as the
+  current Agenda. Preparing the review pauses only that timer at the daemon's cutoff; decision time
+  does not count. Cancel or Escape leaves it paused and saves nothing. **Continue timing** is an
+  explicit choice available only if the review paused a running timer. Resolve any idle gaps in the
+  current Agenda first.
+- The shared presenter shows exact actual parts, saved/matching work and server eligibility reasons.
+  **Save actual time** keeps the original association. Fit, split and **Record as scheduled** need an
+  explicit same-task plan selection even if only one is eligible, then its exact approved preview.
+  The daemon checks the review, plan revisions and consent again at commit; a stale rejection needs
+  a new preview. See the [Stop contract](stop-calendar-backend-67.md#stop-implemented) for details.
+- A preparation acknowledgement isn't a fresh timer status read; the review opens only once fresh
+  status confirms the same review and selection. Neither preparation nor approval is replayed on
+  a lost reply. Use **Check saved operation** (or the dialog's read-only check); reload may also
+  recover the original receipt. A confirmed save refreshes History & Plans without replacing open
+  plan/work drafts or changing any other timer.
+
+For Orca, use port **18189** and a fresh absolute `react-design-review/slice-89-*/scratch.db` per
+fixture set. In the built preview evaluate `tests/browser_react_agenda_stop.js` with
+`probeReactStopCancel()`, `probeReactStopPolicy('fit'|'split'|'scheduled')`, `probeReactStopStale()`,
+`probeReactStopOpening()` or `openReactStopLayout()`. For receipt recovery, evaluate
+`beginReactStopLostAck()`, reload, then pass its returned fixture to `finishReactStopLostAck(fixture)`.
+`beginReactStopLostAck('confirmed')` keeps the successful reply; `'check'` uses the dialog receipt
+check without reload. Each probe uses the real daemon and synthetic data; only explicitly named
+requests are delayed, failed or dropped at the browser transport boundary. Desktop and phone-width
+checks are not physical-device acceptance.
 
 ## Scheduled sessions (#90)
 

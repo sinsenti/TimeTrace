@@ -423,6 +423,13 @@ class ActiveTimerGapRead(BaseModel):
     decision: str | None
 
 
+class ActiveStopReviewRead(BaseModel):
+    id: str
+    cutoff: str
+    was_running: bool
+    timer_revision: int
+
+
 class ActiveTimerRead(BaseModel):
     model_config = ConfigDict(extra="allow")
     id: str
@@ -434,6 +441,7 @@ class ActiveTimerRead(BaseModel):
     elapsed_seconds: float
     remaining_seconds: float | None
     idle_gaps: list[ActiveTimerGapRead]
+    stop_review: ActiveStopReviewRead | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ActiveTimerListRead(BaseModel):

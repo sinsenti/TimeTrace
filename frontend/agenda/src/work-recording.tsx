@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useId, useState } from "react";
 import type { components } from "./api.generated";
 import { localDay } from "./local-day";
 import { useRead } from "./use-read";
+import type { TimerResult } from "./timer-workspace";
 import { type PlanRow, type RecordingDraft, type RecordingPreview, type WorkRow, WorkHttpError, workApi } from "./work-api";
 import { WorkDialog, WorkInterval, localWorkInput, workError } from "./work-fields";
 
@@ -19,8 +20,16 @@ export function useAgendaWork(day: string) {
 
   useEffect(() => {
     function recovered(event: Event) {
-      const result = (event as CustomEvent<{ correction?: { changed_work_ids?: string[] } }>).detail;
-      if (result?.correction?.changed_work_ids?.length) {
+      const result = (event as CustomEvent<TimerResult & { correction?: { changed_work_ids?: string[] } }>).detail;
+      if (result?.timer?.state === "stopped" && result.recorded_work_ids) {
+        const count = result.recorded_work_ids.length;
+        setUpdate({
+          message: count ? `Stop confirmed. Saved ${count} recorded ${count === 1 ? "interval" : "intervals"}.` :
+            "Stop confirmed. No new intervals were recorded.",
+          id: null,
+          focus: false,
+        });
+      } else if (result?.correction?.changed_work_ids?.length) {
         setUpdate({ message: "Saved work correction acknowledged.", id: null, focus: false });
       }
     }

@@ -207,6 +207,7 @@ test('mounted uncertain Stop recovers the final ACK by GET without changing newe
     assert.ok(control.snapshot().receipt);control.select('other');const newer=doc.createElement('input');newer.focus();
     await descendants(dialog).find(n=>n.textContent==='Check operation (read only)').listeners.click();await new Promise(setImmediate);
     assert.equal(control.snapshot().lastResult.operation_id,'commit-op');assert.equal(control.snapshot().selectedTimerId,'other');assert.equal(doc.activeElement,newer);
+    assert.ok(descendants(dialog).some(n=>n.textContent === 'Stop confirmed. No new intervals were recorded.'));
     assert.equal(calls.filter(c=>c[0]==='POST'&&c[1].endsWith('/stop-commit')).length,1);
     assert.ok(calls.some(c=>c[0]==='GET'&&c[1]==='/operations/commit-op'));
     assert.equal(control.snapshot().receipt,null);assert.equal(store.has('timetrace_timer_v2_operation'),false);

@@ -39,3 +39,17 @@
 }
 #quick-time-consent-dialog::backdrop { background: #0008; }
 #quick-time-consent-dialog .workspace-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.app-dialog.stop-review-dialog {
+  --bg-card: var(--panel);
+  --text-main: inherit;
+  --border-muted: var(--border);
+  --border-color: var(--line);
+  --focus-color: var(--accent);
+  max-height: min(90vh, calc(100dvh - 1.5rem));
+  padding: clamp(.85rem, 3vw, 1.5rem);
+}
+.stop-review-dialog :is(button, select) { min-height: 44px; }
+.stop-review-dialog select { width: 100%; }
+@media (max-width: 32rem) {
+  .stop-review-dialog .app-dialog-actions { display: grid; justify-content: stretch; }
+}

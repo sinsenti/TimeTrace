@@ -15,6 +15,17 @@ def test_daemon_read_contracts_include_typed_launcher_and_timer_data(client):
     assert timer["state"] == "running"
     assert timer["elapsed_seconds"] >= 0
     assert timer["segments"] == []  # Shared legacy writer still receives its existing response.
+    assert "stop_review" not in timer
+
+    reviewed = client.post(
+        f"/timers/{timer['id']}/stop-review",
+        json={"operation_id": "preview-test-review", "expected_revision": timer["revision"]},
+    )
+    assert reviewed.is_success
+    (paused,) = client.get("/timers").json()["timers"]
+    assert paused["state"] == "paused"
+    assert paused["stop_review"] == reviewed.json()["timer"]["stop_review"]
+    assert paused["stop_review"]["timer_revision"] == paused["revision"]
 
     launcher = client.get("/api/tasks/launcher", params={"q": "Preview", "view": "priority", "limit": 1}).json()
     (result,) = launcher["suggestions"]
