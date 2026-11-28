@@ -1,9 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { components } from "./api.generated";
 import { dayWindow, localDay, shiftDay } from "./local-day";
 import { discoverTasks, readDay, readTimers } from "./reads";
 import { useRead } from "./use-read";
+import { PlanCreate } from "./plan-create";
+import { PlanInspectorActions, type PlanLedgerChange } from "./plan-inspector";
+import { PlanRecovery, usePlanSafetyHold } from "./plan-confirmation";
 import "./styles.css";
 
 type AgendaItem = components["schemas"]["AgendaRead"]["items"][number];
@@ -108,7 +111,8 @@ function Inspector({ row, title, goBack }: {
       <dt>{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</dt>
       <dd>{interval(row.start_time, row.end_time)}</dd>
       {row.kind === "scheduled_session" && <>
-        <dt>Original schedule</dt><dd>{interval(row.original_start, row.original_end)}</dd>
+        <dt>{row.is_virtual ? "Original schedule (provisional)" : "Original schedule"}</dt><dd>{interval(row.original_start, row.original_end)}</dd>
+        {row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
       </>}
       {row.kind === "recorded_work" && <>
         <dt>Source</dt><dd>{row.provenance === "timer" ? "Timer" : "Manual recording"}</dd>
@@ -121,9 +125,21 @@ function Inspector({ row, title, goBack }: {
   </>;
 }
 
-function History({ day }: { day: string }) {
+type PlanUpdate = { day: string; change: PlanLedgerChange };
+
+function History({ day, planUpdate, holdPlanActions }: { day: string; planUpdate: PlanUpdate | null; holdPlanActions: boolean }) {
   const { read, retry } = useRead(readDay, day);
   const [selection, setSelection] = useState<string | null>(null);
+  function refreshPlans({ saved, removedId }: PlanLedgerChange) {
+    setSelection(current => saved?.id ?? (removedId === current ? null : current));
+    retry();
+  }
+  const previousPlanUpdate = useRef(planUpdate);
+  useEffect(() => {
+    if (previousPlanUpdate.current === planUpdate) return;
+    previousPlanUpdate.current = planUpdate;
+    if (planUpdate) refreshPlans(planUpdate.day === day ? planUpdate.change : {});
+  }, [day, planUpdate]);
   const heading = useRef<HTMLHeadingElement>(null);
   const selectedButton = useRef<HTMLButtonElement | null>(null);
   const selected = read.status === "ready" ? read.data.items.find((row) => row.id === selection) : undefined;
@@ -139,7 +155,8 @@ function History({ day }: { day: string }) {
           <p className="muted">{read.data.items.length} {read.data.items.length === 1 ? "entry" : "entries"}</p>
           <ul className="ledger" aria-label="Day entries">
             {read.data.items.map((row) => <li key={row.id}>
-              <button type="button" aria-pressed={row.id === selection} aria-controls="entry-details"
+              <button type="button" ref={row.id === selection ? selectedButton : undefined}
+                aria-pressed={row.id === selection} aria-controls="entry-details"
                 onClick={(event) => {
                   selectedButton.current = event.currentTarget;
                   setSelection(row.id);
@@ -166,16 +183,22 @@ function History({ day }: { day: string }) {
         <Inspector row={selected} title={rowTitle(selected, read.data.task_titles)}
           goBack={() => selectedButton.current?.focus()} /> :
         <p className="muted">Select an entry to inspect it.</p>}
+      <PlanInspectorActions plan={selected?.kind === "scheduled_session" ? selected : undefined}
+        title={read.status === "ready" && selected ? rowTitle(selected, read.data.task_titles) : ""}
+        blocked={holdPlanActions} acknowledge={refreshPlans} />
     </aside>
   </section>;
 }
 
 function App() {
   const [day, setDay] = useState(localDay);
+  const [createFrom, setCreateFrom] = useState<HTMLButtonElement | null>(null);
+  const [planUpdate, setPlanUpdate] = useState<PlanUpdate | null>(null);
+  const planHold = usePlanSafetyHold();
   return <main>
     <header className="masthead">
       <div>
-        <p className="eyebrow">TimeTrace · Read-only preview</p>
+        <p className="eyebrow">TimeTrace · Preview</p>
         <h1>Agenda</h1>
       </div>
       <a href="/agenda-view">Back to current Agenda</a>
@@ -194,11 +217,15 @@ function App() {
           <button type="button" onClick={() => setDay((date) => shiftDay(date, -1))}>Previous day</button>
           <button type="button" onClick={() => setDay(localDay())}>Today</button>
           <button type="button" onClick={() => setDay((date) => shiftDay(date, 1))}>Next day</button>
+          <button type="button" onClick={event => setCreateFrom(event.currentTarget)}>Plan session</button>
         </div>
       </div>
+      <PlanRecovery {...planHold} acknowledge={(change) => setPlanUpdate({ day, change })} />
     </section>
     <TaskDiscovery />
-    <History key={day} day={day} />
+    <History key={day} day={day} planUpdate={planUpdate} holdPlanActions={Boolean(planHold.operation || planHold.error)} />
+    {createFrom && <PlanCreate day={day} launcher={createFrom} close={() => setCreateFrom(null)}
+      acknowledge={saved => setPlanUpdate({ day, change: { saved } })} />}
   </main>;
 }
 

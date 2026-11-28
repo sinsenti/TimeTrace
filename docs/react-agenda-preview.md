@@ -1,8 +1,8 @@
 # React Agenda preview
 
-[#87](https://github.com/sinsenti/TimeTrace/issues/87) adds a **read-only opt-in** preview at
-`/agenda-preview`. The current Agenda at `/agenda-view` and all existing entry points remain
-unchanged except for a link to the preview. Use that Agenda for anything that writes.
+The **opt-in** preview at `/agenda-preview` shares the daemon and data with the current Agenda
+at `/agenda-view`. The current Agenda remains the default. [#87](https://github.com/sinsenti/TimeTrace/issues/87)
+introduced the read preview; [#90](https://github.com/sinsenti/TimeTrace/issues/90) adds scheduled-session actions.
 
 ## Build and run locally
 
@@ -24,8 +24,8 @@ cd ../..
 
 After intentionally changing an API contract, run `npm run generate` from `frontend/agenda/` and
 commit the regenerated `src/api.generated.ts`. The generator runs the app's OpenAPI exporter with
-isolated temporary DB and timer paths, does not start a daemon, and includes only the preview's GET
-operations and their referenced schemas. `openapi-fetch` uses those generated types. There is no
+isolated temporary DB and timer paths, does not start a daemon, and includes only the preview's
+allowlisted operations and their referenced schemas. `openapi-fetch` uses those generated types. There is no
 second API server, cross-origin proxy, frontend persistence, or production deploy step.
 
 Use the [isolated development recipe](development.md#isolated-development), not your personal DB:
@@ -79,9 +79,42 @@ inspector. Width emulation is not physical iPhone Safari or Android Chrome valid
   unresolved idle review where present. The response types document the preview fields while preserving
   existing timer/gap fields for the shared workspace. No selection or mutation state is persisted here.
 
-Mutations, pins, full history grouping/filtering and correction details, shared keyboard/launcher
-behavior, parity and cutover are later work, not disabled controls in this preview. Future Start work
-must reuse the existing captured-task/idle preference, receipt/recovery and selection ownership
-contracts; a discovery hint does not link a plan, and choosing an existing paused/frozen timer must not
-resume it. Busy mutation timing, broader accessibility and physical device validation, fallback at
-cutover, offline support, hosting and production rollout are not proven or implemented by this slice.
+## Scheduled sessions (#90)
+
+- **Plan session** creates a plan for the selected local day by default. Assigning an existing task
+  is optional; the bounded plan search includes completed tasks. Tags and plan notes are create-only.
+  Scheduling time does not record work or start a timer.
+- The plan inspector edits current endpoints, not the original plan. For a recurring occurrence,
+  a move is always **This occurrence**; changing only the length offers **All future occurrences**
+  as an explicit alternative. The typed scheduled-session API checks the saved or projected
+  revision and materializes a projection only on an accepted write. Existing overrides other than
+  the edited one are retained. Browser-local inputs preserve the exact UTC instant of an untouched
+  endpoint, including ambiguous local times; changed inputs use the browser's local time zone.
+- **Extend current schedule** requires preview and Apply. **Remove, delete or fit schedule**
+  requires a fresh server-signed manifest and displays the whole explicitly linked recorded entries,
+  including any portions outside the schedule. Same-task overlap is not ownership. Removing the
+  schedule explicitly clears its links while keeping those entries; Delete everything removes the
+  exact linked entries only; fitting changes only the current schedule. The app displays daemon
+  block reasons. A projection can only skip the exact occurrence here; changing/ending recurrence
+  rules remains in the existing task/calendar workflows. The preview never uses legacy deletion.
+- Extension and removal save a tab-local operation identity before dispatch and can check a
+  finalized receipt without resending the action, even after reload. An unconfirmed creation has
+  no receipt; review the scheduled day before explicitly starting a new plan, not a retry. After a
+  rejected or uncertain edit, review the latest saved state; display refresh never replays writes.
+  These are online safeguards, not cross-tab or offline reconciliation.
+
+The browser probe in `tests/browser_react_agenda_plans.js` uses the real preview and daemon on a
+scratch port **18190**, and seeds synthetic fixtures through public API calls. It fakes only response
+loss where explicitly named. For example, start on the preview and run:
+
+```bash
+orca eval --page <page-id> --expression "$(< tests/browser_react_agenda_plans.js); probeReactAgendaPlanEdit()" --json
+```
+
+Other functions in that probe cover taskless creation, associated creation with a lost response,
+previewed extension and receipt recovery, the three removal choices, stale edits and manifests, and a
+single projection skip. `beginReactAgendaLostRemoval()` and `recoverReactAgendaLostRemoval()` run on
+opposite sides of a reload. `probeReactAgendaBusyPlan()` needs the dense seed above: it holds a real
+save response and fails the post-save display read to check pending state and read-only Retry. Use the existing Agenda for workflows not available in the preview. Busy mutation
+timing, broader accessibility, physical device validation, fallback at cutover, offline support,
+hosting and production rollout are not proven by this slice.
