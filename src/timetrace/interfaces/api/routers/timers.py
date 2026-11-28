@@ -443,6 +443,7 @@ class ActiveTimerRead(BaseModel):
     scheduled_session_id: str | None
     elapsed_seconds: float
     remaining_seconds: float | None
+    pause_when_idle: bool
     idle_gaps: list[ActiveTimerGapRead]
     stop_review: ActiveStopReviewRead | None = Field(default=None, exclude_if=lambda value: value is None)
 

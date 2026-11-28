@@ -43,7 +43,7 @@ export function ActiveTimers() {
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending || openingStop;
   const loading = !state.fresh && !state.message && !state.receipt;
   const canRetry = state.receipt?.outcome === "uncertain" && state.receipt.url &&
-    /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|resolve|note|correction))$/.test(state.receipt.url);
+    /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|resolve|note|idle_preference|correction))$/.test(state.receipt.url);
   const hasGap = current?.idle_gaps.some(gap => !gap.decision);
   const hasInterval = current?.state === "running" ? Boolean(current.running_start) :
     current?.segments?.some(segment => segment.id === current.manual_pause_note_segment_id && !segment.recorded_work_id);
@@ -143,6 +143,15 @@ export function ActiveTimers() {
         <button type="button" disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
           onClick={event => void reviewStop(current, event.currentTarget)}>Stop &amp; record</button>
       </div>
+      <label className="timer-idle-preference">Idle preference
+        <select aria-label="Idle preference for selected timer" disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
+          value={current.pause_when_idle ? "pause" : "keep"} onChange={event => void control.act(current.id, "idle_preference", {
+            expected_revision: current.revision, pause_when_idle: event.currentTarget.value === "pause",
+          })}>
+          <option value="pause">Pause when idle</option>
+          <option value="keep">Keep recording while idle</option>
+        </select>
+      </label>
     </div>}
     <TimerEntryNote details={noteDetails} view={noteView} blocked={quick.pending || openingStop} />
     {state.timers.length > 0 && <ul className="timers timer-choices" aria-label="Choose active timer">

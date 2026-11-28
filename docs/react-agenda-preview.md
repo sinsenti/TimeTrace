@@ -140,6 +140,8 @@ full parity, busy-day performance gates and cutover remain later work.
 - **Discard timer** requires in-app confirmation for the selected revision and note draft. It may
   discard a frozen timer, but only its unsaved time/note, not existing history, plans or other
   timers. A lost discard reply offers a read-only receipt check, not a replay.
+- **Start unassigned** uses the explicit Pause when idle choice and leaves Task to time text alone.
+  The selected timer has its own idle preference. Changes do not resolve gaps, pause, or resume it.
 
 ## Reviewed Stop (#89)
 

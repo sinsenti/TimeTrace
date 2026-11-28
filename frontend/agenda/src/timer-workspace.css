@@ -12,6 +12,8 @@
 .timer-summary, .timers.timer-choices button { display: grid; text-align: left; }
 .timer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .timer-actions button { min-width: 44px; }
+.timer-idle-preference { display: grid; gap: .25rem; min-inline-size: 0; }
+.timer-idle-preference select { min-height: 44px; max-width: 100%; }
 .timer-entry-note { margin-block: .75rem; }
 .timer-entry-note summary { cursor: pointer; min-height: 44px; padding-block: .65rem; }
 .timer-entry-note textarea { display: block; width: 100%; min-height: 5rem; margin-block: .5rem; }

@@ -500,6 +500,8 @@ export interface components {
             id: string;
             /** Idle Gaps */
             idle_gaps: components["schemas"]["ActiveTimerGapRead"][];
+            /** Pause When Idle */
+            pause_when_idle: boolean;
             /** Remaining Seconds */
             remaining_seconds: number | null;
             /** Revision */

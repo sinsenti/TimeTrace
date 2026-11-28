@@ -6,7 +6,7 @@ import { timerTransport } from "./timer-transport";
 type Schema = components["schemas"];
 type ReadTimer = Schema["ActiveTimerRead"];
 type Measurements = Pick<ReadTimer, "elapsed_seconds" | "remaining_seconds">;
-type TimerDetails = Pick<ReadTimer, "id" | "revision" | "idle_gaps" | "scheduled_session_id" | "task_id" | "task_title" | "stop_review"> & {
+type TimerDetails = Pick<ReadTimer, "id" | "revision" | "idle_gaps" | "scheduled_session_id" | "task_id" | "task_title" | "stop_review" | "pause_when_idle"> & {
   running_start?: string | null;
   running_segment_id?: string | null;
   manual_pause_note_segment_id?: string | null;
@@ -49,8 +49,11 @@ export type TimerController = {
   retry(): Promise<boolean | Schema["ActiveTimerListRead"] | null> | undefined;
   select(id: string): boolean;
   discardSelected(target: { id: string; revision: number }): Promise<boolean>;
+  start(payload: Pick<Schema["StartTimer"], "task_id" | "pause_when_idle">,
+    onAcknowledged: ((result: TimerResult) => void) | null, options: { preservePage: boolean }): Promise<boolean>;
   act(id: string, action: "pause" | "resume" | "stop", payload: { expected_revision: number },
     onAcknowledged?: (result: TimerResult) => void): Promise<boolean>;
+  act(id: string, action: "idle_preference", payload: { expected_revision: number; pause_when_idle: boolean }): Promise<boolean>;
   act(id: string, action: "note", payload: { expected_revision: number; expected_note_segment_id: string | null; new_notes: string },
     onAcknowledged?: (result: TimerResult) => void): Promise<boolean>;
   review(decisions: IdleDecision[]): Promise<{ acknowledged: string[]; remaining: string[] }>;

@@ -10,6 +10,9 @@ async function probeReactIdle(timerId, otherId, decision = 'claim', loseReply = 
         throw Error(`Missing ${label}`);
     };
     const expect = (value, label) => { if (!value) throw Error(label); };
+    const health = await (await fetch('/health', {cache:'no-store'})).json();
+    expect(location.origin === 'http://127.0.0.1:18192' && location.pathname === '/agenda-preview' &&
+        /\/react-design-review\/slice-92[.-][^/]+\/daemon\/scratch.db$/.test(health.db_file), 'Use the isolated #92 Agenda preview');
     const buttons = () => [...document.querySelectorAll('button')];
     const button = (label) => buttons().find(node => node.textContent.trim() === label && !node.disabled);
     const live = async id => (await (await fetch('/timers', {cache:'no-store'})).json()).timers.find(t => t.id === id);
@@ -48,11 +51,15 @@ async function probeReactIdle(timerId, otherId, decision = 'claim', loseReply = 
         resume.click();
         const running = await until(async () => {const t = await live(timerId); return t.state === 'running' && t;}, 'resumed timer');
         const unaffected = await live(otherId);
-        expect(Date.parse(running.running_start) >= beforeResume, 'Resume cannot backdate to gap return or review');
+        expect(Date.parse(running.running_start) >= beforeResume && Date.parse(running.running_start) <= Date.now(),
+            'Resume must start at the explicit action, not at gap return or review');
         expect(unaffected.revision === other.revision && unaffected.running_start === other.running_start, 'Other timer must not change');
         expect(writes.length === 2 && writes[0].path.endsWith('/resolve') && writes[1].path.endsWith('/resume'), 'Only one targeted resolution and one explicit Resume');
         expect(writes[0].payload.gap_id === gap.id && writes[0].payload.expected_revision === before.revision && writes[0].payload.decision === decision,
             'Resolution submits the reviewed gap and revision');
+        const receipt = await (await fetch(`/operations/${writes[1].payload.operation_id}`, {cache:'no-store'})).json();
+        expect(receipt.status === 'finalized' && receipt.result.timer.running_start === running.running_start,
+            'The exact finalized Resume cutoff survives the display read');
         return {decision, lostReplyRecovered:loseReply, onset:gap.onset, returnAt:gap.return_at, resumeAt:running.running_start, writes, viewport:innerWidth, overflow:document.documentElement.scrollWidth > innerWidth};
     } finally {window.fetch = originalFetch;}
 }

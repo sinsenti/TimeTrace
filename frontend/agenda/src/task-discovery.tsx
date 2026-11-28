@@ -54,7 +54,8 @@ export function TaskDiscovery() {
   }, [launcher, model]);
   const loading = !published || model.loading;
   const error = !loading && model.message.startsWith("Task suggestions unavailable");
-  const blocked = model.pending || loading || quick.pending || !canStartTaskFromTimerState(state);
+  const startBlocked = model.pending || quick.pending || !canStartTaskFromTimerState(state);
+  const blocked = startBlocked || loading;
   return <section className="panel discovery" aria-labelledby="discovery-title">
     <h2 id="discovery-title">Task to time</h2>
     <label htmlFor="task-search">Search by task title</label>
@@ -64,6 +65,11 @@ export function TaskDiscovery() {
       idleValue.current = event.target.checked;
       setIdle(event.target.checked);
     }} /> Pause when idle</label>
+    <button type="button" disabled={startBlocked} onClick={() => {
+      if (!quickPending.current && !launcher.snapshot().pending && canStartTaskFromTimerState(control.snapshot())) {
+        void control.start({ task_id: null, pause_when_idle: idleValue.current }, null, { preservePage: true });
+      }
+    }}>Start unassigned</button>
     <p className="muted">Up to 20 matches, ranked by priority and recent recorded work. Choose Start for a task; a schedule hint does not link the timer.</p>
     {loading && <p role="status">Loading tasks…</p>}
     {error && <div className="read-error"><p role="alert">Could not load tasks.</p>
