@@ -9,8 +9,10 @@ localtime-capability resolution described in the plan (section 6.8).
 """
 
 import time as time_module
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from functools import cache
 from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
@@ -33,10 +35,12 @@ from timetrace.core.query_spec import (
     SortKey,
     TagAttribution,
 )
+from timetrace.core.recurrence import is_occurrence_id
 from timetrace.core.timezones import daemon_timezone_name
 from timetrace.db.models import Habit, Task
 from timetrace.db.session import sqlite_read_snapshot
 from timetrace.interfaces.api.schemas import (
+    AgendaProjectedPlanRead,
     AnalyticsQueryBatchRequest,
     AnalyticsQueryBatchResponse,
     AnalyticsQueryResponse,
@@ -49,6 +53,7 @@ from timetrace.interfaces.api.schemas import (
     QueryContextRequest,
     QueryMeta,
     QueryRow,
+    ScheduledSessionRead,
     SourceCapabilities,
 )
 
@@ -59,6 +64,7 @@ _ZERO_FILLABLE_MEASURES = {"sum_duration", "session_count", "task_count", "sum_e
 _localtime_supported_cache: bool | None = None
 
 type _DimensionIdentity = tuple[str | int | float | bytes | None, ...]
+type _PlanLookup = Callable[[str], ScheduledSessionRead | AgendaProjectedPlanRead]
 
 
 class _QueryRow(QueryRow):
@@ -272,6 +278,8 @@ class QueryService:
 
     def recorded_progress(self, start_date: str, end_date: str, plan_ids: list[str]) -> dict:
         """Folio's bounded read; every metric shares one snapshot and measurement instant."""
+        from timetrace.services.session_service import SessionService
+
         measurement = datetime.now(UTC)
         result = {
             "measurement_at": measurement,
@@ -282,6 +290,14 @@ class QueryService:
         }
         with sqlite_read_snapshot(self.db) as reader:
             service = QueryService(reader)
+            session_service = SessionService(reader)
+            get_saved_plan = cache(session_service.get_scheduled_session)
+
+            def get_plan(plan_id: str) -> ScheduledSessionRead | AgendaProjectedPlanRead:
+                # Projections also depend on wall-clock liveness; preserve their existing checks.
+                if is_occurrence_id(plan_id):
+                    return session_service.get_scheduled_session(plan_id)
+                return get_saved_plan(plan_id)
 
             def run(measure, group_by=None, basis=None):
                 query = AnalyticsQuery.model_validate(
@@ -294,7 +310,7 @@ class QueryService:
                         "plan_basis": basis,
                     }
                 )
-                return service._run(query, QueryContextRequest(), measurement.replace(tzinfo=None))
+                return service._run(query, QueryContextRequest(), measurement.replace(tzinfo=None), get_plan=get_plan)
 
             for measure in ("recorded_task_time", "elapsed_recorded_time", "unassigned_recorded_time"):
                 result[measure] = run(measure)
@@ -421,7 +437,12 @@ class QueryService:
         return self._run(query, context, measurement_at)
 
     def _run(
-        self, query: AnalyticsQuery, context: QueryContextRequest, measurement_at: datetime | None = None
+        self,
+        query: AnalyticsQuery,
+        context: QueryContextRequest,
+        measurement_at: datetime | None = None,
+        *,
+        get_plan: _PlanLookup | None = None,
     ) -> AnalyticsQueryResponse:
         start = time_module.monotonic()
         warnings: list[str] = []
@@ -435,7 +456,9 @@ class QueryService:
                 "results may be reported in UTC rather than local time."
             )
 
-        rows, resolved_range, compiled, truncated = self._execute(query, tz, tz_name, first_day_of_week, measurement_at)
+        rows, resolved_range, compiled, truncated = self._execute(
+            query, tz, tz_name, first_day_of_week, measurement_at, get_plan=get_plan
+        )
 
         columns = self._build_columns(query)
         total = rows[0].value if not query.group_by and rows else None
@@ -507,6 +530,8 @@ class QueryService:
         tz_name: str,
         first_day_of_week: int,
         measurement_at: datetime | None = None,
+        *,
+        get_plan: _PlanLookup | None = None,
     ) -> tuple[list[_QueryRow], _ResolvedRange, CompiledQuery, bool]:
         """Compile and run one query pass, returning fully post-processed rows.
 
@@ -546,10 +571,13 @@ class QueryService:
         if query.source.value == "recorded_work":
             compile_query(query, ctx)  # Reject unsupported capabilities before looking up any plans.
         if query.source.value == "recorded_work" and query.plan_ids:
-            from timetrace.services.session_service import SessionService
+            if get_plan is None:
+                from timetrace.services.session_service import SessionService
+
+                get_plan = SessionService(self.db).get_scheduled_session
 
             for plan_id in dict.fromkeys(query.plan_ids):
-                plan = SessionService(self.db).get_scheduled_session(plan_id)
+                plan = get_plan(plan_id)
                 start = plan.original_start if query.plan_basis == "original" else plan.start_time
                 end = plan.original_end if query.plan_basis == "original" else plan.end_time
                 ctx.plan_windows.append((plan.id, plan.task_id, start, end))

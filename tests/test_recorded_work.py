@@ -240,6 +240,94 @@ def test_folio_progress_read_labels_local_start_cohort_and_union_bases(client):
     assert {"original", "current"} <= fields["properties"].keys()
 
 
+def test_folio_progress_preserves_distinct_plan_bases_and_independent_work_totals(client):
+    from datetime import UTC, datetime, timedelta
+
+    a, b = [client.post("/api/tasks", json={"title": title}).json()["id"] for title in ("A", "B")]
+
+    def interval(task, start, end):
+        return {"task_id": task, "start_time": f"2000-01-04T{start}:00Z", "end_time": f"2000-01-04T{end}:00Z"}
+
+    first, second, empty = [
+        client.post("/scheduled-sessions", json=interval(task, start, end)).json()["id"]
+        for task, start, end in [(a, "09:00", "10:00"), (a, "09:30", "10:30"), (b, "11:00", "12:00")]
+    ]
+    moved = client.put(
+        f"/scheduled-sessions/{first}",
+        json={"start_time": "2000-01-04T09:15:00Z", "end_time": "2000-01-04T09:45:00Z", "expected_revision": 1},
+    )
+    assert moved.status_code == 200, moved.text
+    for task, start, end in [
+        (a, "08:30", "10:00"),
+        (a, "09:00", "09:15"),
+        (a, "09:45", "11:00"),
+        (b, "09:00", "09:30"),
+        (None, "09:00", "09:30"),
+        (None, "09:15", "09:45"),
+    ]:
+        work = client.post("/recorded-work", json={**interval(task, start, end), "tags": "work,test"})
+        assert work.status_code == 201, work.text
+
+    start = (datetime.now(UTC) + timedelta(days=7)).replace(microsecond=0)
+    recurring = client.post(
+        "/api/tasks",
+        json={
+            "title": "Recurring",
+            "is_recurring": True,
+            "recurrence_rule": "daily",
+            "recurrence_dtstart": start.isoformat(),
+            "recurrence_duration_minutes": 60,
+            "recurrence_timezone": "UTC",
+        },
+    )
+    assert recurring.status_code == 201, recurring.text
+    projected = client.get(
+        "/agenda", params={"start": start.isoformat(), "end": (start + timedelta(hours=2)).isoformat()}
+    ).json()["items"][0]["id"]
+    assert projected.startswith("virt:")
+    params = {
+        "start_date": "2000-01-04",
+        "end_date": "2000-01-04",
+        "plan_ids": [first, second, first, empty, projected],
+    }
+    response = client.get("/recorded-work-progress", params=params)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    for key, hours, count in [
+        ("recorded_task_time", 3, 4),
+        ("elapsed_recorded_time", 2.5, 6),
+        ("unassigned_recorded_time", 1, 2),
+        ("tasks", 3, 4),
+    ]:
+        assert data[key]["total"] == hours
+        assert data[key]["meta"]["cohort_count"] == count
+        assert data[key]["meta"]["physical_cohort_seconds"] == hours * 3600
+        assert data[key]["meta"]["measurement_at"] == data["measurement_at"]
+    assert {r["keys"][0]: r["value"] for r in data["tasks"]["rows"]} == {a: 2.5, b: 0.5}
+    for basis, fill_hours, inside, outside in [("original", 1, 1.5, 1.5), ("current", 0.5, 1.25, 1.75)]:
+        metrics = data[basis]
+        assert metrics["fill"]["total"] is None
+        assert {r["keys"][0]: r["value"] for r in metrics["fill"]["rows"]} == {
+            first: fill_hours,
+            second: 1,
+            empty: 0,
+            projected: 0,
+        }
+        assert (metrics["inside"]["total"], metrics["outside"]["total"]) == (inside, outside)
+        for result in metrics.values():
+            assert result["meta"]["measurement_at"] == data["measurement_at"]
+            assert result["meta"]["basis"] == basis
+
+    moved = client.put(
+        f"/scheduled-sessions/{first}",
+        json={"start_time": "2000-01-04T13:00:00Z", "end_time": "2000-01-04T13:30:00Z", "expected_revision": 2},
+    )
+    assert moved.status_code == 200, moved.text
+    refreshed = client.get("/recorded-work-progress", params=params).json()
+    assert refreshed["original"]["inside"]["total"] == 1.5
+    assert refreshed["current"]["inside"]["total"] == 1
+
+
 def test_new_work_identity_survives_task_deletion_and_legacy_mutations_refuse(client):
     task = client.post("/api/tasks", json={"title": "History"}).json()["id"]
     interval = {"task_id": task, "start_time": "2000-01-04T09:00:00Z", "end_time": "2000-01-04T10:00:00Z"}
