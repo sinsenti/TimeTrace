@@ -649,7 +649,6 @@ class MultipleTimerService:
                     "operation_id": operation_id,
                     "status": "finalized" if receipt.file_finalized else "pending_reconciliation",
                     "result": json.loads(receipt.result_json) if receipt.file_finalized else None,
-                    **({"timer_store_revision": receipt.after_revision} if receipt.file_finalized else {}),
                 }
             if pending and pending["id"] == operation_id:
                 return {"operation_id": operation_id, "status": "pending_reconciliation", "result": None}
@@ -1014,9 +1013,10 @@ class MultipleTimerService:
                     "selected_existing": selected,
                     "information": information,
                     "operation_id": operation_id,
-                    "timer_store_revision": after["revision"],
                     "recorded_work_ids": [s["recorded_work_id"] for s in work],
                 }
+                if timer is not None:
+                    result["timer_store_revision"] = after["revision"]
                 if action in ("stop", "stop_commit"):
                     result["saved_taskless_work"] = [
                         {

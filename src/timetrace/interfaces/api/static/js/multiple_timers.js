@@ -42,7 +42,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
     const describeInformation = result => (result?.information || []).map(i => i.code === 'association_not_changed'
         ? 'Selected existing timer; its association and paused/frozen state were not changed.'
         : i.code === 'scheduled_session_ended' ? 'This plan has ended. Work will be recorded without extending it.' : i.code).join(' ');
-    function adoptAcknowledgedTimer({timer, timer_store_revision} = {}, checkpoint = timer_store_revision) {
+    function adoptAcknowledgedTimer({timer, timer_store_revision:checkpoint} = {}) {
         if (!timer) return false;
         const current = timers.find(t => t.id === timer.id);
         // A receipt describes the operation's checkpoint, not necessarily the
@@ -208,7 +208,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 }
                 ++readGeneration;
                 lastResult = result.result;
-                const present = adoptAcknowledgedTimer(lastResult || undefined, result.timer_store_revision);
+                const present = adoptAcknowledgedTimer(lastResult || undefined);
                 informationNotice = lastResult?.correction
                     ? 'Saved correction acknowledged from authoritative operation status; subsequent recovery retries are reads only.'
                     : describeInformation(lastResult);
