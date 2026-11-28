@@ -20,7 +20,7 @@ def test_root_pages_serve_versioned_stop_review_before_timer_controller(client, 
     response = client.get(route)
     assert response.status_code == 200
     assert "/static/js/stop_review.js?v=stop67-2" in response.text
-    assert "/static/js/multiple_timers.js?v=stop67-2" in response.text
+    assert "/static/js/multiple_timers.js?v=receipts88" in response.text
     assert response.text.index("/static/js/stop_review.js?") < response.text.index("/static/js/multiple_timers.js?")
     assert "/static/js/api_client.js?v=stop67-2" in response.text
     if route in {"/dashboard", "/agenda-view"}:
@@ -44,7 +44,8 @@ def test_calendar_actual_creation_buttons_and_all_changed_serving_assets(client)
     html = client.get("/dashboard").text
     assert 'onclick="createPlanningSession()">+ Session</button>' in html
     for asset in ["calendar", "session_modal", "reviewed_recording", "api_client", "stop_review", "multiple_timers"]:
-        url = f"/static/js/{asset}.js?v=stop67-2"
+        version = "receipts88" if asset == "multiple_timers" else "stop67-2"
+        url = f"/static/js/{asset}.js?v={version}"
         assert html.count(f'src="{url}"') == 1
         response = client.get(url)
         assert response.status_code == 200

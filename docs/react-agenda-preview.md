@@ -81,8 +81,9 @@ inspector. Width emulation is not physical iPhone Safari or Android Chrome valid
   completion, ranking and timezone behavior. Typing only searches; choose a result's Start button to
   launch. Discovery and selecting an unfinished timer are independent.
 - `GET /timers`: display authoritative unfinished timer state and elapsed time as of `observed_at`,
-  including unresolved idle review where present. Keep last-known timers on a status failure; Retry
-  refreshes status, not intent.
+  including unresolved idle review where present. Keep last-known measurements on a status failure;
+  acknowledgement alone may show the timer without an elapsed measurement. Retry refreshes status,
+  not intent, and only a fresh status read re-enables the selected timer's actions.
 
 ## Timer write boundary
 
@@ -103,6 +104,8 @@ existing signed correction path: invalid steps are refused, not clamped; plans a
 An unknown result keeps the original operation ID and JSON. **Check saved operation** reads its
 receipt, and **Retry same operation**, where offered, resends that fixed request, not new intent.
 Reload keeps the journal and selection; it checks an unfinished receipt but does not replay it.
+A historical acknowledgement settles its operation without replacing an equal or newer status-read
+revision, or restoring a timer absent from a newer list.
 Unported operations keep their existing workflow in the current Agenda. Neither offline capture nor
 cross-device reconciliation is enabled.
 
@@ -115,7 +118,11 @@ orca eval --page <page-id> --expression "$(< tests/browser_react_agenda_88.js); 
 
 The probe needs unlaunched tasks and a synthetic browser profile without quick-adjustment consent.
 It delays one real Start acknowledgement, drops one real Resume response, and fails a status read at
-fetch; other writes and receipt reads go to the real daemon. Physical devices, broader accessibility,
+fetch; other writes and receipt reads go to the real daemon. For the receipt-freshness regression,
+use `tests/browser_react_timer_receipts_88.js` and `probeReactTimerReceipts('New test task')` on a
+separate `react-design-review/slice-88-review-*/scratch.db` fixture. It holds/fails display reads
+and recovers a real Pause both with and without an independent daemon Resume in between.
+Physical devices, broader accessibility,
 full parity, busy-day performance gates and cutover remain later work.
 
 ## Scheduled sessions (#90)

@@ -71,3 +71,107 @@ test('journal storage failure blocks the request rather than sending untracked S
     assert.match(controller.snapshot().message, /storage unavailable; no write sent/i);
     assert.deepEqual(sent, []);
 });
+
+function receiptWorkspace({pauseLost = true, waitForPause = null} = {}) {
+    const timer = {id:'a', state:'running', revision:1, elapsed_seconds:10};
+    const operation = {operation_id:'fixed-pause', timer:{id:'a', state:'paused', revision:2}};
+    let reading = {timers:[timer], revision:1, observed_at:'2026-11-28T12:00:00Z'};
+    const writes = [];
+    const saved = new Map();
+    const controller = createTimerController({
+        storage:{getItem:key=>saved.get(key), setItem:(key,value)=>saved.set(key,value), removeItem:key=>saved.delete(key)},
+        operationId:()=>operation.operation_id,
+        onState:()=>{},
+        preserveRecoverySelection:true,
+        api:{
+            get:async path=>{
+                if (path === '/operations/fixed-pause') return {operation_id:operation.operation_id, status:'finalized', result:operation};
+                assert.equal(path, '/timers');
+                if (!reading) throw Error('Timer list unavailable');
+                return reading;
+            },
+            post:async (path, body)=>{
+                writes.push([path, body]);
+                if (pauseLost && writes.length === 1) throw Error('Lost Pause response');
+                if (waitForPause) await waitForPause;
+                return operation;
+            },
+        },
+    });
+    return {controller, operation, writes, server: value => {reading = value;}};
+}
+
+for (const method of ['recover', 'retry']) {
+    test(`saved Pause ${method} settles the receipt without rewinding newer running status`, async () => {
+        const {controller, operation, writes, server} = receiptWorkspace();
+        await controller.refresh();
+        assert.equal(await controller.act('a', 'pause', {expected_revision:1}), false);
+        const running = {id:'a', state:'running', revision:3, elapsed_seconds:31};
+        const observed = '2026-11-28T12:00:31Z';
+        server({timers:[running], revision:3, observed_at:observed});
+        await controller.refresh();
+        server(null);
+        await controller[method]();
+        const state = controller.snapshot();
+        assert.deepEqual(state.timers, [running]);
+        assert.equal(state.observed_at, observed);
+        assert.equal(state.fresh, false);
+        assert.equal(state.receipt.outcome, 'acknowledged');
+        assert.equal(state.lastResult.operation_id, operation.operation_id);
+        assert.deepEqual(writes, Array(method === 'retry' ? 2 : 1).fill(['/timers/a/pause', {
+            expected_revision:1, operation_id:'fixed-pause',
+        }]));
+    });
+}
+
+test('delayed direct Pause acknowledgement does not rewind a newer display read', async () => {
+    const pending = Promise.withResolvers();
+    const {controller, operation, server} = receiptWorkspace({pauseLost:false, waitForPause:pending.promise});
+    await controller.refresh();
+    const result = controller.act('a', 'pause', {expected_revision:1});
+    const running = {id:'a', state:'running', revision:3, elapsed_seconds:31};
+    server({timers:[running], revision:3, observed_at:'2026-11-28T12:00:31Z'});
+    await controller.refresh();
+    server(null);
+    pending.resolve();
+    assert.equal(await result, true);
+    assert.deepEqual(controller.snapshot().timers, [running]);
+    assert.equal(controller.snapshot().lastResult.operation_id, operation.operation_id);
+    assert.equal(controller.snapshot().fresh, false);
+});
+
+test('read-only recovery keeps measured fields for an equal revision', async () => {
+    const {controller, operation, server} = receiptWorkspace();
+    await controller.refresh();
+    await controller.act('a', 'pause', {expected_revision:1});
+    const measured = {...operation.timer, elapsed_seconds:21};
+    server({timers:[measured], revision:2, observed_at:'2026-11-28T12:00:21Z'});
+    await controller.refresh();
+    server(null);
+    await controller.recover();
+    assert.deepEqual(controller.snapshot().timers, [measured]);
+    assert.equal(controller.snapshot().receipt.outcome, 'acknowledged');
+});
+
+test('older receipt cannot restore a timer missing from a post-intent list', async () => {
+    const {controller, server} = receiptWorkspace();
+    await controller.refresh();
+    await controller.act('a', 'pause', {expected_revision:1});
+    server({timers:[], revision:3, observed_at:'2026-11-28T12:00:31Z'});
+    await controller.refresh();
+    server(null);
+    await controller.recover();
+    assert.deepEqual(controller.snapshot().timers, []);
+    assert.equal(controller.snapshot().receipt.outcome, 'acknowledged');
+});
+
+test('ordinary recovery before a newer read adopts the acknowledged state, not the old clock', async () => {
+    const {controller, operation, server} = receiptWorkspace();
+    await controller.refresh();
+    await controller.act('a', 'pause', {expected_revision:1});
+    server(null);
+    await controller.recover();
+    assert.deepEqual(controller.snapshot().timers, [operation.timer]);
+    assert.equal(controller.snapshot().observed_at, null);
+    assert.equal(controller.snapshot().receipt.outcome, 'acknowledged');
+});
