@@ -21,7 +21,9 @@ export function useAgendaWork(day: string) {
   useEffect(() => {
     function recovered(event: Event) {
       const result = (event as CustomEvent<TimerResult & { correction?: { changed_work_ids?: string[] } }>).detail;
-      if (result?.timer?.state === "stopped" && result.recorded_work_ids) {
+      if (result?.timer?.state === "stopped" && result.timer.discarded) {
+        setUpdate({ message: "Timer discarded. No new intervals were recorded.", id: null, focus: false });
+      } else if (result?.timer?.state === "stopped" && result.recorded_work_ids) {
         const count = result.recorded_work_ids.length;
         setUpdate({
           message: count ? `Stop confirmed. Saved ${count} recorded ${count === 1 ? "interval" : "intervals"}.` :

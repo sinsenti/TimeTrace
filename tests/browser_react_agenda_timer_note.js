@@ -89,6 +89,8 @@ async function probeReactTimerEntryNote(recovery = '') {
     const dialog = await until(() => document.querySelector('.stop-review-dialog[open]'), 'Reviewed Stop did not open');
     await click('Save actual time', dialog);
     await until(() => !dialog.open, 'Stop was not acknowledged');
+    await until(() => document.querySelector('.work-notice')?.textContent.includes('Stop confirmed. Saved 1 recorded interval.'),
+        'Saved Stop not identified in Activity');
     const rows = (await api(`/agenda?start=${encodeURIComponent(original.running_start ?? segment.start_time)}&end=${encodeURIComponent(new Date().toISOString())}`))
         .items.filter(row => row.kind === 'recorded_work' && row.task_id === timer.task_id);
     assert(rows.length === 1 && rows[0].notes === typed, 'Exactly one tracked entry carries the saved note');

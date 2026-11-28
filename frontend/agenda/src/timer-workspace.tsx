@@ -16,7 +16,7 @@ export type TimerSegment = {
   id: string; start_time?: string; end_time?: string; recorded_work_id?: string | null;
   task_id?: string | null; scheduled_session_id?: string | null; notes?: string | null;
 };
-type ReceiptTimer = TimerDetails & { state: ReadTimer["state"] | "stopped" };
+type ReceiptTimer = TimerDetails & { state: ReadTimer["state"] | "stopped"; discarded?: boolean };
 // The controller may adopt a receipt before the authoritative display GET.
 export type ActiveTimer = TimerDetails & Partial<Measurements> & { state: ReadTimer["state"] };
 export type TimerResult = {

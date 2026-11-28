@@ -1,5 +1,5 @@
 // Run in Orca against the isolated #92 daemon. The only injected failure is a lost discard reply.
-async function probeReactDiscardTimer() {
+async function probeReactDiscardTimer(dropReply = true) {
     const expect = (v, why) => { if (!v) throw Error(why); };
     const real = window.fetch;
     const api = async (path, body) => {
@@ -7,7 +7,7 @@ async function probeReactDiscardTimer() {
         expect(r.ok, `${path} returned ${r.status}`);
         return r.json();
     };
-    expect(location.origin === 'http://127.0.0.1:18192' && location.pathname === '/agenda-preview' &&
+    expect(['http://127.0.0.1:18192', 'http://127.0.0.1:18209'].includes(location.origin) && location.pathname === '/agenda-preview' &&
         /\/react-design-review\/slice-92[.-][^/]+\/daemon\/scratch.db$/.test((await api('/health')).db_file), 'Use the isolated #92 Agenda preview');
     const start = async prefix => {
         const task = await api('/api/tasks', {title:`${prefix} ${crypto.randomUUID().slice(0, 6)}`});
@@ -44,7 +44,7 @@ async function probeReactDiscardTimer() {
         if (method === 'POST' && pathname.endsWith('/discard')) {
             requests.push({pathname, payload: input instanceof Request ? await input.clone().json() : JSON.parse(init.body)});
             const r = await real(input, init);
-            if (r.ok) throw new TypeError('Probe dropped real discard ACK');
+            if (dropReply && r.ok) throw new TypeError('Probe dropped real discard ACK');
             return r;
         }
         return real(input, init);
@@ -53,10 +53,16 @@ async function probeReactDiscardTimer() {
         await click('Discard timer');
         await wait(dialog, 'second discard confirmation');
         await click('Discard timer', dialog());
-        await wait(() => button('Check saved operation'), 'uncertain discard recovery');
-        expect(!button('Retry same operation'), 'Uncertain discard offers no write replay');
-        await click('Check saved operation');
-        await wait(() => !button('Check saved operation'), 'confirmed discard');
+        const activity = () => document.querySelector('.work-notice')?.textContent ?? '';
+        if (dropReply) {
+            await wait(() => button('Check saved operation'), 'uncertain discard recovery');
+            expect(!button('Retry same operation'), 'Uncertain discard offers no write replay');
+            expect(!activity().includes('confirmed'), 'Unknown discard must not announce a confirmed write');
+            await click('Check saved operation');
+            await wait(() => !button('Check saved operation'), 'confirmed discard');
+        }
+        await wait(() => activity().includes('Timer discarded'), 'authoritative discard in Activity');
+        expect(!activity().includes('Stop confirmed'), 'Activity must not announce a saved Stop for discard');
         expect(!(await api('/timers')).timers.some(t => t.id === target.id), 'Exactly the target stopped');
         expect((await api(`/timers/${other.id}`)).revision === other.revision, 'Independent timer unchanged');
         expect(requests.length === 1 && requests[0].pathname === `/timers/${target.id}/discard` &&
