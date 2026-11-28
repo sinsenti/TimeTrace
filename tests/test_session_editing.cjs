@@ -303,7 +303,8 @@ function loadFolio(p) {
     for (const suffix of ['workspace', 'date', 'new', 'status', 'retry', 'ledger', 'kind', 'inspector-title',
         'detail', 'edit-status', 'review', 'latest', 'use-latest', 'form', 'metadata', 'task', 'tags',
         'notes', 'notes-label', 'start', 'end', 'save', 'cancel', 'record', 'attach', 'attachment', 'progress', 'extension',
-        'unfinished', 'pin-status', 'pins', 'activities', 'search', 'activity-filter', 'filter-tag', 'filter-note', 'help-open', 'help', 'inspector-panel', 'columns']) p.element(`agenda-${suffix}`);
+        'unfinished', 'pin-status', 'pins', 'activities', 'search', 'activity-filter', 'filter-tag', 'filter-note', 'help-open', 'help', 'inspector-panel', 'columns', 'plan-create-hold']) p.element(`agenda-${suffix}`);
+    p.elements.get('agenda-form').hidden = true;
     p.elements.get('agenda-progress').ownerDocument=p.context.document;
     p.context.URLSearchParams = URLSearchParams;
     p.context.crypto = require('node:crypto').webcrypto;
@@ -313,6 +314,7 @@ function loadFolio(p) {
     p.load('workspace_history.js');
     p.load('workspace_notes.js');
     p.load('workspace_summary.js');
+    p.load('plan_create_safety.js');
     p.load('agenda.js');
     return p.run('agendaPage.refresh()');
 }
@@ -483,7 +485,9 @@ test('Folio acknowledges a create before refreshing and retains later endpoint t
             return { items: [] };
         }
         await held.promise;
-        return { kind: 'scheduled_session', id: 'saved-plan', revision: 1, ...JSON.parse(options.body) };
+        const fields = JSON.parse(options.body);
+        return { kind: 'scheduled_session', is_virtual: false, id: 'saved-plan', revision: 1,
+            original_start: fields.start_time, original_end: fields.end_time, ...fields };
     });
     await loadFolio(p);
     await p.elements.get('agenda-new').click();
@@ -497,6 +501,7 @@ test('Folio acknowledges a create before refreshing and retains later endpoint t
     assert.equal(p.writes[0].payload.task_id, 'task-uuid');
     assert.equal(p.elements.get('agenda-end').value, '2099-01-04T18:30');
     assert.match(p.elements.get('agenda-edit-status').textContent, /saved/i);
+    assert.equal(p.context.sessionStorage.getItem('timetrace_react_plan_create_attempt'), null);
     assert.match(p.elements.get('agenda-status').textContent, /refresh/i);
     rejectRange = false;
     await p.elements.get('agenda-retry').click();
@@ -765,20 +770,143 @@ test('Folio keeps a stale draft without replay, and a held conflict read cannot 
     assert.equal(p.context.document.activeElement.id, 'agenda-start');
 });
 
-test('an unconfirmed Folio create is not replayed by Save or refresh', async () => {
+test('an unconfirmed Folio plan blocks another plan after reload, but not manual work', async () => {
+    const entered = deferred(), reply = deferred();
     const p = sessionPage(async (url, options) => {
         if (url.startsWith('/agenda?')) return { items: [] };
         if (options.method === 'GET') return [];
+        entered.resolve();
+        await reply.promise;
         throw Error('connection dropped');
+    });
+    p.context.location.search = '?date=2099-01-04';
+    await loadFolio(p);
+    await p.elements.get('agenda-new').click();
+    p.elements.get('agenda-task').value = 'exact-task-id';
+    p.elements.get('agenda-tags').value = 'literal, #tag';
+    p.elements.get('agenda-notes').value = 'Keep\n\nplan note';
+    const saving = p.elements.get('agenda-form').submit({ preventDefault() {} });
+    await entered.promise;
+    const beforeReply = p.context.sessionStorage.getItem('timetrace_react_plan_create_attempt');
+    reply.resolve();
+    await saving;
+    assert.match(p.elements.get('agenda-edit-status').textContent, /not confirmed/);
+    assert.equal(p.elements.get('agenda-notes').value, 'Keep\n\nplan note');
+    assert.equal(p.elements.get('agenda-save')['aria-disabled'], 'true');
+    await p.run('agendaPage.refresh()');
+    await p.elements.get('agenda-form').submit({ preventDefault() {} });
+    const [post] = p.writes;
+    assert.equal(p.writes.length, 1);
+    assert.deepEqual(post, {url:'/scheduled-sessions', method:'POST', payload:{
+        start_time:new Date('2099-01-04T09:00').toISOString(), end_time:new Date('2099-01-04T10:00').toISOString(),
+        task_id:'exact-task-id', tags:'literal, #tag', notes:'Keep\n\nplan note',
+    }});
+    const { start_time, end_time, task_id, ...metadata } = JSON.parse(beforeReply) || {};
+    assert.deepEqual({start_time, end_time, task_id}, {
+        start_time:post.payload.start_time, end_time:post.payload.end_time, task_id:'exact-task-id',
+    }, 'both views can inspect the fixed intent before the server responds');
+    assert.equal('notes' in metadata || 'tags' in metadata, false);
+    assert.equal(p.context.sessionStorage.getItem('timetrace_react_plan_create_attempt'), beforeReply);
+
+    const reloaded = sessionPage(async () => []);
+    reloaded.context.sessionStorage = p.context.sessionStorage;
+    await loadFolio(reloaded);
+    await reloaded.elements.get('agenda-new').click();
+    assert.equal(reloaded.elements.get('agenda-form').hidden, true);
+    assert.match(reloaded.elements.get('agenda-plan-create-hold').children.find(el => el.tagName === 'A').href,
+        /^\/agenda-preview\?date=2099-01-04$/);
+    await reloaded.elements.get('agenda-record').click();
+    assert.equal(reloaded.elements.get('agenda-save')['aria-disabled'], 'false');
+    assert.equal(reloaded.writes.length, 0);
+});
+
+for (const [status, definite] of [[404, true], [422, true], [408, false], [500, false], [201, false]]) {
+    test(`Folio ${definite ? 'releases' : 'retains'} the plan hold for create response ${status}`, async () => {
+        const body = status === 201 ? {id:'not-a-valid-ack', kind:'scheduled_session', revision:1} : {detail:'Synthetic rejection'};
+        const p = sessionPage(async (url, options) => options.method === 'GET' ? [] : new Response(JSON.stringify(body), {status}));
+        await loadFolio(p);
+        await p.elements.get('agenda-new').click();
+        p.elements.get('agenda-notes').value = 'Retain the draft';
+        await p.elements.get('agenda-form').submit({preventDefault() {}});
+        assert.equal(p.writes.length, 1);
+        assert.equal(p.elements.get('agenda-notes').value, 'Retain the draft');
+        assert.equal(p.elements.get('agenda-save')['aria-disabled'], String(!definite));
+        assert.match(p.elements.get('agenda-edit-status').textContent, definite ? /Synthetic rejection/ : /not confirmed/);
+        assert.equal(p.context.sessionStorage.getItem('timetrace_react_plan_create_attempt') === null, definite);
+    });
+}
+
+test('Folio fails closed before POST when plan safety storage cannot write, keeping the draft', async () => {
+    const p = sessionPage(async () => []);
+    await loadFolio(p);
+    await p.elements.get('agenda-new').click();
+    p.elements.get('agenda-notes').value = 'Unsaved plan draft';
+    p.context.sessionStorage.setItem = () => { throw Error('quota exceeded'); };
+    await p.elements.get('agenda-form').submit({preventDefault() {}});
+    assert.equal(p.writes.length, 0);
+    assert.match(p.elements.get('agenda-edit-status').textContent, /No plan was sent/);
+    assert.equal(p.elements.get('agenda-notes').value, 'Unsaved plan draft');
+    assert.equal(p.elements.get('agenda-save')['aria-disabled'], 'false', 'may try again when storage is available');
+});
+
+test('Folio acknowledges a saved plan even if its hold cannot be cleared', async () => {
+    const p = sessionPage(async (url, options) => {
+        if (options.method === 'GET') return [];
+        const fields = JSON.parse(options.body);
+        return { ...fields, kind:'scheduled_session', is_virtual:false, id:'saved-plan', revision:1,
+            original_start:fields.start_time, original_end:fields.end_time };
     });
     await loadFolio(p);
     await p.elements.get('agenda-new').click();
-    await p.elements.get('agenda-form').submit({ preventDefault() {} });
-    assert.match(p.elements.get('agenda-edit-status').textContent, /not confirmed/);
-    assert.equal(p.elements.get('agenda-save')['aria-disabled'], 'true');
-    await p.elements.get('agenda-retry').click();
-    await p.elements.get('agenda-form').submit({ preventDefault() {} });
+    p.context.sessionStorage.removeItem = () => { throw Error('storage failure'); };
+    await p.elements.get('agenda-form').submit({preventDefault() {}});
+    assert.match(p.elements.get('agenda-edit-status').textContent, /Schedule saved.*hold could not be cleared/);
+    assert.ok(p.context.sessionStorage.getItem('timetrace_react_plan_create_attempt'));
+    assert.equal(p.elements.get('agenda-new')['aria-disabled'], 'true');
     assert.equal(p.writes.length, 1);
+});
+
+test('Folio honors the older React plan intent without an attempt nonce', async () => {
+    const p = sessionPage(async () => []);
+    p.context.sessionStorage.setItem('timetrace_react_plan_create_attempt', JSON.stringify({
+        start_time:new Date('2099-01-04T09:00').toISOString(), end_time:new Date('2099-01-04T10:00').toISOString(), task_id:null,
+    }));
+    await loadFolio(p);
+    await p.elements.get('agenda-new').click();
+    assert.equal(p.elements.get('agenda-form').hidden, true);
+    assert.ok(p.elements.get('agenda-plan-create-hold').children.some(el => el.href === '/agenda-preview?date=2099-01-04'));
+    assert.equal(p.writes.length, 0);
+});
+
+test('Folio can verify and explicitly clear a hold without a React build, using no writes', async () => {
+    let allowRead = false;
+    const p = sessionPage(async url => {
+        if (!url.startsWith('/agenda?')) return [];
+        if (!allowRead) throw Error('read failed');
+        return {items:[]};
+    });
+    p.context.sessionStorage.setItem('timetrace_react_plan_create_attempt', JSON.stringify({
+        start_time:new Date('2099-01-04T09:00').toISOString(), end_time:new Date('2099-01-04T10:00').toISOString(), task_id:null,
+    }));
+    await loadFolio(p);
+    await p.elements.get('agenda-new').click();
+    const hold = p.elements.get('agenda-plan-create-hold');
+    const check = hold.children.find(el => el.textContent === 'Check scheduled day (read only)');
+    const reset = hold.children.find(el => el.textContent === 'Close and allow a new plan, not a retry');
+    assert.ok(check, 'the default Agenda can check the day without relying on a built preview');
+    assert.equal(reset.hidden, true);
+    await check.click();
+    assert.equal(reset.hidden, true, 'failed reads cannot authorize clearance');
+    allowRead = true;
+    await check.click();
+    assert.equal(reset.hidden, false);
+    assert.ok(hold.children.some(el => el.textContent.includes('does not prove')));
+    await p.elements.get('agenda-new').click();
+    assert.equal(p.elements.get('agenda-form').hidden, true, 'reading alone does not clear the hold');
+    await reset.click();
+    await p.elements.get('agenda-new').click();
+    assert.equal(p.elements.get('agenda-form').hidden, false);
+    assert.equal(p.writes.length, 0);
 });
 
 test('Folio reads the 23-hour local spring-forward day, not a UTC date or fixed 24 hours', async () => {

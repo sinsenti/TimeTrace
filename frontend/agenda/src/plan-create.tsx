@@ -1,13 +1,26 @@
 import { useRef, useState, type FormEvent } from "react";
-import { createPlan, findPlanTasks, unconfirmed, type PlanDraft, type SavedPlan } from "./plan-api";
+import { createPlan, findPlanTasks, PlanRequestError, type PlanDraft, type SavedPlan } from "./plan-api";
 import { PlanDialog, PlanSaved, PlanTimeField, usePlanDepartureGuard } from "./plan-shared";
 import { planEndpoint, planInterval } from "./plan-times";
 import { localDay } from "./local-day";
 import { readDay } from "./reads";
 import { useRead } from "./use-read";
 
-const createKey = "timetrace_react_plan_create_attempt";
-type CreateAttempt = Pick<PlanDraft, "start_time" | "end_time" | "task_id">;
+type CreateAttempt = {
+  raw: string;
+  intent: { start_time: string; end_time: string; task_id: string | null };
+};
+
+// Loaded on both Agenda pages, before their respective editors.
+declare const planCreateSafety: {
+  read(): CreateAttempt | null;
+  begin(fields: PlanDraft): CreateAttempt;
+  clear(attempt: CreateAttempt): void;
+  acknowledges(saved: unknown, attempt: CreateAttempt): boolean;
+  rejected(status: number): boolean;
+  possibleMatches(rows: Awaited<ReturnType<typeof readDay>>["items"], attempt: CreateAttempt): SavedPlan[];
+  verificationMessage(matches: SavedPlan[]): string;
+};
 
 function TaskPicker({ select }: { select: (task: { id: string; title: string }) => void }) {
   const [query, setQuery] = useState("");
@@ -41,17 +54,10 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
   const [initialHold] = useState(() => {
-    try {
-      const raw = sessionStorage.getItem(createKey);
-      if (raw === null) return { draft: null, broken: false };
-      const draft = JSON.parse(raw) as CreateAttempt | null;
-      if (!draft || !Number.isFinite(Date.parse(draft.start_time)) || !Number.isFinite(Date.parse(draft.end_time))) {
-        throw Error("Unreadable draft");
-      }
-      return { draft, broken: false };
-    } catch { return { draft: null, broken: true }; }
+    try { return { attempt: planCreateSafety.read(), broken: false }; }
+    catch { return { attempt: null, broken: true }; }
   });
-  const [hold, setHold] = useState<CreateAttempt | null>(initialHold.draft);
+  const [hold, setHold] = useState<CreateAttempt | null>(initialHold.attempt);
   const [checked, setChecked] = useState<SavedPlan[] | null>(null);
   const dirty = Boolean(task || notes || tags || start !== `${day}T09:00` || end !== `${day}T10:00`);
   usePlanDepartureGuard(pending || (dirty && !saved && !hold));
@@ -74,34 +80,36 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
       setError((failure as Error).message || "Could not prepare the plan.");
       return;
     }
-    const { start_time, end_time, task_id } = draft;
-    const attempt: CreateAttempt = { start_time, end_time, task_id };
-    try {
-      if (sessionStorage.getItem(createKey) !== null) throw Error("Existing attempt");
-      sessionStorage.setItem(createKey, JSON.stringify(attempt));
-    } catch { setError("Could not save the safety hold. No plan was sent."); return; }
+    let attempt: CreateAttempt;
+    try { attempt = planCreateSafety.begin(draft); }
+    catch { setError("Could not save the safety hold. No plan was sent. Close and reopen Plan session to check for an earlier save."); return; }
     lock.current = true;
     setPending(true);
     setError("");
+    let accepted: SavedPlan;
     try {
-      const accepted = await createPlan(draft);
-      setSaved(accepted);
-      acknowledge(accepted);
-      try { sessionStorage.removeItem(createKey); }
-      catch { setError("Schedule saved, but its safety hold could not be cleared."); }
+      accepted = await createPlan(draft);
+      if (!planCreateSafety.acknowledges(accepted, attempt)) throw Error("Unrecognized created plan response.");
     } catch (failure) {
-      if (unconfirmed(failure)) {
+      if (!(failure instanceof PlanRequestError) || !planCreateSafety.rejected(failure.status)) {
         setHold(attempt);
         setError("Save not confirmed. Check the scheduled day before starting another plan. The write will not be repeated.");
       } else {
-        try { sessionStorage.removeItem(createKey); }
-        catch { setHold(attempt); }
-        setError((failure as Error).message);
+        try { planCreateSafety.clear(attempt); setError(failure.message); }
+        catch {
+          setHold(attempt);
+          setError(`${failure.message} The plan-create safety hold could not be cleared.`);
+        }
       }
+      return;
     } finally {
       lock.current = false;
       setPending(false);
     }
+    setSaved(accepted);
+    try { planCreateSafety.clear(attempt); }
+    catch { setError("Schedule saved, but its safety hold could not be cleared."); }
+    acknowledge(accepted);
   }
 
   async function check() {
@@ -111,11 +119,9 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
     setError("");
     setChecked(null);
     try {
-      const day = localDay(new Date(hold.start_time));
+      const day = localDay(new Date(hold.intent.start_time));
       const agenda = await readDay(day, new AbortController().signal);
-      setChecked(agenda.items.filter((row): row is SavedPlan => row.kind === "scheduled_session" && !row.is_virtual &&
-        Date.parse(row.original_start) === Date.parse(hold.start_time) &&
-        Date.parse(row.original_end) === Date.parse(hold.end_time) && (row.task_id ?? null) === (hold.task_id ?? null)));
+      setChecked(planCreateSafety.possibleMatches(agenda.items, hold));
       acknowledge();
     } catch { setError("Could not check the day. No write was sent."); }
     finally { lock.current = false; setPending(false); }
@@ -126,17 +132,17 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
       <p role="alert">Plan-create safety storage is unavailable or unreadable. No new plan can be saved.</p>
       <button type="button" onClick={close}>Close</button>
     </> : saved ? <PlanSaved saved={saved} message="Schedule saved." close={close} /> : hold ? <>
-      <p>An earlier save was not confirmed. Check the day for {planInterval(hold.start_time, hold.end_time)}.</p>
+      <p>An earlier save was not confirmed. Check the day for {planInterval(hold.intent.start_time, hold.intent.end_time)}.</p>
       <div className="plan-actions">
         <button type="button" disabled={pending} onClick={check}>Check scheduled day (read only)</button>
         <button type="button" disabled={pending} onClick={close}>Close</button>
       </div>
       {checked && <>
-        <p role="status">{checked.length ? "Review possible matches before planning again." : "No visible plan with those original times and task was found. This does not prove the earlier save did not happen."}</p>
+        <p role="status">{planCreateSafety.verificationMessage(checked)}</p>
         {!!checked.length && <ul>{checked.map(row => <li key={row.id}>{row.id} · {planInterval(row.start_time, row.end_time)}{row.notes && ` · ${row.notes}`}</li>)}</ul>}
         <button type="button" disabled={pending} onClick={() => {
-          try { sessionStorage.removeItem(createKey); }
-          catch { setError("Could not clear the safety hold."); return; }
+          try { planCreateSafety.clear(hold); }
+          catch { setError("Could not clear this safety hold. Close and reopen Plan session to check the latest state."); return; }
           close();
         }}>Close and allow a new plan, not a retry</button>
       </>}

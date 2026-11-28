@@ -39,7 +39,7 @@ const agendaPage = (() => {
         return el;
     };
     const clear = el => { el.textContent = ''; };
-    let rows = [], owner = null, generation = 0, createPending = false, unconfirmedCreate = null;
+    let rows = [], owner = null, generation = 0, createPending = false, unconfirmedWork = null;
     const entryParams = new URLSearchParams(window.location?.search || '');
     let requestedEntry = entryParams.get('entry');
     let activeDate = /^\d{4}-\d{2}-\d{2}$/.test(entryParams.get('date') || '')
@@ -188,7 +188,7 @@ const agendaPage = (() => {
         syncPreviewLink();
         ledger(); discovery();
         const taskFailed = taskKnowledge.state().failed;
-        get('retry').hidden = !rangeFailed && !taskFailed && !unconfirmedCreate;
+        get('retry').hidden = !rangeFailed && !taskFailed && !unconfirmedWork;
         get('status').textContent = rangeFailed ? 'Could not refresh the day. Showing last known entries, if any.'
             : taskFailed ? 'Could not load tasks. Refresh to retry.'
             : rows.length ? '' : 'No scheduled sessions, recorded work, or legacy entries for this day.';
@@ -207,9 +207,9 @@ const agendaPage = (() => {
             get('retry').hidden = false;
         }
         if (owner?.refreshSavedWorkNote) void owner.refreshSavedWorkNote();
-        if (unconfirmedCreate) {
-            if (!rangeFailed && unconfirmedCreate.day === activeDate) unconfirmedCreate.checked = true;
-            get('status').textContent += ` A create was not confirmed. Check the ledger for ${unconfirmedCreate.day} before starting another entry.`;
+        if (unconfirmedWork) {
+            if (!rangeFailed && unconfirmedWork.day === activeDate) unconfirmedWork.checked = true;
+            get('status').textContent += ` A recording was not confirmed. Check the ledger for ${unconfirmedWork.day} before recording another entry.`;
         }
     }
 
@@ -390,34 +390,69 @@ const agendaPage = (() => {
         }
     });
 
-    function previewCreateHold() {
-        // Same-tab fallback must honor React's existing write-before-POST
-        // journal. Only the preview's verification flow can clear it.
-        try {
-            const raw = sessionStorage.getItem('timetrace_react_plan_create_attempt');
-            if (raw === null) return null;
-            const draft = JSON.parse(raw);
-            if (Number.isFinite(Date.parse(draft?.start_time)) && Number.isFinite(Date.parse(draft?.end_time))) {
-                return {day:localDay(draft.start_time)};
-            }
-        } catch (_) { /* Fail closed for plan creates only. */ }
-        return {day:null};
+    function planCreateHold() {
+        try { return planCreateSafety.read(); }
+        catch (_) { return {broken:true}; } // Fail closed for plan creates only.
     }
-    function showPreviewCreateHold(hold = previewCreateHold()) {
-        const status = get('plan-create-hold');
-        if (!status) return;
-        clear(status);
-        status.hidden = !hold;
+    let displayedHold;
+    function showPlanCreateHold(hold = planCreateHold()) {
+        const root = get('plan-create-hold');
+        const identity = hold ? hold.raw ?? false : null;
+        if (displayedHold === identity) return;
+        displayedHold = identity;
+        clear(root);
+        root.hidden = !hold;
+        get('new').setAttribute('aria-disabled', String(Boolean(hold)));
         if (!hold) return;
-        const link = make('a','Verify in React Agenda');
-        link.href = hold.day ? `/agenda-preview?${new URLSearchParams({date:hold.day})}` : '/agenda-preview';
-        status.append('A previous plan save is unconfirmed or its safety hold is unreadable. ', link,
-            ' using Plan session to check the scheduled day before starting a new plan.');
+        const status = make('p', '');
+        status.setAttribute('role', 'status');
+        root.append(status);
+        if (hold.broken) {
+            status.textContent = 'Plan-create safety storage is unavailable or unreadable. No new plan can be saved.';
+            return;
+        }
+        const {start_time, end_time} = hold.intent;
+        const day = localDay(start_time);
+        status.textContent = `An earlier plan save was not confirmed. Check the day for ${interval(start_time, end_time)}.`;
+        const check = make('button', 'Check scheduled day (read only)');
+        const reset = make('button', 'Close and allow a new plan, not a retry');
+        check.type = reset.type = 'button';
+        reset.hidden = true;
+        const matches = make('ul', '');
+        matches.hidden = true;
+        const link = make('a', 'Verify in React Agenda');
+        link.href = `/agenda-preview?${new URLSearchParams({date:day})}`;
+        check.addEventListener('click', async () => {
+            if (check.disabled) return;
+            check.disabled = true;
+            reset.hidden = matches.hidden = true;
+            clear(matches);
+            status.textContent = 'Checking the scheduled day…';
+            try {
+                const [start, end] = localDayBounds(day);
+                const query = new URLSearchParams({start:start.toISOString(), end:end.toISOString()});
+                const agenda = await api.request(`/agenda?${query}`, {method:'GET', cache:'no-store'});
+                const possible = planCreateSafety.possibleMatches(agenda.items, hold);
+                status.textContent = planCreateSafety.verificationMessage(possible);
+                for (const row of possible) matches.append(make('li', `${row.id} · ${interval(row.start_time, row.end_time)}${row.notes ? ` · ${row.notes}` : ''}`));
+                matches.hidden = !possible.length;
+                reset.hidden = false;
+            } catch (_) { status.textContent = 'Could not check the day. No write was sent.'; }
+            finally { check.disabled = false; }
+        });
+        reset.addEventListener('click', () => {
+            if (reset.hidden || check.disabled) return;
+            try { planCreateSafety.clear(hold); }
+            catch (_) { status.textContent = 'Could not clear this safety hold.'; return; }
+            showPlanCreateHold(); controls();
+            get('new').focus();
+        });
+        root.append(check, link, matches, reset);
     }
-    window.addEventListener('pageshow', () => { showPreviewCreateHold(); controls(); });
+    window.addEventListener('pageshow', () => { showPlanCreateHold(); controls(); });
 
     const saveUnavailable = () => Boolean(owner?.pending || owner?.extensionPending || owner?.removalPending || owner?.blocked || owner?.row?.kind === 'recorded_work' ||
-        (!owner?.row && (createPending || unconfirmedCreate || (!owner?.work && previewCreateHold()))));
+        (!owner?.row && (createPending || (owner?.work ? unconfirmedWork : planCreateHold()))));
 
     function syncPreviewLink() {
         const link = get('preview-link');
@@ -506,7 +541,7 @@ const agendaPage = (() => {
         event.preventDefault();
         const draft = owner;
         if (!draft || get('form').hidden) return;
-        if (!draft.row && !draft.work && previewCreateHold()) { showPreviewCreateHold(); controls(); return; }
+        if (!draft.row && !draft.work && planCreateHold()) { showPlanCreateHold(); controls(); return; }
         if (saveUnavailable()) return;
         const submitted = values();
         const row = draft.row;
@@ -525,20 +560,40 @@ const agendaPage = (() => {
             if (draft.context.is_virtual) payload.expected_projection_revision = draft.context.projection_revision;
             else payload.expected_plan_revision = draft.context.revision;
         }
+        let attempt = null;
+        if (!row && !draft.work) {
+            try { attempt = planCreateSafety.begin(payload); }
+            catch {
+                showPlanCreateHold(); controls();
+                get('edit-status').textContent = 'Could not save the safety hold. No plan was sent.';
+                return;
+            }
+        }
         draft.pending = true;
         createPending = !row || createPending;
         controls();
         get('edit-status').textContent = 'Saving entry…';
-        let saved;
+        let saved, clearFailed = false;
+        const clearAttempt = () => {
+            try { planCreateSafety.clear(attempt); }
+            catch { clearFailed = true; }
+            showPlanCreateHold();
+        };
         try {
             saved = draft.work ? await api.saveRecordedWork(payload) : await api.saveScheduledSession(row, payload);
+            if (attempt && !planCreateSafety.acknowledges(saved, attempt)) throw Error('Missing plan acknowledgement.');
         } catch (err) {
-            const uncertain = !err.status || err.status >= 500;
+            const uncertain = attempt ? !planCreateSafety.rejected(err.status) : !err.status || err.status >= 500;
+            if (attempt && !uncertain) clearAttempt();
+            if (attempt && uncertain) showPlanCreateHold();
             draft.blocked = uncertain || err.status === 409;
-            if (uncertain && !row) unconfirmedCreate = { day: localDay(payload.start_time), checked: false };
+            if (uncertain && draft.work && !row) unconfirmedWork = { day: localDay(payload.start_time), checked: false };
             if (draft === owner) {
-                get('edit-status').textContent = uncertain ? 'Save not confirmed. Check the saved entry or refresh the ledger; do not repeat this write.'
+                get('edit-status').textContent = uncertain ? (attempt
+                    ? 'Save not confirmed. Check the scheduled day before starting a new plan; this write will not be repeated.'
+                    : 'Save not confirmed. Check the saved entry or refresh the ledger; do not repeat this write.')
                     : err.status === 409 ? 'Plan association or schedule changed on the server. Review saved times before editing again.' : err.message;
+                if (clearFailed) get('edit-status').textContent += ' The plan-create safety hold could not be cleared.';
                 if (draft.blocked && (row || draft.context)) void review();
             }
             if (draft.blocked) void refresh();
@@ -548,6 +603,7 @@ const agendaPage = (() => {
             if (!row) createPending = false;
             controls();
         }
+        if (attempt) clearAttempt();
         window.dispatchEvent(new CustomEvent('timetrace:history-mutated', {detail:{}}));
         generation++; // Any pre-acknowledgement range response is obsolete.
         rows = rows.filter(item => item.id !== (row?.id || saved.id));
@@ -565,6 +621,7 @@ const agendaPage = (() => {
             details(saved);
             controls();
             get('edit-status').textContent = draft.work ? 'Recorded work saved.' : 'Schedule saved.';
+            if (clearFailed) get('edit-status').textContent += ' Its safety hold could not be cleared.';
             if (draft.retainedWorkDraft) get('edit-status').textContent += ' Later input is retained read-only, not saved. Start an explicit new entry to record more work.';
             for (const warning of saved.warnings || []) get('edit-status').textContent += ` Same-task overlap: ${warning.overlap_seconds} seconds with records ${warning.record_ids.join(', ')}. Both raw entries retained.`;
         }
@@ -582,29 +639,19 @@ const agendaPage = (() => {
         void refresh();
     });
     get('new').addEventListener('click', async () => {
-        const hold = previewCreateHold();
-        if (hold) { showPreviewCreateHold(hold); return; }
+        const hold = planCreateHold();
+        if (hold) { showPlanCreateHold(hold); return; }
         if (!await switchAllowed()) return;
-        if (previewCreateHold()) { showPreviewCreateHold(); return; }
-        if (unconfirmedCreate) {
-            if (!unconfirmedCreate.checked) {
-                get('status').textContent = `Check ${unconfirmedCreate.day} with Refresh agenda before starting another entry.`;
-                return;
-            }
-            const captured = unconfirmedCreate;
-            if (!await window.appDialogs.confirm({title:'New plan, not a retry?', message:'Only start a new plan after checking that the unconfirmed plan does not already exist. Start a new plan?'})) return;
-            if (unconfirmedCreate !== captured || createPending) return;
-            unconfirmedCreate = null;
-        }
+        if (planCreateHold()) { showPlanCreateHold(); return; }
         open(null, true, true);
     });
     get('record').addEventListener('click', async () => {
         if (!await switchAllowed()) return;
-        if (unconfirmedCreate) {
-            const captured = unconfirmedCreate;
+        if (unconfirmedWork) {
+            const captured = unconfirmedWork;
             if (!captured.checked || !await window.appDialogs.confirm({title:'New work entry?', message:'Inspect the ledger first. Start an explicitly new work entry, not a retry?'})) return;
-            if (unconfirmedCreate !== captured || createPending) return;
-            unconfirmedCreate = null;
+            if (unconfirmedWork !== captured || createPending) return;
+            unconfirmedWork = null;
         }
         const context = owner?.row?.kind === 'scheduled_session' ? owner.row : null;
         open(null, true, true, true, context);
