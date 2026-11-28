@@ -1,0 +1,84 @@
+// Real Orca Agenda probes, on the isolated final review daemon only (port 18209).
+async function finalReviewApi(path, body) {
+    const response = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {cache:'no-store'});
+    if (!response.ok) throw Error(`${path}: ${response.status} ${await response.text()}`);
+    return response.json();
+}
+async function finalReviewGuard(route) {
+    if (location.origin !== 'http://127.0.0.1:18209' || location.pathname !== route ||
+        !/\/react-design-review\/slice-92\.final\.[^/]+\/daemon\/scratch\.db$/.test((await finalReviewApi('/health')).db_file)) throw Error('Wrong scratch browser');
+}
+async function finalReviewUntil(check, detail) {
+    const end = performance.now() + 6000;
+    do {
+        const result = await check();
+        if (result) return result;
+        await new Promise(resolve => setTimeout(resolve, 30));
+    } while (performance.now() < end);
+    throw Error(detail);
+}
+const finalReviewButton = (text, root = document) => [...root.querySelectorAll('button')].find(button => button.textContent.trim() === text && !button.disabled);
+async function finalReviewClick(text, root = document) {
+    const button = await finalReviewUntil(() => finalReviewButton(text, root), `Missing enabled ${text}`);
+    button.focus(); button.click();
+}
+function finalReviewInput(input, value) {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
+    input.dispatchEvent(new Event('input', {bubbles:true}));
+}
+async function beginFinalPlanFallback() {
+    await finalReviewGuard('/agenda-preview');
+    await finalReviewClick('Plan session');
+    const dialog = document.querySelector('dialog[open]');
+    const note = `Fallback note ${crypto.randomUUID()}`;
+    finalReviewInput(dialog.querySelector('textarea'), note);
+    const realFetch = window.fetch;
+    let payload = null, committed = null;
+    window.fetch = async (input, init) => {
+        const url = new URL(input.url ?? input, location.href);
+        const response = await realFetch(input, init);
+        if ((input.method ?? init?.method) === 'POST' && url.pathname === '/scheduled-sessions' && response.ok) {
+            committed = await response.clone().json();
+            throw Error('Drop actual commit reply');
+        }
+        return response;
+    };
+    try {
+        await finalReviewClick('Add to schedule', dialog);
+        await finalReviewUntil(() => finalReviewButton('Check scheduled day (read only)', dialog), 'Plan hold missing');
+        payload = { id:committed.id, note, date:new URLSearchParams(location.search).get('date'), start:committed.start_time, end:committed.end_time };
+        await finalReviewClick('Close', dialog);
+        return payload;
+    } finally { window.fetch = realFetch; }
+}
+async function legacyFinalPlanFallback(fixture, demonstrateDuplicate = false) {
+    await finalReviewGuard('/agenda-view');
+    await finalReviewClick('+ Plan session');
+    const form = document.querySelector('#agenda-form');
+    if (demonstrateDuplicate && !form.hidden) {
+        document.querySelector('#agenda-notes').value = fixture.note;
+        await finalReviewClick('Add to schedule', form);
+        const duplicate = await finalReviewUntil(async () => (await finalReviewApi(`/agenda?start=${encodeURIComponent(fixture.start)}&end=${encodeURIComponent(fixture.end)}`)).items
+            .filter(row => row.kind === 'scheduled_session' && row.notes === fixture.note).length === 2, 'Expected a duplicate on unfixed candidate');
+        return {duplicate};
+    }
+    if (!form.hidden) throw Error('Legacy still permits a duplicate plan');
+    const verify = document.querySelector('#agenda-plan-create-hold a');
+    if (!verify?.href.includes('agenda-preview')) throw Error('Read-only verification route missing');
+    await finalReviewClick('Add recorded work');
+    if (form.hidden || document.querySelector('#agenda-save').getAttribute('aria-disabled') !== 'false') throw Error('Unrelated manual work cannot proceed');
+    await finalReviewClick('Cancel', form);
+    const matches = (await finalReviewApi(`/agenda?start=${encodeURIComponent(fixture.start)}&end=${encodeURIComponent(fixture.end)}`)).items
+        .filter(row => row.kind === 'scheduled_session' && row.notes === fixture.note);
+    if (matches.length !== 1 || matches[0].id !== fixture.id) throw Error('Exactly one original plan must remain');
+    return {verify:verify.href, saved:matches[0].id};
+}
+async function clearFinalPlanFallback(fixture) {
+    await finalReviewGuard('/agenda-preview');
+    await finalReviewClick('Plan session');
+    await finalReviewClick('Check scheduled day (read only)');
+    const dialog = document.querySelector('dialog[open]');
+    await finalReviewUntil(() => dialog.textContent.includes(fixture.id), 'Read-only check did not show saved plan');
+    await finalReviewClick('Close and allow a new plan, not a retry', dialog);
+    return {cleared:true};
+}

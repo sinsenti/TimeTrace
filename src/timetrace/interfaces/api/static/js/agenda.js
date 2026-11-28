@@ -390,8 +390,34 @@ const agendaPage = (() => {
         }
     });
 
+    function previewCreateHold() {
+        // Same-tab fallback must honor React's existing write-before-POST
+        // journal. Only the preview's verification flow can clear it.
+        try {
+            const raw = sessionStorage.getItem('timetrace_react_plan_create_attempt');
+            if (raw === null) return null;
+            const draft = JSON.parse(raw);
+            if (Number.isFinite(Date.parse(draft?.start_time)) && Number.isFinite(Date.parse(draft?.end_time))) {
+                return {day:localDay(draft.start_time)};
+            }
+        } catch (_) { /* Fail closed for plan creates only. */ }
+        return {day:null};
+    }
+    function showPreviewCreateHold(hold = previewCreateHold()) {
+        const status = get('plan-create-hold');
+        if (!status) return;
+        clear(status);
+        status.hidden = !hold;
+        if (!hold) return;
+        const link = make('a','Verify in React Agenda');
+        link.href = hold.day ? `/agenda-preview?${new URLSearchParams({date:hold.day})}` : '/agenda-preview';
+        status.append('A previous plan save is unconfirmed or its safety hold is unreadable. ', link,
+            ' using Plan session to check the scheduled day before starting a new plan.');
+    }
+    window.addEventListener('pageshow', () => { showPreviewCreateHold(); controls(); });
+
     const saveUnavailable = () => Boolean(owner?.pending || owner?.extensionPending || owner?.removalPending || owner?.blocked || owner?.row?.kind === 'recorded_work' ||
-        (!owner?.row && (createPending || unconfirmedCreate)));
+        (!owner?.row && (createPending || unconfirmedCreate || (!owner?.work && previewCreateHold()))));
 
     function syncPreviewLink() {
         const link = get('preview-link');
@@ -479,7 +505,9 @@ const agendaPage = (() => {
     async function save(event) {
         event.preventDefault();
         const draft = owner;
-        if (!draft || get('form').hidden || saveUnavailable()) return;
+        if (!draft || get('form').hidden) return;
+        if (!draft.row && !draft.work && previewCreateHold()) { showPreviewCreateHold(); controls(); return; }
+        if (saveUnavailable()) return;
         const submitted = values();
         const row = draft.row;
         const endpoint = (key, stored) => row && submitted[key] === draft.baseline[key] ? row[stored] : new Date(submitted[key]).toISOString();
@@ -554,7 +582,10 @@ const agendaPage = (() => {
         void refresh();
     });
     get('new').addEventListener('click', async () => {
+        const hold = previewCreateHold();
+        if (hold) { showPreviewCreateHold(hold); return; }
         if (!await switchAllowed()) return;
+        if (previewCreateHold()) { showPreviewCreateHold(); return; }
         if (unconfirmedCreate) {
             if (!unconfirmedCreate.checked) {
                 get('status').textContent = `Check ${unconfirmedCreate.day} with Refresh agenda before starting another entry.`;

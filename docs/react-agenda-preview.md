@@ -339,9 +339,13 @@ commits. These widths are not physical devices.
   rules remains in the existing task/calendar workflows. The preview never uses legacy deletion.
 - Extension and removal save a tab-local operation identity before dispatch and can check a
   finalized receipt without resending the action, even after reload. An unconfirmed creation has
-  no receipt; review the scheduled day before explicitly starting a new plan, not a retry. After a
-  rejected or uncertain edit, review the latest saved state; display refresh never replays writes.
-  These are online safeguards, not cross-tab or offline reconciliation.
+  no receipt; review the scheduled day before explicitly starting a new plan, not a retry. The current
+  Agenda in the same tab blocks new plans while that preview hold exists and links back to **Plan session**
+  for read-only verification and explicit clearance. Other actions remain available. A lost create
+  reply originating in the current Agenda is still guarded only within that live legacy page; it
+  does not create a recoverable hold in React. After a rejected or uncertain edit, review the latest
+  saved state; display refresh never replays writes. These are online safeguards, not cross-tab or
+  offline reconciliation.
 
 The browser probe in `tests/browser_react_agenda_plans.js` uses the real preview and daemon on a
 scratch port **18190**, and seeds synthetic fixtures through public API calls. It fakes only response
