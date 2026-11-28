@@ -50,6 +50,7 @@ export const timerTransport = {
           params: { path: { timer_id: id, action: action satisfies TimerAction } }, body: body as Schema["TimerMutation"],
         }));
       }
+      if (action === "discard") return unwrap(client.POST("/timers/{timer_id}/discard", { params, body: body as Schema["DiscardTimerRequest"] }));
       if (action === "stop-review") return unwrap(client.POST("/timers/{timer_id}/stop-review", { params, body: body as Schema["StopReviewRequest"] }));
       if (action === "stop-preview") return unwrap(client.POST("/timers/{timer_id}/stop-preview", { params, body: body as Schema["StopPreviewRequest"] }));
       if (action === "stop-commit") return unwrap(client.POST("/timers/{timer_id}/stop-commit", { params, body: body as Schema["StopCommitRequest"] }));

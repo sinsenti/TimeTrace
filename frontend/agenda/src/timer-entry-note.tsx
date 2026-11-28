@@ -4,6 +4,7 @@ import { useTimerWorkspace, type TimerController, type TimerState } from "./time
 export type CurrentNoteView = {
   render(state: TimerState): void;
   hasDraft(id?: string): boolean;
+  draftVersion(id: string): number;
 };
 declare function createCurrentNoteView(root: HTMLElement, control: TimerController): CurrentNoteView;
 

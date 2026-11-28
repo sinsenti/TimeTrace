@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./timer-workspace";
 import { formatTimerElapsed } from "./timer-display";
 import { IdleReview } from "./idle-review";
-import { TimerEntryNote, type CurrentNoteView } from "./timer-entry-note";
+import { TimerEntryNote } from "./timer-entry-note";
 import "./timer-workspace.css";
 
 // Reuse the legacy presenter so the exact preview evidence and policies stay aligned.
@@ -29,14 +29,13 @@ function TimerSummary({ timer, fresh }: { timer: ActiveTimer; fresh: boolean }) 
 }
 
 export function ActiveTimers() {
-  const { state, control, quick, adjust } = useTimerWorkspace();
+  const { state, control, quick, noteView, adjust } = useTimerWorkspace();
   const [openingStop, setOpeningStop] = useState(false);
   const [stopNotice, setStopNotice] = useState("");
   const [review, setReview] = useState<OpeningReview>();
   const opening = useRef(false);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const noteDetails = useRef<HTMLDetailsElement>(null);
-  const noteView = useRef<CurrentNoteView | null>(null);
   const current = state.timers.find(timer => timer.id === state.selectedTimerId);
   const currentLink = current ? `/agenda-view?${new URLSearchParams({ timer: current.id })}` : "/agenda-view";
   // Acknowledgement settles intent; a status GET, not the receipt, makes
@@ -139,6 +138,8 @@ export function ActiveTimers() {
           onClick={() => void adjust(current, -300)}>−5 min</button>
         <button type="button" aria-label="Add 5 minutes" disabled={blocked || !hasInterval || hasGap}
           onClick={() => void adjust(current, 300)}>+5 min</button>
+        <button type="button" disabled={blocked}
+          onClick={() => void control.discardSelected({ id: current.id, revision: current.revision })}>Discard timer</button>
         <button type="button" disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
           onClick={event => void reviewStop(current, event.currentTarget)}>Stop &amp; record</button>
       </div>

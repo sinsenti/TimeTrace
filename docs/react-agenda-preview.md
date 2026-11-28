@@ -126,7 +126,7 @@ and recovers a real Pause both with and without an independent daemon Resume in 
 Physical devices, broader accessibility,
 full parity, busy-day performance gates and cutover remain later work.
 
-## Idle review and timer Entry note (#92)
+## Idle review, timer Entry note and discard (#92)
 
 - Review each unresolved gap using the daemon's observed onset and return. Claim adds only the
   observed absence; Discard excludes it. Without observed return neither is available, and an
@@ -137,6 +137,9 @@ full parity, busy-day performance gates and cutover remain later work.
   timer's draft independent and saves against the captured revision and, when manually paused, the
   exact eligible segment. Save or **Discard my changes** before opening reviewed Stop. Discarding
   typing neither discards the timer nor changes its recorded intervals.
+- **Discard timer** requires in-app confirmation for the selected revision and note draft. It may
+  discard a frozen timer, but only its unsaved time/note, not existing history, plans or other
+  timers. A lost discard reply offers a read-only receipt check, not a replay.
 
 ## Reviewed Stop (#89)
 

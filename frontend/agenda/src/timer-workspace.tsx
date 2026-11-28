@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { CurrentNoteView } from "./timer-entry-note";
 import type { components } from "./api.generated";
 import { timerTransport } from "./timer-transport";
 
@@ -47,6 +48,7 @@ export type TimerController = {
   recover(): Promise<void>;
   retry(): Promise<boolean | Schema["ActiveTimerListRead"] | null> | undefined;
   select(id: string): boolean;
+  discardSelected(target: { id: string; revision: number }): Promise<boolean>;
   act(id: string, action: "pause" | "resume" | "stop", payload: { expected_revision: number },
     onAcknowledged?: (result: TimerResult) => void): Promise<boolean>;
   act(id: string, action: "note", payload: { expected_revision: number; expected_note_segment_id: string | null; new_notes: string },
@@ -64,15 +66,23 @@ type Workspace = {
   state: TimerState;
   control: TimerController;
   quick: QuickState;
+  noteView: RefObject<CurrentNoteView | null>;
   adjust(timer: ActiveTimer, seconds: 300 | -300): Promise<boolean>;
 };
 
 // These classic scripts are loaded by index.html, as in the current Agenda.
 // They supply the controller and the signed quick-adjustment flow, not a copy.
+type DiscardPrompt = { title: string; message: string; confirmLabel: string; cancelLabel: string; danger: boolean };
+
 declare global {
+  interface Window {
+    appDialogs?: { confirm(options: DiscardPrompt): Promise<boolean> };
+  }
   function createTimerController(options: {
     api: typeof timerTransport; storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
     preserveRecoverySelection: boolean; onState(state: TimerState): void;
+    confirmDiscard(options: DiscardPrompt): Promise<boolean>;
+    noteDraftVersion(id: string): number;
   }): TimerController;
   function createQuickTimeAdjustments(options: {
     control: TimerController; storage: Pick<Storage, "getItem" | "setItem">;
@@ -86,6 +96,7 @@ const TimerWorkspace = createContext<Workspace | null>(null);
 export function TimerWorkspaceProvider({ children }: { children: ReactNode }) {
   const [published, publish] = useState<TimerState>();
   const [quickPublished, publishQuick] = useState<QuickState>();
+  const noteView = useRef<CurrentNoteView | null>(null);
   const [control] = useState(() => createTimerController({
     api: timerTransport,
     storage: {
@@ -95,6 +106,11 @@ export function TimerWorkspaceProvider({ children }: { children: ReactNode }) {
     },
     preserveRecoverySelection: true,
     onState: publish,
+    confirmDiscard: options => {
+      if (!window.appDialogs?.confirm) throw new Error("Discard confirmation unavailable.");
+      return window.appDialogs.confirm(options);
+    },
+    noteDraftVersion: id => noteView.current?.draftVersion(id) ?? 0,
   }));
   const [quick] = useState(() => createQuickTimeAdjustments({
     control,
@@ -127,7 +143,7 @@ export function TimerWorkspaceProvider({ children }: { children: ReactNode }) {
     };
   }, [control, quick]);
   return <TimerWorkspace.Provider value={{
-    state: published ?? control.snapshot(), control, quick: quickPublished ?? quick.snapshot(), adjust: quick.adjust,
+    state: published ?? control.snapshot(), control, quick: quickPublished ?? quick.snapshot(), noteView, adjust: quick.adjust,
   }}>{children}</TimerWorkspace.Provider>;
 }
 
