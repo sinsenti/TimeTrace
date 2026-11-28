@@ -227,7 +227,9 @@ at 390px; this is width emulation, not a physical-device check.
   it matches **row** tags in the ledger and **task** tags in discovery.
 - **Day progress** is the existing daemon-local start-day read, not a sum of overlapping or visible
   rows. Its read-only breakdown explains task credit, elapsed coverage, unassigned interval sums,
-  and original/current plan fills. It keeps the existing timezone and non-additive measures.
+  and original/current plan fills. The shared read resolves each requested saved plan once in the
+  same SQLite snapshot and uses one work measurement instant; scalar, grouped and plan-basis
+  calculations stay independent and live projections keep their liveness checks.
 - **Start again** sends only the task (or unassigned) through the existing timer controller. It
   does not reuse historical notes, tags, timestamps or a plan association. An existing unfinished
   timer keeps its state and link. **Task details** and the existing read-only correction-rating
