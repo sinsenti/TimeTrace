@@ -1,9 +1,10 @@
 # React Agenda preview
 
-The **opt-in** preview at `/agenda-preview` reads a local day and supports task timer Start,
-selection, Pause, Resume and ±5 adjustments ([#87](https://github.com/sinsenti/TimeTrace/issues/87),
-[#88](https://github.com/sinsenti/TimeTrace/issues/88)). The default Agenda remains `/agenda-view`.
-The preview also supports [manual recording and saved-work corrections](react-agenda-recorded-work.md)
+The **opt-in** preview at `/agenda-preview` shares the daemon and data with `/agenda-view`, which
+remains the default. It reads a local day ([#87](https://github.com/sinsenti/TimeTrace/issues/87)) and
+supports task timer Start, selection, Pause, Resume and ±5 adjustments ([#88](https://github.com/sinsenti/TimeTrace/issues/88)),
+[scheduled-session actions](#scheduled-sessions-90) ([#90](https://github.com/sinsenti/TimeTrace/issues/90)),
+and [manual recording and saved-work corrections](react-agenda-recorded-work.md)
 ([#91](https://github.com/sinsenti/TimeTrace/issues/91)). Use the current Agenda for reviewed Stop & record,
 idle review, and other actions not yet ported.
 
@@ -116,3 +117,51 @@ The probe needs unlaunched tasks and a synthetic browser profile without quick-a
 It delays one real Start acknowledgement, drops one real Resume response, and fails a status read at
 fetch; other writes and receipt reads go to the real daemon. Physical devices, broader accessibility,
 full parity, busy-day performance gates and cutover remain later work.
+
+## Scheduled sessions (#90)
+
+- **Plan session** creates a plan for the selected local day by default. Assigning an existing task
+  is optional; the bounded plan search includes completed tasks. Tags and plan notes are create-only.
+  Scheduling time does not record work or start a timer.
+- The plan inspector edits current endpoints, not the original plan. For a recurring occurrence,
+  a move is always **This occurrence**; changing only the length offers **All future occurrences**
+  as an explicit alternative. The typed scheduled-session API checks the saved or projected
+  revision and materializes a projection only on an accepted write. Existing overrides other than
+  the edited one are retained. Browser-local inputs preserve the exact UTC instant of an untouched
+  endpoint, including ambiguous local times; changed inputs use the browser's local time zone.
+- **Extend current schedule** requires preview and Apply. **Remove, delete or fit schedule**
+  requires a fresh server-signed manifest and displays the whole explicitly linked recorded entries,
+  including any portions outside the schedule. Same-task overlap is not ownership. Removing the
+  schedule explicitly clears its links while keeping those entries; Delete everything removes the
+  exact linked entries only; fitting changes only the current schedule. The app displays daemon
+  block reasons. A projection can only skip the exact occurrence here; changing/ending recurrence
+  rules remains in the existing task/calendar workflows. The preview never uses legacy deletion.
+- Extension and removal save a tab-local operation identity before dispatch and can check a
+  finalized receipt without resending the action, even after reload. An unconfirmed creation has
+  no receipt; review the scheduled day before explicitly starting a new plan, not a retry. After a
+  rejected or uncertain edit, review the latest saved state; display refresh never replays writes.
+  These are online safeguards, not cross-tab or offline reconciliation.
+
+The browser probe in `tests/browser_react_agenda_plans.js` uses the real preview and daemon on a
+scratch port **18190**, and seeds synthetic fixtures through public API calls. It fakes only response
+loss where explicitly named. For example, start on the preview and run:
+
+```bash
+orca eval --page <page-id> --expression "$(< tests/browser_react_agenda_plans.js); probeReactAgendaPlanEdit()" --json
+```
+
+Other functions in that probe cover taskless creation, associated creation with a lost response,
+previewed extension and receipt recovery, the three removal choices, stale edits and manifests, and a
+single projection skip. `beginReactAgendaLostRemoval()` and `recoverReactAgendaLostRemoval()` run on
+opposite sides of a reload. `probeReactAgendaBusyPlan()` needs the dense seed above: it holds a real
+save response and fails the post-save display read to check pending state and read-only Retry. Use the existing Agenda for workflows not available in the preview. Busy mutation
+timing, broader accessibility, physical device validation, fallback at cutover, offline support,
+hosting and production rollout are not proven by this slice.
+
+For the combined editor regression, use port **18194** with a fresh disposable DB at
+`react-design-review/merge-editors-*/daemon/demo.db`. In the Orca preview, evaluate
+`beginReactAgendaEditorMerge('<elapsed local day>')` from `tests/browser_react_agenda_editors.js`.
+Reload the tab, then evaluate `finishReactAgendaEditorMerge(<returned fixture>)` from the same file.
+Use a fresh tab and fixture for each viewport. The probe uses real recording and extension commits,
+drops their responses, checks the independent receipts without replay after reload, and verifies that
+an open recorded-work note draft survives the plan recovery's ledger refresh.

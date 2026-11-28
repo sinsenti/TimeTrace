@@ -7,8 +7,11 @@ import { ActiveTimers } from "./active-timers";
 import { TaskDiscovery } from "./task-discovery";
 import { TimerWorkspaceProvider } from "./timer-workspace";
 import { useRead } from "./use-read";
+import { PlanCreate } from "./plan-create";
+import { PlanInspectorActions, type PlanLedgerChange } from "./plan-inspector";
+import { PlanRecovery, usePlanSafetyHold } from "./plan-confirmation";
 import type { PlanRow } from "./work-api";
-import { ConnectedWorkInspector, SavedWorkRecovery } from "./work-inspector";
+import { SavedWorkRecovery, type WorkIntent, WorkInspectorActions, WorkInspectorEditor } from "./work-inspector";
 import { type WorkUpdate, useAgendaWork, ManualRecording, ManualRecordingRecovery } from "./work-recording";
 import "./styles.css";
 
@@ -48,10 +51,10 @@ function Retry({ noun, action }: { noun: string; action: () => void }) {
   </div>;
 }
 
-function Inspector({ row, title, goBack, onRecordPlan, onWorkChanged }: {
+function Inspector({ row, title, goBack, onRecordPlan, onWorkIntent }: {
   row: AgendaItem; title: string; goBack: () => void;
   onRecordPlan?: (plan: PlanRow, title: string) => void;
-  onWorkChanged: (message: string, id: string | null) => void;
+  onWorkIntent: (intent: WorkIntent) => void;
 }) {
   return <>
     <h3>{title}</h3>
@@ -60,7 +63,8 @@ function Inspector({ row, title, goBack, onRecordPlan, onWorkChanged }: {
       <dt>{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</dt>
       <dd>{interval(row.start_time, row.end_time)}</dd>
       {row.kind === "scheduled_session" && <>
-        <dt>Original schedule</dt><dd>{interval(row.original_start, row.original_end)}</dd>
+        <dt>{row.is_virtual ? "Original schedule (provisional)" : "Original schedule"}</dt><dd>{interval(row.original_start, row.original_end)}</dd>
+        {row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
       </>}
       {row.kind === "recorded_work" && <>
         <dt>Source</dt><dd>{row.provenance === "timer" ? "Timer" : "Manual recording"}</dd>
@@ -70,19 +74,32 @@ function Inspector({ row, title, goBack, onRecordPlan, onWorkChanged }: {
     </dl>
     {row.kind === "scheduled_session" && <button type="button" disabled={!onRecordPlan}
       onClick={() => onRecordPlan?.(row, title)}>Record work from this plan</button>}
-    {row.kind === "recorded_work" && <ConnectedWorkInspector key={row.id} row={row} title={title} onChanged={onWorkChanged} />}
+    {row.kind === "recorded_work" && <WorkInspectorActions row={row} title={title} onIntent={onWorkIntent} />}
     {row.kind === "legacy_uncertain" && <p className="muted">This entry is not confirmed recorded work.</p>}
     <button type="button" onClick={goBack}>Back to selected entry</button>
   </>;
 }
 
-function History({ day, workUpdate, onWorkChanged, onRecordPlan }: {
-  day: string; workUpdate?: WorkUpdate;
+type PlanUpdate = { day: string; change: PlanLedgerChange };
+
+function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, onRecordPlan }: {
+  day: string; planUpdate: PlanUpdate | null; holdPlanActions: boolean; workUpdate?: WorkUpdate;
   onWorkChanged: (message: string, id: string | null) => void;
   onRecordPlan?: (plan: PlanRow, title: string) => void;
 }) {
   const { read, retry } = useRead(readDay, day);
   const [selection, setSelection] = useState<string | null>(null);
+  const [workIntent, setWorkIntent] = useState<WorkIntent>();
+  function refreshPlans({ saved, removedId }: PlanLedgerChange) {
+    setSelection(current => saved?.id ?? (removedId === current ? null : current));
+    retry();
+  }
+  const previousPlanUpdate = useRef(planUpdate);
+  useEffect(() => {
+    if (previousPlanUpdate.current === planUpdate) return;
+    previousPlanUpdate.current = planUpdate;
+    if (planUpdate) refreshPlans(planUpdate.day === day ? planUpdate.change : {});
+  }, [day, planUpdate]);
   const heading = useRef<HTMLHeadingElement>(null);
   const selectedButton = useRef<HTMLButtonElement | null>(null);
   const appliedUpdate = useRef(workUpdate);
@@ -133,16 +150,24 @@ function History({ day, workUpdate, onWorkChanged, onRecordPlan }: {
       <h2 id="details-title" tabIndex={-1} ref={heading}>Entry details</h2>
       {read.status === "ready" && selected ?
         <Inspector row={selected} title={rowTitle(selected, read.data.task_titles)}
-          onRecordPlan={onRecordPlan} onWorkChanged={onWorkChanged}
+          onRecordPlan={onRecordPlan} onWorkIntent={setWorkIntent}
           goBack={() => selectedButton.current?.focus()} /> :
         <p className="muted">Select an entry to inspect it.</p>}
+      <PlanInspectorActions plan={selected?.kind === "scheduled_session" ? selected : undefined}
+        title={read.status === "ready" && selected ? rowTitle(selected, read.data.task_titles) : ""}
+        blocked={holdPlanActions} acknowledge={refreshPlans} />
     </aside>
+    {/* A recovery-triggered ledger read must not replace another editor's captured draft. */}
+    {workIntent && <WorkInspectorEditor intent={workIntent} onChanged={onWorkChanged} onClose={() => setWorkIntent(undefined)} />}
   </section>;
 }
 
 function App() {
   const [day, setDay] = useState(localDay);
   const work = useAgendaWork(day);
+  const [createFrom, setCreateFrom] = useState<HTMLButtonElement | null>(null);
+  const [planUpdate, setPlanUpdate] = useState<PlanUpdate | null>(null);
+  const planHold = usePlanSafetyHold();
   return <main>
     <header className="masthead">
       <div>
@@ -165,15 +190,20 @@ function App() {
           <button type="button" onClick={() => setDay((date) => shiftDay(date, -1))}>Previous day</button>
           <button type="button" onClick={() => setDay(localDay())}>Today</button>
           <button type="button" onClick={() => setDay((date) => shiftDay(date, 1))}>Next day</button>
+          <button type="button" onClick={event => setCreateFrom(event.currentTarget)}>Plan session</button>
         </div>
       </div>
       <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
+      <PlanRecovery {...planHold} acknowledge={(change) => setPlanUpdate({ day, change })} />
       <ManualRecordingRecovery changed={work.journalChanged} onSaved={work.recordingSaved} />
       <SavedWorkRecovery />
       {work.update && <p role="status" className="work-notice">{work.update.message}</p>}
     </section>
     <TaskDiscovery />
-    <History key={day} day={day} workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan} />
+    <History key={day} day={day} planUpdate={planUpdate} holdPlanActions={Boolean(planHold.operation || planHold.error)}
+      workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan} />
+    {createFrom && <PlanCreate day={day} launcher={createFrom} close={() => setCreateFrom(null)}
+      acknowledge={saved => setPlanUpdate({ day, change: { saved } })} />}
     {work.recording && <ManualRecording {...work.recording} onClose={work.closeRecording} onSaved={work.recordingSaved}
       journalChanged={work.journalChanged} />}
   </main>;

@@ -93,11 +93,13 @@ function WorkRevisionAction({ action, row, title, onClose, onChanged }: {
   </WorkDialog>;
 }
 
-export function WorkInspector({ row, title, correction, onChanged }: {
-  row: WorkRow; title: string; correction: SavedCorrectionBinding;
-  onChanged: (message: string, id: string | null) => void;
+export type WorkIntent = { action: Action | "correct"; row: WorkRow; title: string; launcher: HTMLButtonElement };
+
+export function WorkInspectorActions({ row, title, onIntent }: {
+  row: WorkRow; title: string; onIntent: (intent: WorkIntent) => void;
 }) {
-  const [action, setAction] = useState<Action | "correct">();
+  const correction = useTimerWorkspace();
+  const launch = (action: WorkIntent["action"], launcher: HTMLButtonElement) => onIntent({ action, row, title, launcher });
   const lineage = row.correction_lineage?.rating_source_work_id;
   const receipt = correction.state.receipt;
   const correctionHeld = receipt?.outcome === "uncertain" && isSavedWorkCorrection(receipt.url);
@@ -111,23 +113,28 @@ export function WorkInspector({ row, title, correction, onChanged }: {
     {row.tags && <p>Tags: {row.tags}</p>}
     {correctionHeld && <p className="muted">Resolve the saved correction before editing a note or deleting work.</p>}
     <div className="work-editor-actions">
-      <button type="button" disabled={correctionHeld} onClick={() => setAction("note")}>Edit entry note</button>
-      <button type="button" onClick={() => setAction("correct")}>Adjust saved actual time</button>
-      <button type="button" disabled={correctionHeld} onClick={() => setAction("remove")}>Delete entry…</button>
+      <button type="button" disabled={correctionHeld} onClick={event => launch("note", event.currentTarget)}>Edit entry note</button>
+      <button type="button" onClick={event => launch("correct", event.currentTarget)}>Adjust saved actual time</button>
+      <button type="button" disabled={correctionHeld} onClick={event => launch("remove", event.currentTarget)}>Delete entry…</button>
     </div>
-    {(action === "note" || action === "remove") && <WorkRevisionAction action={action} row={row} title={title}
-      onClose={() => setAction(undefined)} onChanged={onChanged} />}
-    {action === "correct" && <WorkCorrection binding={correction} row={row} onClose={() => setAction(undefined)}
-      onApplied={() => {
-        onChanged("Saved work correction acknowledged. Refreshing the ledger does not repeat this correction.", row.id);
-        setAction(undefined);
-      }} />}
   </div>;
 }
 
-export function ConnectedWorkInspector(props: Omit<Parameters<typeof WorkInspector>[0], "correction">) {
-  const correction = useTimerWorkspace();
-  return <WorkInspector {...props} correction={correction} />;
+export function WorkInspectorEditor({ intent: { action, row, title, launcher }, onClose, onChanged }: {
+  intent: WorkIntent; onClose: () => void; onChanged: (message: string, id: string | null) => void;
+}) {
+  const correction: SavedCorrectionBinding = useTimerWorkspace();
+  function close() {
+    onClose();
+    requestAnimationFrame(() => {
+      if (!launcher.isConnected || launcher.disabled) document.getElementById("details-title")?.focus({ preventScroll: true });
+    });
+  }
+  return action === "correct" ? <WorkCorrection binding={correction} row={row} onClose={close}
+    onApplied={() => {
+      onChanged("Saved work correction acknowledged. Refreshing the ledger does not repeat this correction.", row.id);
+      close();
+    }} /> : <WorkRevisionAction action={action} row={row} title={title} onClose={close} onChanged={onChanged} />;
 }
 
 function isSavedWorkCorrection(url?: string) {

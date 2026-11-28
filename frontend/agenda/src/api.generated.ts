@@ -18,6 +18,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agenda/occurrences/{occurrence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agenda Occurrence */
+        get: operations["get_agenda_occurrence_agenda_occurrences__occurrence_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/launcher": {
         parameters: {
             query?: never;
@@ -189,6 +206,23 @@ export interface paths {
         patch: operations["update_work_note_recorded_work__work_id__note_patch"];
         trace?: never;
     };
+    "/scheduled-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Scheduled Session */
+        post: operations["create_scheduled_session_scheduled_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scheduled-sessions/{plan_id}": {
         parameters: {
             query?: never;
@@ -198,6 +232,58 @@ export interface paths {
         };
         /** Get Scheduled Session */
         get: operations["get_scheduled_session_scheduled_sessions__plan_id__get"];
+        /** Update Scheduled Session */
+        put: operations["update_scheduled_session_scheduled_sessions__plan_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scheduled-sessions/{plan_id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extend Scheduled Session */
+        post: operations["extend_scheduled_session_scheduled_sessions__plan_id__extend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scheduled-sessions/{plan_id}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Plan Removal */
+        post: operations["apply_plan_removal_scheduled_sessions__plan_id__removal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scheduled-sessions/{plan_id}/removal-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Plan Removal */
+        get: operations["preview_plan_removal_scheduled_sessions__plan_id__removal_preview_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -789,6 +875,18 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** PlanRemovalRequest */
+        PlanRemovalRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "delete_everything" | "squeeze" | "remove_schedule";
+            /** Consent Token */
+            consent_token: string;
+            /** Operation Id */
+            operation_id: string;
+        };
         /**
          * RecordedWorkCreate
          * @description Explicit manual work; legacy session input deliberately stays separate.
@@ -976,6 +1074,57 @@ export interface components {
             change: components["schemas"]["CorrectionStartStep"] | components["schemas"]["CorrectionSetStart"] | components["schemas"]["CorrectionExclude"];
             target: components["schemas"]["CorrectionSavedTarget"];
         };
+        /** ScheduledOccurrenceUpdate */
+        ScheduledOccurrenceUpdate: {
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Expected Projection Revision */
+            expected_projection_revision: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+        };
+        /** ScheduledSessionCreate */
+        ScheduledSessionCreate: {
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /** ScheduledSessionExtension */
+        ScheduledSessionExtension: {
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Expected Projection Revision */
+            expected_projection_revision?: string | null;
+            /** Expected Revision */
+            expected_revision?: number | null;
+            /** Operation Id */
+            operation_id: string;
+        };
         /** ScheduledSessionRead */
         ScheduledSessionRead: {
             /** Duration Seconds */
@@ -1029,6 +1178,21 @@ export interface components {
             tags: string;
             /** Task Id */
             task_id?: string | null;
+        };
+        /** ScheduledSessionUpdate */
+        ScheduledSessionUpdate: {
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
         };
         /** StartTimer */
         StartTimer: {
@@ -1282,6 +1446,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgendaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agenda_occurrence_agenda_occurrences__occurrence_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                occurrence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | components["schemas"]["AgendaLegacyRead"];
                 };
             };
             /** @description Validation Error */
@@ -1647,6 +1842,39 @@ export interface operations {
             };
         };
     };
+    create_scheduled_session_scheduled_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledSessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledSessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_scheduled_session_scheduled_sessions__plan_id__get: {
         parameters: {
             query?: never;
@@ -1665,6 +1893,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_scheduled_session_scheduled_sessions__plan_id__put: {
+        parameters: {
+            query?: {
+                scope?: "only_this" | "all_future";
+            };
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledSessionUpdate"] | components["schemas"]["ScheduledOccurrenceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledSessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extend_scheduled_session_scheduled_sessions__plan_id__extend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledSessionExtension"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledSessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_plan_removal_scheduled_sessions__plan_id__removal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRemovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_plan_removal_scheduled_sessions__plan_id__removal_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
