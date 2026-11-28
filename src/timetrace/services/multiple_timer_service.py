@@ -640,6 +640,10 @@ class MultipleTimerService:
                 self.db.rollback()
                 raise
 
+    @staticmethod
+    def _acknowledgement(receipt):
+        return {**json.loads(receipt.result_json), "timer_store_revision": receipt.after_revision}
+
     def operation(self, operation_id):
         with _writes, self.store.locked():
             receipt = self.db.get(MutationOperation, operation_id)
@@ -648,7 +652,7 @@ class MultipleTimerService:
                 return {
                     "operation_id": operation_id,
                     "status": "finalized" if receipt.file_finalized else "pending_reconciliation",
-                    "result": json.loads(receipt.result_json) if receipt.file_finalized else None,
+                    "result": self._acknowledgement(receipt) if receipt.file_finalized else None,
                 }
             if pending and pending["id"] == operation_id:
                 return {"operation_id": operation_id, "status": "pending_reconciliation", "result": None}
@@ -714,7 +718,7 @@ class MultipleTimerService:
                         raise ConflictError("Operation payload differs.", code="operation_payload_mismatch")
                     if action == "correction_initialize":
                         signing_key(settings.db_file.parent / "correction-signing.key")
-                    return json.loads(receipt.result_json)
+                    return self._acknowledgement(receipt)
                 evaluation = _evaluation() if _evaluation is not None else None
                 cutoff = evaluation["cutoff"] if evaluation else datetime.now(UTC).isoformat()
                 after = deepcopy(state)
@@ -1114,7 +1118,7 @@ class MultipleTimerService:
                 state["pending_operation"] = intent
                 self.store.write(state)
                 self._complete(intent)
-                return json.loads(self.db.get(MutationOperation, operation_id).result_json)
+                return self._acknowledgement(self.db.get(MutationOperation, operation_id))
             except (OSError, SQLAlchemyError) as exc:
                 self.db.rollback()
                 raise ConflictError(

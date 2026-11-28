@@ -72,9 +72,35 @@ test('journal storage failure blocks the request rather than sending untracked S
     assert.deepEqual(sent, []);
 });
 
+test('a pre-commit list received after Start intent cannot override the recovered selection', async () => {
+    const a = {id:'a', state:'running', revision:1};
+    const b = {id:'b', state:'running', revision:1};
+    let reading = {timers:[a], revision:1};
+    const saved = new Map();
+    let writes = 0;
+    const controller = createTimerController({
+        storage:{getItem:key=>saved.get(key), setItem:(key,value)=>saved.set(key,value), removeItem:key=>saved.delete(key)},
+        operationId:()=> 'start-b', onState:()=>{}, preserveRecoverySelection:true,
+        api:{
+            get:async path=>path === '/timers' ? reading : {status:'finalized', result:{
+                operation_id:'start-b', timer:b, timer_store_revision:2,
+            }},
+            post:async()=>{ writes++; throw Error('Lost Start response'); },
+        },
+    });
+    await controller.refresh();
+    controller.select('a');
+    await controller.start({task_id:'task-b'});
+    await controller.refresh(); // This display GET observed the store before B was committed.
+    reading = {timers:[a,b], revision:2};
+    await controller.recover();
+    assert.equal(controller.snapshot().selectedTimerId, 'b');
+    assert.equal(writes, 1);
+});
+
 function receiptWorkspace({pauseLost = true, waitForPause = null} = {}) {
     const timer = {id:'a', state:'running', revision:1, elapsed_seconds:10};
-    const operation = {operation_id:'fixed-pause', timer:{id:'a', state:'paused', revision:2}};
+    const operation = {operation_id:'fixed-pause', timer_store_revision:2, timer:{id:'a', state:'paused', revision:2}};
     let reading = {timers:[timer], revision:1, observed_at:'2026-11-28T12:00:00Z'};
     const writes = [];
     const saved = new Map();

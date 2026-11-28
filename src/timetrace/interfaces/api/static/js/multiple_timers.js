@@ -26,7 +26,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
     const describeInformation = result => (result?.information || []).map(i => i.code === 'association_not_changed'
         ? 'Selected existing timer; its association and paused/frozen state were not changed.'
         : i.code === 'scheduled_session_ended' ? 'This plan has ended. Work will be recorded without extending it.' : i.code).join(' ');
-    function adoptAcknowledgedTimer(timer) {
+    function adoptAcknowledgedTimer({timer, timer_store_revision:checkpoint} = {}) {
         if (!timer) return false;
         const current = timers.find(t => t.id === timer.id);
         // A receipt describes the operation's checkpoint, not necessarily the
@@ -34,7 +34,9 @@ function createTimerController({api, storage, onState, operationId = () => crypt
         if (current && current.revision >= timer.revision) return true;
         // A later list may already omit a since-stopped timer. Do not resurrect
         // it from a historical receipt; the next GET resolves any uncertainty.
-        if (!current && statusReads > statusReadsAtIntent) return false;
+        if (!current && (Number.isInteger(checkpoint)
+            ? revision !== null && revision >= checkpoint
+            : statusReads > statusReadsAtIntent)) return false;
         observedAt = null;
         timers = [...timers.filter(t => t.id !== timer.id), timer].filter(t => t.state !== 'stopped');
         return timer.state !== 'stopped';
@@ -150,7 +152,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
             ++readGeneration;
             receipt.outcome = 'acknowledged';
             lastResult = result;
-            const present = adoptAcknowledgedTimer(result.timer);
+            const present = adoptAcknowledgedTimer(result);
             if (selectResult && present && !receipt.url.endsWith('/correction') && result.timer.state !== 'stopped' && selectionAtStart === selectionGeneration) {
                 selectedTimerId = result.timer.id;
                 try {storage.setItem('timetrace_timer_selected',selectedTimerId);}catch(_){/* Non-authoritative display preference. */}
@@ -184,7 +186,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 }
                 ++readGeneration;
                 lastResult = result.result;
-                const present = adoptAcknowledgedTimer(lastResult?.timer);
+                const present = adoptAcknowledgedTimer(lastResult || undefined);
                 informationNotice = lastResult?.correction
                     ? 'Saved correction acknowledged from authoritative operation status; subsequent recovery retries are reads only.'
                     : describeInformation(lastResult);
