@@ -1,5 +1,5 @@
 import type { components, paths } from "./api.generated";
-import { client } from "./reads";
+import { client } from "./reads.ts";
 
 type Schema = components["schemas"];
 type LaunchQuery = NonNullable<paths["/api/tasks/launcher"]["get"]["parameters"]["query"]>;
@@ -29,6 +29,7 @@ export const timerTransport = {
         q: params.get("q") ?? "", limit: Number(params.get("limit")),
         view: params.get("view") as LaunchQuery["view"], priority: params.get("priority") as LaunchQuery["priority"],
         include_completed: params.get("include_completed") === "true", timezone: params.get("timezone") ?? undefined,
+        tag_contains: params.get("tag_contains") ?? undefined,
       } } }));
     }
     if (path === "/api/tasks/statuses") return unwrap(client.GET("/api/tasks/statuses", { cache }));

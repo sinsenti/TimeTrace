@@ -4,6 +4,7 @@ import { localDay, shiftDay } from "./local-day";
 import { readDay } from "./reads";
 import { ActiveTimers } from "./active-timers";
 import { TaskToTime } from "./task-to-time";
+import { ActivityDiscovery } from "./activity-discovery";
 import { bindAgendaShortcuts, type LauncherShortcuts, type TimerShortcuts } from "./agenda-keyboard";
 import { TimerWorkspaceProvider, type TimerResult } from "./timer-workspace";
 import { StartWorking } from "./plan-start";
@@ -166,6 +167,7 @@ function App() {
   const holdPlanActions = Boolean(planHold.operation || planHold.error);
   const timerShortcuts = useRef<TimerShortcuts>(null);
   const launcherShortcuts = useRef<LauncherShortcuts>(null);
+  const launchIdle = useRef(true);
   useEffect(() => bindAgendaShortcuts(document, {
     select: index => timerShortcuts.current?.select(index),
     toggle: () => timerShortcuts.current?.toggle(),
@@ -205,7 +207,8 @@ function App() {
       <SavedWorkRecovery />
       {work.update && <p role="status" className="work-notice">{work.update.message}</p>}
     </section>
-    <TaskToTime shortcuts={launcherShortcuts} />
+    <TaskToTime shortcuts={launcherShortcuts} idleValue={launchIdle} />
+    <ActivityDiscovery tag={historyFilters.tag} idleValue={launchIdle} />
     <details className="panel">
       <summary>Agenda keyboard shortcuts</summary>
       <p>Outside editors and dialogs: Alt+Shift+1–9 selects an active timer; Alt+Shift+P pauses or resumes it;

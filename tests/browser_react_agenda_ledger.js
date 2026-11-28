@@ -76,7 +76,7 @@ async function probeReactAgendaLedger(day = '2000-11-15') {
         `Day progress excludes carry-in/legacy, uses union and task-credit scopes (${main.textContent})`);
 
     const historyTitle = field('History task title');
-    const tag = field('Task tag on entry');
+    const tag = document.querySelector('#agenda-task-tag');
     const note = field('Entry or plan note');
     const launcher = document.querySelector('#task-search');
     fill(launcher, 'Keep launcher independent');
