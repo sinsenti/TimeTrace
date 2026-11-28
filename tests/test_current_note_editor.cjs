@@ -28,6 +28,39 @@ for (const state of ['running','paused']) test(state+' ACK releases draft during
 const assert = require('node:assert/strict');
 const {createCurrentNoteDraft} = require('../src/timetrace/interfaces/api/static/js/current_note_editor.js');
 const {createTimerController} = require('../src/timetrace/interfaces/api/static/js/multiple_timers.js');
+
+for (const method of ['recover','retry']) for (const laterTyping of [false,true]) {
+    test(`a lost note ACK via ${method} updates only its own baseline (later typing: ${laterTyping})`, async () => {
+        const timer = {id:'timer',revision:1,state:'running',notes:'Old'};
+        const other = {...timer,id:'other'};
+        const committed = {...timer,revision:2,notes:'Submitted'};
+        const result = {operation_id:'note-op',timer:committed};
+        const saved = new Map();
+        let writes = 0;
+        const control = createTimerController({
+            api:{
+                get:async path=>path === '/timers' ? {timers:[committed,other],revision:3} : {status:'finalized',result},
+                post:async()=>{ if (++writes === 1) throw Error('Lost ACK'); return result; },
+            },
+            storage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},
+            operationId:()=> 'note-op',onState:()=>{},
+        });
+        const draft = createCurrentNoteDraft(timer,control);
+        const independent = createCurrentNoteDraft(other,control);
+        independent.input('Other draft');
+        draft.input('Submitted');
+        assert.equal(await draft.save(),false);
+        if (laterTyping) draft.input('Later typing');
+        control.select(other.id);
+        await control[method]();
+        assert.equal(draft.state().baseline.revision,2);
+        assert.equal(draft.state().value,laterTyping ? 'Later typing' : 'Submitted');
+        assert.equal(draft.state().dirty || draft.state().pending,laterTyping,'Stop gate');
+        assert.equal(independent.state().value,'Other draft');
+        assert.equal(independent.state().baseline.revision,1);
+        assert.equal(writes,method === 'retry' ? 2 : 1);
+    });
+}
 test('current note draft sends only note action with captured revision and paused segment identity; late reads retain typing', async () => {
     const mutations = [];
     const values = new Map();

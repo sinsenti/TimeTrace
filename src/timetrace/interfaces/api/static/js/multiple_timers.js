@@ -16,7 +16,23 @@ function createTimerController({api, storage, onState, operationId = () => crypt
     let observedAt = null, discardPrompt = false;
     // A retry/recovery in this page still belongs to the original UI intent, not
     // to whichever selection happened to be current when recovery was clicked.
-    let selectionOwner = null;
+    let selectionOwner = null, noteOwner = null;
+    const isNote = operation => /^\/timers\/[^/]+\/note$/.test(operation.url);
+    function matchesNote(operation, result) {
+        const timer = result?.timer, payload = operation.payload;
+        return result?.operation_id === payload.operation_id && timer?.id &&
+            operation.url === `/timers/${encodeURIComponent(timer.id)}/note` &&
+            timer.revision === payload.expected_revision + 1 && timer.notes === payload.new_notes &&
+            (payload.expected_note_segment_id
+                ? timer.state === 'paused' && timer.manual_pause_note_segment_id === payload.expected_note_segment_id
+                : timer.state === 'running');
+    }
+    function acknowledgeNote(operation, result) {
+        if (noteOwner?.operation !== operation) return;
+        const {acknowledge} = noteOwner;
+        noteOwner = null;
+        acknowledge(result);
+    }
     let statusReads = 0, statusReadsAtIntent = 0;
     // A reloaded journal has no live selection owner. Recover its state without
     // opting the user into a different timer than the restored selection.
@@ -117,6 +133,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 informationNotice = ''; message = '';
                 receipt = {url, payload: JSON.parse(JSON.stringify({...payload, operation_id: operationId()})), outcome:'uncertain',...(preservePage?{preserve_page:true}:{})};
                 statusReadsAtIntent = statusReads;
+                noteOwner = isNote(receipt) && onAcknowledged ? {operation:receipt, acknowledge:onAcknowledged} : null;
                 if (preserveRecoverySelection) selectionOwner = {receipt, generation:selectionAtStart};
                 try { storage.setItem(key, JSON.stringify(receipt)); }
                 catch (_) { receipt = {outcome:'storage'}; message = 'Safety storage unavailable; no write sent.'; return false; }
@@ -134,7 +151,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                         if (ownership !== writeGeneration) return false;
                         if (receipt?.outcome === 'acknowledged') return true;
                         if (lookup.status === 404) {
-                            storage.removeItem(key); receipt = null;
+                            storage.removeItem(key); receipt = null; noteOwner = null;
                             informationNotice = error.message || 'Timer action refused. Refresh and choose again.';
                             message = informationNotice;
                             return false;
@@ -145,7 +162,8 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 if (receipt?.outcome === 'acknowledged') return true;
                 message = /\/(discard|stop-review|stop-commit)$/.test(receipt.url) ? 'Outcome uncertain. Check saved operation status; recovery is read-only.' : 'Outcome uncertain. Check operation status or explicitly retry the same operation.'; return false;
             }
-            if (result?.operation_id !== receipt.payload.operation_id || (receipt.url.endsWith('/discard') &&
+            if (result?.operation_id !== receipt.payload.operation_id || (isNote(receipt) && !matchesNote(receipt, result)) ||
+                (receipt.url.endsWith('/discard') &&
                 (!result.timer?.discarded || result.timer.state !== 'stopped' || receipt.url !== `/timers/${encodeURIComponent(result.timer.id)}/discard`))) {
                 message = 'Unrecognized acknowledgement. Check operation status.'; return false;
             }
@@ -163,7 +181,8 @@ function createTimerController({api, storage, onState, operationId = () => crypt
             // ACK is a writer checkpoint, not a status read. Release the request phase
             // and notify owners before a display GET can fail or remain pending forever.
             acknowledged = true; pending = false; fresh = false;
-            if (onAcknowledged) onAcknowledged(result);
+            if (isNote(receipt)) acknowledgeNote(receipt, result);
+            else if (onAcknowledged) onAcknowledged(result);
             publish();
             if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('timetrace:timer-mutated', {detail:result}));
             void refresh();
@@ -179,6 +198,9 @@ function createTimerController({api, storage, onState, operationId = () => crypt
             if (receipt !== recovering || pending) return;
             if (receipt.outcome === 'acknowledged' && receipt.url.endsWith('/correction')) return refresh();
             if (result.status === 'finalized') {
+                if (isNote(recovering) && !matchesNote(recovering, result.result)) {
+                    message = 'Entry note not confirmed by operation status. Saved request retained.'; publish(); return;
+                }
                 if (recovering.url.endsWith('/discard') && (result.result?.operation_id !== recovering.payload.operation_id ||
                     !result.result?.timer?.discarded || result.result.timer.state !== 'stopped' ||
                     recovering.url !== `/timers/${encodeURIComponent(result.result.timer.id)}/discard`)) {
@@ -199,7 +221,9 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 }
                 receipt.outcome = 'acknowledged';
                 try { storage.setItem(key, JSON.stringify(receipt)); } catch (_) { /* Retain the original journal, as for a direct ACK. */ }
-                fresh = false; publish();
+                fresh = false;
+                acknowledgeNote(recovering, lastResult);
+                publish();
                 if (typeof window !== 'undefined' && lastResult) window.dispatchEvent(new CustomEvent('timetrace:timer-mutated', {detail:lastResult}));
                 void refresh();
             } else { message = /\/(discard|stop-review|stop-commit)$/.test(recovering.url) ? 'Operation needs daemon reconciliation. Keep the saved operation and check status again; no write will be replayed.' : 'Operation needs reconciliation. Retry the same operation to finish recovery.'; publish(); }

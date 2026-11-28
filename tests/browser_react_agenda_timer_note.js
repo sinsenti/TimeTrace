@@ -1,5 +1,5 @@
 // Against #92's disposable daemon on port 18192. Creates fresh real timers and saves reviewed work.
-async function probeReactTimerEntryNote() {
+async function probeReactTimerEntryNote(recovery = '') {
     const assert = (condition, detail) => { if (!condition) throw Error(detail); };
     async function api(path, body) {
         const response = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {cache:'no-store'});
@@ -7,7 +7,7 @@ async function probeReactTimerEntryNote() {
         assert(response.ok, `${path}: ${JSON.stringify(data)}`);
         return data;
     }
-    assert(location.origin === 'http://127.0.0.1:18192' && location.pathname === '/agenda-preview' &&
+    assert(['http://127.0.0.1:18192', 'http://127.0.0.1:18209'].includes(location.origin) && location.pathname === '/agenda-preview' &&
         /\/react-design-review\/slice-92[.-][^/]+\/daemon\/scratch.db$/.test((await api('/health')).db_file),
         'Use the isolated #92 Agenda preview');
     const until = async (predicate, detail) => {
@@ -50,7 +50,37 @@ async function probeReactTimerEntryNote() {
     await click('Stop & record');
     await until(() => document.querySelector('.timer-panel').textContent.includes('Save the Entry note draft'), 'Dirty draft must block Stop');
     assert((await api(`/timers/${timer.id}`)).revision === original.revision, 'Dirty note did not permit Stop preparation');
-    await click('Save', summary.parentElement);
+    const realFetch = window.fetch;
+    let notePosts = 0;
+    if (recovery) window.fetch = async (input, init) => {
+        const url = new URL(input.url ?? input, location.href);
+        const response = await realFetch(input, init);
+        if ((input.method ?? init?.method) === 'POST' && url.pathname === `/timers/${timer.id}/note`) {
+            notePosts++;
+            if (notePosts === 1 && response.ok) throw Error('Drop committed note reply');
+        }
+        return response;
+    };
+    try {
+        await click('Save', summary.parentElement);
+        if (recovery) {
+            await until(() => button('Check saved operation'), 'Missing note receipt hold');
+            if (recovery === 'typing') {
+                editor().value = 'Later typing';
+                editor().dispatchEvent(new Event('input', {bubbles:true}));
+            }
+            await click('Check saved operation');
+            await until(() => !button('Check saved operation'), 'Receipt did not settle');
+            assert(notePosts === 1, 'Checking receipt never repeats the note write');
+            if (recovery === 'typing') {
+                assert(editor().value === 'Later typing', 'Newer typing must survive receipt recovery');
+                await click('Stop & record');
+                await until(() => document.querySelector('.timer-panel').textContent.includes('Save the Entry note draft'), 'Newer draft must block Stop');
+                editor().value = typed;
+                editor().dispatchEvent(new Event('input', {bubbles:true}));
+            }
+        }
+    } finally { window.fetch = realFetch; }
     const updated = await until(async () => { const t = await api(`/timers/${timer.id}`); return t.notes === typed && t; }, 'Note was not saved');
     const segment = updated.segments.find(s => s.id === original.manual_pause_note_segment_id);
     assert(segment?.notes === typed && segment.start_time === original.segments[0].start_time && segment.end_time === original.segments[0].end_time,

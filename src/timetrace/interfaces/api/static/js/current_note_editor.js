@@ -17,7 +17,8 @@ function createCurrentNoteDraft(timer, control) {
                     expected_note_segment_id:captured.state === 'paused' ? captured.manual_pause_note_segment_id || null : null,
                     new_notes:submitted
                 }, result => {
-                    baseline = result.timer;
+                    // Settle only the original baseline. Any later typing stays in value.
+                    if (baseline === captured) baseline = result.timer;
                     // Release mutation ownership at ACK, not after the display read.
                     acknowledged = true; pending = false;
                 });
