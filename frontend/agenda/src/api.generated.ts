@@ -35,6 +35,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/statuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Task Statuses */
+        get: operations["list_task_statuses_api_tasks_statuses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task By Id */
+        get: operations["get_task_by_id_api_tasks__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operations/{operation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Operation */
+        get: operations["get_operation_operations__operation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/{work_id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saved Commit */
+        post: operations["saved_commit_recorded_work__work_id__correction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/{work_id}/correction-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saved Preview */
+        post: operations["saved_preview_recorded_work__work_id__correction_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scheduled-sessions/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Scheduled Session */
+        get: operations["get_scheduled_session_scheduled_sessions__plan_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timers": {
         parameters: {
             query?: never;
@@ -45,7 +147,76 @@ export interface paths {
         /** List Timers */
         get: operations["list_timers_timers_get"];
         put?: never;
-        post?: never;
+        /** Start Timer */
+        post: operations["start_timer_timers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/correction-initialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correction Initialize */
+        post: operations["correction_initialize_timers_correction_initialize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correction Commit */
+        post: operations["correction_commit_timers__timer_id__correction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/correction-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correction Preview */
+        post: operations["correction_preview_timers__timer_id__correction_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mutate Timer */
+        post: operations["mutate_timer_timers__timer_id___action__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -302,10 +473,289 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /** CorrectionBufferedTarget */
+        CorrectionBufferedTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "buffered";
+            /** Segment Id */
+            segment_id: string;
+        };
+        /** CorrectionCommitRequest */
+        CorrectionCommitRequest: {
+            /** Operation Id */
+            operation_id: string;
+            /** Preview */
+            preview: components["schemas"]["CorrectionEnvelope"] | components["schemas"]["DatedCorrectionEnvelope"] | components["schemas"]["ExclusionEnvelope"] | components["schemas"]["SavedCorrectionEnvelope"];
+        };
+        /** CorrectionEnvelope */
+        CorrectionEnvelope: {
+            /**
+             * Action
+             * @constant
+             */
+            action: "step_start";
+            after: components["schemas"]["CorrectionInterval"];
+            before: components["schemas"]["CorrectionInterval"];
+            /** Cutoff */
+            cutoff: string;
+            /** Dependency Digest */
+            dependency_digest: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            request: components["schemas"]["CorrectionPreviewRequest"];
+            /** Resource */
+            resource: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Signature */
+            signature: string;
+            /** Timer Revision */
+            timer_revision: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** CorrectionExclude */
+        CorrectionExclude: {
+            /** End Local Datetime */
+            end_local_datetime: string;
+            /** End Offset Seconds */
+            end_offset_seconds: number;
+            /** End Utc */
+            end_utc: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "exclude";
+            /** Start Local Datetime */
+            start_local_datetime: string;
+            /** Start Offset Seconds */
+            start_offset_seconds: number;
+            /** Start Utc */
+            start_utc: string;
+            /** Timezone */
+            timezone: string;
+        };
+        /** CorrectionFragment */
+        CorrectionFragment: {
+            /** End Utc */
+            end_utc: string;
+            /** Running */
+            running: boolean;
+            /** Segment Id */
+            segment_id: string;
+            /** Source Segment Id */
+            source_segment_id: string;
+            /** Start Utc */
+            start_utc: string;
+        };
+        /** CorrectionInitializeRequest */
+        CorrectionInitializeRequest: {
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** CorrectionInterval */
+        CorrectionInterval: {
+            /** End Utc */
+            end_utc: string;
+            /** Start Utc */
+            start_utc: string;
+        };
+        /** CorrectionPresentation */
+        CorrectionPresentation: {
+            /** After Duration Seconds */
+            after_duration_seconds: string;
+            /** After Local */
+            after_local: string;
+            /** After Local Day */
+            after_local_day: string;
+            /** Before Duration Seconds */
+            before_duration_seconds: string;
+            /** Before Local */
+            before_local: string;
+            /** Before Local Day */
+            before_local_day: string;
+            /**
+             * Day Rebucket
+             * @enum {string}
+             */
+            day_rebucket: "True" | "False";
+            /** Timezone */
+            timezone: string;
+        };
+        /**
+         * CorrectionPreviewRequest
+         * @description Strict explicit target/change request; old step dumps gain no defaults.
+         */
+        CorrectionPreviewRequest: {
+            /** Change */
+            change: components["schemas"]["CorrectionStartStep"] | components["schemas"]["CorrectionSetStart"] | components["schemas"]["CorrectionExclude"];
+            /** Target */
+            target: components["schemas"]["CorrectionRunningTarget"] | components["schemas"]["CorrectionBufferedTarget"] | components["schemas"]["CorrectionSavedTarget"] | components["schemas"]["CorrectionSelection"];
+        };
+        /** CorrectionRunningTarget */
+        CorrectionRunningTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "running";
+            /** Segment Id */
+            segment_id: string;
+        };
+        /** CorrectionSavedTarget */
+        CorrectionSavedTarget: {
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "saved";
+            /** Work Id */
+            work_id: string;
+        };
+        /** CorrectionSelection */
+        CorrectionSelection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "selection";
+            /** Targets */
+            targets: (components["schemas"]["CorrectionRunningTarget"] | components["schemas"]["CorrectionBufferedTarget"] | components["schemas"]["CorrectionSavedTarget"])[];
+        };
+        /** CorrectionSetStart */
+        CorrectionSetStart: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "set_start";
+            /** Local Datetime */
+            local_datetime: string;
+            /** Offset Seconds */
+            offset_seconds: number;
+            /** Start Utc */
+            start_utc: string;
+            /** Timezone */
+            timezone: string;
+        };
+        /** CorrectionStartStep */
+        CorrectionStartStep: {
+            /** Credited Delta Seconds */
+            credited_delta_seconds: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "step_start";
+        };
+        /** DatedCorrectionEnvelope */
+        DatedCorrectionEnvelope: {
+            /**
+             * Action
+             * @constant
+             */
+            action: "set_start";
+            after: components["schemas"]["CorrectionInterval"];
+            before: components["schemas"]["CorrectionInterval"];
+            /** Cutoff */
+            cutoff: string;
+            /** Dependency Digest */
+            dependency_digest: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            presentation: components["schemas"]["CorrectionPresentation"];
+            request: components["schemas"]["CorrectionPreviewRequest"];
+            /** Resource */
+            resource: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Signature */
+            signature: string;
+            /** Timer Revision */
+            timer_revision: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** ExclusionEnvelope */
+        ExclusionEnvelope: {
+            /**
+             * Action
+             * @constant
+             */
+            action: "exclude";
+            /** After */
+            after: components["schemas"]["CorrectionFragment"][];
+            /** Already Uncredited Seconds */
+            already_uncredited_seconds: number;
+            /** Before */
+            before: components["schemas"]["CorrectionFragment"][];
+            /** Cutoff */
+            cutoff: string;
+            /** Dependency Digest */
+            dependency_digest: string;
+            /** Removed Seconds */
+            removed_seconds: number;
+            request: components["schemas"]["CorrectionPreviewRequest"];
+            /** Resource */
+            resource: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Signature */
+            signature: string;
+            /** Timer Revision */
+            timer_revision: number;
+            /** Unselected Covered Seconds */
+            unselected_covered_seconds: number;
+            /** Warnings */
+            warnings: string[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** SavedCommitRequest */
+        SavedCommitRequest: {
+            /** Operation Id */
+            operation_id: string;
+            preview: components["schemas"]["SavedCorrectionEnvelope"];
+        };
+        /** SavedCorrectionEnvelope */
+        SavedCorrectionEnvelope: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "step_start" | "set_start" | "exclude";
+            /** Cutoff */
+            cutoff: string;
+            /** Dependency Digest */
+            dependency_digest: string;
+            /** Plan */
+            plan: components["schemas"]["CorrectionEnvelope"] | components["schemas"]["DatedCorrectionEnvelope"] | components["schemas"]["ExclusionEnvelope"];
+            request: components["schemas"]["CorrectionPreviewRequest"];
+            /** Resource */
+            resource: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Signature */
+            signature: string;
+            /** Timer State */
+            timer_state: ("running" | "paused" | "stopped") | null;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** SavedPreviewRequest */
+        SavedPreviewRequest: {
+            /** Change */
+            change: components["schemas"]["CorrectionStartStep"] | components["schemas"]["CorrectionSetStart"] | components["schemas"]["CorrectionExclude"];
+            target: components["schemas"]["CorrectionSavedTarget"];
         };
         /** ScheduledSessionRead */
         ScheduledSessionRead: {
@@ -361,6 +811,118 @@ export interface components {
             /** Task Id */
             task_id?: string | null;
         };
+        /** StartTimer */
+        StartTimer: {
+            /** Expected Plan Revision */
+            expected_plan_revision?: number | null;
+            /** Expected Projection Revision */
+            expected_projection_revision?: string | null;
+            /**
+             * Mode
+             * @default flowtime
+             */
+            mode: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Operation Id */
+            operation_id: string;
+            /**
+             * Pause When Idle
+             * @default true
+             */
+            pause_when_idle: boolean;
+            /** Scheduled Session Id */
+            scheduled_session_id?: string | null;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Target Minutes */
+            target_minutes?: number | null;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /** Task */
+        Task: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /**
+             * Attachments
+             * @default
+             */
+            attachments: string | null;
+            /**
+             * Category
+             * @default work
+             */
+            category: string;
+            /**
+             * Color
+             * @default auto
+             */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Estimated Minutes
+             * @default 15
+             */
+            estimated_minutes: number | null;
+            /** Id */
+            id?: string;
+            /**
+             * Is Recurring
+             * @default false
+             */
+            is_recurring: boolean;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Priority
+             * @default -
+             */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /**
+             * Requires Session Review
+             * @default true
+             */
+            requires_session_review: boolean;
+            /**
+             * Status
+             * @default To Do
+             */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Title */
+            title: string;
+        };
         /** TaskLauncherRead */
         TaskLauncherRead: {
             /** Measurement At */
@@ -395,6 +957,68 @@ export interface components {
             scheduled_state: ("now" | "soon") | null;
             /** Title */
             title: string;
+        };
+        /** TaskStatus */
+        TaskStatus: {
+            /**
+             * Color
+             * @default #7c3aed
+             */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Id */
+            id?: string;
+            /**
+             * Is Completed
+             * @default false
+             */
+            is_completed: boolean;
+            /**
+             * Is Hide By Default
+             * @default false
+             */
+            is_hide_by_default: boolean;
+            /**
+             * Is Scheduled Trigger
+             * @default false
+             */
+            is_scheduled_trigger: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+        };
+        /** TimerMutation */
+        TimerMutation: {
+            /** Decision */
+            decision?: string | null;
+            /** Expected Note Segment Id */
+            expected_note_segment_id?: string | null;
+            /** Expected Revision */
+            expected_revision?: number | null;
+            /** Gap Id */
+            gap_id?: string | null;
+            /**
+             * New Notes
+             * @default
+             */
+            new_notes: string;
+            /**
+             * New Tags
+             * @default
+             */
+            new_tags: string;
+            /** Operation Id */
+            operation_id: string;
+            /** Pause When Idle */
+            pause_when_idle?: boolean | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -489,6 +1113,189 @@ export interface operations {
             };
         };
     };
+    list_task_statuses_api_tasks_statuses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskStatus"][];
+                };
+            };
+        };
+    };
+    get_task_by_id_api_tasks__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_operation_operations__operation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_commit_recorded_work__work_id__correction_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_preview_recorded_work__work_id__correction_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scheduled_session_scheduled_sessions__plan_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_timers_timers_get: {
         parameters: {
             query?: never;
@@ -505,6 +1312,178 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActiveTimerListRead"];
+                };
+            };
+        };
+    };
+    start_timer_timers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartTimer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correction_initialize_timers_correction_initialize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionInitializeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correction_commit_timers__timer_id__correction_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correction_preview_timers__timer_id__correction_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mutate_timer_timers__timer_id___action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+                action: "pause" | "resume" | "stop" | "split" | "resolve" | "note" | "idle_preference";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimerMutation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

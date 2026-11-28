@@ -1,5 +1,5 @@
 /** Targeted shared timers. Receipted writes are journaled before HTTP; refresh retries are reads. */
-function createTimerController({api, storage, onState, operationId = () => crypto.randomUUID(), confirmDiscard = null, noteDraftVersion = () => 0}) {
+function createTimerController({api, storage, onState, operationId = () => crypto.randomUUID(), confirmDiscard = null, noteDraftVersion = () => 0, preserveRecoverySelection = false}) {
     const key = 'timetrace_timer_v2_operation';
     let timers = [], revision = null, receipt = null, pending = false, fresh = false, message = '', lastResult = null;
     let informationNotice = '', readGeneration = 0, selectedTimerId = null, selectionGeneration = 0, writeGeneration = 0;
@@ -14,6 +14,13 @@ function createTimerController({api, storage, onState, operationId = () => crypt
     catch (_) { message = 'Timer safety storage unavailable; writes are blocked.'; receipt = {outcome:'storage'}; }
     try { selectedTimerId = storage.getItem('timetrace_timer_selected') || null; } catch (_) { /* Display preference only. */ }
     let observedAt = null, discardPrompt = false;
+    // A retry/recovery in this page still belongs to the original UI intent, not
+    // to whichever selection happened to be current when recovery was clicked.
+    let selectionOwner = null;
+    // A reloaded journal has no live selection owner. Recover its state without
+    // opting the user into a different timer than the restored selection.
+    const ownedSelection = fallback => !preserveRecoverySelection ? fallback
+        : selectionOwner?.receipt === receipt ? selectionOwner.generation : -1;
     let planContext = {status:'none'}, planReadKey = null;
     function syncPlanContext() {
         const timer = timers.find(t => t.id === selectedTimerId);
@@ -81,11 +88,12 @@ function createTimerController({api, storage, onState, operationId = () => crypt
         ++readGeneration; // Pre-write reads must never restore obsolete timer/gap state.
         pending = true; publish();
         let acknowledged = false;
-        const selectionAtStart = selectionAtIntent ?? selectionGeneration;
+        const selectionAtStart = retry ? ownedSelection(selectionGeneration) : selectionAtIntent ?? selectionGeneration;
         try {
             if (!retry) {
                 informationNotice = ''; message = '';
                 receipt = {url, payload: JSON.parse(JSON.stringify({...payload, operation_id: operationId()})), outcome:'uncertain',...(preservePage?{preserve_page:true}:{})};
+                if (preserveRecoverySelection) selectionOwner = {receipt, generation:selectionAtStart};
                 try { storage.setItem(key, JSON.stringify(receipt)); }
                 catch (_) { receipt = {outcome:'storage'}; message = 'Safety storage unavailable; no write sent.'; return false; }
             }
@@ -159,7 +167,12 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 observedAt = null;
                 lastResult = result.result;
                 if (lastResult?.correction) { informationNotice = 'Saved correction acknowledged from authoritative operation status; subsequent recovery retries are reads only.'; message = informationNotice; }
-                if (!recovering.url.endsWith('/correction') && lastResult?.timer && lastResult.timer.state !== 'stopped' && selectionGeneration === 0) selectedTimerId = lastResult.timer.id;
+                if (!recovering.url.endsWith('/correction') && lastResult?.timer && lastResult.timer.state !== 'stopped' && selectionGeneration === ownedSelection(0)) {
+                    selectedTimerId = lastResult.timer.id;
+                    if (preserveRecoverySelection) {
+                        try { storage.setItem('timetrace_timer_selected', selectedTimerId); } catch (_) { /* Display preference only. */ }
+                    }
+                }
                 receipt.outcome = 'acknowledged';
                 try { storage.setItem(key, JSON.stringify(receipt)); } catch (_) { /* Retain the original journal, as for a direct ACK. */ }
                 if (lastResult?.timer) timers = [...timers.filter(t => t.id !== lastResult.timer.id), lastResult.timer].filter(t => t.state !== 'stopped');

@@ -1,0 +1,125 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { components } from "./api.generated";
+import { timerTransport } from "./timer-transport";
+
+type Schema = components["schemas"];
+export type ActiveTimer = Schema["ActiveTimerRead"] & {
+  running_start?: string | null;
+  running_segment_id?: string | null;
+  manual_pause_note_segment_id?: string | null;
+  segments?: { id: string; recorded_work_id?: string | null }[];
+};
+export type TimerResult = {
+  operation_id: string;
+  timer?: Omit<ActiveTimer, "state"> & { state: ActiveTimer["state"] | "stopped" };
+  correction?: unknown;
+};
+type Receipt = {
+  outcome: "acknowledged" | "uncertain" | "legacy" | "storage";
+  url?: string;
+  payload?: { operation_id: string };
+};
+export type TimerState = {
+  timers: ActiveTimer[];
+  revision: number | null;
+  observed_at: string | null;
+  pending: boolean;
+  fresh: boolean;
+  receipt: Receipt | null;
+  message: string;
+  lastResult: TimerResult | null;
+  selectedTimerId: string | null;
+  selectionGeneration: number;
+};
+type Correction = Schema["CorrectionCommitRequest"]["preview"];
+export type TimerController = {
+  snapshot(): TimerState;
+  refresh(): Promise<Schema["ActiveTimerListRead"] | null>;
+  recover(): Promise<void>;
+  retry(): Promise<boolean | Schema["ActiveTimerListRead"] | null> | undefined;
+  select(id: string): boolean;
+  act(id: string, action: "pause" | "resume" | "stop", payload: { expected_revision: number }): Promise<boolean>;
+  initializeCorrections(): Promise<boolean>;
+  previewCorrection(resource: `/recorded-work/${string}`, request: Schema["SavedPreviewRequest"]): Promise<Schema["SavedCorrectionEnvelope"]>;
+  previewCorrection(resource: string, request: Schema["CorrectionPreviewRequest"]): Promise<Correction>;
+  commitCorrection(resource: string, preview: Correction): Promise<boolean>;
+  previewStop(id: string, payload: unknown): Promise<unknown>;
+  commitStop(id: string, payload: unknown): Promise<boolean>;
+};
+type QuickState = { pending: boolean; message: string };
+type Workspace = {
+  state: TimerState;
+  control: TimerController;
+  quick: QuickState;
+  adjust(timer: ActiveTimer, seconds: 300 | -300): Promise<boolean>;
+};
+
+// These classic scripts are loaded by index.html, as in the current Agenda.
+// They supply the controller and the signed quick-adjustment flow, not a copy.
+declare global {
+  function createTimerController(options: {
+    api: typeof timerTransport; storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+    preserveRecoverySelection: boolean; onState(state: TimerState): void;
+  }): TimerController;
+  function createQuickTimeAdjustments(options: {
+    control: TimerController; storage: Pick<Storage, "getItem" | "setItem">;
+    confirm(message: string): Promise<boolean>; onState(state: QuickState): void;
+  }): { snapshot(): QuickState; reconcile(): boolean; adjust: Workspace["adjust"] };
+  function confirmQuickTimeAdjustments(document: Document, message: string): Promise<boolean>;
+}
+
+const TimerWorkspace = createContext<Workspace | null>(null);
+
+export function TimerWorkspaceProvider({ children }: { children: ReactNode }) {
+  const [published, publish] = useState<TimerState>();
+  const [quickPublished, publishQuick] = useState<QuickState>();
+  const [control] = useState(() => createTimerController({
+    api: timerTransport,
+    storage: {
+      getItem: (key) => window.sessionStorage.getItem(key),
+      setItem: (key, value) => window.sessionStorage.setItem(key, value),
+      removeItem: (key) => window.sessionStorage.removeItem(key),
+    },
+    preserveRecoverySelection: true,
+    onState: publish,
+  }));
+  const [quick] = useState(() => createQuickTimeAdjustments({
+    control,
+    storage: {
+      getItem: (key) => window.localStorage.getItem(key),
+      setItem: (key, value) => window.localStorage.setItem(key, value),
+    },
+    confirm: (text) => confirmQuickTimeAdjustments(document, text),
+    onState: publishQuick,
+  }));
+  useEffect(() => {
+    const reconcile = () => quick.reconcile();
+    const guardQuickAdjustment = (event: BeforeUnloadEvent) => {
+      if (quick.snapshot().pending) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("timetrace:timer-mutated", reconcile);
+    window.addEventListener("beforeunload", guardQuickAdjustment);
+    void control.refresh();
+    void control.recover();
+    const poll = window.setInterval(() => {
+      if (!control.snapshot().pending && !quick.snapshot().pending) void control.refresh();
+    }, 3000);
+    return () => {
+      window.removeEventListener("timetrace:timer-mutated", reconcile);
+      window.removeEventListener("beforeunload", guardQuickAdjustment);
+      window.clearInterval(poll);
+    };
+  }, [control, quick]);
+  return <TimerWorkspace.Provider value={{
+    state: published ?? control.snapshot(), control, quick: quickPublished ?? quick.snapshot(), adjust: quick.adjust,
+  }}>{children}</TimerWorkspace.Provider>;
+}
+
+export function useTimerWorkspace() {
+  const workspace = useContext(TimerWorkspace);
+  if (!workspace) throw new Error("Timer actions require the shared TimerWorkspaceProvider.");
+  return workspace;
+}

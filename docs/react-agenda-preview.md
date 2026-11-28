@@ -1,8 +1,9 @@
 # React Agenda preview
 
-[#87](https://github.com/sinsenti/TimeTrace/issues/87) adds a **read-only opt-in** preview at
-`/agenda-preview`. The current Agenda at `/agenda-view` and all existing entry points remain
-unchanged except for a link to the preview. Use that Agenda for anything that writes.
+The **opt-in** preview at `/agenda-preview` reads a local day and supports task timer Start,
+selection, Pause, Resume and ±5 adjustments ([#87](https://github.com/sinsenti/TimeTrace/issues/87),
+[#88](https://github.com/sinsenti/TimeTrace/issues/88)). The default Agenda remains `/agenda-view`.
+Use the current Agenda for reviewed Stop & record, idle review, and other actions not yet ported.
 
 ## Build and run locally
 
@@ -17,16 +18,17 @@ cd frontend/agenda
 npm ci
 npm run generate -- --check  # compare tracked types to the actual root-daemon schema
 npm run check               # TypeScript
-npm test                    # local-day/DST cases
+npm test                    # frontend unit tests (including local-day/DST)
 npm run build               # Vite output served by the daemon
 cd ../..
 ```
 
 After intentionally changing an API contract, run `npm run generate` from `frontend/agenda/` and
 commit the regenerated `src/api.generated.ts`. The generator runs the app's OpenAPI exporter with
-isolated temporary DB and timer paths, does not start a daemon, and includes only the preview's GET
-operations and their referenced schemas. `openapi-fetch` uses those generated types. There is no
-second API server, cross-origin proxy, frontend persistence, or production deploy step.
+isolated temporary DB and timer paths, does not start a daemon, and includes only the preview's
+allowlisted operations and their referenced schemas. If parallel slices touch the generated file,
+combine the allowlist entries and then regenerate once from the merged source. `openapi-fetch` uses
+those generated types. There is no second API server, cross-origin proxy, or production deploy step.
 
 Use the [isolated development recipe](development.md#isolated-development), not your personal DB:
 
@@ -50,8 +52,8 @@ Choose another elapsed day if needed. The script guards against the default port
 seeds real API records, and prints the separate future day with a projected occurrence. Omit `--dense`
 for the small fixture. Browse `http://127.0.0.1:18187/agenda-view`, follow the preview link, pick the
 fixture day, and inspect the moved plan, carry-in work and uncertain legacy row. Try the printed future
-date, search `Writing`, and inspect the active running and paused timers. The timer clock is a snapshot
-from the daemon, not an estimated or live browser clock; **Refresh timers** takes another snapshot.
+date, search `Writing`, and inspect the active running and paused timers. The timer clock displays
+periodic daemon snapshots, not an estimated browser clock; **Refresh timers** requests another snapshot.
 
 For a repeatable Orca browser read/race/Retry probe, start on Today in the preview and run:
 
@@ -72,16 +74,43 @@ inspector. Width emulation is not physical iPhone Safari or Android Chrome valid
   read snapshot; no unbounded Tasks list or per-row requests. Calendar/default callers are unchanged.
   Plan originals, current schedules and virtual projections are shown as plans; legacy rows do not
   become recorded work. The UI does not calculate totals from the ledger.
-- `GET /api/tasks/launcher?view=priority&limit=20&q=…`: use the existing bounded discovery and its
-  configured completion, ranking and timezone behavior. Search is filter-only and independent of the
-  date/timers. No selected result or schedule hint becomes timer intent.
-- `GET /timers`: display unfinished timer state and measured elapsed time as of `observed_at`, including
-  unresolved idle review where present. The response types document the preview fields while preserving
-  existing timer/gap fields for the shared workspace. No selection or mutation state is persisted here.
+- `GET /api/tasks/launcher?view=priority&limit=20&q=…`: existing bounded discovery, configured
+  completion, ranking and timezone behavior. Typing only searches; choose a result's Start button to
+  launch. Discovery and selecting an unfinished timer are independent.
+- `GET /timers`: display authoritative unfinished timer state and elapsed time as of `observed_at`,
+  including unresolved idle review where present. Keep last-known timers on a status failure; Retry
+  refreshes status, not intent.
 
-Mutations, pins, full history grouping/filtering and correction details, shared keyboard/launcher
-behavior, parity and cutover are later work, not disabled controls in this preview. Future Start work
-must reuse the existing captured-task/idle preference, receipt/recovery and selection ownership
-contracts; a discovery hint does not link a plan, and choosing an existing paused/frozen timer must not
-resume it. Busy mutation timing, broader accessibility and physical device validation, fallback at
-cutover, offline support, hosting and production rollout are not proven or implemented by this slice.
+## Timer write boundary
+
+`useTimerWorkspace()` (`frontend/agenda/src/timer-workspace.tsx`) exposes `{state, control}` from a
+single workspace-wide `createTimerController` instance. It uses the same writer, session-storage
+journal, task launcher, and local quick-adjustment consent as the existing Agenda. The transport uses
+only allowlisted generated-client routes. New timer surfaces must use this provider instead of
+creating a controller. The signed correction transport is available to downstream surfaces; the
+preview does not yet expose the full correction editor or reviewed Stop.
+
+Start captures only the explicit task ID and Pause when idle preference. The launcher checks task
+identity/completion; a discovered schedule hint never attaches the timer. Same-task Start selects the
+existing unfinished timer without resuming it or changing the association. Selection never writes to
+FastAPI. Only an acknowledgement for the current launch owner clears its search, and a late or
+recovered acknowledgement doesn't replace a newer timer selection. ±5 reuses one-time consent and the
+existing signed correction path: invalid steps are refused, not clamped; plans are unchanged.
+
+An unknown result keeps the original operation ID and JSON. **Check saved operation** reads its
+receipt, and **Retry same operation**, where offered, resends that fixed request, not new intent.
+Reload keeps the journal and selection; it checks an unfinished receipt but does not replay it.
+Unported operations keep their existing workflow in the current Agenda. Neither offline capture nor
+cross-device reconciliation is enabled.
+
+For the #88 Orca probe, follow the isolated setup above with port `18188` and a disposable DB at
+`react-design-review/slice-88-*/scratch.db`, seed two new tasks through `POST /api/tasks`, then evaluate:
+
+```bash
+orca eval --page <page-id> --expression "$(< tests/browser_react_agenda_88.js); probeReactTimers('First task', 'Second task')" --json
+```
+
+The probe needs unlaunched tasks and a synthetic browser profile without quick-adjustment consent.
+It delays one real Start acknowledgement, drops one real Resume response, and fails a status read at
+fetch; other writes and receipt reads go to the real daemon. Physical devices, broader accessibility,
+full parity, busy-day performance gates and cutover remain later work.

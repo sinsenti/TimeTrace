@@ -1,4 +1,4 @@
-"""Export just the preview's daemon GET operations and their referenced models."""
+"""Export the preview's daemon operations and their referenced models."""
 
 import json
 import os
@@ -15,7 +15,24 @@ def export():
 
         schema = create_daemon_app().openapi()
 
-    paths = {path: {"get": schema["paths"][path]["get"]} for path in ("/agenda", "/api/tasks/launcher", "/timers")}
+    operations = {
+        "/agenda": ("get",),
+        "/api/tasks/launcher": ("get",),
+        "/api/tasks/{task_id}": ("get",),
+        "/api/tasks/statuses": ("get",),
+        "/timers": ("get", "post"),
+        "/timers/{timer_id}/{action}": ("post",),
+        "/operations/{operation_id}": ("get",),
+        "/scheduled-sessions/{plan_id}": ("get",),
+        "/timers/correction-initialize": ("post",),
+        "/timers/{timer_id}/correction-preview": ("post",),
+        "/timers/{timer_id}/correction": ("post",),
+        "/recorded-work/{work_id}/correction-preview": ("post",),
+        "/recorded-work/{work_id}/correction": ("post",),
+    }
+    paths = {
+        path: {method: schema["paths"][path][method] for method in methods} for path, methods in operations.items()
+    }
     models = {}
 
     def visit(node):

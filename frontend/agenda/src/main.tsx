@@ -2,7 +2,10 @@ import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { components } from "./api.generated";
 import { dayWindow, localDay, shiftDay } from "./local-day";
-import { discoverTasks, readDay, readTimers } from "./reads";
+import { readDay } from "./reads";
+import { ActiveTimers } from "./active-timers";
+import { TaskDiscovery } from "./task-discovery";
+import { TimerWorkspaceProvider } from "./timer-workspace";
 import { useRead } from "./use-read";
 import "./styles.css";
 
@@ -12,7 +15,6 @@ const fullTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeS
 const preciseTime = new Intl.DateTimeFormat(undefined, {
   year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
 });
-const timerStates = { running: "Running", paused: "Paused", frozen: "Frozen · idle review needed" };
 
 function interval(start: string, end: string | null, day?: string) {
   const format = (value: string) => {
@@ -41,61 +43,6 @@ function Retry({ noun, action }: { noun: string; action: () => void }) {
     <p role="alert">Could not load {noun}.</p>
     <button type="button" onClick={action} aria-label={`Retry ${noun}`}>Retry</button>
   </div>;
-}
-
-function ActiveTimers() {
-  const { read, retry } = useRead(readTimers, "timers");
-  return <section className="panel" aria-labelledby="timers-title">
-    <div className="section-heading">
-      <h2 id="timers-title">Active timers</h2>
-      <button type="button" onClick={retry}>Refresh timers</button>
-    </div>
-    {read.status === "loading" && <p role="status">Loading active timers…</p>}
-    {read.status === "failed" && <Retry noun="active timers" action={retry} />}
-    {read.status === "ready" && <>
-      {read.data.timers.length === 0 ? <p role="status">No active timers.</p> :
-        <ul className="timers">
-          {read.data.timers.map((timer) => {
-            const elapsed = Math.floor(Math.max(0, timer.elapsed_seconds));
-            const pendingIdle = timer.state !== "frozen" && timer.idle_gaps.some((gap) => gap.decision === null);
-            return <li key={timer.id}>
-              <strong>{taskTitle(timer.task_id, timer.task_title)}</strong>
-              <span>{timerStates[timer.state]}{pendingIdle && " · idle review needed"}</span>
-              <span className="elapsed">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")} elapsed</span>
-            </li>;
-          })}
-        </ul>}
-      <p className="muted">As of <time dateTime={read.data.observed_at}>{fullTime.format(new Date(read.data.observed_at))}</time> · Manage timers in the current Agenda.</p>
-    </>}
-  </section>;
-}
-
-function TaskDiscovery() {
-  const [query, setQuery] = useState("");
-  const { read, retry } = useRead(discoverTasks, query.trim(), 200);
-  return <section className="panel discovery" aria-labelledby="discovery-title">
-    <h2 id="discovery-title">Task discovery</h2>
-    <label htmlFor="task-search">Search by task title</label>
-    <input id="task-search" type="search" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} />
-    <p className="muted">Up to 20 matches, ranked using task priority and recent recorded time. Search does not start a timer.</p>
-    {read.status === "loading" && <p role="status">Loading tasks…</p>}
-    {read.status === "failed" && <Retry noun="tasks" action={retry} />}
-    {read.status === "ready" && <>
-      {read.data.suggestions.length === 0 ? <p role="status">{query.trim() ? "No matching tasks." : "No available tasks."}</p> :
-        <ul className="tasks" aria-label="Discovered tasks">
-          {read.data.suggestions.map((task) => <li key={task.id}>
-            <strong>{task.title}</strong>
-            <div className="metadata">
-              {task.parent_title && <span>{task.parent_title}</span>}
-              {task.priority && <span>Priority: {task.priority}</span>}
-              {task.scheduled_state && <span>{task.scheduled_state === "now" ? "Scheduled now" : "Scheduled soon"}</span>}
-              {task.match_kind === "fuzzy" && <span>Close match</span>}
-            </div>
-          </li>)}
-        </ul>}
-      {read.data.warnings.map((warning) => <p key={warning} className="muted">{warning}</p>)}
-    </>}
-  </section>;
 }
 
 function Inspector({ row, title, goBack }: {
@@ -175,7 +122,7 @@ function App() {
   return <main>
     <header className="masthead">
       <div>
-        <p className="eyebrow">TimeTrace · Read-only preview</p>
+        <p className="eyebrow">TimeTrace · Preview</p>
         <h1>Agenda</h1>
       </div>
       <a href="/agenda-view">Back to current Agenda</a>
@@ -202,4 +149,4 @@ function App() {
   </main>;
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<TimerWorkspaceProvider><App /></TimerWorkspaceProvider>);
