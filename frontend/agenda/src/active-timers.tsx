@@ -5,6 +5,7 @@ import { formatTimerElapsed } from "./timer-display";
 import { IdleReview } from "./idle-review";
 import { TimerEntryNote } from "./timer-entry-note";
 import { TimerPlanContext } from "./timer-plan-context";
+import { ActiveTimeCorrection } from "./active-time-correction";
 import "./timer-workspace.css";
 
 // Reuse the legacy presenter so the exact preview evidence and policies stay aligned.
@@ -179,6 +180,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged }:
         </select>
       </label>
     </div>}
+    <ActiveTimeCorrection current={current} blocked={blocked} />
     <TimerPlanContext blocked={blocked || holdPlanActions} onChanged={onTimerPlanChanged} />
     <TimerEntryNote details={noteDetails} view={noteView} blocked={quick.pending || openingStop} />
     {state.timers.length > 0 && <ul className="timers timer-choices" aria-label="Choose active timer">
