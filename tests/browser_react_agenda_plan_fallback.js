@@ -1,4 +1,4 @@
-// Orca browser probes for the same-tab Agenda fallback on the isolated 18211 daemon.
+// Orca browser probes for the same-tab Agenda fallback on isolated FastAPI daemons.
 const planFallbackKey = 'timetrace_react_plan_create_attempt';
 const planFallbackForm = () => document.querySelector('#agenda-form');
 const planFallbackDialog = () => [...document.querySelectorAll('dialog[open]')].find(el => el.querySelector('h2')?.textContent === 'Plan session');
@@ -19,8 +19,10 @@ async function planFallbackApi(url) {
     return response.json();
 }
 async function planFallbackGuard(surface) {
-    planFallbackAssert(location.origin === 'http://127.0.0.1:18211' && location.pathname === `/agenda-${surface}` &&
-        /\/react-design-review\/slice-92-inverse-18211\/daemon\/scratch\.db$/.test((await planFallbackApi('/health')).db_file), 'Wrong scratch daemon or page');
+    const scratch = new Map([['18211', 'slice-92-inverse-18211'], ['18213', 'slice-92-pending-18213']]);
+    const fixture = scratch.get(location.port);
+    planFallbackAssert(fixture && location.origin === `http://127.0.0.1:${location.port}` && location.pathname === `/agenda-${surface}` &&
+        (await planFallbackApi('/health')).db_file.endsWith(`/react-design-review/${fixture}/daemon/scratch.db`), 'Wrong scratch daemon or page');
 }
 function planFallbackInput(el, value) {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value);
@@ -189,6 +191,89 @@ async function planFallbackLegacyErrors() {
         planFallbackAssert(sessionStorage.getItem(planFallbackKey) === null && responses.join(',') === '404,201' && watch.writes.length === 2, 'Definite rejection or acknowledgement history wrong');
         return {responses, viewport:innerWidth};
     } finally { watch.restore(); }
+}
+async function beginPendingPlanFallback(surface) {
+    await planFallbackGuard(surface);
+    const legacy = surface === 'view';
+    const editor = await openPlanFallbackEditor(surface);
+    const date = new URLSearchParams(location.search).get('date');
+    const launcher = planFallbackButton(legacy ? '+ Plan session' : 'Plan session');
+    const submit = planFallbackButton('Add to schedule', editor);
+    const form = legacy ? editor : submit.form;
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    let posts = 0, draft, saved, workId;
+    const watch = planFallbackWatch(async ({input, init, url, method, proceed}) => {
+        if (method === 'POST' && url.pathname === '/scheduled-sessions') {
+            posts++;
+            if (posts !== 1) throw Error('Duplicate create attempted');
+            draft = input instanceof Request ? await input.clone().json() : JSON.parse(init.body);
+            await gate;
+            const response = await proceed();
+            planFallbackAssert(response.status === 201, `Expected actual FastAPI commit, got ${response.status}`);
+            saved = await response.clone().json();
+            throw new TypeError('Dropped original real 201');
+        }
+        const response = await proceed();
+        if (method === 'POST' && url.pathname === '/recorded-work') {
+            planFallbackAssert(response.status === 201, `Expected unrelated work save, got ${response.status}`);
+            workId = (await response.clone().json()).id;
+        }
+        return response;
+    });
+    try {
+        planFallbackTap(submit);
+        await planFallbackUntil(() => draft, 'Original create did not reach the delayed boundary');
+        const held = sessionStorage.getItem(planFallbackKey);
+        planFallbackAssert(held && !saved, 'Missing pre-POST hold');
+        const root = legacy ? document.querySelector('#agenda-plan-create-hold') : editor;
+        const noRecovery = () => {
+            planFallbackAssert(!planFallbackButton('Check scheduled day (read only)', root) &&
+                !planFallbackButton('Close and allow a new plan, not a retry', root), 'Live attempt exposes recovery/clear');
+            planFallbackAssert(sessionStorage.getItem(planFallbackKey) === held && posts === 1, 'Live attempt was cleared or redispatched');
+        };
+        // Exercise both the button activation and a submit event even if normal controls are disabled.
+        submit.click();
+        form.dispatchEvent(new SubmitEvent('submit', {bubbles:true, cancelable:true, submitter:submit}));
+        noRecovery();
+        launcher.click();
+        noRecovery();
+        window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}));
+        noRecovery();
+        if (legacy) {
+            planFallbackTap(planFallbackButton('Cancel', editor));
+            launcher.click();
+            planFallbackAssert(editor.hidden, 'Pending plan reopened after leaving its editor');
+            noRecovery();
+            planFallbackTap(planFallbackButton('Add recorded work'));
+            await planFallbackUntil(() => !editor.hidden && document.querySelector('#agenda-save').textContent === 'Save recorded work', 'Unrelated work not available');
+            const [start, end] = editor.querySelectorAll('input[type=datetime-local]');
+            planFallbackInput(start, `${date}T06:00`);
+            planFallbackInput(end, `${date}T07:00`);
+            planFallbackAssert(document.querySelector('#agenda-save').getAttribute('aria-disabled') === 'false', 'Pending plan blocked unrelated work');
+            planFallbackTap(planFallbackButton('Save recorded work', editor));
+            await planFallbackUntil(() => workId && document.querySelector('#agenda-edit-status').textContent.includes('Recorded work saved'), 'Unrelated work did not save');
+            planFallbackAssert(await planFallbackApi(`/recorded-work/${encodeURIComponent(workId)}`).then(row => row.id === workId), 'Unrelated saved record not found');
+            noRecovery();
+        } else {
+            editor.dispatchEvent(new Event('cancel', {cancelable:true}));
+            planFallbackAssert(editor.open && planFallbackDialog() === editor, 'React replaced the live editor');
+            noRecovery();
+        }
+        const before = await savedPlanFallbackRows({start:draft.start_time, end:draft.end_time, note:draft.notes, id:null});
+        planFallbackAssert(!before.length, 'Original plan committed before gate release');
+        release();
+        await planFallbackUntil(() => saved?.id && planFallbackButton('Check scheduled day (read only)', root), 'Ambiguity did not expose recovery after settle');
+        planFallbackAssert(held === sessionStorage.getItem(planFallbackKey) && posts === 1, 'Settled ambiguity did not preserve original hold');
+        if (legacy) {
+            if (!editor.hidden) planFallbackTap(planFallbackButton('Cancel', editor));
+            launcher.click();
+            planFallbackAssert(editor.hidden, 'Legacy allows a second plan after ambiguous settle');
+        } else planFallbackTap(planFallbackButton('Close', editor));
+        const fixture = {date, note:saved.notes, start:saved.start_time, end:saved.end_time, id:saved.id};
+        await savedPlanFallbackRows(fixture);
+        return {...fixture, posts, workId:workId ?? null, pendingHoldPreserved:true, viewport:innerWidth, coarse:matchMedia('(pointer: coarse)').matches};
+    } finally { release(); watch.restore(); }
 }
 async function planFallbackStorageFailure(surface) {
     await planFallbackGuard(surface);

@@ -345,8 +345,9 @@ commits. These widths are not physical devices.
   Both Agenda pages persist the same fixed intent (original endpoints and task, not notes or tags)
   before sending the create. A validated save response or definitive rejection clears that attempt
   when storage permits. An ambiguous response keeps new plan creation blocked across reload and
-  same-tab switches in either direction. If the hold cannot be stored, no plan is sent. Other
-  actions remain available.
+  same-tab switches in either direction. A document with a live create request cannot verify or
+  clear that attempt, even if the original editor was closed or replaced. If the hold cannot be
+  stored, no plan is sent. Other actions remain available.
 - Use **Check scheduled day (read only)** in either view (in **Plan session** in React). The
   current Agenda can verify without a built preview. Exact original times and task show possible
   matches, not proof of which write saved them; no visible match is not proof of failure.
@@ -380,7 +381,12 @@ in both. Reload before repeating on the destination with the last argument `true
 `planFallbackAvailable(source, fixture)` checks the original view afterward without writing.
 The committed variant drops an actual FastAPI response; the uncommitted variant never transmits
 the POST. The same probe provides `planFallbackLegacyErrors()` (real rejection and ACK) and
-`planFallbackStorageFailure(surface)`. Physical devices and cutover are not covered by these probes.
+`planFallbackStorageFailure(surface)`. To exercise a known live request, use port **18213** and
+`react-design-review/slice-92-pending-18213/daemon/scratch.db` with `beginPendingPlanFallback(surface)`
+on a fresh elapsed fixture day. It tries repeat submit, the launcher, and page restoration while
+holding the original request, then transmits that request and drops its real ACK. The remaining
+cross-route steps use the same fixture and read-only checks. Physical devices and cutover are not
+covered by these probes.
 
 For the combined editor regression, use port **18194** with a fresh disposable DB at
 `react-design-review/merge-editors-*/daemon/demo.db`. In the Orca preview, evaluate

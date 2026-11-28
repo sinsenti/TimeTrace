@@ -15,12 +15,16 @@ type CreateAttempt = {
 declare const planCreateSafety: {
   read(): CreateAttempt | null;
   begin(fields: PlanDraft): CreateAttempt;
+  pending(attempt?: CreateAttempt): boolean;
+  settle(attempt: CreateAttempt): void;
   clear(attempt: CreateAttempt): void;
   acknowledges(saved: unknown, attempt: CreateAttempt): boolean;
   rejected(status: number): boolean;
   possibleMatches(rows: Awaited<ReturnType<typeof readDay>>["items"], attempt: CreateAttempt): SavedPlan[];
   verificationMessage(matches: SavedPlan[]): string;
 };
+
+export function planCreatePending() { return planCreateSafety.pending(); }
 
 function TaskPicker({ select }: { select: (task: { id: string; title: string }) => void }) {
   const [query, setQuery] = useState("");
@@ -71,7 +75,7 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (lock.current || hold || saved || confirmDiscard || initialHold.broken) return;
+    if (lock.current || planCreatePending() || hold || saved || confirmDiscard || initialHold.broken) return;
     let draft: PlanDraft;
     try {
       draft = { start_time: planEndpoint(start), end_time: planEndpoint(end), task_id: task?.id ?? null, notes, tags };
@@ -88,8 +92,12 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
     setError("");
     let accepted: SavedPlan;
     try {
-      accepted = await createPlan(draft);
-      if (!planCreateSafety.acknowledges(accepted, attempt)) throw Error("Unrecognized created plan response.");
+      try {
+        accepted = await createPlan(draft);
+        if (!planCreateSafety.acknowledges(accepted, attempt)) throw Error("Unrecognized created plan response.");
+      } finally {
+        planCreateSafety.settle(attempt);
+      }
     } catch (failure) {
       if (!(failure instanceof PlanRequestError) || !planCreateSafety.rejected(failure.status)) {
         setHold(attempt);
@@ -113,7 +121,7 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
   }
 
   async function check() {
-    if (!hold || lock.current) return;
+    if (!hold || lock.current || planCreateSafety.pending(hold)) return;
     lock.current = true;
     setPending(true);
     setError("");
@@ -141,6 +149,7 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
         <p role="status">{planCreateSafety.verificationMessage(checked)}</p>
         {!!checked.length && <ul>{checked.map(row => <li key={row.id}>{row.id} · {planInterval(row.start_time, row.end_time)}{row.notes && ` · ${row.notes}`}</li>)}</ul>}
         <button type="button" disabled={pending} onClick={() => {
+          if (lock.current || planCreateSafety.pending(hold)) return;
           try { planCreateSafety.clear(hold); }
           catch { setError("Could not clear this safety hold. Close and reopen Plan session to check the latest state."); return; }
           close();

@@ -9,7 +9,7 @@ import { bindAgendaShortcuts, type LauncherShortcuts, type TimerShortcuts } from
 import { TimerWorkspaceProvider, type TimerResult } from "./timer-workspace";
 import { StartWorking } from "./plan-start";
 import { useRead } from "./use-read";
-import { PlanCreate } from "./plan-create";
+import { PlanCreate, planCreatePending } from "./plan-create";
 import { PlanInspectorActions, type PlanLedgerChange } from "./plan-inspector";
 import { PlanRecovery, usePlanSafetyHold } from "./plan-confirmation";
 import type { PlanRow } from "./work-api";
@@ -210,7 +210,9 @@ function App() {
           <button type="button" onClick={() => showDay(shiftDay(day, -1))}>Previous day</button>
           <button type="button" onClick={() => showDay(localDay())}>Today</button>
           <button type="button" onClick={() => showDay(shiftDay(day, 1))}>Next day</button>
-          <button type="button" onClick={event => setCreateFrom(event.currentTarget)}>Plan session</button>
+          <button type="button" onClick={event => {
+            if (!planCreatePending()) setCreateFrom(event.currentTarget);
+          }}>Plan session</button>
         </div>
       </div>
       <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>

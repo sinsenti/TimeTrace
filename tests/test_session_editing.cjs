@@ -770,6 +770,47 @@ test('Folio keeps a stale draft without replay, and a held conflict read cannot 
     assert.equal(p.context.document.activeElement.id, 'agenda-start');
 });
 
+test('a live Folio plan cannot be verified or cleared even if the submitting editor is replaced', async () => {
+    const entered = deferred(), reply = deferred();
+    const p = sessionPage(async (url, options) => {
+        if (options.method === 'GET') return [];
+        if (url === '/recorded-work') return {id:'unrelated-work', kind:'recorded_work', ...JSON.parse(options.body)};
+        entered.resolve();
+        await reply.promise;
+        throw Error('connection dropped after dispatch');
+    });
+    await loadFolio(p);
+    const el = id => p.elements.get(`agenda-${id}`);
+    const submit = () => el('form').submit({preventDefault() {}});
+    await el('new').click();
+    const saving = submit();
+    await entered.promise;
+    try {
+        const held = p.context.sessionStorage.getItem('timetrace_react_plan_create_attempt');
+        const controls = el('plan-create-hold');
+        const noRecovery = () => assert.ok(controls.hidden || !controls.children.some(node =>
+            ['Check scheduled day (read only)', 'Close and allow a new plan, not a retry'].includes(node.textContent)),
+        'known-pending plan must not expose recovery controls');
+        await submit();
+        noRecovery();
+        await el('new').click();
+        noRecovery();
+        await el('cancel').click();
+        await el('new').click();
+        noRecovery();
+        assert.equal(el('form').hidden, true, 'replacing the editor does not release the create fence');
+        await el('record').click();
+        assert.equal(el('save')['aria-disabled'], 'false', 'an unrelated recording remains available');
+        await submit();
+        assert.match(el('edit-status').textContent, /Recorded work saved/);
+        assert.equal(p.context.sessionStorage.getItem('timetrace_react_plan_create_attempt'), held);
+        assert.deepEqual(p.writes.map(write => write.url), ['/scheduled-sessions', '/recorded-work']);
+    } finally { reply.resolve(); await saving; }
+    assert.ok(el('plan-create-hold').children.some(node => node.textContent === 'Check scheduled day (read only)'),
+        'ambiguous settle shows recovery even when another editor owns the inspector');
+    assert.ok(p.context.sessionStorage.getItem('timetrace_react_plan_create_attempt'));
+});
+
 test('an unconfirmed Folio plan blocks another plan after reload, but not manual work', async () => {
     const entered = deferred(), reply = deferred();
     const p = sessionPage(async (url, options) => {
