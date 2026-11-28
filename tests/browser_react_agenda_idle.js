@@ -63,3 +63,51 @@ async function probeReactIdle(timerId, otherId, decision = 'claim', loseReply = 
         return {decision, lostReplyRecovered:loseReply, onset:gap.onset, returnAt:gap.return_at, resumeAt:running.running_start, writes, viewport:innerWidth, overflow:document.documentElement.scrollWidth > innerWidth};
     } finally {window.fetch = originalFetch;}
 }
+
+// Seed the exact sparse v1 frozen fixture before starting a disposable daemon.
+async function probeReactSparseLegacyIdle(discardTimer = true) {
+    const assert = (value, detail) => { if (!value) throw Error(detail); };
+    const read = async path => {
+        const response = await fetch(path, {cache:'no-store'});
+        assert(response.ok, `${path}: ${response.status}`);
+        return response.json();
+    };
+    assert(location.origin === 'http://127.0.0.1:18192' && location.pathname === '/agenda-preview' &&
+        /\/react-design-review\/slice-92-legacy\.[^/]+\/daemon\/scratch\.db$/.test((await read('/health')).db_file),
+        'Use the isolated sparse legacy fixture');
+    const wait = async (lookup, detail) => {
+        for (let i = 0; i < 120; i++) {
+            const result = await lookup();
+            if (result) return result;
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        throw Error(detail);
+    };
+    const start = await read('/timers');
+    const timer = start.timers.find(t => t.idle_gaps.some(g => g.boundary_source === 'legacy_uncertain' && g.onset === null && g.return_at === null));
+    assert(timer?.state === 'frozen', 'Sparse upgraded timer must remain visible and frozen');
+    const [gap] = timer.idle_gaps;
+    const button = (text, root = document) => [...root.querySelectorAll('button')].find(b => !b.disabled && b.textContent.trim() === text);
+    (await wait(() => [...document.querySelectorAll('.timer-choices button')].find(b =>
+        b.getAttribute('aria-label').endsWith(timer.id.slice(-8))), 'Legacy timer missing from inventory')).click();
+    const select = await wait(() => [...document.querySelectorAll('.idle-review select')].find(s =>
+        s.getAttribute('aria-label') === `Decision for gap ${gap.id.slice(-8)}`), 'Legacy evidence missing');
+    const evidence = select.closest('fieldset');
+    assert(evidence.textContent.includes('start time unavailable') && evidence.textContent.includes('return time unavailable') &&
+        evidence.textContent.includes('legacy boundary uncertain') && !evidence.querySelector('time'), 'No invented timestamp for missing legacy evidence');
+    assert(select.disabled && select.querySelector('option[value="claim"]').disabled && !button('Resume') && !button('Stop & record'),
+        'Missing return blocks gap resolution, Claim, Resume and Stop');
+    const discard = await wait(() => button('Discard timer'), 'Confirmed full timer discard must remain reachable');
+    const result = {timer:timer.id, evidence:evidence.textContent, viewport:innerWidth, overflow:document.documentElement.scrollWidth > innerWidth};
+    if (!discardTimer) return result;
+    discard.click();
+    const dialog = await wait(() => document.querySelector('dialog[open]'), 'Discard confirmation missing');
+    button('Discard timer', dialog).click();
+    const after = await wait(async () => {
+        const status = await read('/timers');
+        return !status.timers.some(t => t.id === timer.id) && status;
+    }, 'Discard did not clear the targeted timer');
+    assert(start.timers.filter(t => t.id !== timer.id).every(t => after.timers.find(entry => entry.id === t.id)?.revision === t.revision),
+        'Other timers stayed unchanged');
+    return result;
+}

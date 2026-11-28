@@ -6,6 +6,10 @@ const localTime = new Intl.DateTimeFormat(undefined, {
   timeZoneName: "shortOffset",
 });
 
+function canClaim(gap: { onset: string | null; boundary_source: string }) {
+  return gap.onset !== null && gap.boundary_source !== "legacy_uncertain";
+}
+
 export function IdleReview({ blocked }: { blocked: boolean }) {
   const { state, control } = useTimerWorkspace();
   const [choices, setChoices] = useState<Record<string, IdleDecision>>({});
@@ -14,7 +18,7 @@ export function IdleReview({ blocked }: { blocked: boolean }) {
   const choiceFor = ({ timer, gap }: typeof gaps[number]) => {
     const choice = choices[gap.id];
     return choice?.timer_id === timer.id && choice.expected_revision === timer.revision && gap.return_at &&
-      !(choice.decision === "claim" && gap.boundary_source === "legacy_uncertain") ? choice : undefined;
+      (choice.decision !== "claim" || canClaim(gap)) ? choice : undefined;
   };
   const selected = gaps.flatMap(item => choiceFor(item) ?? []);
 
@@ -39,8 +43,10 @@ export function IdleReview({ blocked }: { blocked: boolean }) {
         const uncertain = gap.boundary_source === "legacy_uncertain";
         return <fieldset key={gap.id}>
           <legend>{timer.task_title || "Unassigned"} · timer {timer.id.slice(-8)}</legend>
-          <p>Idle gap {gap.id.slice(-8)}: <time dateTime={gap.onset}>{localTime.format(new Date(gap.onset))}</time> — {gap.return_at ?
-            <time dateTime={gap.return_at}>{localTime.format(new Date(gap.return_at))}</time> : "waiting for observed return"}
+          <p>Idle gap {gap.id.slice(-8)}: {gap.onset === null ? "start time unavailable" :
+            <time dateTime={gap.onset}>{localTime.format(new Date(gap.onset))}</time>} — {gap.return_at ?
+            <time dateTime={gap.return_at}>{localTime.format(new Date(gap.return_at))}</time> :
+            gap.onset === null ? "return time unavailable" : "waiting for observed return"}
             {uncertain && " (legacy boundary uncertain)"}</p>
           <label>Decision
             <select aria-label={`Decision for gap ${gap.id.slice(-8)}`} disabled={blocked || !gap.return_at}
@@ -56,7 +62,7 @@ export function IdleReview({ blocked }: { blocked: boolean }) {
                 });
               }}>
               <option value="">Leave unresolved</option>
-              <option value="claim" disabled={uncertain}>Claim as work</option>
+              <option value="claim" disabled={!canClaim(gap)}>Claim as work</option>
               <option value="discard">Discard absence</option>
             </select>
           </label>

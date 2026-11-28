@@ -421,7 +421,7 @@ class ActiveTimerGapRead(BaseModel):
     model_config = ConfigDict(extra="allow")
     id: str
     decision: str | None
-    onset: str
+    onset: str | None  # Sparse v1 files may lack a captured start.
     return_at: str | None
     boundary_source: str
 

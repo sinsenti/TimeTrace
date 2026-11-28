@@ -130,8 +130,10 @@ full parity, busy-day performance gates and cutover remain later work.
 
 - Review each unresolved gap using the daemon's observed onset and return. Claim adds only the
   observed absence; Discard excludes it. Without observed return neither is available, and an
-  uncertain legacy boundary cannot be claimed. The timer stays paused after resolution; **Resume**
-  uses the daemon's new action cutoff, not the recorded return time. A lost reply keeps the original
+  uncertain legacy boundary cannot be claimed. The preview labels missing legacy timestamps as
+  unavailable rather than inventing them. Confirmed **Discard timer** remains available even when
+  the gap itself cannot be resolved. The timer stays paused after gap resolution; **Resume** uses
+  the daemon's new action cutoff, not the recorded return time. A lost reply keeps the original
   resolution operation and payload for receipt checks or a same-operation retry.
 - **Entry note** is scoped to the selected timer, not its task or plan. The shared editor keeps each
   timer's draft independent and saves against the captured revision and, when manually paused, the

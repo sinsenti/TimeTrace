@@ -473,7 +473,7 @@ export interface components {
             /** Id */
             id: string;
             /** Onset */
-            onset: string;
+            onset: string | null;
             /** Return At */
             return_at: string | null;
         } & {

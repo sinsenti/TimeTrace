@@ -15,6 +15,8 @@ from sqlalchemy.exc import OperationalError
 from timetrace.core.timer import ActiveTimerState, timer_manager
 from timetrace.services.multiple_timer_service import MultipleTimerService
 
+SPARSE_FROZEN_V1 = {"is_running": False, "is_frozen_idle": True, "pending_idle_gap": {"idle_seconds": 600}}
+
 
 @pytest.fixture(autouse=True)
 def private_timer_file(tmp_path, monkeypatch):
@@ -66,7 +68,14 @@ def test_frozen_file_reload_preserves_context_without_resuming(client, db, monke
     assert status["is_running"] is False
     assert status["is_frozen_idle"] is True
     assert status["elapsed_seconds"] == 120
-    assert MultipleTimerService(db).list_timers()["timers"][0]["id"] == timer_id
+    listed = client.get("/timers")
+    assert listed.status_code == 200, listed.text
+    (timer,) = listed.json()["timers"]
+    (evidence,) = timer["idle_gaps"]
+    assert timer["id"] == timer_id
+    assert evidence["boundary_source"] == "observed_idle"
+    assert evidence["onset"] == "2025-01-01T10:02:00+00:00"
+    assert evidence["return_at"] == "2025-01-01T10:12:00+00:00"
     assert client.get("/sessions").json() == []
 
 
@@ -133,7 +142,7 @@ def test_second_commit_failure_recovers_stable_work_without_inserting_again(clie
             True,
         ),
         ({"is_running": False, "mode": "pomodoro", "target_minutes": 25}, False),
-        ({"is_running": False, "is_frozen_idle": True, "pending_idle_gap": {"idle_seconds": 600}}, False),
+        (SPARSE_FROZEN_V1, False),
     ],
 )
 def test_running_stopped_and_legacy_file_defaults(client, monkeypatch, raw, expected):
@@ -143,6 +152,75 @@ def test_running_stopped_and_legacy_file_defaults(client, monkeypatch, raw, expe
     assert loaded.is_running is expected
     assert loaded.pending_idle_gap == raw.get("pending_idle_gap")
     assert client.get("/sessions").json() == []
+
+
+def test_sparse_frozen_v1_remains_visible_in_timer_inventory_and_discard_recovery(client):
+    timer_manager.state_file.write_text(json.dumps(SPARSE_FROZEN_V1))
+    response = client.get("/timers")  # Real route migrates the file and serializes its original evidence.
+    assert response.status_code == 200, response.text
+    (timer,) = response.json()["timers"]
+    (gap,) = timer["idle_gaps"]
+    assert timer["state"] == "frozen"
+    assert gap["onset"] is None and gap["return_at"] is None and gap["decision"] is None
+    assert gap["boundary_source"] == "legacy_uncertain"
+    assert gap["legacy_payload"] == {"idle_seconds": 600}
+
+    resource = f"/timers/{timer['id']}"
+    refused = client.post(
+        f"{resource}/resolve",
+        json={
+            "operation_id": str(uuid7()),
+            "expected_revision": timer["revision"],
+            "gap_id": gap["id"],
+            "decision": "claim",
+        },
+    )
+    assert refused.status_code == 409, refused.text
+    operation_id = str(uuid7())
+    discarded = client.post(
+        f"{resource}/discard", json={"operation_id": operation_id, "expected_revision": timer["revision"]}
+    )
+    assert discarded.status_code == 200, discarded.text
+    receipt = client.get(f"/operations/{operation_id}").json()
+    assert receipt["status"] == "finalized"
+    assert receipt["result"]["timer"]["discarded"] is True
+    assert receipt["result"]["recorded_work_ids"] == []
+    assert client.get("/timers").json()["timers"] == []
+
+
+def test_legacy_gap_with_observed_return_allows_discard_then_explicit_resume(client, db):
+    timer_manager.state_file.write_text(
+        json.dumps(
+            {
+                **SPARSE_FROZEN_V1,
+                "pending_idle_gap": {"idle_seconds": 600, "idle_start": "2025-01-01T10:02:00+00:00"},
+            }
+        )
+    )
+    MultipleTimerService(db).observe_activity(0)
+    response = client.get("/timers")
+    assert response.status_code == 200, response.text
+    (timer,) = response.json()["timers"]
+    (gap,) = timer["idle_gaps"]
+    assert gap["onset"] == "2025-01-01T10:02:00+00:00"
+    assert gap["return_at"] is not None and gap["boundary_source"] == "legacy_uncertain"
+    target = f"/timers/{timer['id']}"
+    choice = {"expected_revision": timer["revision"], "gap_id": gap["id"]}
+    claim = client.post(f"{target}/resolve", json={**choice, "operation_id": str(uuid7()), "decision": "claim"})
+    assert claim.status_code == 409, claim.text
+    assert claim.json()["code"] == "idle_boundary_uncertain"
+    discard = client.post(f"{target}/resolve", json={**choice, "operation_id": str(uuid7()), "decision": "discard"})
+    assert discard.status_code == 200, discard.text
+    paused = discard.json()["timer"]
+    assert paused["state"] == "paused" and paused["running_start"] is None and paused["segments"] == []
+    before_resume = datetime.now(UTC)
+    resume = client.post(
+        f"{target}/resume", json={"operation_id": str(uuid7()), "expected_revision": paused["revision"]}
+    )
+    assert resume.status_code == 200, resume.text
+    running = resume.json()["timer"]
+    assert running["state"] == "running" and datetime.fromisoformat(running["running_start"]) >= before_resume
+    assert datetime.fromisoformat(running["running_start"]) > datetime.fromisoformat(gap["return_at"])
 
 
 def test_all_seven_pages_and_aliases_render_one_controller_and_reachable_recovery(client):
