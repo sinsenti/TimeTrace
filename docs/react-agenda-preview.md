@@ -182,10 +182,12 @@ other pages keep their own keyboard behavior.
 - **Entry note** is scoped to the selected timer, not its task or plan. The shared editor keeps each
   timer's draft independent and saves against the captured revision and, when manually paused, the
   exact eligible segment. Save or **Discard my changes** before opening reviewed Stop. Discarding
-  typing neither discards the timer nor changes its recorded intervals.
+  typing neither discards the timer nor changes its recorded intervals. A confirmed receipt
+  settles only its own note save; typing added afterward is retained as a draft.
 - **Discard timer** requires in-app confirmation for the selected revision and note draft. It may
   discard a frozen timer, but only its unsaved time/note, not existing history, plans or other
-  timers. A lost discard reply offers a read-only receipt check, not a replay.
+  timers. A lost discard reply offers a read-only receipt check, not a replay. Activity distinguishes
+  a confirmed discard from a saved Stop and does not announce success while the result is unknown.
 - **Start unassigned** uses the explicit Pause when idle choice and leaves Task to time text alone.
   The selected timer has its own idle preference. Changes do not resolve gaps, pause, or resume it.
 
