@@ -6,7 +6,8 @@ supports task timer Start, selection, Pause, Resume and ±5 adjustments ([#88](h
 [reviewed Stop](#reviewed-stop-89) ([#89](https://github.com/sinsenti/TimeTrace/issues/89)), [scheduled-session actions](#scheduled-sessions-90) ([#90](https://github.com/sinsenti/TimeTrace/issues/90)),
 and [manual recording and saved-work corrections](react-agenda-recorded-work.md)
 ([#91](https://github.com/sinsenti/TimeTrace/issues/91)). The preview also supports targeted idle review
-as part of [#92](https://github.com/sinsenti/TimeTrace/issues/92). Other not-yet-ported actions remain in the current Agenda.
+and the timer-bound Entry note as part of [#92](https://github.com/sinsenti/TimeTrace/issues/92).
+Other not-yet-ported actions remain in the current Agenda.
 
 ## Build and run locally
 
@@ -124,6 +125,18 @@ separate `react-design-review/slice-88-review-*/scratch.db` fixture. It holds/fa
 and recovers a real Pause both with and without an independent daemon Resume in between.
 Physical devices, broader accessibility,
 full parity, busy-day performance gates and cutover remain later work.
+
+## Idle review and timer Entry note (#92)
+
+- Review each unresolved gap using the daemon's observed onset and return. Claim adds only the
+  observed absence; Discard excludes it. Without observed return neither is available, and an
+  uncertain legacy boundary cannot be claimed. The timer stays paused after resolution; **Resume**
+  uses the daemon's new action cutoff, not the recorded return time. A lost reply keeps the original
+  resolution operation and payload for receipt checks or a same-operation retry.
+- **Entry note** is scoped to the selected timer, not its task or plan. The shared editor keeps each
+  timer's draft independent and saves against the captured revision and, when manually paused, the
+  exact eligible segment. Save or **Discard my changes** before opening reviewed Stop. Discarding
+  typing neither discards the timer nor changes its recorded intervals.
 
 ## Reviewed Stop (#89)
 

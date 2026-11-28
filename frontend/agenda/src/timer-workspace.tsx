@@ -49,6 +49,8 @@ export type TimerController = {
   select(id: string): boolean;
   act(id: string, action: "pause" | "resume" | "stop", payload: { expected_revision: number },
     onAcknowledged?: (result: TimerResult) => void): Promise<boolean>;
+  act(id: string, action: "note", payload: { expected_revision: number; expected_note_segment_id: string | null; new_notes: string },
+    onAcknowledged?: (result: TimerResult) => void): Promise<boolean>;
   review(decisions: IdleDecision[]): Promise<{ acknowledged: string[]; remaining: string[] }>;
   initializeCorrections(): Promise<boolean>;
   previewCorrection(resource: `/recorded-work/${string}`, request: Schema["SavedPreviewRequest"]): Promise<Schema["SavedCorrectionEnvelope"]>;

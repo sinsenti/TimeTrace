@@ -45,7 +45,7 @@ export const timerTransport = {
     if (extra !== undefined || !id) throw new Error("Unknown timer operation.");
     if (resource === "timers") {
       const params = { path: { timer_id: id } };
-      if (action === "pause" || action === "resume" || action === "resolve") {
+      if (action === "pause" || action === "resume" || action === "resolve" || action === "note") {
         return unwrap(client.POST("/timers/{timer_id}/{action}", {
           params: { path: { timer_id: id, action: action satisfies TimerAction } }, body: body as Schema["TimerMutation"],
         }));

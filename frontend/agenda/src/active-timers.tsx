@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./timer-workspace";
 import { formatTimerElapsed } from "./timer-display";
 import { IdleReview } from "./idle-review";
+import { TimerEntryNote, type CurrentNoteView } from "./timer-entry-note";
 import "./timer-workspace.css";
 
 // Reuse the legacy presenter so the exact preview evidence and policies stay aligned.
@@ -34,6 +35,8 @@ export function ActiveTimers() {
   const [review, setReview] = useState<OpeningReview>();
   const opening = useRef(false);
   const refreshButton = useRef<HTMLButtonElement>(null);
+  const noteDetails = useRef<HTMLDetailsElement>(null);
+  const noteView = useRef<CurrentNoteView | null>(null);
   const current = state.timers.find(timer => timer.id === state.selectedTimerId);
   const currentLink = current ? `/agenda-view?${new URLSearchParams({ timer: current.id })}` : "/agenda-view";
   // Acknowledgement settles intent; a status GET, not the receipt, makes
@@ -41,7 +44,7 @@ export function ActiveTimers() {
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending || openingStop;
   const loading = !state.fresh && !state.message && !state.receipt;
   const canRetry = state.receipt?.outcome === "uncertain" && state.receipt.url &&
-    /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|resolve|correction))$/.test(state.receipt.url);
+    /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|resolve|note|correction))$/.test(state.receipt.url);
   const hasGap = current?.idle_gaps.some(gap => !gap.decision);
   const hasInterval = current?.state === "running" ? Boolean(current.running_start) :
     current?.segments?.some(segment => segment.id === current.manual_pause_note_segment_id && !segment.recorded_work_id);
@@ -84,6 +87,11 @@ export function ActiveTimers() {
     if (opening.current || quick.pending || !before.fresh || before.pending || before.receipt ||
       target?.id !== timer.id || target.revision !== timer.revision || target.state === "frozen" ||
       target.idle_gaps.some(gap => !gap.decision)) return;
+    if (noteView.current?.hasDraft(timer.id)) {
+      setStopNotice("Save the Entry note draft or explicitly discard its changes before Stop & record.");
+      if (noteDetails.current) noteDetails.current.open = true;
+      return;
+    }
     if (typeof mountStopReview !== "function") {
       setStopNotice("Stop review unavailable. Reload before stopping.");
       return;
@@ -135,6 +143,7 @@ export function ActiveTimers() {
           onClick={event => void reviewStop(current, event.currentTarget)}>Stop &amp; record</button>
       </div>
     </div>}
+    <TimerEntryNote details={noteDetails} view={noteView} blocked={quick.pending || openingStop} />
     {state.timers.length > 0 && <ul className="timers timer-choices" aria-label="Choose active timer">
       {state.timers.map(timer => <li key={timer.id}>
         <button type="button" aria-pressed={timer.id === current?.id}

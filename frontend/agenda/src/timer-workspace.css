@@ -12,11 +12,15 @@
 .timer-summary, .timers.timer-choices button { display: grid; text-align: left; }
 .timer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .timer-actions button { min-width: 44px; }
-.timers.idle-review { margin-block: 1rem; }
+.timer-entry-note { margin-block: .75rem; }
+.timer-entry-note summary { cursor: pointer; min-height: 44px; padding-block: .65rem; }
+.timer-entry-note textarea { display: block; width: 100%; min-height: 5rem; margin-block: .5rem; }
+.timer-entry-note .current-note-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.idle-review { margin-block: 1rem; }
 .idle-review fieldset { min-inline-size: 0; margin: 0 0 .75rem; }
 .idle-review legend { overflow-wrap: anywhere; }
 .idle-review select { min-height: 44px; max-width: 100%; }
-.timer-choices { max-height: 17.5rem; overflow: auto; padding: .3rem; }
+.timers.timer-choices { max-height: 17.5rem; overflow: auto; padding: .3rem; }
 .timers.timer-choices li { padding: 0; }
 .timer-choices button { width: 100%; border-color: transparent; overflow-wrap: anywhere; }
 .timer-choices button[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); }
