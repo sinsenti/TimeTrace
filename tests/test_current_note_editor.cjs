@@ -29,7 +29,7 @@ const assert = require('node:assert/strict');
 const {createCurrentNoteDraft} = require('../src/timetrace/interfaces/api/static/js/current_note_editor.js');
 const {createTimerController} = require('../src/timetrace/interfaces/api/static/js/multiple_timers.js');
 
-for (const method of ['recover','retry']) for (const laterTyping of [false,true]) {
+for (const method of ['recover','retry']) for (const laterTyping of [null,'Later typing','Old']) {
     test(`a lost note ACK via ${method} updates only its own baseline (later typing: ${laterTyping})`, async () => {
         const timer = {id:'timer',revision:1,state:'running',notes:'Old'};
         const other = {...timer,id:'other'};
@@ -50,12 +50,14 @@ for (const method of ['recover','retry']) for (const laterTyping of [false,true]
         independent.input('Other draft');
         draft.input('Submitted');
         assert.equal(await draft.save(),false);
-        if (laterTyping) draft.input('Later typing');
-        control.select(other.id);
+        if (laterTyping !== null) draft.input(laterTyping);
+        await control.refresh();
+        draft.adopt(control.snapshot().timers.find(row => row.id === timer.id));
+        assert.equal(control.select(other.id),true);
         await control[method]();
         assert.equal(draft.state().baseline.revision,2);
-        assert.equal(draft.state().value,laterTyping ? 'Later typing' : 'Submitted');
-        assert.equal(draft.state().dirty || draft.state().pending,laterTyping,'Stop gate');
+        assert.equal(draft.state().value,laterTyping ?? 'Submitted');
+        assert.equal(draft.state().dirty || draft.state().pending,laterTyping !== null,'Stop gate');
         assert.equal(independent.state().value,'Other draft');
         assert.equal(independent.state().baseline.revision,1);
         assert.equal(writes,method === 'retry' ? 2 : 1);
