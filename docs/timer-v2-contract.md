@@ -22,9 +22,10 @@ identities are persisted, not reconstructed from current time on retries.
 
 `GET /operations/{operation_id}` distinguishes `pending_reconciliation` and `finalized`.
 Same key/payload returns the original result only after finalization; mismatched payload is 409.
-An acknowledgement includes `timer_store_revision`, the finalized write checkpoint. Compare it
-with the display list's `revision` before treating an absent timer as newer than the receipt.
-The receipt never supplies a fresh action snapshot or elapsed measurement.
+A new acknowledgement includes `timer_store_revision`, the finalized write checkpoint. An
+operation lookup also exposes the checkpoint alongside the result, leaving older stored results
+unchanged. Compare it with the display list's `revision` before treating an absent timer as newer
+than the receipt. The receipt never supplies a fresh action snapshot or elapsed measurement.
 Singular adapters retain zero/one shapes, otherwise refuse with `ambiguous_timer_target` and
 candidate IDs. CLI status lists all timers; pause/resume/stop/split accept `--timer` unique suffix,
 and recording controls accept `--operation` for retry across CLI invocations. No global action.

@@ -24,7 +24,9 @@ def test_independent_taskless_timers_survive_new_reader(client, tmp_path, monkey
     assert all(row["state"] == "running" for row in status.json()["timers"])
     first_ack, second_ack = first.json(), second.json()
     assert first_ack["timer_store_revision"] < second_ack["timer_store_revision"] == status.json()["revision"]
-    assert client.get(f"/operations/{first_ack['operation_id']}").json()["result"] == first_ack
+    receipt = client.get(f"/operations/{first_ack['operation_id']}").json()
+    assert receipt["result"] == first_ack
+    assert receipt["timer_store_revision"] == first_ack["timer_store_revision"]
 
 
 def test_start_same_task_selects_existing_without_changing_context(client, tmp_path, monkeypatch):

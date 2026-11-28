@@ -82,8 +82,8 @@ test('a pre-commit list received after Start intent cannot override the recovere
         storage:{getItem:key=>saved.get(key), setItem:(key,value)=>saved.set(key,value), removeItem:key=>saved.delete(key)},
         operationId:()=> 'start-b', onState:()=>{}, preserveRecoverySelection:true,
         api:{
-            get:async path=>path === '/timers' ? reading : {status:'finalized', result:{
-                operation_id:'start-b', timer:b, timer_store_revision:2,
+            get:async path=>path === '/timers' ? reading : {status:'finalized', timer_store_revision:2, result:{
+                operation_id:'start-b', timer:b,
             }},
             post:async()=>{ writes++; throw Error('Lost Start response'); },
         },
