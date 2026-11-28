@@ -20,10 +20,8 @@ function label(timer: ActiveTimer) {
   return timer.task_title || (timer.task_id ? `Task unavailable · ${timer.task_id.slice(-8)}` : "Unassigned timer");
 }
 
-function focusPhase(timer: ActiveTimer): string | undefined {
-  const focus = (timer as ActiveTimer & { focus?: { phase?: string } }).focus;
-  return focus?.phase;
-}
+declare function timerFocusOffer(timer: ActiveTimer): { label: string; actions: [Action, string][] } | undefined;
+declare function timerFocusNoticeTitle(kind: string): string;
 
 export function AgendaFocus() {
   const { control, state, quick } = useTimerWorkspace();
@@ -42,7 +40,10 @@ export function AgendaFocus() {
     return () => { live = false; window.clearInterval(interval); };
   }, [focus]);
   const visible = read.notices.filter(notice => !notice.acknowledged && notice.status !== "cancelled");
-  const urgent = state.timers.filter(timer => ["work_due", "break", "break_due"].includes(focusPhase(timer) ?? ""));
+  const urgent = state.timers.flatMap(timer => {
+    const offer = timerFocusOffer(timer);
+    return offer ? [{ timer, offer }] : [];
+  });
   const legacy = state.timers.filter(timer => (timer as ActiveTimer & { identity_started_at_provenance?: string })
     .identity_started_at_provenance === "prospective_unknown_history");
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending;
@@ -63,13 +64,11 @@ export function AgendaFocus() {
   return <section className="panel agenda-focus" aria-label="Timer notifications and actions" hidden={!(urgent.length || legacy.length || visible.length || read.deliveryMessage || error)}
     onKeyDown={event => { if (event.target instanceof HTMLButtonElement) preventRepeatedButtonActivation(event.nativeEvent); }}>
     <h2>Focus and timer notices</h2>
-    {urgent.map(timer => {
-      const phase = focusPhase(timer);
-      const actions: [Action, string][] = phase === "work_due" ? [["take_break", "Take break"], ["keep_working", "Keep working"]] : [["resume_work", "Resume work"]];
+    {urgent.map(({ timer, offer }) => {
       return <div className="agenda-focus-card" key={timer.id}>
-        <strong>{label(timer)} · {phase === "work_due" ? "Focus period complete" : phase === "break_due" ? "Break complete" : "On a break"}</strong>
+        <strong>{label(timer)} · {offer.label}</strong>
         <div className="agenda-focus-actions">
-          {actions.map(([action, text]) => <button key={action} type="button" disabled={blocked || timer.state === "frozen"}
+          {offer.actions.map(([action, text]) => <button key={action} type="button" disabled={blocked || timer.state === "frozen"}
             onClick={() => {
               const latest = control.snapshot();
               if (!latest.fresh || latest.pending || latest.receipt || latest.timers.find(item => item.id === timer.id)?.revision !== timer.revision) return;
@@ -82,7 +81,7 @@ export function AgendaFocus() {
       {visible.map(notice => {
         const timer = state.timers.find(item => item.id === notice.timer_id);
         const owner = timer ? label(timer) : `Timer ${notice.timer_id.slice(-8)}`;
-        const title = notice.kind === "two_hour" ? "Two-hour timer warning" : notice.kind === "break_due" ? "Break complete" : "Focus period complete";
+        const title = timerFocusNoticeTitle(notice.kind);
         return <p key={notice.id}>
           {`${title} · ${owner} · ${notice.status}`}
           {notice.status === "unknown" && " (delivery uncertain; no automatic retry)"}{" "}
