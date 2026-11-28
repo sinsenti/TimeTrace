@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { localDay, shiftDay } from "./local-day";
 import { readDay } from "./reads";
 import { ActiveTimers } from "./active-timers";
-import { TaskDiscovery } from "./task-discovery";
+import { TaskToTime } from "./task-to-time";
+import { bindAgendaShortcuts, type LauncherShortcuts, type TimerShortcuts } from "./agenda-keyboard";
 import { TimerWorkspaceProvider } from "./timer-workspace";
 import { useRead } from "./use-read";
 import { PlanCreate } from "./plan-create";
@@ -143,6 +144,15 @@ function App() {
   const [createFrom, setCreateFrom] = useState<HTMLButtonElement | null>(null);
   const [planUpdate, setPlanUpdate] = useState<PlanUpdate | null>(null);
   const planHold = usePlanSafetyHold();
+  const timerShortcuts = useRef<TimerShortcuts>(null);
+  const launcherShortcuts = useRef<LauncherShortcuts>(null);
+  useEffect(() => bindAgendaShortcuts(document, {
+    select: index => timerShortcuts.current?.select(index),
+    toggle: () => timerShortcuts.current?.toggle(),
+    stop: () => timerShortcuts.current?.stop(),
+    search: () => launcherShortcuts.current?.search(),
+    start: () => launcherShortcuts.current?.start(),
+  }), []);
   return <main>
     <header className="masthead">
       <div>
@@ -151,7 +161,7 @@ function App() {
       </div>
       <a href="/agenda-view">Back to current Agenda</a>
     </header>
-    <ActiveTimers />
+    <ActiveTimers shortcuts={timerShortcuts} />
     <section className="panel" aria-labelledby="day-title">
       <h2 id="day-title">Activity</h2>
       <div className="day-controls">
@@ -174,7 +184,13 @@ function App() {
       <SavedWorkRecovery />
       {work.update && <p role="status" className="work-notice">{work.update.message}</p>}
     </section>
-    <TaskDiscovery />
+    <TaskToTime shortcuts={launcherShortcuts} />
+    <details className="panel">
+      <summary>Agenda keyboard shortcuts</summary>
+      <p>Outside editors and dialogs: Alt+Shift+1–9 selects an active timer; Alt+Shift+P pauses or resumes it;
+        Alt+Shift+S opens its Stop review; Alt+Shift+F focuses Task to time; Alt+Shift+Enter starts the picked task.</p>
+      <p>In Task to time, use ↑/↓ to choose and Enter to start. Tab only moves focus. Close matches need an explicit choice.</p>
+    </details>
     <History key={day} day={day} planUpdate={planUpdate} holdPlanActions={Boolean(planHold.operation || planHold.error)}
       workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan}
       filters={historyFilters} changeFilters={setHistoryFilters} />

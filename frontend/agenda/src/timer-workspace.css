@@ -36,6 +36,7 @@
 .discovery .launch-idle { display: flex; gap: .5rem; align-items: center; min-height: 44px; width: fit-content; }
 .launch-idle input { width: 1.15rem; height: 1.15rem; min-height: 0; }
 .launch-results li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.launch-results li[data-selected="true"] { border-color: var(--accent); background: var(--selected); }
 .launch-results button { flex: none; }
 .launch-task-label { min-width: 0; }
 #quick-time-consent-dialog {
