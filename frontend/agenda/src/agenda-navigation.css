@@ -1,0 +1,13 @@
+.agenda-navigation { margin-bottom: 1rem; }
+.agenda-navigation .masthead { margin-bottom: .25rem; }
+.agenda-navigation nav, .agenda-appearance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .85rem;
+  align-items: center;
+}
+.agenda-navigation nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.agenda-appearance select {
+  font: inherit; color: inherit; background: var(--panel);
+  min-height: 44px; max-width: 100%; border: 1px solid var(--border); border-radius: .45rem; padding-inline: .45rem;
+}

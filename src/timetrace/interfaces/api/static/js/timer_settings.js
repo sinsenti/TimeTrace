@@ -164,7 +164,17 @@ async function mountFocusSettings(root,control,api) {
     });
     get('initialize').addEventListener('click',async()=>{await control.initializeFocus();render();});
     get('permission').addEventListener('click',async()=>{await focus.requestPermission();get('message').textContent='Browser permission requested. Closed-page delivery still depends on the daemon desktop adapter.';render();});
-    window.addEventListener('timetrace:timer-state',render);window.addEventListener('timetrace:focus-state',render);render();void readDefaults();
+    const query=new URLSearchParams(location.search),requestedTimer=query.get('timer');
+    let openSelected=query.get('scope')==='timer'&&Boolean(requestedTimer);
+    function onStatus(){
+        if(openSelected&&control.snapshot().fresh){
+            openSelected=false;
+            // The shared workspace resolves the exact timer before publishing this selection.
+            if(selected()?.id===requestedTimer)scope.value='timer';
+        }
+        render();
+    }
+    window.addEventListener('timetrace:timer-state',onStatus);window.addEventListener('timetrace:focus-state',render);onStatus();void readDefaults();
 }
 
 if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()=>{

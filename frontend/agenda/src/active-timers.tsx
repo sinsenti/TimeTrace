@@ -49,7 +49,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged }:
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending || openingStop;
   const loading = !state.fresh && !state.message && !state.receipt;
   const canRetry = state.receipt?.outcome === "uncertain" && state.receipt.url &&
-    /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|resolve|note|idle_preference|correction))$/.test(state.receipt.url);
+    /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|resolve|note|idle_preference|correction|focus-action))$/.test(state.receipt.url);
   const hasGap = current?.idle_gaps.some(gap => !gap.decision);
   const hasInterval = current?.state === "running" ? Boolean(current.running_start) :
     current?.segments?.some(segment => segment.id === current.manual_pause_note_segment_id && !segment.recorded_work_id);

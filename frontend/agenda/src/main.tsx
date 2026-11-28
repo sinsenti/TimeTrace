@@ -19,6 +19,9 @@ import { type AgendaItem, type HistoryFilters, HistoryFilterFields, LedgerEntrie
 import { LedgerProgress } from "./ledger-progress";
 import { LedgerActions } from "./ledger-actions";
 import { LedgerExport } from "./ledger-export";
+import { AgendaNavigation, agendaEntry } from "./agenda-navigation";
+import { AgendaFocus } from "./agenda-focus";
+import { AgendaAssignment } from "./agenda-assignment";
 import "./styles.css";
 
 function Retry({ noun, action }: { noun: string; action: () => void }) {
@@ -64,14 +67,14 @@ function Inspector({ row, title, taskAvailable, goBack, onRecordPlan, onWorkInte
 
 type PlanUpdate = { day: string; change: PlanLedgerChange };
 
-function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, onRecordPlan, filters, changeFilters }: {
+function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, onRecordPlan, filters, changeFilters, selection, setSelection }: {
+  selection: string | null; setSelection: React.Dispatch<React.SetStateAction<string | null>>;
   day: string; planUpdate: PlanUpdate | null; holdPlanActions: boolean; workUpdate?: WorkUpdate;
   filters: HistoryFilters; changeFilters: (filters: HistoryFilters) => void;
   onWorkChanged: (message: string, id: string | null) => void;
   onRecordPlan?: (plan: PlanRow, title: string) => void;
 }) {
   const { read, retry } = useRead(readDay, day);
-  const [selection, setSelection] = useState<string | null>(null);
   const [workIntent, setWorkIntent] = useState<WorkIntent>();
   const [exportRevision, setExportRevision] = useState(0);
   function refreshPlans({ saved, removedId }: PlanLedgerChange) {
@@ -82,6 +85,12 @@ function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, 
   useEffect(() => {
     function onTimerMutation(event: Event) {
       const result = (event as CustomEvent<TimerResult>).detail;
+      if (result && "works" in result && Array.isArray(result.works) && "task_id" in result) {
+        // Optional assignment changes attribution without replacing an open work/plan editor.
+        setExportRevision(n => n + 1);
+        retry();
+        return;
+      }
       if (result?.selected_existing || !result?.plan_revision || !result.timer?.scheduled_session_id) return;
       const { requested_scheduled_session_id: requested, captured_plan_id: captured } = result;
       if (requested && captured === result.timer.scheduled_session_id) {
@@ -158,7 +167,14 @@ function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, 
 }
 
 function App() {
-  const [day, setDay] = useState(localDay);
+  const [entry] = useState(() => agendaEntry(location.search));
+  const [day, setDay] = useState(entry.day);
+  const [selection, setSelection] = useState(entry.entry);
+  function showDay(date: string) {
+    if (date === day) return;
+    setSelection(null);
+    setDay(date);
+  }
   const [historyFilters, setHistoryFilters] = useState<HistoryFilters>({ title: "", tag: "", note: "" });
   const work = useAgendaWork(day);
   const [createFrom, setCreateFrom] = useState<HTMLButtonElement | null>(null);
@@ -176,28 +192,24 @@ function App() {
     start: () => launcherShortcuts.current?.start(),
   }), []);
   return <main>
-    <header className="masthead">
-      <div>
-        <p className="eyebrow">TimeTrace · Preview</p>
-        <h1>Agenda</h1>
-      </div>
-      <a href="/agenda-view">Back to current Agenda</a>
-    </header>
+    <AgendaNavigation day={day} entry={selection} requestedTimer={entry.timer} />
     <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={holdPlanActions}
       onTimerPlanChanged={() => setPlanUpdate({ day, change: {} })} />
+    <AgendaFocus />
+    <AgendaAssignment />
     <section className="panel" aria-labelledby="day-title">
       <h2 id="day-title">Activity</h2>
       <div className="day-controls">
         <label className="day-field">Local date
           <input type="date" value={day} onChange={(e) => {
             const value = e.target.value;
-            if (/^\d{4}-\d{2}-\d{2}$/.test(value)) setDay(value);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(value)) showDay(value);
           }} />
         </label>
         <div className="day-buttons">
-          <button type="button" onClick={() => setDay((date) => shiftDay(date, -1))}>Previous day</button>
-          <button type="button" onClick={() => setDay(localDay())}>Today</button>
-          <button type="button" onClick={() => setDay((date) => shiftDay(date, 1))}>Next day</button>
+          <button type="button" onClick={() => showDay(shiftDay(day, -1))}>Previous day</button>
+          <button type="button" onClick={() => showDay(localDay())}>Today</button>
+          <button type="button" onClick={() => showDay(shiftDay(day, 1))}>Next day</button>
           <button type="button" onClick={event => setCreateFrom(event.currentTarget)}>Plan session</button>
         </div>
       </div>
@@ -216,6 +228,7 @@ function App() {
       <p>In Task to time, use ↑/↓ to choose and Enter to start. Tab only moves focus. Close matches need an explicit choice.</p>
     </details>
     <History key={day} day={day} planUpdate={planUpdate} holdPlanActions={holdPlanActions}
+      selection={selection} setSelection={setSelection}
       workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan}
       filters={historyFilters} changeFilters={setHistoryFilters} />
     {createFrom && <PlanCreate day={day} launcher={createFrom} close={() => setCreateFrom(null)}

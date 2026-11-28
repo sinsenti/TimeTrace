@@ -23,6 +23,7 @@ def export():
         "/timers": ("get", "post"),
         "/timers/{timer_id}/{action}": ("post",),
         "/timers/{timer_id}/discard": ("post",),
+        "/timers/{timer_id}/focus-action": ("post",),
         "/timers/{timer_id}/stop-review": ("post",),
         "/timers/{timer_id}/stop-preview": ("post",),
         "/timers/{timer_id}/stop-commit": ("post",),

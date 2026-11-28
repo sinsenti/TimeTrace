@@ -11,7 +11,7 @@
         <h1>React Agenda preview not built</h1>
         <p>The current Agenda still works. To make the optional preview available,
             run <code>npm ci</code> and <code>npm run build</code> in <code>frontend/agenda</code> in the source checkout.</p>
-        <p><a href="/agenda-view">Back to current Agenda</a></p>
+        <p><a href="/agenda-view{% if request.url.query %}?{{ request.url.query }}{% endif %}">Back to current Agenda</a></p>
     </main>
 </body>
 </html>

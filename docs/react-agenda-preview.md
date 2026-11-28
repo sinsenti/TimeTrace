@@ -216,6 +216,36 @@ seeds the requested historical day and checks grouping, filters, authoritative p
 Start again and rating lineage using the real API. Use a fresh date and disposable database for
 repeated runs. Desktop and phone-width checks are not physical-device acceptance.
 
+## Shared destinations, Focus and assignment (#92)
+
+- The opt-in link and fallback carry the local `date`, exact inspected `entry`, and exact selected
+  `timer` where available. Opening a timer link only selects an unfinished timer; it does not start,
+  resume, or reassociate it. The current Agenda remains the default everywhere else.
+- Calendar, Tasks, Statistics, Habits, Revision, Weekly review, Focus & goals and Preferences open
+  their existing pages in separate tabs. Calendar and Revision open the Agenda day; Weekly review
+  opens its containing week. Return to the original preview tab to keep its filters, draft and
+  recovery state. Task details and correction-rating lineage retain their existing record links.
+- Appearance and Light theme use the same browser preference storage as the current Agenda.
+  Preferences opens the existing Browser editor at `/settings`; edits and their departure guard
+  remain owned there. Changing appearance does not reload the preview or change timer state.
+- The preview displays existing Focus periods and durable timer notices. Take break, Keep working
+  and Resume work use the same timer writer and captured generation/revision. A lost result uses
+  the timer operation's existing check or same-request retry. Configure goals and future defaults
+  on Focus & goals; the selected timer link opens its exact Focus settings when still available.
+- An acknowledged Stop with eligible taskless work offers the existing optional assignment, one
+  exact batch at a time. Leaving it taskless does not alter the save. Assign to an existing task or
+  explicitly create a task and assign. The assignment's separate journal checks the retained
+  receipt and never repeats Stop. A confirmed assignment refreshes History without closing editors.
+
+For browser checks use port **18206**, an isolated `react-design-review/slice-92-shared-ui.*/daemon`
+folder, and `tests/browser_react_agenda_shared_ui.js`. Start at `/agenda-preview?date=2000-11-15`
+for `probeReactAgendaSharedLinks()`; `seedReactAgendaSharedEntry()` returns data for navigating to
+its exact date, entry and timer before `probeReactAgendaSharedEntry(fixture)`. For Focus, call
+`seedReactAgendaFocus()`, wait for the daemon's one-minute cutoff, then `probeReactAgendaFocus(fixture)`.
+`probeReactAgendaAssignment(true)` drops the response after a real assignment, checks one receipt
+read without a second write, and compares the saved endpoints and attribution with real FastAPI.
+These checks write synthetic data only and do not substitute for physical device or AT verification.
+
 ## Reviewed Stop (#89)
 
 - **Stop & record** on the selected running or paused timer opens the same reviewed Stop flow as the

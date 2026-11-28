@@ -79,9 +79,7 @@ function createWorkAssignmentController({api,storage,onState,operationId=()=>cry
     };
 }
 if(typeof module!=='undefined')module.exports={createWorkAssignmentController};
-if(typeof document!=='undefined') document.addEventListener('DOMContentLoaded',()=>{
-    const root=document.querySelector('[data-work-assignment]');if(!root)return;
-    document.querySelector('main')?.before(root);
+function mountWorkAssignment(root,{api,storage}) {
     let shown=null,leaveTaskless;const selected=new Set();
     const status=document.createElement('p');status.setAttribute('role','status');
     const body=document.createElement('div');root.append(status,body);
@@ -126,6 +124,14 @@ if(typeof document!=='undefined') document.addEventListener('DOMContentLoaded',(
         recovery.hidden=!state.prompt.hidden&&state.journal?.outcome!=='uncertain';
         recovery.querySelector('button').disabled=state.pending||state.journal?.outcome!=='uncertain';
     }
-    const controller=createWorkAssignmentController({api,storage:sessionStorage,onState:render});window.workAssignment=controller;render(controller.snapshot());
-    window.addEventListener('timetrace:timer-mutated',event=>controller.offer(event.detail));
+    const controller=createWorkAssignmentController({api,storage,onState:render});render(controller.snapshot());
+    const offer=event=>controller.offer(event.detail);
+    window.addEventListener('timetrace:timer-mutated',offer);
+    return {controller,unmount(){window.removeEventListener('timetrace:timer-mutated',offer);root.replaceChildren();}};
+}
+
+if(typeof document!=='undefined') document.addEventListener('DOMContentLoaded',()=>{
+    const root=document.querySelector('[data-work-assignment]');if(!root)return;
+    document.querySelector('main')?.before(root);
+    window.workAssignment=mountWorkAssignment(root,{api,storage:sessionStorage}).controller;
 });

@@ -395,6 +395,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timers/{timer_id}/focus-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Focus Action */
+        post: operations["focus_action_timers__timer_id__focus_action_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timers/{timer_id}/stop-commit": {
         parameters: {
             query?: never;
@@ -1042,6 +1059,20 @@ export interface components {
             unselected_covered_seconds: number;
             /** Warnings */
             warnings: string[];
+        };
+        /** FocusActionRequest */
+        FocusActionRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "take_break" | "keep_working" | "resume_work";
+            /** Expected Generation */
+            expected_generation: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Operation Id */
+            operation_id: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2550,6 +2581,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DiscardTimerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    focus_action_timers__timer_id__focus_action_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusActionRequest"];
             };
         };
         responses: {

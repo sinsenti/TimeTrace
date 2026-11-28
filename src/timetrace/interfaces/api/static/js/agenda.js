@@ -185,6 +185,7 @@ const agendaPage = (() => {
             requestedEntry = null;
             if (row) open(row);
         }
+        syncPreviewLink();
         ledger(); discovery();
         const taskFailed = taskKnowledge.state().failed;
         get('retry').hidden = !rangeFailed && !taskFailed && !unconfirmedCreate;
@@ -392,7 +393,22 @@ const agendaPage = (() => {
     const saveUnavailable = () => Boolean(owner?.pending || owner?.extensionPending || owner?.removalPending || owner?.blocked || owner?.row?.kind === 'recorded_work' ||
         (!owner?.row && (createPending || unconfirmedCreate)));
 
+    function syncPreviewLink() {
+        const link = get('preview-link');
+        if (!link) return;
+        const query = new URLSearchParams({date: activeDate});
+        const entry = owner?.row?.id || requestedEntry;
+        const timer = window.multipleTimers ? window.multipleTimers.snapshot().selectedTimerId : entryParams.get('timer');
+        if (entry) query.set('entry', entry);
+        if (timer) query.set('timer', timer);
+        const href = `/agenda-preview?${query}`;
+        if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+    }
+    syncPreviewLink();
+    window.addEventListener('timetrace:timer-state', syncPreviewLink);
+
     function controls() {
+        syncPreviewLink();
         const row = owner?.row;
         get('form').hidden = !owner || Boolean(row && row.kind !== 'scheduled_session' && !owner.retainedWorkDraft);
         get('attachment').hidden = !owner?.work || !owner?.context;
