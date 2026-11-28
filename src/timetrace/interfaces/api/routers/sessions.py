@@ -16,6 +16,7 @@ from timetrace.interfaces.api.schemas import (
     RecordedWorkCreate,
     RecordedWorkCreated,
     RecordedWorkNoteUpdate,
+    RecordedWorkPreview,
     RecurrenceScope,
     ReflectionCreate,
     RetroSessionCreate,
@@ -54,7 +55,7 @@ def recorded_work_progress(
     return QueryService(db).recorded_progress(start_date, end_date, plan_ids)
 
 
-@router.post("/recorded-work/preview")
+@router.post("/recorded-work/preview", response_model=RecordedWorkPreview)
 def preview_recorded_work(req: RecordedWorkCreate, db: DBSession = Depends(get_session)):
     return SessionService(db).recorded_work_preview(req)
 

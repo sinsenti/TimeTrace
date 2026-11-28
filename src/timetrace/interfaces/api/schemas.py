@@ -283,6 +283,15 @@ class RecordedWorkCreate(ScheduledSessionCreate):
     expected_projection_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 
+class RecordedWorkPreview(BaseModel):
+    consent_token: str
+    plan: ScheduledSessionRead | AgendaProjectedPlanRead | None
+    start_time: datetime
+    end_time: datetime
+    existing_work: list[AgendaRecordedWorkRead]
+    duplicate_warning: bool
+
+
 class RecordedWorkWarning(BaseModel):
     code: Literal["same_task_overlap"] = "same_task_overlap"
     record_ids: list[str]

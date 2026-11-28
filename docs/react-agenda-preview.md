@@ -3,7 +3,9 @@
 The **opt-in** preview at `/agenda-preview` reads a local day and supports task timer Start,
 selection, Pause, Resume and ±5 adjustments ([#87](https://github.com/sinsenti/TimeTrace/issues/87),
 [#88](https://github.com/sinsenti/TimeTrace/issues/88)). The default Agenda remains `/agenda-view`.
-Use the current Agenda for reviewed Stop & record, idle review, and other actions not yet ported.
+The preview also supports [manual recording and saved-work corrections](react-agenda-recorded-work.md)
+([#91](https://github.com/sinsenti/TimeTrace/issues/91)). Use the current Agenda for reviewed Stop & record,
+idle review, and other actions not yet ported.
 
 ## Build and run locally
 
@@ -88,7 +90,7 @@ single workspace-wide `createTimerController` instance. It uses the same writer,
 journal, task launcher, and local quick-adjustment consent as the existing Agenda. The transport uses
 only allowlisted generated-client routes. New timer surfaces must use this provider instead of
 creating a controller. The signed correction transport is available to downstream surfaces; the
-preview does not yet expose the full correction editor or reviewed Stop.
+preview exposes the signed editor for saved work only, not the full timer correction editor or reviewed Stop.
 
 Start captures only the explicit task ID and Pause when idle preference. The launcher checks task
 identity/completion; a discovered schedule hint never attaches the timer. Same-task Start selects the

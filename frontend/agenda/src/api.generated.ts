@@ -86,6 +86,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recorded-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Recorded Work */
+        post: operations["create_recorded_work_recorded_work_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Recorded Work */
+        post: operations["preview_recorded_work_recorded_work_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/{work_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recorded Work */
+        get: operations["get_recorded_work_recorded_work__work_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Recorded Work */
+        delete: operations["delete_recorded_work_recorded_work__work_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recorded-work/{work_id}/correction": {
         parameters: {
             query?: never;
@@ -118,6 +170,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/{work_id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Work Note */
+        patch: operations["update_work_note_recorded_work__work_id__note_patch"];
         trace?: never;
     };
     "/scheduled-sessions/{plan_id}": {
@@ -720,6 +789,156 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * RecordedWorkCreate
+         * @description Explicit manual work; legacy session input deliberately stays separate.
+         */
+        RecordedWorkCreate: {
+            /**
+             * Acknowledge Existing Work
+             * @default false
+             */
+            acknowledge_existing_work: boolean;
+            /** Consent Token */
+            consent_token?: string | null;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Expected Plan Revision */
+            expected_plan_revision?: number | null;
+            /** Expected Projection Revision */
+            expected_projection_revision?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Operation Id */
+            operation_id?: string | null;
+            /** Scheduled Session Id */
+            scheduled_session_id?: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /** RecordedWorkCreated */
+        RecordedWorkCreated: {
+            /** Correction Lineage */
+            correction_lineage?: {
+                [key: string]: unknown;
+            } | null;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Extended Properties Json */
+            extended_properties_json: string;
+            /** External Provider */
+            external_provider: string | null;
+            /** External Sync Id */
+            external_sync_id: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Virtual
+             * @default false
+             * @constant
+             */
+            is_virtual: false;
+            /**
+             * Kind
+             * @default recorded_work
+             * @constant
+             */
+            kind: "recorded_work";
+            linked_plan?: components["schemas"]["ScheduledSessionRead"] | null;
+            /** Notes */
+            notes: string | null;
+            /** Occurrence Start */
+            occurrence_start?: string | null;
+            /**
+             * Provenance
+             * @enum {string}
+             */
+            provenance: "manual" | "timer";
+            /** Review Skipped */
+            review_skipped: boolean;
+            /** Revision */
+            revision: number;
+            /** Scheduled Session Id */
+            scheduled_session_id: string | null;
+            /** Series Task Id */
+            series_task_id?: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            /** Task Id */
+            task_id: string | null;
+            /** Timer Id */
+            timer_id?: string | null;
+            /** Timer Segment Id */
+            timer_segment_id?: string | null;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: components["schemas"]["RecordedWorkWarning"][];
+        };
+        /** RecordedWorkNoteUpdate */
+        RecordedWorkNoteUpdate: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Notes */
+            notes: string;
+        };
+        /** RecordedWorkPreview */
+        RecordedWorkPreview: {
+            /** Consent Token */
+            consent_token: string;
+            /** Duplicate Warning */
+            duplicate_warning: boolean;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Existing Work */
+            existing_work: components["schemas"]["AgendaRecordedWorkRead"][];
+            /** Plan */
+            plan: components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+        };
+        /** RecordedWorkWarning */
+        RecordedWorkWarning: {
+            /**
+             * Code
+             * @default same_task_overlap
+             * @constant
+             */
+            code: "same_task_overlap";
+            /** Overlap Seconds */
+            overlap_seconds: number;
+            /** Record Ids */
+            record_ids: string[];
+        };
         /** SavedCommitRequest */
         SavedCommitRequest: {
             /** Operation Id */
@@ -1195,6 +1414,134 @@ export interface operations {
             };
         };
     };
+    create_recorded_work_recorded_work_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordedWorkCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordedWorkCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_recorded_work_recorded_work_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordedWorkCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordedWorkPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recorded_work_recorded_work__work_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaRecordedWorkRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_recorded_work_recorded_work__work_id__delete: {
+        parameters: {
+            query: {
+                expected_revision: number;
+            };
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     saved_commit_recorded_work__work_id__correction_post: {
         parameters: {
             query?: never;
@@ -1252,6 +1599,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_work_note_recorded_work__work_id__note_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordedWorkNoteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaRecordedWorkRead"];
                 };
             };
             /** @description Validation Error */

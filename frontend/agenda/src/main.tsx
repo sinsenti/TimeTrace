@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { components } from "./api.generated";
 import { dayWindow, localDay, shiftDay } from "./local-day";
@@ -7,6 +7,9 @@ import { ActiveTimers } from "./active-timers";
 import { TaskDiscovery } from "./task-discovery";
 import { TimerWorkspaceProvider } from "./timer-workspace";
 import { useRead } from "./use-read";
+import type { PlanRow } from "./work-api";
+import { ConnectedWorkInspector, SavedWorkRecovery } from "./work-inspector";
+import { type WorkUpdate, useAgendaWork, ManualRecording, ManualRecordingRecovery } from "./work-recording";
 import "./styles.css";
 
 type AgendaItem = components["schemas"]["AgendaRead"]["items"][number];
@@ -45,8 +48,10 @@ function Retry({ noun, action }: { noun: string; action: () => void }) {
   </div>;
 }
 
-function Inspector({ row, title, goBack }: {
+function Inspector({ row, title, goBack, onRecordPlan, onWorkChanged }: {
   row: AgendaItem; title: string; goBack: () => void;
+  onRecordPlan?: (plan: PlanRow, title: string) => void;
+  onWorkChanged: (message: string, id: string | null) => void;
 }) {
   return <>
     <h3>{title}</h3>
@@ -63,16 +68,33 @@ function Inspector({ row, title, goBack }: {
       </>}
       {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
     </dl>
+    {row.kind === "scheduled_session" && <button type="button" disabled={!onRecordPlan}
+      onClick={() => onRecordPlan?.(row, title)}>Record work from this plan</button>}
+    {row.kind === "recorded_work" && <ConnectedWorkInspector key={row.id} row={row} title={title} onChanged={onWorkChanged} />}
     {row.kind === "legacy_uncertain" && <p className="muted">This entry is not confirmed recorded work.</p>}
     <button type="button" onClick={goBack}>Back to selected entry</button>
   </>;
 }
 
-function History({ day }: { day: string }) {
+function History({ day, workUpdate, onWorkChanged, onRecordPlan }: {
+  day: string; workUpdate?: WorkUpdate;
+  onWorkChanged: (message: string, id: string | null) => void;
+  onRecordPlan?: (plan: PlanRow, title: string) => void;
+}) {
   const { read, retry } = useRead(readDay, day);
   const [selection, setSelection] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const selectedButton = useRef<HTMLButtonElement | null>(null);
+  const appliedUpdate = useRef(workUpdate);
+  useEffect(() => {
+    if (!workUpdate || workUpdate === appliedUpdate.current) return;
+    appliedUpdate.current = workUpdate;
+    retry();
+    if (workUpdate.focus !== false) {
+      setSelection(workUpdate.id);
+      requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+    }
+  }, [workUpdate, retry]);
   const selected = read.status === "ready" ? read.data.items.find((row) => row.id === selection) : undefined;
   const start = dayWindow(day).start;
   return <section aria-labelledby="history-title" className="history">
@@ -87,8 +109,8 @@ function History({ day }: { day: string }) {
           <ul className="ledger" aria-label="Day entries">
             {read.data.items.map((row) => <li key={row.id}>
               <button type="button" aria-pressed={row.id === selection} aria-controls="entry-details"
-                onClick={(event) => {
-                  selectedButton.current = event.currentTarget;
+                ref={row.id === selection ? selectedButton : undefined}
+                onClick={() => {
                   setSelection(row.id);
                   requestAnimationFrame(() => {
                     heading.current?.focus();
@@ -111,6 +133,7 @@ function History({ day }: { day: string }) {
       <h2 id="details-title" tabIndex={-1} ref={heading}>Entry details</h2>
       {read.status === "ready" && selected ?
         <Inspector row={selected} title={rowTitle(selected, read.data.task_titles)}
+          onRecordPlan={onRecordPlan} onWorkChanged={onWorkChanged}
           goBack={() => selectedButton.current?.focus()} /> :
         <p className="muted">Select an entry to inspect it.</p>}
     </aside>
@@ -119,6 +142,7 @@ function History({ day }: { day: string }) {
 
 function App() {
   const [day, setDay] = useState(localDay);
+  const work = useAgendaWork(day);
   return <main>
     <header className="masthead">
       <div>
@@ -143,9 +167,15 @@ function App() {
           <button type="button" onClick={() => setDay((date) => shiftDay(date, 1))}>Next day</button>
         </div>
       </div>
+      <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
+      <ManualRecordingRecovery changed={work.journalChanged} onSaved={work.recordingSaved} />
+      <SavedWorkRecovery />
+      {work.update && <p role="status" className="work-notice">{work.update.message}</p>}
     </section>
     <TaskDiscovery />
-    <History key={day} day={day} />
+    <History key={day} day={day} workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan} />
+    {work.recording && <ManualRecording {...work.recording} onClose={work.closeRecording} onSaved={work.recordingSaved}
+      journalChanged={work.journalChanged} />}
   </main>;
 }
 

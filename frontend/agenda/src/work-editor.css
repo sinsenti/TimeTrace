@@ -1,0 +1,35 @@
+.work-editor {
+  box-sizing: border-box;
+  inline-size: min(36rem, calc(100% - 1.5rem));
+  max-block-size: calc(100dvh - 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 1rem;
+  border: 1px solid #9299a5;
+  border-radius: 0.6rem;
+  color: inherit;
+  background: Canvas;
+  color-scheme: light dark;
+  overflow-wrap: anywhere;
+}
+.work-editor::backdrop { background: rgb(0 0 0 / 52%); }
+.work-editor fieldset { margin-inline: 0; min-inline-size: 0; border: 0; padding: 0; }
+.work-editor label:not(.work-check) { display: grid; gap: 0.25rem; margin-block: 0.5rem; }
+.work-editor :is(input:not([type="checkbox"]), select, textarea) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  font: inherit;
+}
+.work-editor textarea { min-block-size: 6rem; resize: vertical; }
+.work-check { display: flex; align-items: center; gap: 0.5rem; min-block-size: 2.75rem; }
+.work-editor-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-block: 0.75rem 0; }
+.work-editor-actions button { min-block-size: 2.75rem; }
+.work-editor :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.work-preview { border-block: 1px solid #9299a5; padding-block: 0.5rem; margin-block: 1rem; }
+.work-editor p { margin-block: 0.5rem; }
+.work-editor pre { white-space: pre-wrap; }
+.work-editor [role="alert"], .work-notice { font-weight: 600; }
+.work-inspector-actions { margin-block: 0.75rem; }
