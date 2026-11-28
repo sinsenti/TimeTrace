@@ -111,6 +111,68 @@ for (const width of [1440, 390, 320]) {
             await page.waitForFunction(opener => opener === document.activeElement, target);
         }));
 
+    test(`${width}: Retry tasks keeps visible focus without stealing it after the read`,
+        () => withPage(width, async page => {
+            let capture;
+            const holdSearch = () => new Promise(resolve => { capture = resolve; });
+            const unavailable = route => route.fulfill({ status: 503, json: { detail: 'Synthetic search outage' } });
+            await page.route(`${origin}/api/tasks/launcher?**`, route => {
+                if (!capture) return unavailable(route);
+                const release = capture;
+                capture = undefined;
+                release(route);
+            });
+            const { dialog, target } = await openCreate(page);
+            const notes = dialog.getByLabel('Plan notes');
+            await notes.fill('Synthetic draft while retrying');
+            await button(dialog, 'Choose a task').click();
+            const search = dialog.getByRole('searchbox', { name: 'Find a task' });
+            const retry = button(dialog, 'Retry tasks');
+            const tags = dialog.getByLabel('Tags');
+            await search.fill('focus regression: no matching synthetic task');
+            await retry.waitFor();
+
+            async function retryWithKeyboard() {
+                await page.keyboard.press('Tab');
+                await expectFocus(page, retry, 'native Tab to failed search Retry');
+                const held = holdSearch();
+                await page.keyboard.press('Enter');
+                await dialog.getByText('Loading tasks…', { exact: true }).waitFor();
+                await expectFocus(page, search, 'native Enter while retry remains pending');
+                return held;
+            }
+
+            await unavailable(await retryWithKeyboard());
+            await retry.waitFor();
+            await expectFocus(page, search, 'repeat search error');
+
+            async function succeed(route) {
+                const response = await route.fetch();
+                assert.equal(response.status(), 200, 'Retry must reach the real search API');
+                await route.fulfill({ response });
+                await dialog.getByText('No matching tasks.', { exact: true }).waitFor();
+            }
+            await succeed(await retryWithKeyboard());
+            await expectFocus(page, search, 'successful retry');
+
+            const query = 'another missing synthetic task';
+            await search.fill(query);
+            await retry.waitFor();
+            const held = await retryWithKeyboard();
+            await page.keyboard.press('Tab');
+            await expectFocus(page, tags, 'user moves away while search is pending');
+            await succeed(held);
+            await expectFocus(page, tags, 'late search result leaves deliberate focus alone');
+            assert.equal(await search.inputValue(), query);
+            assert.equal(await notes.inputValue(), 'Synthetic draft while retrying');
+            await page.keyboard.press('Escape');
+            await expectFocus(page, button(dialog, 'Keep editing'), 'Escape still protects the draft');
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Enter');
+            await dialog.waitFor({ state: 'hidden' });
+            await page.waitForFunction(opener => opener === document.activeElement, target);
+        }));
+
     test(`${width}: focus remains in pending Plan with no enabled controls, then cycles in recovery`,
         () => withPage(width, async page => {
             let intercepted = 0, capture;

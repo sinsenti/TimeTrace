@@ -28,11 +28,16 @@ export function planCreatePending() { return planCreateSafety.pending(); }
 
 function TaskPicker({ select }: { select: (task: { id: string; title: string }) => void }) {
   const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   const { read, retry } = useRead(findPlanTasks, query.trim(), 200);
   return <div className="plan-picker">
-    <label>Find a task<input type="search" value={query} maxLength={200} onChange={e => setQuery(e.target.value)} /></label>
+    <label>Find a task<input ref={search} type="search" value={query} maxLength={200} onChange={e => setQuery(e.target.value)} /></label>
     {read.status === "loading" && <p role="status">Loading tasks…</p>}
-    {read.status === "failed" && <p role="alert">Could not load tasks. <button type="button" onClick={retry}>Retry tasks</button></p>}
+    {read.status === "failed" && <p role="alert">Could not load tasks. <button type="button" onClick={event => {
+      // Move focus before Retry disappears; the response does not own focus.
+      if (document.activeElement === event.currentTarget) search.current?.focus();
+      retry();
+    }}>Retry tasks</button></p>}
     {read.status === "ready" && (read.data.suggestions.length === 0 ? <p>No matching tasks.</p> :
       <ul aria-label="Tasks for this plan">{read.data.suggestions.map(task => <li key={task.id}>
         <button type="button" onClick={() => select(task)}>
