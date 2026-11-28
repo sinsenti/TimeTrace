@@ -259,7 +259,8 @@ repeated runs. Desktop and phone-width checks are not physical-device acceptance
 - An acknowledged Stop with eligible taskless work offers the existing optional assignment, one
   exact batch at a time. Leaving it taskless does not alter the save. Assign to an existing task or
   explicitly create a task and assign. The assignment's separate journal checks the retained
-  receipt and never repeats Stop. A confirmed assignment refreshes History without closing editors.
+  receipt and never repeats Stop. A confirmed assignment refreshes History without closing editors;
+  its success message clears when a different batch opens.
 
 For browser checks use port **18206**, an isolated `react-design-review/slice-92-shared-ui.*/daemon`
 folder, and `tests/browser_react_agenda_shared_ui.js`. Start at `/agenda-preview?date=2000-11-15`
