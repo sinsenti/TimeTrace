@@ -80,9 +80,10 @@ inspector. Width emulation is not physical iPhone Safari or Android Chrome valid
   read snapshot; no unbounded Tasks list or per-row requests. Calendar/default callers are unchanged.
   Plan originals, current schedules and virtual projections are shown as plans; legacy rows do not
   become recorded work. The UI does not calculate totals from the ledger.
-- `GET /api/tasks/launcher?view=priority&limit=20&q=…`: bounded **Task to time** results, with the
-  existing completion, ranking and timezone behavior. Typing only searches; launch via the selected
-  result or its explicit **Start** button. Task to time and selecting an unfinished timer are independent.
+- `GET /api/tasks/launcher?view=suggested&limit=20&q=…`: bounded **Task to time** results. The empty
+  search ranks scheduled tasks first. **Include completed** opts in for this search only. Typing
+  only searches; launch via the selected result or its explicit **Start** button. Task to time and
+  selecting an unfinished timer are independent.
 - `GET /timers`: display authoritative unfinished timer state and elapsed time as of `observed_at`,
   including unresolved idle review where present. Keep last-known measurements on a status failure;
   acknowledgement alone may show the timer without an elapsed measurement. Retry refreshes status,

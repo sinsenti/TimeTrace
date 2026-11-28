@@ -107,6 +107,46 @@ function assertFinalDirtyWorkKept() {
     }
     return {draftKept:true, focusRestored:true, writes:writes.length};
 }
+async function probeFinalTaskToTime() {
+    await finalReviewGuard('/agenda-preview');
+    const unique = crypto.randomUUID().slice(0,8);
+    const title = `Scheduled first ${unique}`;
+    const doneTitle = `Completed search ${unique}`;
+    const scheduled = await finalReviewApi('/api/tasks', {title, priority:'low'});
+    const statuses = await finalReviewApi('/api/tasks/statuses');
+    const done = statuses.find(status => status.is_completed);
+    if (!done) throw Error('Expected default completed status');
+    await finalReviewApi('/api/tasks', {title:doneTitle, status:done.name});
+    for (let i = 0; i < 20; i++) await finalReviewApi('/api/tasks', {title:`High ranked ${unique} ${i}`, priority:'high'});
+    const minute = 60_000;
+    await finalReviewApi('/scheduled-sessions', {
+        task_id:scheduled.id, start_time:new Date(Date.now()-minute).toISOString(),
+        end_time:new Date(Date.now()+minute*5).toISOString(),
+    });
+    const search = document.querySelector('#task-search');
+    const rows = () => [...document.querySelectorAll('#task-search-results li')];
+    const timers = (await finalReviewApi('/timers')).timers.map(timer=>timer.id);
+    search.focus();
+    // Refresh through the user's input; the initial paint predates this fixture.
+    finalReviewInput(search, title);
+    await finalReviewUntil(() => rows().some(row => row.textContent.includes(title)), 'Fixture was not searchable');
+    finalReviewInput(search, '');
+    await finalReviewUntil(() => search.getAttribute('aria-busy') === 'false' && rows().length, 'Initial ranked read did not finish');
+    if (rows().length !== 20 || !rows()[0].textContent.includes('Scheduled now') ||
+        !rows().some(row => row.textContent.includes(title))) throw Error('A scheduled-now task was cut from bounded empty-search suggestions');
+    const activities = document.querySelector('#activity-priority-results');
+    if (!activities) throw Error('Independent priority results missing');
+    const priority = activities?.textContent;
+    finalReviewInput(search, doneTitle);
+    await finalReviewUntil(() => rows().length === 0 && search.getAttribute('aria-busy') === 'false', 'Completed task visible by default');
+    const toggle = [...document.querySelectorAll('.discovery label')].find(label => label.textContent.includes('Include completed'))?.querySelector('input');
+    if (!toggle) throw Error('Task to time has no explicit completed opt-in');
+    toggle.click();
+    await finalReviewUntil(() => rows().length === 1 && rows()[0].textContent.includes(doneTitle), 'Explicit inclusion did not show exact title');
+    if (![...rows()[0].querySelectorAll('span')].some(badge => badge.textContent === 'Completed') || search.value !== doneTitle || priority !== activities?.textContent ||
+        JSON.stringify(timers) !== JSON.stringify((await finalReviewApi('/timers')).timers.map(timer=>timer.id))) throw Error('Launcher options disturbed another surface or started a timer');
+    return {rankedBound:20, scheduledNow:true, completedOptIn:true, viewport:innerWidth};
+}
 async function clearFinalPlanFallback(fixture) {
     await finalReviewGuard('/agenda-preview');
     await finalReviewClick('Plan session');

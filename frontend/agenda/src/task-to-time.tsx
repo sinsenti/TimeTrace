@@ -13,7 +13,7 @@ export type LauncherState = {
 declare global {
   function canStartTaskFromTimerState(state: TimerState): boolean;
   function createTimerTaskLauncher(options: {
-    api: typeof timerTransport; control: TimerController; view: "priority"; timezone: string; filterOnly?: boolean;
+    api: typeof timerTransport; control: TimerController; view: "suggested" | "priority"; timezone: string; filterOnly?: boolean;
     available(): boolean; onState(state: LauncherState): void; pauseWhenIdle(): boolean;
   }): {
     snapshot(): LauncherState;
@@ -41,7 +41,7 @@ export function TaskToTime({ shortcuts, idleValue }: { shortcuts: Ref<LauncherSh
   const clearedSearch = (next: LauncherState) => !next.query && !next.loading && !next.message &&
     Boolean(next.actionMessage) && next.rows.length === 0;
   const [launcher] = useState(() => createTimerTaskLauncher({
-    api: timerTransport, control, view: "priority", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    api: timerTransport, control, view: "suggested", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     available: () => !quickPending.current,
     pauseWhenIdle: () => idleValue.current,
     onState: (next) => {
@@ -96,6 +96,8 @@ export function TaskToTime({ shortcuts, idleValue }: { shortcuts: Ref<LauncherSh
       Tab only moves focus. Close matches need an explicit choice.</p>
     {model.open && model.rows.length > 0 && <p className="muted" role="status">{selected ? `Selected: ${selected.title}` :
       "No task selected. Choose a close match with an arrow key or its Start button."}</p>}
+    <label className="launch-idle"><input type="checkbox" checked={model.includeCompleted}
+      onChange={event => void launcher.includeCompleted(event.target.checked)} /> Include completed</label>
     <label className="launch-idle"><input type="checkbox" checked={idle} onChange={(event) => {
       idleValue.current = event.target.checked;
       setIdle(event.target.checked);
@@ -105,7 +107,7 @@ export function TaskToTime({ shortcuts, idleValue }: { shortcuts: Ref<LauncherSh
         void control.start({ task_id: null, pause_when_idle: idleValue.current }, null, { preservePage: true });
       }
     }}>Start unassigned</button>
-    <p className="muted">Up to 20 matches, ranked by priority and recent recorded work. Choose Start for a task; a schedule hint does not link the timer.</p>
+    <p className="muted">Up to 20 suggestions: scheduled tasks first when search is empty. Search ranks title matches, then priority and recent recorded work. A schedule hint does not link the timer.</p>
     {loading && <p role="status">Loading tasks…</p>}
     {error && <div className="read-error"><p role="alert">Could not load tasks.</p>
       <button type="button" aria-label="Retry tasks" onClick={() => void launcher.refresh()}>Retry</button>
@@ -118,6 +120,7 @@ export function TaskToTime({ shortcuts, idleValue }: { shortcuts: Ref<LauncherSh
         <div className="launch-task-label"><strong>{task.title}</strong>
           <div className="metadata">
             {task.parent_title && <span>{task.parent_title}</span>}
+            {task.completed && <span>Completed</span>}
             {task.priority && <span>Priority: {task.priority}</span>}
             {task.scheduled_state && <span>{task.scheduled_state === "now" ? "Scheduled now" : "Scheduled soon"}</span>}
             {task.match_kind === "exact" && <span>Exact title</span>}
