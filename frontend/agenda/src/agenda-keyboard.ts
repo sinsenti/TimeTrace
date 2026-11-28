@@ -29,11 +29,11 @@ export function bindAgendaShortcuts(doc: Document, actions: TimerShortcuts & Lau
   return () => doc.removeEventListener("keydown", keydown);
 }
 
-/** The inline result list stays visible on Tab; only the launcher search owns arrows/Enter. */
+/** The search owns choice keys, including Escape dismissal instead of the browser's native clear. */
 export function handleTaskSearchKey(doc: Document, launcher: { key(event: KeyboardEvent): boolean | Promise<boolean> },
   event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-    dialogOwnsKeyboard(doc) || !["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) return;
+    dialogOwnsKeyboard(doc) || !["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(event.key)) return;
   if (event.repeat) {
     event.preventDefault();
     return;

@@ -97,3 +97,35 @@ test("Task to time Enter starts the shared choice; a close match needs an arrow 
   await send("Enter");
   assert.deepEqual(writes, [{ task_id: "r" }, { task_id: "r" }, { task_id: "b" }]);
 });
+
+test("Task to time Escape preserves the query and disarms both Enter paths until a new choice", async () => {
+  const { doc, setDialog } = keyboard();
+  const writes: unknown[] = [];
+  const launcher = createTaskLauncher({
+    api: { get: async (url: string) => ({ suggestions: url.includes("q=Read") ?
+      [{ id: "r", title: "Read", match_kind: "exact" }] :
+      [{ id: "b", title: "Default replacement", match_kind: "default" }] }) },
+    startTask: async (payload: unknown) => { writes.push(payload); return true; },
+  });
+  const send = async (key: string, options = {}) => {
+    const event = Object.assign(new Event("keydown", { cancelable: true }), { key, ...options });
+    await handleTaskSearchKey(doc, launcher, event as unknown as KeyboardEvent);
+    return event.defaultPrevented;
+  };
+  await launcher.input("Read");
+  setDialog("native");
+  assert.equal(await send("Escape"), false, "leave Escape to the open dialog");
+  setDialog("none");
+  assert.equal(await send("Escape", { isComposing: true }), false, "leave Escape to the IME");
+  assert.equal(launcher.snapshot().open, true);
+  assert.equal(await send("Escape"), true, "prevent the search input's native clear");
+  assert.equal(await send("Escape", { repeat: true }), true, "holding Escape cannot clear the dismissed search");
+  assert.equal(launcher.snapshot().query, "Read");
+  assert.equal(launcher.snapshot().open, false);
+  await send("Enter");
+  await launcher.start(); // Same shared path as the outside Alt+Shift+Enter chord.
+  assert.deepEqual(writes, []);
+  await send("ArrowDown");
+  await send("Enter");
+  assert.deepEqual(writes, [{ task_id: "r" }]);
+});

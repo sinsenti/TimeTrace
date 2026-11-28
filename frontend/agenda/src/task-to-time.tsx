@@ -88,7 +88,8 @@ export function TaskToTime({ shortcuts }: { shortcuts: Ref<LauncherShortcuts> })
       onFocus={openChooser} onPointerDown={openChooser}
       onChange={(event) => void launcher.input(event.target.value)}
       onKeyDown={(event) => void handleTaskSearchKey(document, launcher, event.nativeEvent)} />
-    <p className="muted" id="task-search-help">Use ↑/↓ to choose and Enter to start. Tab only moves focus. Close matches need an explicit choice.</p>
+    <p className="muted" id="task-search-help">Use ↑/↓ to choose and Enter to start. Escape dismisses the choice without clearing your search.
+      Tab only moves focus. Close matches need an explicit choice.</p>
     {model.open && model.rows.length > 0 && <p className="muted" role="status">{selected ? `Selected: ${selected.title}` :
       "No task selected. Choose a close match with an arrow key or its Start button."}</p>}
     <label className="launch-idle"><input type="checkbox" checked={idle} onChange={(event) => {

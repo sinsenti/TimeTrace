@@ -130,8 +130,9 @@ full parity, busy-day performance gates and cutover remain later work.
 ## Task to time and keyboard (#92)
 
 In **Task to time**, Up/Down moves the highlighted choice, Enter starts it, and Tab moves native
-focus. A close match isn't picked automatically: use an arrow key or its **Start** button. No
-shortcut starts an unassigned timer or links a schedule hint.
+focus. Escape dismisses the choice without clearing the query; Enter cannot start a task until a
+choice is armed again. A close match isn't picked automatically: use an arrow key or its **Start**
+button. No shortcut starts an unassigned timer or links a schedule hint.
 
 The preview's **Agenda keyboard shortcuts** help lists the existing Agenda chords. Outside editors
 and dialogs, **Alt+Shift+1–9** selects a timer in the displayed order, **Alt+Shift+P** pauses or
