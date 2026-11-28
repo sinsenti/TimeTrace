@@ -421,6 +421,9 @@ class ActiveTimerGapRead(BaseModel):
     model_config = ConfigDict(extra="allow")
     id: str
     decision: str | None
+    onset: str
+    return_at: str | None
+    boundary_source: str
 
 
 class ActiveStopReviewRead(BaseModel):

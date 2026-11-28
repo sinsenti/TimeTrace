@@ -38,6 +38,9 @@ export type TimerState = {
   selectionGeneration: number;
 };
 type Correction = Schema["CorrectionCommitRequest"]["preview"];
+export type IdleDecision = {
+  timer_id: string; gap_id: string; expected_revision: number; decision: "claim" | "discard";
+};
 export type TimerController = {
   snapshot(): TimerState;
   refresh(): Promise<Schema["ActiveTimerListRead"] | null>;
@@ -46,6 +49,7 @@ export type TimerController = {
   select(id: string): boolean;
   act(id: string, action: "pause" | "resume" | "stop", payload: { expected_revision: number },
     onAcknowledged?: (result: TimerResult) => void): Promise<boolean>;
+  review(decisions: IdleDecision[]): Promise<{ acknowledged: string[]; remaining: string[] }>;
   initializeCorrections(): Promise<boolean>;
   previewCorrection(resource: `/recorded-work/${string}`, request: Schema["SavedPreviewRequest"]): Promise<Schema["SavedCorrectionEnvelope"]>;
   previewCorrection(resource: string, request: Schema["CorrectionPreviewRequest"]): Promise<Correction>;

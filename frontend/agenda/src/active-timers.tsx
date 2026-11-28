@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./timer-workspace";
 import { formatTimerElapsed } from "./timer-display";
+import { IdleReview } from "./idle-review";
 import "./timer-workspace.css";
 
 // Reuse the legacy presenter so the exact preview evidence and policies stay aligned.
@@ -40,7 +41,7 @@ export function ActiveTimers() {
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending || openingStop;
   const loading = !state.fresh && !state.message && !state.receipt;
   const canRetry = state.receipt?.outcome === "uncertain" && state.receipt.url &&
-    /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|correction))$/.test(state.receipt.url);
+    /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|resolve|correction))$/.test(state.receipt.url);
   const hasGap = current?.idle_gaps.some(gap => !gap.decision);
   const hasInterval = current?.state === "running" ? Boolean(current.running_start) :
     current?.segments?.some(segment => segment.id === current.manual_pause_note_segment_id && !segment.recorded_work_id);
@@ -145,6 +146,7 @@ export function ActiveTimers() {
         </button>
       </li>)}
     </ul>}
+    <IdleReview blocked={blocked} />
     {state.observed_at && <p className="muted">As of <time dateTime={state.observed_at}>{observedTime.format(new Date(state.observed_at))}</time></p>}
     {!state.fresh && state.message.includes("status unavailable") && <div className="read-error">
       <button type="button" aria-label="Retry active timers" onClick={() => void control.refresh()}>Retry</button>
@@ -162,6 +164,6 @@ export function ActiveTimers() {
       {canRetry && <button type="button" disabled={state.pending} onClick={() => void control.retry()}>Retry same operation</button>}
       {state.receipt.outcome === "legacy" && <p>Resolve this hold in the existing timer controls.</p>}
     </div>}
-    <p><a className="timer-fallback" href={currentLink}>Review idle time or manage timers in the current Agenda</a></p>
+    <p><a className="timer-fallback" href={currentLink}>More timer controls in the current Agenda</a></p>
   </section>;
 }

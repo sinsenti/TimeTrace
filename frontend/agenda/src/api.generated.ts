@@ -449,10 +449,16 @@ export interface components {
          * @description Stable read fields; keep the shared workspace's existing payload intact.
          */
         ActiveTimerGapRead: {
+            /** Boundary Source */
+            boundary_source: string;
             /** Decision */
             decision: string | null;
             /** Id */
             id: string;
+            /** Onset */
+            onset: string;
+            /** Return At */
+            return_at: string | null;
         } & {
             [key: string]: unknown;
         };

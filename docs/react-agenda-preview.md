@@ -5,8 +5,8 @@ remains the default. It reads a local day ([#87](https://github.com/sinsenti/Tim
 supports task timer Start, selection, Pause, Resume and ±5 adjustments ([#88](https://github.com/sinsenti/TimeTrace/issues/88)),
 [reviewed Stop](#reviewed-stop-89) ([#89](https://github.com/sinsenti/TimeTrace/issues/89)), [scheduled-session actions](#scheduled-sessions-90) ([#90](https://github.com/sinsenti/TimeTrace/issues/90)),
 and [manual recording and saved-work corrections](react-agenda-recorded-work.md)
-([#91](https://github.com/sinsenti/TimeTrace/issues/91)). Use the current Agenda for idle review and
-other actions not yet ported.
+([#91](https://github.com/sinsenti/TimeTrace/issues/91)). The preview also supports targeted idle review
+as part of [#92](https://github.com/sinsenti/TimeTrace/issues/92). Other not-yet-ported actions remain in the current Agenda.
 
 ## Build and run locally
 
@@ -130,8 +130,7 @@ full parity, busy-day performance gates and cutover remain later work.
 - **Stop & record** on the selected running or paused timer opens the same reviewed Stop flow as the
   current Agenda. Preparing the review pauses only that timer at the daemon's cutoff; decision time
   does not count. Cancel or Escape leaves it paused and saves nothing. **Continue timing** is an
-  explicit choice available only if the review paused a running timer. Resolve any idle gaps in the
-  current Agenda first.
+  explicit choice available only if the review paused a running timer. Resolve any idle gaps first.
 - The shared presenter shows exact actual parts, saved/matching work and server eligibility reasons.
   **Save actual time** keeps the original association. Fit, split and **Record as scheduled** need an
   explicit same-task plan selection even if only one is eligible, then its exact approved preview.
