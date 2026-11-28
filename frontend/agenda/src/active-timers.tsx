@@ -1,4 +1,5 @@
 import { useTimerWorkspace, type ActiveTimer } from "./timer-workspace";
+import { formatTimerElapsed } from "./timer-display";
 import "./timer-workspace.css";
 
 const stateLabels = { running: "Running", paused: "Paused", frozen: "Frozen · idle review needed" };
@@ -8,13 +9,12 @@ function label(timer: ActiveTimer) {
   return timer.task_title ?? (timer.task_id ? `Task unavailable · ${timer.task_id.slice(-8)}` : "Unassigned");
 }
 
-function TimerSummary({ timer }: { timer: ActiveTimer }) {
-  const elapsed = Math.floor(Math.max(0, timer.elapsed_seconds));
+function TimerSummary({ timer, fresh }: { timer: ActiveTimer; fresh: boolean }) {
   const needsIdleReview = timer.state !== "frozen" && timer.idle_gaps.some(gap => !gap.decision);
   return <>
     <strong>{label(timer)}</strong>
     <span>{stateLabels[timer.state]}{needsIdleReview && " · idle review needed"}</span>
-    <span className="elapsed">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")} elapsed</span>
+    <span className="elapsed">{formatTimerElapsed(timer.elapsed_seconds, fresh)}</span>
   </>;
 }
 
@@ -22,11 +22,9 @@ export function ActiveTimers() {
   const { state, control, quick, adjust } = useTimerWorkspace();
   const current = state.timers.find(timer => timer.id === state.selectedTimerId);
   const currentLink = current ? `/agenda-view?${new URLSearchParams({ timer: current.id })}` : "/agenda-view";
-  const ownAck = current && state.receipt?.outcome === "acknowledged" &&
-    state.lastResult?.operation_id === state.receipt.payload?.operation_id &&
-    state.lastResult?.timer?.id === current.id && state.lastResult.timer.revision === current.revision;
-  const blocked = state.pending || quick.pending || (!state.fresh && !ownAck) ||
-    Boolean(state.receipt && state.receipt.outcome !== "acknowledged");
+  // Acknowledgement settles intent; a status GET, not the receipt, makes
+  // targeted changes available again.
+  const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending;
   const loading = !state.fresh && !state.message && !state.receipt;
   const canRetry = state.receipt?.outcome === "uncertain" && state.receipt.url &&
     /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|correction))$/.test(state.receipt.url);
@@ -42,7 +40,7 @@ export function ActiveTimers() {
     {loading && <p role="status">Loading active timers…</p>}
     {state.fresh && state.timers.length === 0 && <p role="status">No active timers.</p>}
     {current && <div className="timer-current" role="group" aria-label="Selected timer">
-      <div className="timer-summary"><TimerSummary timer={current} />
+      <div className="timer-summary"><TimerSummary timer={current} fresh={state.fresh} />
         <span className="muted">{current.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</span>
       </div>
       <div className="timer-actions">
@@ -60,7 +58,7 @@ export function ActiveTimers() {
       {state.timers.map(timer => <li key={timer.id}>
         <button type="button" aria-pressed={timer.id === current?.id}
           aria-label={`Select ${label(timer)} · ${timer.id.slice(-8)}`} onClick={() => control.select(timer.id)}>
-          <TimerSummary timer={timer} />
+          <TimerSummary timer={timer} fresh={state.fresh} />
         </button>
       </li>)}
     </ul>}

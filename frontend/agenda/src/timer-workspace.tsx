@@ -3,15 +3,20 @@ import type { components } from "./api.generated";
 import { timerTransport } from "./timer-transport";
 
 type Schema = components["schemas"];
-export type ActiveTimer = Schema["ActiveTimerRead"] & {
+type ReadTimer = Schema["ActiveTimerRead"];
+type Measurements = Pick<ReadTimer, "elapsed_seconds" | "remaining_seconds">;
+type TimerDetails = Pick<ReadTimer, "id" | "revision" | "idle_gaps" | "scheduled_session_id" | "task_id" | "task_title"> & {
   running_start?: string | null;
   running_segment_id?: string | null;
   manual_pause_note_segment_id?: string | null;
   segments?: { id: string; recorded_work_id?: string | null }[];
 };
+type ReceiptTimer = TimerDetails & { state: ReadTimer["state"] | "stopped" };
+// The controller may adopt a receipt before the authoritative display GET.
+export type ActiveTimer = TimerDetails & Partial<Measurements> & { state: ReadTimer["state"] };
 export type TimerResult = {
   operation_id: string;
-  timer?: Omit<ActiveTimer, "state"> & { state: ActiveTimer["state"] | "stopped" };
+  timer?: ReceiptTimer | null;
   correction?: unknown;
 };
 type Receipt = {
