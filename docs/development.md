@@ -16,6 +16,8 @@ live tracker; use the [successor mapping](agents/github-migration.md), not old l
 
 Current entry points and implementations include:
 
+- [React Agenda preview](react-agenda-preview.md) at `/agenda-preview` is an optional, read-only
+  build served by the same daemon. The current Agenda remains the default and has no Node dependency.
 - [Kanban, Grouped and Outline](../src/timetrace/interfaces/api/templates/tasks.html), including the
   retained inspector; Grouped/Outline no longer fall back to Kanban as unfinished slices.
 - [Tabbed Settings](../src/timetrace/interfaces/api/routers/web.py) at `/settings` (Browser),

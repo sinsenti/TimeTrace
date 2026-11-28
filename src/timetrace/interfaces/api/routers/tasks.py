@@ -9,6 +9,7 @@ from timetrace.interfaces.api.schemas import (
     ClearScheduledSessionsRequest,
     ClearScheduledSessionsResponse,
     TaskCreate,
+    TaskLauncherRead,
     TaskReadResponse,
     TaskReviewCreate,
     TaskStatusCreate,
@@ -26,7 +27,7 @@ router = APIRouter(prefix="/api/tasks", tags=["Tasks API"])
 # ============================================================
 
 
-@router.get("/launcher")
+@router.get("/launcher", response_model=TaskLauncherRead)
 def task_launcher(
     q: str = Query("", max_length=200),
     limit: int = Query(20, ge=1, le=50),

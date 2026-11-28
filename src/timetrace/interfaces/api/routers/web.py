@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -22,6 +23,14 @@ def get_web_dashboard(request: Request):
 @router.get("/agenda-view")
 def get_agenda_page(request: Request):
     return templates.TemplateResponse(request=request, name="agenda.html", context={"active_page": "agenda"})
+
+
+@router.get("/agenda-preview", include_in_schema=False)
+def get_agenda_preview(request: Request):
+    index = Path(STATIC_DIR) / "react-agenda" / "index.html"
+    if index.is_file():
+        return FileResponse(index, media_type="text/html", headers={"Cache-Control": "no-cache"})
+    return templates.TemplateResponse(request, "agenda_preview_unavailable.html", status_code=503)
 
 
 @router.get("/timer-settings")

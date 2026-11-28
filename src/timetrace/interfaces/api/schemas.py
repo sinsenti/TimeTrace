@@ -298,6 +298,26 @@ class AgendaRead(BaseModel):
     items: list[ScheduledSessionRead | AgendaProjectedPlanRead | AgendaLegacyRead | AgendaRecordedWorkRead]
     measurement_at: datetime
     basis: Literal["current"] = "current"
+    task_titles: dict[str, str] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class TaskLauncherSuggestionRead(BaseModel):
+    id: str
+    title: str
+    parent_title: str | None
+    priority: str | None
+    completed: bool
+    match_kind: Literal["exact", "prefix", "contains", "fuzzy", "default"]
+    recorded_hours: float
+    scheduled_state: Literal["now", "soon"] | None
+    scheduled_start: str | None
+
+
+class TaskLauncherRead(BaseModel):
+    suggestions: list[TaskLauncherSuggestionRead]
+    measurement_at: str
+    timezone: str
+    warnings: list[str]
 
 
 class TimerStartRequest(LegacySessionRequest):

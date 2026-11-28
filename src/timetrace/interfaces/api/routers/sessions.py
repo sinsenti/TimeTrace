@@ -140,9 +140,12 @@ def list_agenda(
     start: datetime,
     end: datetime,
     legacy_cohort: Literal["overlap", "start"] = "overlap",
+    include_task_titles: bool = False,
     db: DBSession = Depends(get_session),
 ):
-    return SessionService(db).list_agenda(start, end, legacy_start_cohort=legacy_cohort == "start")
+    return SessionService(db).list_agenda(
+        start, end, legacy_start_cohort=legacy_cohort == "start", include_task_titles=include_task_titles
+    )
 
 
 @router.get(

@@ -224,3 +224,7 @@ __marimo__/
 
 # Per-worktree scratch DB + port, written by scripts/agents/tt-worktree.sh
 .tt-env
+
+# Optional React Agenda preview
+/frontend/agenda/node_modules/
+/src/timetrace/interfaces/api/static/react-agenda/
