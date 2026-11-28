@@ -216,6 +216,27 @@ check without reload. Each probe uses the real daemon and synthetic data; only e
 requests are delayed, failed or dropped at the browser transport boundary. Desktop and phone-width
 checks are not physical-device acceptance.
 
+## Timer and plan context (#92)
+
+- **Start working** on an assigned scheduled session sends its exact saved or projected revision
+  through the shared timer controller. A new timer gets an explicit link; a projected occurrence
+  materializes only when that Start succeeds. The preview uses the acknowledged identity, not the
+  former virtual ID. If that task already has an unfinished timer, the daemon selects it as-is,
+  preserving its link (or no link), paused/frozen state and gaps. The timer controls report when
+  the requested association was not applied, including after receipt recovery.
+- The selected timer shows the current schedule of its exact linked plan, never a suggestion based
+  on overlap. **Open linked plan** opens that entry and local date in the current Agenda in a new
+  tab, leaving preview drafts in place. **Extend current schedule** opens the same preview, Apply
+  and receipt flow as extending from the inspector; it does not resume or edit the timer or rewrite
+  the original plan. Unavailable plan details do not offer a destination or allow extension.
+
+For desktop and 390px verification, use a private, disposable
+`react-design-review/slice-92-plan-context-*/daemon/scratch.db` on **18201**. Run
+`probeReactAgendaPlanContext(true)`, `probeReactAgendaProjectionStart()` and
+`probeReactAgendaUnlinkedPlanStart()` from `tests/browser_react_agenda_plan_context.js` in Orca.
+The probes seed synthetic data through the API; only named responses are dropped after real
+commits. These widths are not physical devices.
+
 ## Scheduled sessions (#90)
 
 - **Plan session** creates a plan for the selected local day by default. Assigning an existing task

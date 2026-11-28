@@ -4,6 +4,7 @@ import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./tim
 import { formatTimerElapsed } from "./timer-display";
 import { IdleReview } from "./idle-review";
 import { TimerEntryNote } from "./timer-entry-note";
+import { TimerPlanContext } from "./timer-plan-context";
 import "./timer-workspace.css";
 
 // Reuse the legacy presenter so the exact preview evidence and policies stay aligned.
@@ -29,7 +30,9 @@ function TimerSummary({ timer, fresh }: { timer: ActiveTimer; fresh: boolean }) 
   </>;
 }
 
-export function ActiveTimers({ shortcuts }: { shortcuts: Ref<TimerShortcuts> }) {
+export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged }: {
+  shortcuts: Ref<TimerShortcuts>; holdPlanActions: boolean; onTimerPlanChanged: () => void;
+}) {
   const { state, control, quick, noteView, adjust } = useTimerWorkspace();
   const [openingStop, setOpeningStop] = useState(false);
   const [stopNotice, setStopNotice] = useState("");
@@ -149,9 +152,7 @@ export function ActiveTimers({ shortcuts }: { shortcuts: Ref<TimerShortcuts> }) 
     {loading && <p role="status">Loading active timers…</p>}
     {state.fresh && state.timers.length === 0 && <p role="status">No active timers.</p>}
     {current && <div className="timer-current" role="group" aria-label="Selected timer">
-      <div className="timer-summary"><TimerSummary timer={current} fresh={state.fresh} />
-        <span className="muted">{current.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</span>
-      </div>
+      <div className="timer-summary"><TimerSummary timer={current} fresh={state.fresh} /></div>
       <div className="timer-actions">
         <button type="button" ref={toggleButton} aria-keyshortcuts="Alt+Shift+P"
           disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
@@ -178,6 +179,7 @@ export function ActiveTimers({ shortcuts }: { shortcuts: Ref<TimerShortcuts> }) 
         </select>
       </label>
     </div>}
+    <TimerPlanContext blocked={blocked || holdPlanActions} onChanged={onTimerPlanChanged} />
     <TimerEntryNote details={noteDetails} view={noteView} blocked={quick.pending || openingStop} />
     {state.timers.length > 0 && <ul className="timers timer-choices" aria-label="Choose active timer">
       {state.timers.map((timer, index) => <li key={timer.id}>

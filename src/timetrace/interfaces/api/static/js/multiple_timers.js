@@ -1,5 +1,5 @@
 /** Targeted shared timers. Receipted writes are journaled before HTTP; refresh retries are reads. */
-function createTimerController({api, storage, onState, operationId = () => crypto.randomUUID(), confirmDiscard = null, noteDraftVersion = () => 0, preserveRecoverySelection = false}) {
+function createTimerController({api, storage, onState, operationId = () => crypto.randomUUID(), confirmDiscard = null, noteDraftVersion = () => 0, preserveRecoverySelection = false, keepPlanContextDuringRefresh = false}) {
     const key = 'timetrace_timer_v2_operation';
     let timers = [], revision = null, receipt = null, pending = false, fresh = false, message = '', lastResult = null;
     let informationNotice = '', readGeneration = 0, selectedTimerId = null, selectionGeneration = 0, writeGeneration = 0;
@@ -23,6 +23,9 @@ function createTimerController({api, storage, onState, operationId = () => crypt
     const ownedSelection = fallback => !preserveRecoverySelection ? fallback
         : selectionOwner?.receipt === receipt ? selectionOwner.generation : -1;
     let planContext = {status:'none'}, planReadKey = null;
+    const describeInformation = result => (result?.information || []).map(i => i.code === 'association_not_changed'
+        ? 'Selected existing timer; its association and paused/frozen state were not changed.'
+        : i.code === 'scheduled_session_ended' ? 'This plan has ended. Work will be recorded without extending it.' : i.code).join(' ');
     function adoptAcknowledgedTimer(timer) {
         if (!timer) return false;
         const current = timers.find(t => t.id === timer.id);
@@ -48,7 +51,10 @@ function createTimerController({api, storage, onState, operationId = () => crypt
         const statusGeneration = readGeneration;
         const key = JSON.stringify([timer.id,timer.revision,timer.scheduled_session_id,selectionGeneration,statusGeneration]);
         if (key === planReadKey) return;
-        planReadKey = key; planContext = {...identity,status:'loading'};
+        planReadKey = key;
+        // Keep controls and focus stable through background refreshes of the same selection.
+        if (!keepPlanContextDuringRefresh || planContext.status !== 'ready' || planContext.timer_id !== timer.id ||
+            planContext.scheduled_session_id !== timer.scheduled_session_id) planContext = {...identity,status:'loading'};
         // A plan read is display-only. It cannot select, resume, attach or recover a write.
         void (async () => {
             try {
@@ -150,9 +156,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 try {storage.setItem('timetrace_timer_selected',selectedTimerId);}catch(_){/* Non-authoritative display preference. */}
             }
             try { storage.setItem(key, JSON.stringify(receipt)); } catch (_) { /* The original fixed request remains retry-safe. */ }
-            message = (result.information || []).map(i => i.code === 'association_not_changed'
-                ? 'Selected existing timer; its association and paused/frozen state were not changed.'
-                : i.code === 'scheduled_session_ended' ? 'This plan has ended. Work will be recorded without extending it.' : i.code).join(' ');
+            message = describeInformation(result);
             informationNotice = message;
             // ACK is a writer checkpoint, not a status read. Release the request phase
             // and notify owners before a display GET can fail or remain pending forever.
@@ -181,7 +185,10 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 ++readGeneration;
                 lastResult = result.result;
                 const present = adoptAcknowledgedTimer(lastResult?.timer);
-                if (lastResult?.correction) { informationNotice = 'Saved correction acknowledged from authoritative operation status; subsequent recovery retries are reads only.'; message = informationNotice; }
+                informationNotice = lastResult?.correction
+                    ? 'Saved correction acknowledged from authoritative operation status; subsequent recovery retries are reads only.'
+                    : describeInformation(lastResult);
+                message = informationNotice;
                 if (present && !recovering.url.endsWith('/correction') && lastResult.timer.state !== 'stopped' && selectionGeneration === ownedSelection(0)) {
                     selectedTimerId = lastResult.timer.id;
                     if (preserveRecoverySelection) {

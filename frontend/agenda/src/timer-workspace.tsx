@@ -19,6 +19,9 @@ export type TimerResult = {
   operation_id: string;
   timer?: ReceiptTimer | null;
   selected_existing?: boolean;
+  plan_revision?: number;
+  captured_plan_id?: string;
+  requested_scheduled_session_id?: string;
   correction?: unknown;
   recorded_work_ids?: string[];
 };
@@ -38,6 +41,10 @@ export type TimerState = {
   lastResult: TimerResult | null;
   selectedTimerId: string | null;
   selectionGeneration: number;
+  planContext: { status: "none" } | ({ timer_id: string; scheduled_session_id: string } & (
+    { status: "stale" | "loading" | "unavailable" } |
+    { status: "ready"; plan: Schema["ScheduledSessionRead"] }
+  ));
 };
 type Correction = Schema["CorrectionCommitRequest"]["preview"];
 export type IdleDecision = {
@@ -50,7 +57,8 @@ export type TimerController = {
   retry(): Promise<boolean | Schema["ActiveTimerListRead"] | null> | undefined;
   select(id: string): boolean;
   discardSelected(target: { id: string; revision: number }): Promise<boolean>;
-  start(payload: { task_id: string | null; pause_when_idle?: Schema["StartTimer"]["pause_when_idle"] },
+  start(payload: { task_id: string | null } & Partial<Pick<Schema["StartTimer"],
+    "tags" | "notes" | "pause_when_idle" | "scheduled_session_id" | "expected_plan_revision" | "expected_projection_revision">>,
     onAcknowledged: ((result: TimerResult) => void) | null, options: { preservePage: boolean }): Promise<boolean>;
   act(id: string, action: "pause" | "resume" | "stop", payload: { expected_revision: number },
     onAcknowledged?: (result: TimerResult) => void): Promise<boolean>;
@@ -84,7 +92,7 @@ declare global {
   }
   function createTimerController(options: {
     api: typeof timerTransport; storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
-    preserveRecoverySelection: boolean; onState(state: TimerState): void;
+    preserveRecoverySelection: boolean; keepPlanContextDuringRefresh: boolean; onState(state: TimerState): void;
     confirmDiscard(options: DiscardPrompt): Promise<boolean>;
     noteDraftVersion(id: string): number;
   }): TimerController;
@@ -109,6 +117,7 @@ export function TimerWorkspaceProvider({ children }: { children: ReactNode }) {
       removeItem: (key) => window.sessionStorage.removeItem(key),
     },
     preserveRecoverySelection: true,
+    keepPlanContextDuringRefresh: true,
     onState: publish,
     confirmDiscard: options => {
       if (!window.appDialogs?.confirm) throw new Error("Discard confirmation unavailable.");

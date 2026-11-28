@@ -12,6 +12,8 @@
 .timer-summary, .timers.timer-choices button { display: grid; text-align: left; }
 .timer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .timer-actions button { min-width: 44px; }
+.timer-plan-context { overflow-wrap: anywhere; }
+.timer-plan-context a { display: inline-flex; align-items: center; min-height: 44px; }
 .timer-idle-preference { display: grid; gap: .25rem; min-inline-size: 0; }
 .timer-idle-preference select { min-height: 44px; max-width: 100%; }
 .timer-entry-note { margin-block: .75rem; }

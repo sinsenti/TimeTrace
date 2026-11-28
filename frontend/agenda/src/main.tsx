@@ -5,7 +5,8 @@ import { readDay } from "./reads";
 import { ActiveTimers } from "./active-timers";
 import { TaskToTime } from "./task-to-time";
 import { bindAgendaShortcuts, type LauncherShortcuts, type TimerShortcuts } from "./agenda-keyboard";
-import { TimerWorkspaceProvider } from "./timer-workspace";
+import { TimerWorkspaceProvider, type TimerResult } from "./timer-workspace";
+import { StartWorking } from "./plan-start";
 import { useRead } from "./use-read";
 import { PlanCreate } from "./plan-create";
 import { PlanInspectorActions, type PlanLedgerChange } from "./plan-inspector";
@@ -26,8 +27,9 @@ function Retry({ noun, action }: { noun: string; action: () => void }) {
   </div>;
 }
 
-function Inspector({ row, title, taskAvailable, goBack, onRecordPlan, onWorkIntent }: {
+function Inspector({ row, title, taskAvailable, goBack, onRecordPlan, onWorkIntent, holdPlanActions, refresh }: {
   row: AgendaItem; title: string; taskAvailable: boolean; goBack: () => void;
+  holdPlanActions: boolean; refresh: () => void;
   onRecordPlan?: (plan: PlanRow, title: string) => void;
   onWorkIntent: (intent: WorkIntent) => void;
 }) {
@@ -47,8 +49,11 @@ function Inspector({ row, title, taskAvailable, goBack, onRecordPlan, onWorkInte
       </>}
       {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
     </dl>
-    {row.kind === "scheduled_session" && <button type="button" disabled={!onRecordPlan}
-      onClick={() => onRecordPlan?.(row, title)}>Record work from this plan</button>}
+    {row.kind === "scheduled_session" && <div className="plan-actions">
+      <StartWorking plan={row} blocked={holdPlanActions} refresh={refresh} />
+      <button type="button" disabled={!onRecordPlan}
+        onClick={() => onRecordPlan?.(row, title)}>Record work from this plan</button>
+    </div>}
     {row.kind === "recorded_work" && <WorkInspectorActions row={row} title={title} onIntent={onWorkIntent} />}
     {row.kind === "legacy_uncertain" && <p className="muted">This entry is not confirmed recorded work.</p>}
     <LedgerActions row={row} taskAvailable={taskAvailable} />
@@ -73,6 +78,20 @@ function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, 
     setSelection(current => saved?.id ?? (removedId === current ? null : current));
     retry();
   }
+  useEffect(() => {
+    function onTimerMutation(event: Event) {
+      const result = (event as CustomEvent<TimerResult>).detail;
+      if (result?.selected_existing || !result?.plan_revision || !result.timer?.scheduled_session_id) return;
+      const { requested_scheduled_session_id: requested, captured_plan_id: captured } = result;
+      if (requested && captured === result.timer.scheduled_session_id) {
+        // Materialization is an identity change for this occurrence, not a new selection.
+        setSelection(current => current === requested ? captured : current);
+      }
+      retry();
+    }
+    window.addEventListener("timetrace:timer-mutated", onTimerMutation);
+    return () => window.removeEventListener("timetrace:timer-mutated", onTimerMutation);
+  }, [retry]);
   const previousPlanUpdate = useRef(planUpdate);
   useEffect(() => {
     if (previousPlanUpdate.current === planUpdate) return;
@@ -120,7 +139,7 @@ function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, 
       {read.status === "ready" && selected ?
         <Inspector row={selected} title={rowTitle(selected, read.data.task_titles)}
           taskAvailable={Boolean(selected.task_id && Object.hasOwn(read.data.task_titles ?? {}, selected.task_id))}
-          onRecordPlan={onRecordPlan} onWorkIntent={setWorkIntent}
+          onRecordPlan={onRecordPlan} onWorkIntent={setWorkIntent} holdPlanActions={holdPlanActions} refresh={retry}
           goBack={() => {
             const button = selectedButton.current;
             const group = button?.closest("details");
@@ -144,6 +163,7 @@ function App() {
   const [createFrom, setCreateFrom] = useState<HTMLButtonElement | null>(null);
   const [planUpdate, setPlanUpdate] = useState<PlanUpdate | null>(null);
   const planHold = usePlanSafetyHold();
+  const holdPlanActions = Boolean(planHold.operation || planHold.error);
   const timerShortcuts = useRef<TimerShortcuts>(null);
   const launcherShortcuts = useRef<LauncherShortcuts>(null);
   useEffect(() => bindAgendaShortcuts(document, {
@@ -161,7 +181,8 @@ function App() {
       </div>
       <a href="/agenda-view">Back to current Agenda</a>
     </header>
-    <ActiveTimers shortcuts={timerShortcuts} />
+    <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={holdPlanActions}
+      onTimerPlanChanged={() => setPlanUpdate({ day, change: {} })} />
     <section className="panel" aria-labelledby="day-title">
       <h2 id="day-title">Activity</h2>
       <div className="day-controls">
@@ -191,7 +212,7 @@ function App() {
         Alt+Shift+S opens its Stop review; Alt+Shift+F focuses Task to time; Alt+Shift+Enter starts the picked task.</p>
       <p>In Task to time, use ↑/↓ to choose and Enter to start. Tab only moves focus. Close matches need an explicit choice.</p>
     </details>
-    <History key={day} day={day} planUpdate={planUpdate} holdPlanActions={Boolean(planHold.operation || planHold.error)}
+    <History key={day} day={day} planUpdate={planUpdate} holdPlanActions={holdPlanActions}
       workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan}
       filters={historyFilters} changeFilters={setHistoryFilters} />
     {createFrom && <PlanCreate day={day} launcher={createFrom} close={() => setCreateFrom(null)}
