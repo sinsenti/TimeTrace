@@ -213,7 +213,7 @@ export function ManualRecording({ day, plan, title, onClose, onSaved, journalCha
     const field = key as keyof typeof initial;
     return initial[field] !== fields[field];
   });
-  return <WorkDialog title="Record actual work" blocking={busy === "save"} protectDraft={dirty} onClose={onClose}>
+  return <WorkDialog title="Record actual work" blocking={busy === "save"} protectDraft={dirty} confirmDraftOnEscape onClose={onClose}>
     <p id={requirements}>Record past work, with or without a task. Scheduling and task status are separate.</p>
     <form onSubmit={preview}>
       <fieldset disabled={Boolean(busy) || blocked} aria-describedby={requirements}>

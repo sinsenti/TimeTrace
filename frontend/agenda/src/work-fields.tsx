@@ -17,11 +17,25 @@ export function WorkInterval({ start, end, timeZone }: { start: string; end?: st
     {end ? <time dateTime={end}>{workTime(end, timeZone)}</time> : "End unknown"}</>;
 }
 
-export function WorkDialog({ title, onClose, blocking = false, protectDraft = false, children }: {
-  title: string; onClose: () => void; blocking?: boolean; protectDraft?: boolean; children: ReactNode;
+export function WorkDialog({ title, onClose, blocking = false, protectDraft = false, confirmDraftOnEscape = false, children }: {
+  title: string; onClose: () => void; blocking?: boolean; protectDraft?: boolean; confirmDraftOnEscape?: boolean; children: ReactNode;
 }) {
   const heading = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const asking = useRef(false);
+
+  async function dismissFromEscape() {
+    if (blocking || asking.current) return;
+    if (!confirmDraftOnEscape || !protectDraft) { onClose(); return; }
+    asking.current = true;
+    try {
+      if (await window.appDialogs?.confirm({
+        title: "Discard unsaved changes?",
+        message: "Your unsaved edits to this work entry will be lost.",
+        confirmLabel: "Discard changes", cancelLabel: "Keep editing", danger: true,
+      }) && dialog.current?.open) onClose();
+    } finally { asking.current = false; }
+  }
   useEffect(() => {
     const node = dialog.current;
     const target = document.activeElement;
@@ -39,7 +53,14 @@ export function WorkDialog({ title, onClose, blocking = false, protectDraft = fa
   }, [blocking, protectDraft]);
   return <dialog ref={dialog} className="work-editor" aria-labelledby={heading} onCancel={(event) => {
     event.preventDefault();
-    if (!blocking) onClose();
+    void dismissFromEscape();
+  }} onKeyDown={(event) => {
+    // A browser close request may issue a non-cancelable cancel event. Own
+    // Escape before the native close request so the draft stays mounted.
+    if (!confirmDraftOnEscape || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) void dismissFromEscape();
   }}>
     <h2 id={heading}>{title}</h2>
     {children}

@@ -73,6 +73,40 @@ async function legacyFinalPlanFallback(fixture, demonstrateDuplicate = false) {
     if (matches.length !== 1 || matches[0].id !== fixture.id) throw Error('Exactly one original plan must remain');
     return {verify:verify.href, saved:matches[0].id};
 }
+// Call with the editor already opened (manual recording or saved-work note).
+// Press Escape through Orca's keyboard after stage, and again after assertPrompt.
+async function stageFinalDirtyWork() {
+    await finalReviewGuard('/agenda-preview');
+    const editor = await finalReviewUntil(() => document.querySelector('dialog.work-editor[open]:has(textarea)'), 'Open a work-note editor first');
+    const note = editor.querySelector('textarea');
+    const writes = [];
+    const realFetch = window.fetch;
+    window.fetch = (input, init) => {
+        const method = input.method ?? init?.method ?? 'GET';
+        if (!['GET','HEAD'].includes(method)) writes.push(method);
+        return realFetch(input, init);
+    };
+    note.focus();
+    finalReviewInput(note, `${note.value} Unsaved keyboard draft`);
+    window.finalDirtyWork = {editor, note, value:note.value, writes, realFetch};
+    return {active:document.activeElement === note};
+}
+function assertFinalDirtyWorkPrompt() {
+    const dialog = document.querySelector('dialog.app-dialog[open]');
+    const {editor, writes} = window.finalDirtyWork;
+    if (!editor.open || !dialog?.textContent.includes('Discard unsaved') || document.activeElement.textContent !== 'Keep editing' || writes.length) {
+        throw Error('Escape did not keep the work draft behind a safe confirmation');
+    }
+    return {safeDefault:true};
+}
+function assertFinalDirtyWorkKept() {
+    const {editor, note, value, writes, realFetch} = window.finalDirtyWork;
+    window.fetch = realFetch;
+    if (!editor.open || document.querySelector('dialog.app-dialog[open]') || document.activeElement !== note || note.value !== value || writes.length) {
+        throw Error('Dismissal cancel did not preserve draft, focus or absence of writes');
+    }
+    return {draftKept:true, focusRestored:true, writes:writes.length};
+}
 async function clearFinalPlanFallback(fixture) {
     await finalReviewGuard('/agenda-preview');
     await finalReviewClick('Plan session');

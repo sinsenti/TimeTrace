@@ -67,7 +67,7 @@ function WorkRevisionAction({ action, row, title, onClose, onChanged }: {
   }
 
   return <WorkDialog title={removing ? "Delete recorded entry?" : "Edit entry note"}
-    blocking={pending === "write"} protectDraft={!removing && note !== (target.notes ?? "")} onClose={onClose}>
+    blocking={pending === "write"} protectDraft={!removing && note !== (target.notes ?? "")} confirmDraftOnEscape onClose={onClose}>
     <p>{title} · <WorkInterval start={target.start_time} end={target.end_time} /></p>
     {removing ? <>
       <p>Delete the entire interval, including any work outside the linked schedule, its entry note and attached ratings.</p>

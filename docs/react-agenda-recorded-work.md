@@ -19,6 +19,8 @@ replace plan editing, timer workflows, Weekly Review task assignment, ratings, o
 - **Edit entry note** uses the selected work revision and never edits its task description.
   **Delete entry** reviews the full stored interval, note, and attached-rating scope first. A stale
   revision or unknown outcome can be checked using the saved-row GET, with no automatic write retry.
+  Escape on a dirty recording or saved-note draft asks before discarding; **Keep editing** returns
+  focus to the same field without changing the draft.
 - **Adjust saved actual time** targets an explicit saved work ID and revision. Five-minute start
   steps, a dated start, and exact exclusion use the existing signed previews; dated changes send
   the local input, explicit offset, and timezone. For an exclusion, each retained fragment is
