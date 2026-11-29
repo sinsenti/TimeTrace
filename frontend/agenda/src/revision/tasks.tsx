@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useRead } from "../use-read";
+import { taskDetailHref } from "../task-detail/context";
 import { SessionRow } from "./day";
 import { readTask, readTasks, writes, type Session, type TaskStats, type TaskWrite } from "./data";
 import { confirm, handleSave, HistoricalRatings, RatingFields, saveShortcut, useReview } from "./editor";
@@ -21,14 +22,16 @@ export function TaskPicker({ select, task }: { select: (id: string) => void; tas
 
 const initial = (value: TaskStats): TaskWrite => ({ task_id: value.task.id, difficulty: value.task_review?.difficulty ?? 3,
   what_went_well: value.task_review?.what_went_well ?? "", blockers: value.task_review?.blockers ?? "", key_takeaways: value.task_review?.key_takeaways ?? "" });
-export function TaskEditor({ id, active, open }: { id: string; active: boolean; open: (row: Session) => void }) {
+export function TaskEditor({ id, active, open, returnTo }: {
+  id: string; active: boolean; open: (row: Session) => void; returnTo: string;
+}) {
   const editor = useReview(id, readTask, initial);
   const data = editor.value, fields = editor.fields;
   const balance = (value: number | null) => value == null ? "Unbounded" : `${value}h`;
   return <article className="panel" hidden={!active} aria-label="Task post-mortem"><div className="revision-line">
     <h2>{data?.task.title ?? "Selected task"}</h2>
     <button type="button" disabled={editor.busy || editor.loading} onClick={() => void editor.refresh()}>Refresh task evidence</button>
-    <a href={`/task-inspector/${encodeURIComponent(id)}`} target="_blank" rel="noopener">Open current task details</a>
+    {data && <a href={taskDetailHref(data.task.id, returnTo)} target="_blank" rel="noopener">Open exact Task details (new tab)</a>}
   </div><p role="status">{editor.message}</p>
   {data && fields && <div className="revision-columns"><section aria-label="Task evidence">
     <p>{data.task.status} · {data.task.description || "No description provided"}</p>

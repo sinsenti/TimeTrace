@@ -4,7 +4,7 @@ Opt-in route: `/task-detail-preview?task=<full-task-uuid>&return=<encoded-source
 current `/tasks-detail/<id>` and `/task-inspector/<id>` aliases are unchanged and read the same
 records. No preview replaces `/tasks`, `/tasks-view` or `/kanban`. If the optional build is missing,
 the preview offers the current editor for that exact ID. Missing or unavailable task IDs do not
-select a different task. The source link accepts only same-origin, root-relative paths.
+select a different task. The source link accepts only same-origin, root-relative Agenda, Calendar, Tasks or Revision paths.
 
 ## Navigation seam for other pages
 
@@ -13,7 +13,7 @@ full API identity, never a title, display suffix, or an Agenda/Calendar entry ID
 source's effective route/query/hash, including date/filter/selection encoded by that page. Open a
 normal new tab with `rel="noopener"` to retain transient selection, scroll and drafts in the source.
 `Return to source` reconstructs the supplied URL; it does not reconstruct in-memory view state.
-The Tasks board/list ticket can use this seam without adopting the detail page's form state. Parent
+The Tasks board/list and Revision's Task Inspector use this seam without adopting the detail page's form state. Parent
 and child links open their own exact details; browser Back also works between them. No taskless entry
 is added to the shared destinations list.
 

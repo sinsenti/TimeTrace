@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { duration, matches, outline, taskDetailHref, taskStatus, type Context, type Filter, type Status, type Task } from "./model";
+import { duration, matches, outline, taskDetailsFromBoard, taskStatus, type Context, type Filter, type Status, type Task } from "./model";
 import type { Board } from "./api";
 
 function dateBadge(task: Task) {
@@ -33,7 +33,7 @@ function Summary({ task, parent, context, actions, disabled }: {
   task: Task; parent?: Task; context: Context; actions: Actions; disabled: boolean;
 }) {
   const badge = dateBadge(task);
-  const href = taskDetailHref(task.id, context);
+  const href = taskDetailsFromBoard(task.id, context);
   return <article aria-label={task.title} className="tasks-card">
     <h3><a href={href} target="_blank" rel="noopener" draggable={false}>{task.title}</a></h3>
     {task.parent_id && <p className="muted">Subtask of {parent?.title || "another task"}</p>}
@@ -49,7 +49,7 @@ function Summary({ task, parent, context, actions, disabled }: {
     <div className="tasks-actions">
       <button disabled={disabled} onClick={event => actions.edit(task, event.currentTarget)}>Edit<span className="tasks-sr"> {task.title}</span></button>
       <button disabled={disabled} onClick={event => actions.chooseStatus(task, event.currentTarget)}>Move<span className="tasks-sr"> {task.title}</span></button>
-      {context.view === "grouped" && <a className="tasks-action-link" href={href} target="_blank" rel="noopener">Schedule / Timer in current task</a>}
+      {context.view === "grouped" && <a className="tasks-action-link" href={`/task-inspector/${encodeURIComponent(task.id)}`} target="_blank" rel="noopener">Schedule / Timer in current task</a>}
     </div>
   </article>;
 }
@@ -75,7 +75,7 @@ export function TaskBoard({ board, context, filter, actions, disabled }: {
     const nodes = outline(tasks, matched).filter(node => !node.ancestors.some(id => collapsed.has(id)));
     return <section aria-label="Task hierarchy">
       <h2>Task hierarchy</h2>
-      <p className="muted">{matched.length} matching tasks. Open an exact task in the current inspector in a new tab.</p>
+      <p className="muted">{matched.length} matching tasks. Open exact Task details in a new tab.</p>
       {!nodes.length ? <p>No matching tasks</p> : <ul className="tasks-outline">
         {nodes.map(({ task, level, branch }) => <li key={task.id} style={{ "--task-depth": Math.min(8, level) } as CSSProperties}>
           {branch && <button aria-expanded={!collapsed.has(task.id)} onClick={() => setCollapsed(prev => {

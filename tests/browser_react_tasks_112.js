@@ -72,7 +72,9 @@ async function probeReactTasks(token) {
     select(search, token);
     await wait(() => card(parentTitle) && card(childTitle), 'grouped list');
     const detail = new URL(card(parentTitle).querySelector('a').href);
-    assert(detail.pathname === `/task-inspector/${parent.id}` && detail.searchParams.get('return_to') === `/tasks-preview?view=grouped&q=${token}`, 'Exact detail and return context');
+    assert(detail.pathname === '/task-detail-preview' && detail.searchParams.get('task') === parent.id && detail.searchParams.get('return') === `/tasks-preview?view=grouped&q=${token}`, 'Exact detail and return context');
+    const schedule = [...document.querySelectorAll('a')].find(a => a.textContent === 'Schedule / Timer in current task' && a.closest('article')?.getAttribute('aria-label') === parentTitle);
+    assert(schedule && new URL(schedule.href).pathname === `/task-inspector/${parent.id}`, 'Schedule / Timer remains on the exact current owner');
     const fallback = new URL([...document.querySelectorAll('a')].find(a => a.textContent === 'Back to current Tasks').href);
     assert(fallback.pathname === '/tasks' && fallback.searchParams.get('q') === token && fallback.searchParams.get('view') === 'grouped', 'Exact same-data fallback URL');
 

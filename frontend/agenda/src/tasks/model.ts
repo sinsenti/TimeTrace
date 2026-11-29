@@ -1,5 +1,6 @@
 import type { components } from "../api.generated";
-import { pageHref } from "../preview-routes";
+import { pageHref, previewRoutes } from "../preview-routes.ts";
+import { taskDetailHref } from "../task-detail/context.ts";
 
 export type Task = components["schemas"]["TaskReadResponse"];
 export type Status = components["schemas"]["TaskStatus"] & { id: string };
@@ -49,9 +50,8 @@ export function viewContext() {
 
 export type Context = ReturnType<typeof viewContext>;
 export const taskBoardHref = (path: string, { view, q }: Context) => pageHref(path, q ? { view, q } : { view });
-export const taskDetailHref = (id: string, context: Context) => pageHref(`/task-inspector/${encodeURIComponent(id)}`, {
-  return_to: taskBoardHref("/tasks-preview", context),
-});
+export const taskDetailsFromBoard = (id: string, context: Context) =>
+  taskDetailHref(id, taskBoardHref(previewRoutes.tasks.preview, context));
 
 export function taskStatus(task: Task, statuses: Status[]) {
   return statuses.find(status => status.id === task.status_id) ?? statuses.find(status => status.name === task.status);

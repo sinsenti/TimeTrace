@@ -105,7 +105,7 @@ export default function RevisionPage() {
       {sessionMounted && <div hidden={tab !== "sessions"}><Sessions version={versions.sessions} open={open} /></div>}
       {taskMounted && <section hidden={tab !== "tasks"} aria-label="Task Inspector workspace" className="revision-stack">
         <TaskPicker select={task => update({ ...context, task, session: null })} task={context.task} />
-        {tasks.map(id => <TaskEditor key={id} id={id} active={id === context.task} open={open} />)}
+        {tasks.map(id => <TaskEditor key={id} id={id} active={id === context.task} open={open} returnTo={path(context)} />)}
       </section>}
       {tab === "ratings" && <Scales />}
       {context.session && <SessionEditor key={context.session} id={context.session} close={close} fallback={path(context, true)}

@@ -1,7 +1,13 @@
 import { pageHref, previewRoutes } from "../preview-routes.ts";
 
 export const taskDetailPath = previewRoutes.taskDetail.preview;
-const taskBoard = "/tasks";
+const taskBoard = previewRoutes.tasks.current;
+const sourcePaths = new Set<string>([
+  previewRoutes.tasks.preview, taskBoard, "/kanban", "/tasks-view",
+  previewRoutes.agenda.preview, previewRoutes.agenda.current,
+  previewRoutes.calendar.preview, previewRoutes.calendar.current,
+  previewRoutes.revision.preview, previewRoutes.revision.current,
+]);
 
 export function isTaskId(value: string | null): value is string {
   return value !== null && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
@@ -26,8 +32,7 @@ export function taskDetailContext(href: string) {
   let returnTo = taskBoard;
   if (requested?.startsWith("/") && !requested.startsWith("//") && !requested.startsWith("/\\")) {
     const source = new URL(requested, url);
-    // URL normalization can turn '/.//host' into a protocol-relative href.
-    if (source.origin === url.origin && !source.pathname.startsWith("//") && source.pathname !== taskDetailPath) {
+    if (source.origin === url.origin && sourcePaths.has(source.pathname)) {
       returnTo = `${source.pathname}${source.search}${source.hash}`;
     }
   }
