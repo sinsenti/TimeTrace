@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { components } from "../api.generated";
-import { parseLocalDay } from "../local-day";
 import type { Capabilities, Query, ReportInput } from "./report-api";
 
 type Schemas = components["schemas"];
@@ -9,7 +8,7 @@ type Filter = Schemas["QueryFilter"];
 type FilterDraft = { field: Filter["field"] | ""; op: Filter["op"]; text: string };
 export type StructuredDraft = {
   query: Query; first: Schemas["Dimension"] | ""; second: Schemas["Dimension"] | "";
-  limit: string; filters: FilterDraft[]; planIds: string;
+  limit: string; filters: FilterDraft[]; planIds: string; initialComparison?: Query["comparison"];
 };
 
 // The existing Add performed time shortcut, matching core/dashboard_seeds.py.
@@ -38,8 +37,15 @@ export function Picker<T extends string>({ label, value, choices, change }: { la
   </select></label>;
 }
 
+function validDateLabel(value: string | null | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000-")) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  // Validate the calendar label only; the request context and daemon own local bucketing.
+  return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value;
+}
+
 function dateField(label: string, value: string | null | undefined, change: (value: string) => void): ReactNode {
-  return <label>{label}<input type={value && !parseLocalDay(value) ? "text" : "date"} value={value || ""} onChange={event => change(event.target.value)} /></label>;
+  return <label>{label}<input type={value && !validDateLabel(value) ? "text" : "date"} value={value || ""} onChange={event => change(event.target.value)} /></label>;
 }
 
 export function structuredDraft(capabilities: Capabilities, saved?: Query): StructuredDraft {
@@ -48,11 +54,11 @@ export function structuredDraft(capabilities: Capabilities, saved?: Query): Stru
     sort: "value_desc", limit: 200, fill_gaps: false, chart: "bar", tag_attribution: "fan_out", date_range: { preset: "all_time" } };
   return { query, first: query.group_by?.[0] ?? "", second: query.group_by?.[1] ?? "", limit: String(query.limit),
     filters: query.filters?.length ? query.filters.map(({ field, op, values }) => ({ field, op, text: JSON.stringify(values ?? []) })) : [{ ...emptyFilter }],
-    planIds: (query.plan_ids ?? []).join(", ") };
+    planIds: (query.plan_ids ?? []).join(", "), initialComparison: saved?.comparison };
 }
 
 function checkDates(start: string | null | undefined, end: string | null | undefined, label: string) {
-  if (!start || !end || !parseLocalDay(start) || !parseLocalDay(end)) throw new Error(`${label} needs valid start and end dates (YYYY-MM-DD).`);
+  if (!validDateLabel(start) || !validDateLabel(end)) throw new Error(`${label} needs valid start and end dates (YYYY-MM-DD).`);
   if (end < start) throw new Error(`${label} end must not be before its start.`);
 }
 
@@ -76,7 +82,9 @@ export function buildQuery(draft: StructuredDraft, capabilities: Capabilities): 
     }
     return [{ field, op, values }];
   });
-  return { ...query, limit, group_by, filters, ...(query.source === "recorded_work" ? {
+  return { ...query, limit, group_by, filters,
+    comparison: query.comparison?.mode === "none" ? (draft.initialComparison?.mode === "none" ? draft.initialComparison : null) : query.comparison,
+    ...(query.source === "recorded_work" ? {
     plan_basis: measure.capabilities?.plan_selection ? query.plan_basis : null,
     plan_ids: measure.capabilities?.plan_selection ? planIds.split(",").map(id => id.trim()).filter(Boolean) : [],
   } : {}) };
@@ -119,7 +127,7 @@ export function StructuredFields({ draft, change, caps }: { draft: StructuredDra
     <fieldset><legend>Range &amp; comparison · this widget only</legend><div className="report-fields">
       <Picker label="Date range" value={preset} choices={options(ranges)} change={value => align({ ...draft, query: { ...query, date_range: range({ preset: value }) } })} />
       <Picker label="Compare against" value={mode} choices={options(baselines).map(option => ({ ...option, disabled: recorded && option.value !== "none" }))}
-        change={value => align({ ...draft, query: { ...query, comparison: value === "none" ? null : comparison({ mode: value }) } })} />
+        change={value => align({ ...draft, query: { ...query, comparison: comparison({ mode: value }) } })} />
       {preset === "custom" && <>
         {dateField("Range start (local date)", query.date_range?.start_date, value => patch({ date_range: range({ start_date: value }) }))}
         {dateField("Range end (inclusive)", query.date_range?.end_date, value => patch({ date_range: range({ end_date: value }) }))}

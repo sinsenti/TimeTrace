@@ -14,7 +14,11 @@ export function ReportDialog({ title, launcher, close, busy, dirty, children }: 
     if (busy) return;
     if (!dirty) close();
     else if (!confirming) { cancelLauncher.current = document.activeElement as HTMLElement; setConfirming(true); }
-    else { setConfirming(false); requestAnimationFrame(() => cancelLauncher.current?.focus()); }
+    else {
+      const target = cancelLauncher.current;
+      setConfirming(false);
+      requestAnimationFrame(() => { if (target?.getClientRects().length) target.focus(); });
+    }
   };
   useEffect(() => {
     const dialog = node.current;

@@ -87,9 +87,17 @@ function Editor({ widget, preset, context, caps, cancel, busy, blocked, status, 
   }
   const sqlChoices = [{ value: "", label: "None" }, ...(sqlColumns?.identity === identity ? sqlColumns.columns : []).map(column => ({ value: column, label: column }))];
   return <form noValidate onSubmit={event => { event.preventDefault(); submit(); }} onKeyDown={event => {
-    if (!event.ctrlKey || event.key !== "Enter" || event.repeat) return;
+    if (event.key !== "Enter") return;
+    if (!event.ctrlKey) {
+      // A filter/title input is not a save intent. Buttons still support native Enter,
+      // and the SQL textarea retains ordinary multiline editing.
+      if (event.target instanceof HTMLInputElement && event.target.type !== "checkbox") event.preventDefault();
+      return;
+    }
     event.preventDefault();
-    if (event.target === sqlInput.current) run(); else submit();
+    if (!event.repeat) {
+      if (event.target === sqlInput.current) run(); else submit();
+    }
   }}>
     {unreadable && <p role="alert">This widget’s saved definition could not be read. It has not been changed.</p>}
     {sqlOff && <p role="alert">This saved SQL widget is retained, but SQL widgets are disabled on this daemon.</p>}

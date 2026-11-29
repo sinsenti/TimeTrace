@@ -14,6 +14,11 @@
     const assert = (ok, label) => { if (!ok) throw Error(label); };
     const launch = await until(() => legacy ? document.querySelector('[onclick="openExportModal()"]') :
         [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Export Markdown'));
+    if (legacy) {
+        await until(() => document.querySelector('.fc-timegrid-slot, .fc-daygrid-day'));
+        const menu = launch.closest('details');
+        if (menu && !menu.open) menu.querySelector('summary').click();
+    }
     const sourceUrl = location.href;
     const realFetch = window.fetch;
     const realUrl = URL.createObjectURL;

@@ -12,10 +12,11 @@
         throw Error('Timed out waiting for public UI');
     };
     function assert(value, label) { if (!value) throw Error(label); }
-    const button = (name, within = document) => [...within.querySelectorAll('button')].find(b => b.textContent.trim() === name);
+    const button = (name, within = document) => [...within.querySelectorAll('button')].find(b => b.textContent.trim() === name && b.getClientRects().length);
     const activeDialog = () => document.querySelector('dialog[open]');
     const open = async (name) => { (await until(() => button(name))).click(); return until(activeDialog); };
-    const field = (name, within) => [...within.querySelectorAll('label')].find(l => l.firstChild?.textContent.trim() === name)?.control;
+    const field = (name, within) => [...within.querySelectorAll('label')].find(label =>
+        [...label.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim() === name)?.control;
     const edit = (input, value) => {
         assert(input, `Missing field to edit: ${value}`);
         Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
@@ -84,18 +85,21 @@
         const cells = [...dialog.querySelectorAll('tbody td')].map(td => td.textContent);
         return cells.length && cells;
     });
-    assert(JSON.stringify(previewCells) === JSON.stringify(['2026-11-24', '1', '0.5', '0.5']), `Wrong preview cells: ${previewCells}`);
+    assert(JSON.stringify(previewCells) === JSON.stringify(['Nov 24', '1', '0.5', '0.5']), `Wrong preview cells: ${previewCells}`);
     press(field('Title', dialog), 'Enter', true);
     await until(() => !activeDialog());
     const [edited] = (await api(path)).widgets;
     assert(edited.id === preset.id && edited.width === 'full' && edited.spec.query.filters[1].values[0] === true, 'Edit persisted wrong spec/ID');
-    const result = await api('/analytics/query', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const query = async spec => api('/analytics/query', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            first_day_of_week: getUserSettings().firstDayOfWeek, query: edited.spec.query }) });
-    assert(result.total === 1 && result.comparison_total === 0.5 && result.rows[0].delta_pct === 100, 'Wrong independent comparator');
+            first_day_of_week: getUserSettings().firstDayOfWeek, query: spec }) });
+    const result = await query(edited.spec.query);
+    const scalar = await query({ ...edited.spec.query, group_by: [], chart: 'tile', fill_gaps: false });
+    assert(result.total === null && result.comparison_total === null && result.rows[0].delta_pct === 100 &&
+        scalar.total === 1 && scalar.comparison_total === 0.5, 'Wrong independent comparator');
     const showing = await until(() => card(edited.title)?.querySelector('tbody'));
     const savedCells = [...showing.querySelectorAll('td')].map(td => td.textContent);
-    assert(savedCells.join('|') === '2026-11-24|1|0.5|+0.5|+100%', `Wrong saved cells: ${savedCells}`);
+    assert(savedCells.join('|') === 'Nov 24|1|0.5|+0.5|+100%', `Wrong saved cells: ${savedCells}`);
 
     const launcher = button('Edit', card(edited.title));
     launcher.click();
@@ -108,7 +112,7 @@
     press(field('Title', dialog), 'Escape');
     (await until(() => button('Keep editing', dialog))).click();
     assert(field('Title', dialog).value === 'Draft not saved', 'Cancelled departure lost draft');
-    button('Cancel', dialog).click();
+    (await until(() => button('Cancel', dialog))).click();
     (await until(() => button('Discard changes', dialog))).click();
     await until(() => !activeDialog() && document.activeElement === launcher);
     assert((await api(path)).widgets[0].title === edited.title, 'Rejected/cancelled draft wrote something');
@@ -202,6 +206,6 @@
     const reset = (await api(`/api/dashboards/${seed.id}`)).widgets;
     assert(reset.length === seedBefore.widgets.length && reset.every((row, i) => row.seed_key === seedBefore.widgets[i].seed_key && row.id !== seedBefore.widgets[i].id), 'Wrong reset definitions');
     const panelWidth = document.documentElement.clientWidth;
-    return { id, edited, previewCells, savedCells, result, writes, failedReads, reordered, sql: after.widgets[1],
+    return { id, edited, previewCells, savedCells, result, scalar, writes, failedReads, reordered, sql: after.widgets[1],
         reset: reset.map(row => row.seed_key), width: panelWidth, scrollWidth: document.documentElement.scrollWidth, coarse: matchMedia('(pointer: coarse)').matches };
 })()
