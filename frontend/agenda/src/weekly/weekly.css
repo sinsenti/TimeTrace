@@ -1,0 +1,36 @@
+.weekly-controls, .weekly-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .65rem;
+  margin-top: .65rem;
+}
+.weekly-epoch { display: grid; justify-items: start; gap: .25rem; margin-top: .75rem; }
+.weekly-preview select {
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  max-width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: .45rem;
+  padding: .4rem;
+}
+.weekly-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+.weekly-metrics > div, .weekly-metrics dd { margin-bottom: 0; }
+.weekly-metrics dd { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.weekly-rows > li { padding: .6rem 0; border-top: 1px solid var(--line); }
+.weekly-rows > li > p { margin-top: .25rem; }
+.weekly-timer-workspace > summary { cursor: pointer; padding: .4rem 0; }
+.weekly-timer-workspace > .panel { margin-top: .75rem; }
+.weekly-preview .agenda-assignment select, .weekly-preview .agenda-assignment button { margin: .25rem .35rem .25rem 0; }
+.weekly-preview .agenda-assignment input[type="checkbox"] { min-height: auto; }
+.weekly-links a, .weekly-rows a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 30rem) {
+  .weekly-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

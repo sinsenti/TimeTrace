@@ -17,6 +17,7 @@ def export():
 
     operations = {
         "/agenda": ("get",),
+        "/weekly-review": ("get",),
         "/api/tasks/launcher": ("get",),
         "/api/tasks/{task_id}": ("get",),
         "/api/tasks/statuses": ("get",),
@@ -36,6 +37,7 @@ def export():
         "/timers/{timer_id}/stop-preview": ("post",),
         "/timers/{timer_id}/stop-commit": ("post",),
         "/operations/{operation_id}": ("get",),
+        "/idle/toggle": ("post",),
         "/scheduled-sessions": ("post",),
         "/scheduled-sessions/{plan_id}": ("get", "put"),
         "/agenda/occurrences/{occurrence_id}": ("get",),

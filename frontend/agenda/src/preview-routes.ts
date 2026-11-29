@@ -5,9 +5,9 @@ export const previewRoutes = {
   statistics: { label: "Statistics", current: "/stats" },
   habits: { label: "Habits", current: "/habits-view" },
   revision: { label: "Revision", current: "/revision" },
-  weekly: { label: "Weekly review", current: "/weekly-review-view" },
+  weekly: { label: "Weekly review", preview: "/weekly-review-preview", current: "/weekly-review-view" },
   focus: { label: "Focus & goals", preview: "/timer-settings-preview", current: "/timer-settings" },
-  preferences: { label: "Preferences", current: "/settings" },
+  preferences: { label: "Preferences", preview: "/settings-preview", current: "/settings" },
 } as const;
 
 export type PreviewPage = keyof typeof previewRoutes;
