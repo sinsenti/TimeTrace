@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { dayWindow, localDay, parseLocalDay, shiftDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks, previewRoutes } from "../preview-routes";
@@ -128,24 +128,24 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     requestAnimationFrame(() => heading.current?.focus());
   } };
   const changeFilter = (filter: CalendarFilter | null) => update({ ...context, filter, entry: null });
+  const hasEntries = rows.length > 0 || live.length > 0;
   return <>
-    <CalendarTotals {...{ readKey, context, titles }} change={changeFilter} />
-    <CalendarFilters rows={read.data.items} titles={titles} filter={context.filter}
-      change={changeFilter} />
+    <div className="calendar-range-tools">
+      <CalendarTotals {...{ readKey, context, titles }} change={changeFilter} />
+      <CalendarFilters rows={read.data.items} titles={titles} filter={context.filter} change={changeFilter} />
+      <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
+        ? "No entries match this filter." : "No entries in this Calendar range."}</p>
+      {!narrow && hasEntries && <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
+        {listLayout ? "Show calendar grid" : "Show as list"}
+      </button>}
+    </div>
     {liveUnavailable && <p role="status">Live timer placement unavailable. Saved schedule and totals are separate.</p>}
-    <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
-      ? "No entries match this filter." : "No entries in this Calendar range."}</p>
     {context.entry && <EntryDetails row={selected} titles={titles} heading={heading} entryControls={entryControls} close={() => {
       update({ ...context, entry: null });
       requestAnimationFrame(() => (launcher.current?.isConnected ? launcher.current : dateField.current)?.focus());
     }} />}
     {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
-    {(rows.length > 0 || live.length > 0) && <>
-      {!narrow && <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
-        {listLayout ? "Show calendar grid" : "Show as list"}
-      </button>}
-      {useList ? <CalendarList {...scheduleProps} /> : <CalendarGrid {...scheduleProps} />}
-    </>}
+    {hasEntries && (useList ? <CalendarList {...scheduleProps} /> : <CalendarGrid {...scheduleProps} />)}
   </>;
 }
 
@@ -181,6 +181,7 @@ export default function CalendarPage() {
     const media = matchMedia("(max-width: 44rem)");
     const change = () => setNarrow(media.matches);
     media.addEventListener("change", change);
+    change(); // The viewport may have changed between the lazy render and this effect.
     return () => media.removeEventListener("change", change);
   }, []);
   useEffect(() => {
@@ -218,46 +219,48 @@ export default function CalendarPage() {
   const range = calendarRange(context.date, context.view, firstDay);
   const rangeLabel = context.view === "dayGridMonth" ? monthDate.format(noon(context.date)) :
     rangeDate.formatRange(noon(range.start), noon(shiftDay(range.end, -1)));
-  return <main className="calendar-page">
+  return <main className="calendar-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
       links={previewLinks("calendar", context.date)} />
-    <CalendarPlanning context={context} updateFilters={planning => {
-      const next = { ...context, planning };
-      history.replaceState(null, "", calendarHref(calendarPath, next));
-      setContext(next);
-    }} recordingBlocked={actions.recordingBlocked} record={actions.recordSlot}
-      planSaved={(owner, saved) => committed({ owner, saved, source: null, message: "Scheduled session saved." })}
-      tasksChanged={() => committed({})} />
-    <section className="panel" aria-labelledby="calendar-range">
-      <div className="section-heading"><h2 id="calendar-range">{rangeLabel}</h2></div>
-      <div className="day-controls">
-        <label className="day-field">Local date
-          <input type="date" ref={dateField} value={context.date} onChange={event => {
-            const day = parseLocalDay(event.currentTarget.value);
-            if (day) showDate(day);
-          }} />
-        </label>
-        <div className="day-buttons">
-          <button type="button" onClick={() => showDate(moveCalendarDate(context.date, context.view, -1, firstDay))}>Previous</button>
+    <div className="calendar-workspace">
+      <CalendarPlanning context={context} updateFilters={planning => {
+        const next = { ...context, planning };
+        history.replaceState(null, "", calendarHref(calendarPath, next));
+        setContext(next);
+      }} recordingBlocked={actions.recordingBlocked} record={actions.recordSlot}
+        planSaved={(owner, saved) => committed({ owner, saved, source: null, message: "Scheduled session saved." })}
+        tasksChanged={() => committed({})} />
+      <section className="calendar-range" aria-labelledby="calendar-range">
+        <div className="calendar-controls" role="group" aria-label="Calendar controls">
+          <div className="calendar-view-switch" role="group" aria-label="Calendar view">
+            {(Object.entries(viewLabels) as [CalendarView, string][]).map(([view, label]) =>
+              <button key={view} type="button" aria-pressed={context.view === view} onClick={() => showView(view)}>{label}</button>)}
+          </div>
+          <div className="calendar-date-switch" role="group" aria-label="Calendar date">
+            <button type="button" onClick={() => showDate(moveCalendarDate(context.date, context.view, -1, firstDay))}>Previous</button>
+            <button type="button" onClick={() => showDate(moveCalendarDate(context.date, context.view, 1, firstDay))}>Next</button>
+            <input type="date" aria-label="Local date" ref={dateField} value={context.date} onChange={event => {
+              const day = parseLocalDay(event.currentTarget.value);
+              if (day) showDate(day);
+            }} />
+          </div>
           <button type="button" onClick={() => showDate(localDay())}>Today</button>
-          <button type="button" onClick={() => showDate(moveCalendarDate(context.date, context.view, 1, firstDay))}>Next</button>
+          <h2 id="calendar-range" className={context.view === "timeGridDay" ? "preview-visually-hidden" : undefined}>{rangeLabel}</h2>
+          <div className="calendar-primary-actions">
+            {actions.createControls}
+            <CalendarMarkdownExport />
+          </div>
         </div>
-        <CalendarMarkdownExport />
-        <div className="day-buttons" role="group" aria-label="Calendar view">
-          {(Object.entries(viewLabels) as [CalendarView, string][]).map(([view, label]) =>
-            <button key={view} type="button" aria-pressed={context.view === view} onClick={() => showView(view)}>{label}</button>)}
-        </div>
-      </div>
-      {actions.createControls}
-      {actions.recoveries}
-      {notice?.message && <p role="status">{notice.message}{notice.saved && <> {" "}
-        <a href={calendarHref(calendarPath, { date: localDay(new Date(notice.saved.start_time)), view: context.view,
-          entry: notice.saved.id, filter: matchesCalendarFilter(notice.saved, context.filter) ? context.filter : null })}>Open saved entry on its start date</a>
-      </>}</p>}
-      {/* A→B→A uses a new read owner, even if the first A settled before leaving. */}
-      <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, readVersion }}
-        entryControls={actions.entryControls} toggleLayout={() => setListLayout(value => !value)} />
-    </section>
+        {actions.recoveries}
+        {notice?.message && <p role="status">{notice.message}{notice.saved && <> {" "}
+          <a href={calendarHref(calendarPath, { date: localDay(new Date(notice.saved.start_time)), view: context.view,
+            entry: notice.saved.id, filter: matchesCalendarFilter(notice.saved, context.filter) ? context.filter : null })}>Open saved entry on its start date</a>
+        </>}</p>}
+        {/* A→B→A uses a new read owner, even if the first A settled before leaving. */}
+        <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, readVersion }}
+          entryControls={actions.entryControls} toggleLayout={() => setListLayout(value => !value)} />
+      </section>
+    </div>
     {actions.editor}
   </main>;
 }

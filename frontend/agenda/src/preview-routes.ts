@@ -1,14 +1,14 @@
 export const previewRoutes = {
-  agenda: { label: "Agenda", preview: "/agenda-preview", current: "/agenda-view" },
   calendar: { label: "Calendar", preview: "/calendar-preview", current: "/dashboard" },
+  agenda: { label: "Agenda", preview: "/agenda-preview", current: "/agenda-view" },
   tasks: { label: "Tasks", preview: "/tasks-preview", current: "/tasks" },
   taskDetail: { label: "Task details", preview: "/task-detail-preview", current: "/tasks-detail" },
   statistics: { label: "Statistics", preview: "/stats-preview", current: "/stats" },
   habits: { label: "Habits", preview: "/habits-preview", current: "/habits-view" },
   revision: { label: "Revision", preview: "/revision-preview", current: "/revision" },
-  weekly: { label: "Weekly review", preview: "/weekly-review-preview", current: "/weekly-review-view" },
   focus: { label: "Focus & goals", preview: "/timer-settings-preview", current: "/timer-settings" },
   preferences: { label: "Preferences", preview: "/settings-preview", current: "/settings" },
+  weekly: { label: "Weekly review", preview: "/weekly-review-preview", current: "/weekly-review-view" },
 } as const;
 
 export type PreviewPage = keyof typeof previewRoutes;

@@ -34,11 +34,12 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
   return <div className="calendar-grid" aria-label="Calendar grid">
     <FullCalendar key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
-      height="min(68vh, 46rem)" allDaySlot={false} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
+      height="max(26rem, calc(100dvh - 10rem))" allDaySlot={false} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
       slotDuration={{ minutes: slotMinutes }} defaultTimedEventDuration={{ minutes: slotMinutes }} nowIndicator
       eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={false}
       dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
-      views={{ timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, dateAlignment: "day" } }}
+      views={{ timeGrid: { dayHeaderFormat: { weekday: "short", month: "numeric", day: "numeric" } },
+        timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, dateAlignment: "day" } }}
       events={[...rows.map(row => ({
         id: row.id, title: entryTitle(row, titles), start: row.start_time, end: row.end_time ?? undefined,
         url: entryHref(context, row.id),

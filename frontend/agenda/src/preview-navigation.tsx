@@ -4,7 +4,9 @@ import type { CalendarPreferences, CalendarTimePreferences } from "./calendar/co
 import "./agenda-navigation.css";
 
 declare global {
-  function getUserSettings(): CalendarPreferences & CalendarTimePreferences & { appearance: "light" | "dark"; lightTheme: string; totalsVisible: boolean };
+  function getUserSettings(): CalendarPreferences & CalendarTimePreferences & {
+    appearance: "light" | "dark"; lightTheme: string; totalsVisible: boolean; calendarDensity: number;
+  };
   function applyAppearance(): void;
   function setAppearancePreference(key: "appearance" | "lightTheme", value: string): void;
 }
@@ -26,19 +28,27 @@ export function PreviewNavigation({ page, fallback, links }: { page: PreviewPage
     };
   }, [label]);
   return <header className="agenda-navigation">
-    <div className="masthead">
-      <div><p className="eyebrow">TimeTrace · Preview</p><h1>{label}</h1></div>
-      <a href={fallback}>Back to current {label}</a>
+    <div className="preview-app-bar">
+      <span className="preview-brand">TimeTrace <small>Preview</small></span>
+      <nav aria-label="TimeTrace destinations (open in new tabs)">
+        {Object.entries(previewRoutes).map(([key, route]) => {
+          const link = links.find(item => item.label === route.label);
+          return key === "taskDetail" ? null : key === page
+            ? <span key={key} aria-current="page">{route.label}</span>
+            : link && <a key={key} href={link.href} target="_blank" rel="noopener">{link.label}</a>;
+        })}
+      </nav>
+      <div className="preview-utilities">
+        <div className="agenda-appearance" role="group" aria-label="Appearance">
+          <select id="appearance_light_theme" aria-label="Light theme" defaultValue={getUserSettings().lightTheme}
+            onChange={event => setAppearancePreference("lightTheme", event.currentTarget.value)}>
+            <option value="refined">Refined Archive</option><option value="stone">Soft Stone</option><option value="porcelain">Porcelain</option>
+          </select>
+          <button type="button" id="appearance_toggle" onClick={() => setAppearancePreference("appearance", getUserSettings().appearance === "light" ? "dark" : "light")}>Dark</button>
+        </div>
+        <div className="masthead"><a href={fallback}>Back to current {label}</a></div>
+      </div>
     </div>
-    <nav aria-label="TimeTrace destinations (open in new tabs)">
-      {links.map(({ label, href }) => <a key={label} href={href} target="_blank" rel="noopener">{label}</a>)}
-    </nav>
-    <div className="agenda-appearance" role="group" aria-label="Appearance">
-      <select id="appearance_light_theme" aria-label="Light theme" defaultValue={getUserSettings().lightTheme}
-        onChange={event => setAppearancePreference("lightTheme", event.currentTarget.value)}>
-        <option value="refined">Refined Archive</option><option value="stone">Soft Stone</option><option value="porcelain">Porcelain</option>
-      </select>
-      <button type="button" id="appearance_toggle" onClick={() => setAppearancePreference("appearance", getUserSettings().appearance === "light" ? "dark" : "light")}>Dark</button>
-    </div>
+    <h1 className={page === "agenda" || page === "calendar" ? "preview-visually-hidden" : "preview-page-title"}>{label}</h1>
   </header>;
 }

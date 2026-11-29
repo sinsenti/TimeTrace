@@ -5,7 +5,10 @@ FastAPI daemon, one database and one timer authority. `/dashboard` (Calendar) an
 remain the default pages. Start at `/agenda-preview` or `/calendar-preview`; links between previews
 open ordinary tabs so the originating page's selection or unsaved inputs stay where they are.
 Destinations not yet ported open their current pages. The header on each preview also links directly
-to its current counterpart. No Python-only installation needs to build the preview.
+to its current counterpart. The compact preview header follows the regular app's destination order,
+marks the current preview, and keeps appearance controls and the same-context current-page link in
+view. It wraps at narrow widths and retains touch-sized controls. It does not add an Assistant or
+change any default route. No Python-only installation needs to build the preview.
 
 ## Adding a page
 
@@ -42,6 +45,8 @@ mount a timer workspace.
   stepping one day at a time. Week uses the
   configured week start, and Month shows the six-week grid including adjacent dates. The desktop
   grid offers an equivalent list layout; narrower screens use the list without horizontal panning.
+  Desktop places the existing planning disclosure in a left rail beside the grid, with the Calendar
+  views and date controls above the schedule. The grid uses the Browser preference for hour height.
   Dense overlapping entries remain reachable via the grid overflow or the list disclosures.
 - One typed `GET /agenda` per range/retry uses local midnight boundaries converted to UTC with
   `legacy_cohort=start&include_task_titles=true`. As in current Calendar, plans and live
@@ -77,7 +82,10 @@ Seed an entry confined to `2026-10-24` to check exclusion from the anchor-first 
 The probe specifies the fixture's exact labels, tags and IDs.
 It deliberately holds one real range response and substitutes one failing HTTP response at the
 browser fetch boundary. Physical devices, other engines, screen reader and release validation
-are separate from width emulation and the scoped tests.
+are separate from width emulation and the scoped tests. For shell and layout parity regressions,
+`tests/browser_react_visual_parity_122.js` checks the desktop grid and 390px list in Orca against an
+isolated `18249` daemon and a visible saved plan; it opens and cancels the inspector/export without
+mutating the fixture.
 
 ## Editing Statistics and exporting Calendar Markdown ([#115](https://github.com/sinsenti/TimeTrace/issues/115))
 
