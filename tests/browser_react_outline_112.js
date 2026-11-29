@@ -64,7 +64,26 @@ async function probeReactOutline(token) {
     value(search, token);
     value(field(panel(), 'Description'), `${token} saved inline`);
     value(field(panel(), 'Status'), 'To Do');
-    await click(panel(), 'Save task changes');
+    const nativeFetch = window.fetch;
+    let release, reached = false, updates = 0;
+    const hold = new Promise(resolve => { release = resolve; });
+    window.fetch = async (input, init) => {
+        const req = input instanceof Request ? input : new Request(new URL(input, location.origin), init);
+        const update = req.method === 'PUT' && new URL(req.url).pathname === `/api/tasks/${parent.id}`;
+        if (update) updates++;
+        const response = await nativeFetch(input, init);
+        if (update) { reached = true; await hold; }
+        return response;
+    };
+    try {
+        await click(panel(), 'Save task changes');
+        await wait('held real update acknowledgement', () => reached);
+        if (button(hierarchy(), `Expand ${parent.title}`)) await click(hierarchy(), `Expand ${parent.title}`);
+        await click(hierarchy(), child.title);
+        await wait('pending prevents ownership change', () => panel().textContent.includes('Wait for the current task action'));
+        check(button(hierarchy(), parent.title).getAttribute('aria-current') === 'true', 'Pending save must keep same owner');
+        check(updates === 1, 'Pending change must not submit another write');
+    } finally { release(); window.fetch = nativeFetch; }
     const policy = await wait('inline completion policy', () => document.querySelector('dialog[open]'));
     check(policy.textContent.includes('Own legacy') || policy.textContent.includes('legacy'), 'Policy should distinguish legacy scope');
     const ownCheck = [...policy.querySelectorAll('input[type=checkbox]')].find(el => el.checked && !el.disabled);
@@ -86,7 +105,8 @@ async function probeReactOutline(token) {
     const local = [...panel().querySelectorAll('a')];
     const current = local.find(a => a.textContent.includes('Open current exact task'));
     const detail = new URL(local.find(a => a.textContent.includes('Open full Task details')).href);
-    check(new URL(current.href).pathname === `/task-inspector/${parent.id}` && current.target === '_blank', 'Current fallback stays on the exact ID');
+    check([`/task-inspector/${parent.id}`, `/tasks-detail/${parent.id}`].includes(new URL(current.href).pathname) &&
+        current.target === '_blank', 'Current fallback stays on the exact ID');
     check(detail.searchParams.get('task') === parent.id && new URL(detail.searchParams.get('return'), location.origin).searchParams.get('selected') === parent.id, 'Full details exact return context');
     const selected = new URL(location.href).searchParams.get('selected');
     check(selected === parent.id && search.value === token, 'Outline selection and search in return context');

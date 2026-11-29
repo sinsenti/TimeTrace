@@ -46,8 +46,11 @@ Timer management is a separate existing workspace, notwithstanding the button la
 React Task details can create a plan for the exact task, but its task-bound planner cannot detach
 or replace that task, or create a new one from the schedule draft. Its estimate and tag defaults are
 not the legacy modal's. So the grouped action still links to **current exact Task details**, whose
-Schedule session button opens the legacy editor for that task. A future parity step could extend
-one existing Calendar/Agenda plan editor to accept an explicit initial task and the existing
+Schedule session button opens the same legacy editor for that task, with the detail page's interval
+defaults. Calendar's generic planner does not carry this whole initial attachment workflow, and its
+planning-card placement may separately change the task status or route an elapsed interval into
+reviewed recording; that is not the grouped action. A future parity step could extend one existing
+Calendar/Agenda plan editor to accept an explicit initial task and the existing
 attachment/create-task flow with the same write hold; then use an ordinary Tasks handoff with a
 return context. Navigation should not create a plan or start a timer.
 
