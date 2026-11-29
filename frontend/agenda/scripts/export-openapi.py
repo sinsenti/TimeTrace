@@ -31,6 +31,7 @@ def export():
         "/scheduled-sessions": ("post",),
         "/scheduled-sessions/{plan_id}": ("get", "put"),
         "/agenda/occurrences/{occurrence_id}": ("get",),
+        "/sessions/{session_id}": ("get", "put", "delete"),
         "/scheduled-sessions/{plan_id}/extend": ("post",),
         "/scheduled-sessions/{plan_id}/removal-preview": ("get",),
         "/scheduled-sessions/{plan_id}/removal": ("post",),

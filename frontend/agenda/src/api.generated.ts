@@ -309,6 +309,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session By Id */
+        get: operations["get_session_by_id_sessions__session_id__get"];
+        /** Update Session */
+        put: operations["update_session_sessions__session_id__put"];
+        post?: never;
+        /** Delete Session */
+        delete: operations["delete_session_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timers": {
         parameters: {
             query?: never;
@@ -1080,6 +1099,39 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * LegacySessionRead
+         * @description The pre-Agenda row shape; never expose storage-only fields to legacy editors.
+         */
+        LegacySessionRead: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Extended Properties Json */
+            extended_properties_json: string;
+            /** External Provider */
+            external_provider: string | null;
+            /** External Sync Id */
+            external_sync_id: string | null;
+            /** Id */
+            id: string;
+            /** Notes */
+            notes: string | null;
+            /** Review Skipped */
+            review_skipped: boolean;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            /** Task Id */
+            task_id: string | null;
+            /** Timezone */
+            timezone: string;
+        };
+        /**
          * Measure
          * @enum {string}
          */
@@ -1486,6 +1538,21 @@ export interface components {
              * Format: date-time
              */
             start_time: string;
+        };
+        /** SessionUpdate */
+        SessionUpdate: {
+            /** End Time */
+            end_time?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Review Skipped */
+            review_skipped?: boolean | null;
+            /** Start Time */
+            start_time?: string | null;
+            /** Tags */
+            tags?: string | null;
+            /** Task Id */
+            task_id?: string | null;
         };
         /** StartTimer */
         StartTimer: {
@@ -2401,6 +2468,107 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_by_id_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_session_sessions__session_id__put: {
+        parameters: {
+            query?: {
+                /** @description 'only_this' or 'all_future' */
+                scope?: "only_this" | "all_future";
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacySessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_session_sessions__session_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Deletion scope: 'only_this', 'following', 'all' */
+                scope?: "only_this" | "following" | "all";
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

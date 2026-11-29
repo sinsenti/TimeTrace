@@ -1,0 +1,229 @@
+// Manual Orca probe; run only on the ticket's disposable daemon. See docs/react-calendar-writes.md.
+async function probeCalendarWrites(phase) {
+  const check = (condition, message) => { if (!condition) throw Error(message); };
+  check(location.origin === 'http://127.0.0.1:18231' && location.pathname === '/calendar-preview', 'Wrong origin');
+  const wait = async (predicate, message) => {
+    const deadline = performance.now() + 10000;
+    while (!predicate()) {
+      check(performance.now() < deadline, `${message}: ${document.querySelector('dialog[open]')?.innerText ?? document.querySelector('.calendar-page')?.innerText.slice(0, 700)}`);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    return predicate();
+  };
+  const button = (label, root = document.querySelector('dialog[open]') ?? document) =>
+    [...root.querySelectorAll('button')].find(el => !el.disabled && (typeof label === 'string' ? el.textContent === label : label.test(el.textContent)));
+  const click = async label => (await wait(() => button(label), `Missing ${label}`)).click();
+  const text = (label, root = document.body) => Boolean(root?.textContent.includes(label));
+  const entry = () => new URLSearchParams(location.search).get('entry');
+  const set = (label, value) => {
+    const field = [...document.querySelectorAll('dialog[open] input, dialog[open] textarea')]
+      .find(el => [...el.labels].some(node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim() === label)));
+    check(field, `Missing field ${label}`);
+    const prototype = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, 'value').set.call(field, value);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const choose = label => {
+    const field = [...document.querySelectorAll('dialog[open] input')]
+      .find(el => [...el.labels].some(node => node.textContent.trim() === label));
+    check(field, `Missing choice ${label}`);
+    field.click();
+  };
+  const realFetch = window.fetch;
+  const writes = [];
+  let loseExtension = false;
+  window.fetch = async (...args) => {
+    const request = args[0] instanceof Request ? args[0] : new Request(...args);
+    const url = new URL(request.url);
+    if (request.method !== 'GET') writes.push(`${request.method} ${url.pathname}${url.search}`);
+    const response = await realFetch(...args);
+    if (loseExtension && request.method === 'POST' && url.pathname.endsWith('/extend')) {
+      loseExtension = false;
+      check(response.ok, 'Server must succeed before dropping extension ACK');
+      throw Error('Synthetic loss after real FastAPI commit');
+    }
+    return response;
+  };
+  async function api(path, method = 'GET', body) {
+    const response = await realFetch(path, {method, cache: 'no-store',
+      ...(body ? {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {})});
+    check(response.ok, `${method} ${path} got ${response.status}: ${await response.clone().text()}`);
+    return response.json();
+  }
+  const point = id => api(`/scheduled-sessions/${encodeURIComponent(id)}`);
+  const go = async (date, id) => {
+    history.pushState(null, '', `?${new URLSearchParams({date, view: 'timeGridDay', ...(id ? {entry: id} : {})})}`);
+    dispatchEvent(new PopStateEvent('popstate'));
+    await wait(() => document.querySelector('.calendar-filters'), 'Calendar range unavailable');
+  };
+  const utc = value => new Date(value).toISOString();
+  const meta = 'tt-calendar-111-browser';
+  try {
+    if (phase === 'desktop') {
+      check(innerWidth > 704, 'Use the desktop viewport');
+      const task = await api('/api/tasks', 'POST', {title: `Calendar synthetic 111 ${crypto.randomUUID().slice(0, 8)}`});
+      const taskButton = `${task.title} · ${task.id.slice(-8)}`;
+      await go('2000-01-04');
+      await click('Plan session');
+      await click('Cancel');
+      check(writes.length === 0, 'Cancel created a plan');
+      await click('Plan session');
+      await click('Choose a task');
+      set('Find a task', task.title);
+      await click(taskButton);
+      set('Tags', '#calendar111');
+      set('Plan notes', 'Synthetic original plan');
+      await click('Add to schedule');
+      await wait(() => entry() && text('Schedule saved.', document.querySelector('dialog[open]')), 'No create ACK');
+      const id = entry(), original = await point(id);
+      await click('Done');
+      await wait(() => text('Synthetic original plan', document.querySelector('.calendar-details') ?? document.createElement('div')), 'Missing fresh plan');
+      const fallback = [...document.links].find(link => link.textContent === 'Back to current Calendar')?.href;
+      const timerLink = [...document.links].find(link => link.textContent.startsWith('Start working on this plan'))?.href;
+      check(new URL(fallback).searchParams.get('date') === '2000-01-04', 'Lost fallback date');
+      check(new URL(timerLink).searchParams.get('entry') === id, 'Lost exact timer handoff');
+      check((await api('/timers')).timers.length === 0, 'Opening Calendar started a timer');
+
+      await click('Edit current schedule');
+      set('Start', '2000-01-04T11:00');
+      set('End', '2000-01-04T12:00');
+      await click('Cancel');
+      await click('Discard changes');
+      check((await point(id)).revision === original.revision, 'Discard changed a plan');
+      await click('Edit current schedule');
+      set('Start', '2000-01-04T11:00');
+      set('End', '2000-01-04T12:00');
+      await click('Save current schedule');
+      await wait(() => text('Current schedule saved.'), 'Move not acknowledged');
+      const moved = await point(id);
+      check(moved.start_time === utc('2000-01-04T11:00').replace('.000Z', 'Z') && moved.original_end === original.original_end, 'Move lost original endpoints');
+
+      await click('Edit current schedule');
+      set('End', '2000-01-04T13:00');
+      const newer = await api(`/scheduled-sessions/${id}`, 'PUT', {start_time: moved.start_time, end_time: utc('2000-01-04T12:15'), expected_revision: moved.revision});
+      await click('Save current schedule');
+      await click('Read latest entry (read only)');
+      await click('Reviewed — discard attempt');
+      check((await point(id)).end_time === newer.end_time, 'Stale edit overwrote competing schedule');
+
+      await click('Record actual work');
+      set('Find a task for this entry', task.title);
+      await click(taskButton);
+      set('Recorded start', '2000-01-04T10:45');
+      set('Recorded end', '2000-01-04T12:30');
+      set('Entry note', 'Overlapping unlinked work');
+      await click('Preview recording');
+      await click('Save recorded work');
+      await wait(() => !document.querySelector('dialog[open]') && entry() !== id, 'Work identity not selected');
+      const unlinked = await api(`/recorded-work/${entry()}`);
+      check(unlinked.scheduled_session_id === null, 'Inferred an association');
+      await go('2000-01-04', id);
+      await click('Record time from this plan');
+      set('Recorded start', '2000-01-04T10:50');
+      set('Recorded end', '2000-01-04T12:35');
+      choose('Attach the entire interval to this plan');
+      await click('Preview recording');
+      await wait(() => text('I reviewed the existing work'), 'Existing work consent missing');
+      check(!button('Save linked recorded work'), 'Write allowed before overlap acknowledgement');
+      choose('I reviewed the existing work and want to add this interval.');
+      await click('Save linked recorded work');
+      await wait(() => !document.querySelector('dialog[open]'), 'No linked recording ACK');
+      const manifest = await api(`/scheduled-sessions/${id}/removal-preview`);
+      check(manifest.manifest.work.length === 1 && manifest.manifest.work[0].id !== unlinked.id, 'Manifest inferred ownership');
+      const linked = manifest.manifest.work[0].id;
+      await click('Remove, delete or fit schedule');
+      await wait(() => text('Whole explicitly linked recorded entries (1)'), 'Missing exact removal preview');
+      await click('Cancel');
+      check((await point(id)).id === id, 'Cancel removed the plan');
+
+      await click('Extend current schedule');
+      set('Proposed current scheduled end', '2000-01-04T13:00');
+      await click('Preview extension');
+      loseExtension = true;
+      await click('Apply extension');
+      await wait(() => text('Action not confirmed:'), 'Lost ACK did not trigger hold');
+      await click('Close');
+      const stored = {id, linked, unlinked: unlinked.id, fallback, utcEnd: utc('2000-01-04T13:00'), originalEnd: original.original_end};
+      sessionStorage.setItem(meta, JSON.stringify(stored));
+      return {writes, fixture: stored};
+    }
+    if (phase === 'recover') {
+      const fixture = JSON.parse(sessionStorage.getItem(meta));
+      const {id, linked, unlinked} = fixture;
+      check(entry() === id, 'Reload lost exact identity');
+      await click('Check plan action (read only)');
+      await wait(() => text('Extension saved.'), 'Finalized receipt not recovered');
+      const extended = await point(id);
+      check(Date.parse(extended.end_time) === Date.parse(fixture.utcEnd) && extended.original_end === fixture.originalEnd, 'Recovery misreported persisted endpoints');
+      check(writes.length === 0, 'Recovery repeated the extension');
+      await click('Remove, delete or fit schedule');
+      await click('Fit schedule to recorded work');
+      await wait(() => text('Schedule fitted.'), 'Fit not acknowledged');
+      await click('Done');
+      const work = await api(`/recorded-work/${linked}`);
+      const fitted = await point(id);
+      check(fitted.start_time === work.start_time && fitted.end_time === work.end_time && fitted.original_end === fixture.originalEnd,
+        'Fit used an unlinked interval or rewrote original plan');
+      await click('Remove, delete or fit schedule');
+      await click('Remove schedule only — keep recorded work');
+      await wait(() => text('Schedule removed. Recorded work was kept.'), 'Removal not acknowledged');
+      await click('Done');
+      check((await realFetch(`/scheduled-sessions/${id}`)).status === 404, 'Removed plan still readable');
+      for (const workId of [linked, unlinked]) {
+        check((await api(`/recorded-work/${workId}`)).scheduled_session_id === null, 'Removal deleted work or retained a broken attachment');
+      }
+      return { writes, fixture };
+    }
+    if (phase === 'mobile') {
+      check(innerWidth === 390 && matchMedia('(pointer: coarse)').matches, 'Use 390px touch emulation');
+      const task = await api('/api/tasks', 'POST', {title: 'Calendar synthetic series 111', is_recurring: true,
+        recurrence_rrule: 'FREQ=DAILY;COUNT=4', recurrence_dtstart: '2090-02-06T09:00:00Z',
+        recurrence_duration_minutes: 30, recurrence_timezone: 'UTC', estimated_minutes: 17});
+      const anchor = day => `virt:${task.id}:2090020${day}T090000Z`;
+      await go('2090-02-05');
+      await go('2090-02-06', anchor(6));
+      await wait(() => document.querySelector('.calendar-list'), 'No narrow list');
+      await click('Edit current schedule');
+      const localPlusHour = date => {
+        const local = new Date(date);
+        local.setMinutes(local.getMinutes() - local.getTimezoneOffset() + 60);
+        return local.toISOString().slice(0, 16);
+      };
+      set('End', localPlusHour('2090-02-06T09:00:00Z'));
+      choose('All future occurrences');
+      const rect = document.querySelector('dialog[open]').getBoundingClientRect();
+      check(rect.left >= 0 && rect.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth, 'Narrow editor overflows');
+      await click('Save current schedule');
+      await wait(() => entry() !== anchor(6) && text('Current schedule saved.'), 'Virtual resize did not adopt real ID');
+      const captured = await point(entry());
+      const later = await point(anchor(7));
+      check(captured.original_end.endsWith('09:30:00Z') && captured.end_time.endsWith('10:00:00Z') && later.end_time.endsWith('10:00:00Z'), 'Series resize wrong');
+      check((await api(`/api/tasks/${task.id}`)).estimated_minutes === 17, 'Series resize rewrote task estimate');
+      await go('2090-02-07', anchor(7));
+      await click('Remove, delete or fit schedule');
+      await click('Remove schedule only — keep recorded work');
+      await wait(() => text('This projected occurrence was skipped.'), 'Exact skip not acknowledged');
+      await click('Done');
+      check((await realFetch(`/scheduled-sessions/${encodeURIComponent(anchor(7))}`)).status === 404, 'Skipped ghost still available');
+      check((await point(anchor(8))).id === anchor(8), 'Skip cleared a different occurrence');
+      const legacy = await api('/sessions', 'POST', {task_id: task.id, start_time: '2090-02-08T12:00:00Z', end_time: '2090-02-08T13:00:00Z', notes: 'Uncertain test row'});
+      await go('2090-02-08', legacy.id);
+      await click('Edit legacy entry');
+      set('Notes', 'Uncertain edited');
+      await click('Save legacy changes');
+      await wait(() => text('Legacy entry saved.'), 'Legacy edit not saved');
+      check((await api(`/sessions/${legacy.id}`)).notes === 'Uncertain edited', 'Legacy write saved wrong entry');
+      await click('Delete legacy entry…');
+      await wait(() => !text('Checking task recurrence…'), 'Task lookup did not settle');
+      choose('This and following occurrences');
+      await click('Confirm deletion');
+      await wait(() => text('Recurrence scope applied.'), 'Legacy scope not applied');
+      check((await realFetch(`/sessions/${legacy.id}`)).status === 404, 'Selected legacy entry survived');
+      check((await realFetch(`/scheduled-sessions/${encodeURIComponent(anchor(9))}`)).status === 404, 'Following projection survived');
+      check((await point(captured.id)).id === captured.id, 'History was altered');
+      return { writes, captured: captured.id, width: innerWidth };
+    }
+    throw Error(`Unknown phase: ${phase}`);
+  } finally { window.fetch = realFetch; }
+}
