@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { duration, matches, outline, taskDetailsFromBoard, taskStatus, type Context, type Filter, type Status, type Task } from "./model";
 import type { Board } from "./api";
 
@@ -72,6 +72,7 @@ function Summary({ task, parent, context, actions, disabled }: {
 
 const taskDragType = "application/x-timetrace-task";
 const statusDragType = "application/x-timetrace-status";
+const statusHeadingId = (statusId: string) => `kanban-status-${statusId}`;
 
 export function TaskBoard({ board, context, filter, actions, disabled, selectOutline }: {
   board: Board; context: Context; filter: Filter; actions: Actions; disabled: boolean;
@@ -79,6 +80,7 @@ export function TaskBoard({ board, context, filter, actions, disabled, selectOut
 }) {
   const { tasks, statuses } = board;
   const [collapsed, setCollapsed] = useState(() => new Set<string>());
+  const statusPicker = useRef<HTMLSelectElement>(null);
   const visible = statuses.filter(status => !status.is_hide_by_default);
   const found = tasks.filter(task => matches(task, context.q, filter));
   const byId = new Map(tasks.map(task => [task.id, task]));
@@ -119,6 +121,19 @@ export function TaskBoard({ board, context, filter, actions, disabled, selectOut
   return <section className={kanban ? "tasks-board" : "tasks-list"} aria-label={kanban ? "Kanban board" : "Grouped task list"}>
     {!kanban && <p className="tasks-list-summary muted">Grouped by status. {hidden} {hidden === 1 ? "task" : "tasks"} in hidden statuses excluded.</p>}
     {visible.length === 0 && (kanban || !unknown.length) && <p>No visible statuses configured. Use Statuses Config to show or create a status.</p>}
+    {kanban && visible.length > 1 && <nav className="tasks-status-nav" aria-label="Kanban statuses">
+      <form onSubmit={event => {
+        event.preventDefault();
+        const heading = document.getElementById(statusHeadingId(statusPicker.current?.value ?? ""));
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: "start" });
+      }}>
+        <label>Jump to status<select ref={statusPicker}>
+          {visible.map(status => <option key={status.id} value={status.id}>{status.name}</option>)}
+        </select></label>
+        <button type="submit">Go</button>
+      </form>
+    </nav>}
     <div className={kanban ? "tasks-columns" : "tasks-groups"}>
       {visible.map(status => {
         const rows = found.filter(task => kanban ? task.status_id === status.id || task.status === status.name : statusByTask.get(task.id)?.id === status.id);
@@ -132,12 +147,17 @@ export function TaskBoard({ board, context, filter, actions, disabled, selectOut
           if (task && task.status !== status.name) actions.moveTo(task, status);
           if (source && source !== status.id) actions.reorder(source, status.id);
         }}>
-          <h2 className="tasks-group-heading" draggable={kanban && !disabled} onDragStart={event => event.dataTransfer.setData(statusDragType, status.id)}>
+          <h2 className="tasks-group-heading" id={kanban ? statusHeadingId(status.id) : undefined} tabIndex={kanban ? -1 : undefined}
+            draggable={kanban && !disabled} onDragStart={event => event.dataTransfer.setData(statusDragType, status.id)}>
             <span className="tasks-swatch" aria-hidden="true" style={{ backgroundColor: /^#[\da-f]{3,8}$/i.test(status.color) ? status.color : undefined }} />
             <span>{status.name}</span> <span className="tasks-count">({rows.length})</span>
             {status.is_completed && <span className="tasks-chip tasks-completed">Completed</span>}
           </h2>
-          {rows.length ? <ul>{rows.map(task => <li key={task.id} draggable={kanban && !disabled}
+          {kanban && visible.length > 1 && <button type="button" className="tasks-status-return" onClick={() => statusPicker.current?.focus()}>
+            Back to status navigation
+          </button>}
+          {rows.length ? <ul className={kanban ? "tasks-column-cards" : undefined} tabIndex={kanban ? 0 : undefined}
+            aria-label={kanban ? `${status.name} tasks` : undefined}>{rows.map(task => <li key={task.id} draggable={kanban && !disabled}
             onDragStart={event => event.dataTransfer.setData(taskDragType, task.id)}>{summary(task)}</li>)}</ul> : <p className="tasks-group-empty">No matching tasks</p>}
         </section>;
       })}
