@@ -63,7 +63,10 @@ def test_focus_default_and_selected_receipts_leave_independent_timer_untouched(c
     assert current["state"] == "running"
     after = client.get(bystander_url).json()
     assert (after["id"], after["revision"], after["state"], after["focus"]["settings"]) == (
-        untouched["id"], untouched["revision"], untouched["state"], untouched["focus"]["settings"]
+        untouched["id"],
+        untouched["revision"],
+        untouched["state"],
+        untouched["focus"]["settings"],
     )
     assert client.get(defaults_url).json()["work_minutes"] == 32
     assert start("future-timer")["focus"]["settings"]["work_minutes"] == 32
