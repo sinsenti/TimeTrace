@@ -73,6 +73,11 @@ def get_single_task_detail_page(task_id: str, request: Request):
     )
 
 
+@router.get("/stats-preview", include_in_schema=False)
+def get_statistics_preview(request: Request):
+    return serve_preview(request, page="Statistics", fallback="/stats")
+
+
 @router.get("/stats")
 def get_stats_dashboard(request: Request):
     return templates.TemplateResponse(

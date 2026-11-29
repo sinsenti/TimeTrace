@@ -17,6 +17,10 @@ def export():
 
     operations = {
         "/agenda": ("get",),
+        "/api/dashboards": ("get",),
+        "/api/dashboards/{dashboard_id}": ("get",),
+        "/analytics/query": ("post",),
+        "/analytics/sql": ("post",),
         "/api/tasks/launcher": ("get",),
         "/api/tasks/{task_id}": ("get",),
         "/api/tasks/statuses": ("get",),

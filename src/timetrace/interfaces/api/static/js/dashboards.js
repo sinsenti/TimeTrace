@@ -48,6 +48,12 @@ const SEED_PRESENTATION = {
 
 // UI preference only (which tab was open last), never data.
 const LAST_DASHBOARD_KEY = 'tt_last_dashboard_id';
+// Optional exact handoff from the React viewing preview. Normal /stats keeps remembering tabs.
+const statisticsSearch = document.location?.search;
+const statisticsLink = statisticsSearch ? new URLSearchParams(statisticsSearch) : null;
+const linkedDashboard = statisticsLink?.get('dashboard');
+let linkedSelection = linkedDashboard;
+let linkedInspection = statisticsLink?.get('inspect');
 // Pre-slice-2 widget specs, imported once into the Overview dashboard then renamed.
 const LEGACY_WIDGETS_KEY = 'tt_custom_widgets_v1';
 
@@ -148,8 +154,11 @@ async function loadDashboards() {
     dashboardList = list;
     await _importLegacyWidgets();
     if (generation !== dashboardListGeneration || selection !== canvasGeneration) return;
-    const remembered = currentDashboardId || localStorage.getItem(LAST_DASHBOARD_KEY);
-    currentDashboardId = dashboardList.some(d => d.id === remembered) ? remembered : (dashboardList[0]?.id || null);
+    const explicit = linkedSelection;
+    linkedSelection = null;
+    const remembered = currentDashboardId || explicit || localStorage.getItem(LAST_DASHBOARD_KEY);
+    const missing = explicit && !dashboardList.some(d => d.id === explicit);
+    currentDashboardId = dashboardList.some(d => d.id === remembered) ? remembered : (missing ? null : dashboardList[0]?.id ?? null);
     renderDashboardTabs();
     _dashboardNotice(savedDashboardNotice || (dashboardWritePending ? 'Saving…' : ''));
     if (currentDashboardId) {
@@ -158,7 +167,9 @@ async function loadDashboards() {
     } else {
         ++canvasGeneration;
         _clearDashboardCanvas();
-        grid.appendChild(_el('p', 'canvas-empty', 'No dashboards yet. Create a dashboard to add widgets.'));
+        grid.appendChild(_el('p', 'canvas-empty', missing
+            ? 'That saved dashboard is no longer available. Choose another dashboard.'
+            : 'No dashboards yet. Create a dashboard to add widgets.'));
     }
 }
 
@@ -519,7 +530,17 @@ async function _loadWidget(widget, data) {
     data.loading[widget.id] = false;
     if (error) data.errors[widget.id] = error;
     else if (widget.spec.mode === 'sql') data.sql_results[widget.id] = result;
-    else data.results[widget.id] = result;
+    else {
+        data.results[widget.id] = result;
+        if (linkedInspection && currentDashboardId === linkedDashboard &&
+            ['daily_trend', 'tags_breakdown', 'estimation_breakdown'].includes(widget.seed_key) &&
+            statisticsLink.get('widget') === widget.id) {
+            const rows = result.rows.filter(row => JSON.stringify([row.keys, row.labels]) === linkedInspection);
+            linkedInspection = null;
+            if (rows.length === 1) handleWidgetClick(widget.seed_key, rows[0], () => currentDashboardData === data);
+            else _dashboardNotice('That report group is no longer available for inspection.');
+        }
+    }
     try {
         _replaceWidget(widget, data);
     } catch (err) {
@@ -1049,14 +1070,14 @@ function renderSqlWidget(widget, sqlResult) {
     return card;
 }
 
-function handleWidgetClick(seedKey, row) {
+function handleWidgetClick(seedKey, row, isCurrent) {
     if (!row || !seedKey) return;
     if (seedKey === 'daily_trend') {
         // row.keys[0] is the local YYYY-MM-DD bucket key produced by the query engine.
-        inspectDaySessions(row.keys[0]);
+        inspectDaySessions(row.keys[0], isCurrent);
     } else if (seedKey === 'tags_breakdown') {
-        inspectTagSessions(row.labels[0]);
+        inspectTagSessions(row.labels[0], isCurrent);
     } else if (seedKey === 'estimation_breakdown') {
-        inspectEstimationCategory(row.keys[0]);
+        inspectEstimationCategory(row.keys[0], isCurrent);
     }
 }
