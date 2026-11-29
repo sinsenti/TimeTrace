@@ -64,9 +64,11 @@ async function probeReactTasks(token) {
     await wait(() => card(childTitle), 'filter cleared');
     select(document.getElementById('tasks-view'), 'outline');
     select(search, childTitle);
-    await wait(() => card(parentTitle) && card(childTitle) && workspace().textContent.includes('Parent context'), 'outline ancestor context');
+    const node = title => button(title, workspace());
+    await wait(() => node(parentTitle) && node(childTitle) && workspace().textContent.includes('Parent context'), 'outline ancestor context');
+    select(search, token);
     await click(`Collapse ${parentTitle}`);
-    await wait(() => !card(childTitle), 'collapsed hierarchy');
+    await wait(() => !node(childTitle), 'collapsed hierarchy');
     await click(`Expand ${parentTitle}`);
     select(document.getElementById('tasks-view'), 'grouped');
     select(search, token);

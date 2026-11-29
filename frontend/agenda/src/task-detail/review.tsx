@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { useRead } from "../use-read";
 import { readRatingDefinitions, saveRating, saveReview, type Definition, type Stats } from "./data";
@@ -6,17 +6,19 @@ const reviewFields = { difficulty: 3, what_went_well: "", blockers: "", key_take
 const textFields = [["what_went_well", "What went well"], ["blockers", "Blockers"], ["key_takeaways", "Key takeaways"]] as const;
 const ratingValue = (entry: { score: number | null; dismissed: boolean }) => `${entry.dismissed ? 0 : entry.score}:${entry.dismissed}`;
 
-export function Postmortem({ stats, blocked }: { stats: Stats; blocked: boolean }) {
+type ReviewActivity = (activity: { dirty: boolean; pending: boolean }) => void;
+
+export function Postmortem({ stats, blocked, onActivity }: { stats: Stats; blocked: boolean; onActivity?: ReviewActivity }) {
   const { read, retry } = useRead(readRatingDefinitions, stats.task.id);
   return <section className="panel td-panel" aria-labelledby="td-postmortem"><h2 id="td-postmortem">Task post-mortem</h2>
     <p>This review is for this task only. It does not change task status or schedules.</p>
     {read.status === "loading" && <p role="status">Loading task rating definitions…</p>}
     {read.status === "failed" && <p role="alert">Task ratings unavailable. <button type="button" onClick={retry}>Retry ratings</button></p>}
-    {read.status === "ready" && <ReviewForm stats={stats} definitions={read.data} blocked={blocked} />}
+    {read.status === "ready" && <ReviewForm stats={stats} definitions={read.data} blocked={blocked} onActivity={onActivity} />}
   </section>;
 }
 
-function ReviewForm({ stats, definitions, blocked }: { stats: Stats; definitions: Definition[]; blocked: boolean }) {
+function ReviewForm({ stats, definitions, blocked, onActivity }: { stats: Stats; definitions: Definition[]; blocked: boolean; onActivity?: ReviewActivity }) {
   const initial = () => ({ difficulty: stats.task_review?.difficulty ?? 3,
     what_went_well: stats.task_review?.what_went_well ?? "", blockers: stats.task_review?.blockers ?? "",
     key_takeaways: stats.task_review?.key_takeaways ?? "" });
@@ -34,6 +36,7 @@ function ReviewForm({ stats, definitions, blocked }: { stats: Stats; definitions
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState("");
   usePlanDepartureGuard(dirty || pending);
+  useLayoutEffect(() => { onActivity?.({ dirty, pending }); }, [dirty, pending, onActivity]);
 
   return <form onSubmit={async event => {
     event.preventDefault();

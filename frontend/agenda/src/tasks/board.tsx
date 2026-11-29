@@ -57,8 +57,9 @@ function Summary({ task, parent, context, actions, disabled }: {
 const taskDragType = "application/x-timetrace-task";
 const statusDragType = "application/x-timetrace-status";
 
-export function TaskBoard({ board, context, filter, actions, disabled }: {
+export function TaskBoard({ board, context, filter, actions, disabled, selectOutline }: {
   board: Board; context: Context; filter: Filter; actions: Actions; disabled: boolean;
+  selectOutline: (id: string) => void;
 }) {
   const { tasks, statuses } = board;
   const [collapsed, setCollapsed] = useState(() => new Set<string>());
@@ -72,17 +73,21 @@ export function TaskBoard({ board, context, filter, actions, disabled }: {
   if (context.view === "outline") {
     const matched = found.filter(task => !statusByTask.get(task.id)?.is_hide_by_default);
     const matchedIds = new Set(matched.map(task => task.id));
-    const nodes = outline(tasks, matched).filter(node => !node.ancestors.some(id => collapsed.has(id)));
+    const closed = (id: string) => matchedIds.has(id) && collapsed.has(id);
+    const nodes = outline(tasks, matched).filter(node => !node.ancestors.some(closed));
+    const outside = context.selected && !nodes.some(node => node.task.id === context.selected);
     return <section aria-label="Task hierarchy">
-      <h2>Task hierarchy</h2>
-      <p className="muted">{matched.length} matching tasks. Open exact Task details in a new tab.</p>
+      <h2 id="outline-hierarchy" tabIndex={-1}>Task hierarchy</h2>
+      <p className="muted">{matched.length} matching tasks. Choose a task to edit it here.</p>
+      {outside && <p role="status">The selected task is outside the filter or collapsed hierarchy. Its editor is retained.</p>}
       {!nodes.length ? <p>No matching tasks</p> : <ul className="tasks-outline">
         {nodes.map(({ task, level, branch }) => <li key={task.id} style={{ "--task-depth": Math.min(8, level) } as CSSProperties}>
-          {branch && <button aria-expanded={!collapsed.has(task.id)} onClick={() => setCollapsed(prev => {
+          {branch && <button aria-expanded={!closed(task.id)} disabled={!matchedIds.has(task.id)} onClick={() => setCollapsed(prev => {
             const next = new Set(prev); if (next.has(task.id)) next.delete(task.id); else next.add(task.id); return next;
-          })}>{collapsed.has(task.id) ? "Expand" : "Collapse"} {task.title}</button>}
+          })}>{closed(task.id) ? "Expand" : "Collapse"} {task.title}</button>}
+          <button className="tasks-outline-select" id={`outline-node-${task.id}`} aria-current={context.selected === task.id}
+            onClick={() => selectOutline(task.id)}>{task.title}</button>
           <p className="muted">{taskStatus(task, statuses)?.name ?? task.status}{!matchedIds.has(task.id) && " · Parent context"}</p>
-          {summary(task)}
         </li>)}
       </ul>}
     </section>;

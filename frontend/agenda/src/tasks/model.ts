@@ -1,6 +1,6 @@
 import type { components } from "../api.generated";
 import { pageHref, previewRoutes } from "../preview-routes.ts";
-import { taskDetailHref } from "../task-detail/context.ts";
+import { isTaskId, taskDetailHref } from "../task-detail/context.ts";
 
 export type Task = components["schemas"]["TaskReadResponse"];
 export type Status = components["schemas"]["TaskStatus"] & { id: string };
@@ -45,11 +45,18 @@ export function viewContext() {
   const params = new URLSearchParams(location.search);
   const view = params.get("view") as View;
   const saved = getUserSettings() as { taskView?: View };
-  return { view: views.includes(view) ? view : saved.taskView ?? "kanban", q: params.get("q") ?? "" };
+  const id = params.get("selected");
+  return { view: views.includes(view) ? view : saved.taskView ?? "kanban", q: params.get("q") ?? "",
+    selected: isTaskId(id) ? id : null };
 }
 
 export type Context = ReturnType<typeof viewContext>;
-export const taskBoardHref = (path: string, { view, q }: Context) => pageHref(path, q ? { view, q } : { view });
+export function taskBoardHref(path: string, { view, q, selected }: Context) {
+  const query: Record<string, string> = { view };
+  if (q) query.q = q;
+  if (selected && path === previewRoutes.tasks.preview) query.selected = selected;
+  return pageHref(path, query);
+}
 export const taskDetailsFromBoard = (id: string, context: Context) =>
   taskDetailHref(id, taskBoardHref(previewRoutes.tasks.preview, context));
 

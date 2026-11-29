@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useActivityPins } from "../activity-pins";
 import { usePlanDepartureGuard } from "../plan-shared";
 import type { Status, Task, TaskUpdate } from "./data";
@@ -78,8 +78,8 @@ function DateField({ label, value, change }: { label: string; value: string; cha
   </div>;
 }
 
-export function Properties({ task, statuses, blocked, submit }: {
-  task: Task; statuses: Status[]; blocked: boolean;
+export function Properties({ task, statuses, blocked, submit, onDirty }: {
+  task: Task; statuses: Status[]; blocked: boolean; onDirty?: (dirty: boolean) => void;
   submit: (body: TaskUpdate, launcher: HTMLButtonElement | null) => Promise<Task | undefined>;
 }) {
   const [baseline, setBaseline] = useState(() => fields(task));
@@ -90,6 +90,7 @@ export function Properties({ task, statuses, blocked, submit }: {
   const pinned = pins.ids.includes(task.id);
   const dirty = keys(draft).some(key => draft[key] !== baseline[key]);
   usePlanDepartureGuard(dirty);
+  useLayoutEffect(() => { onDirty?.(dirty); }, [dirty, onDirty]);
   useEffect(() => {
     const next = fields(task);
     const prior = checkpoint.current;

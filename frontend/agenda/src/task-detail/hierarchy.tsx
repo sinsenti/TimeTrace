@@ -5,9 +5,9 @@ import { taskDetailHref } from "./context";
 import { readTask, type Node, type Status } from "./data";
 import { parseDuration } from "./properties";
 
-export function Parent({ id, returnTo }: { id: string; returnTo: string }) {
+export function Parent({ id, returnTo, newTab }: { id: string; returnTo: string; newTab?: boolean }) {
   const { read, retry } = useRead(readTask, id);
-  return <p>Subtask of <a href={taskDetailHref(id, returnTo)}>{read.status === "ready" ? read.data.title : `Task · ${id.slice(-8)}`}</a>
+  return <p>Subtask of <a href={taskDetailHref(id, returnTo)} target={newTab ? "_blank" : undefined} rel={newTab ? "noopener" : undefined}>{read.status === "ready" ? read.data.title : `Task · ${id.slice(-8)}`}</a>
     {read.status === "failed" && <> · Parent name unavailable <button type="button" onClick={retry}>Retry parent</button></>}</p>;
 }
 
@@ -62,14 +62,16 @@ export function ChildEditor({ intent, statuses, pending, blocked, close, submit 
 }
 
 type TreeActions = {
-  blocked: boolean; returnTo: string; isCompleted: (status: string) => boolean;
+  blocked: boolean; returnTo: string; select?: (id: string) => void; isCompleted: (status: string) => boolean;
   add: (node: Node, launcher: HTMLButtonElement) => void;
   toggle: (node: Node, launcher: HTMLButtonElement) => void;
   remove: (node: Node) => void;
 };
 function Children({ nodes, actions }: { nodes: Node[]; actions: TreeActions }) {
   return <ul className="td-tree">{nodes.map(node => <li key={node.id}>
-    <div><a href={taskDetailHref(node.id, actions.returnTo)}>{node.title}</a> · {node.status}
+    <div>{actions.select
+      ? <button type="button" disabled={actions.blocked} onClick={() => actions.select?.(node.id)}>{node.title}</button>
+      : <a href={taskDetailHref(node.id, actions.returnTo)}>{node.title}</a>} · {node.status}
       {node.estimated_minutes != null && ` · ${node.estimated_minutes} min`}</div>
     <div className="td-actions">
       <button type="button" disabled={actions.blocked} onClick={e => actions.toggle(node, e.currentTarget)}>

@@ -18,6 +18,17 @@
 .tasks-chips { display: flex; flex-wrap: wrap; gap: .3rem; }
 .tasks-chips span { background: var(--selected); border-radius: .4rem; padding: .15rem .35rem; overflow-wrap: anywhere; }
 .tasks-swatch { display: inline-block; border: 1px solid var(--border); border-radius: 50%; width: .85em; height: .85em; margin-inline-end: .45rem; }
+.tasks-outline-workspace { display: grid; gap: 1rem; align-items: start; }
+.tasks-outline-workspace > * { min-width: 0; }
+.tasks-outline-inspector .td-inline { padding: 0; margin-top: .65rem; }
+.tasks-outline-select { margin-inline-start: .4rem; text-align: start; }
+.tasks-outline-select[aria-current="true"] { border: 2px solid var(--accent); background: var(--selected); }
+@media (min-width: 60rem) {
+  .tasks-outline-workspace { grid-template-columns: minmax(16rem, .8fr) minmax(0, 1.8fr); }
+}
+@media (max-width: 43rem) {
+  .tasks-outline-inspector .td-fields, .tasks-outline-inspector .td-date-fields { grid-template-columns: minmax(0, 1fr); }
+}
 .tasks-outline > li { margin-inline-start: calc(var(--task-depth) * clamp(.3rem, 1.4vw, 1rem)); padding: .5rem .65rem; border-inline-start: 2px solid var(--border); overflow-wrap: anywhere; }
 .tasks-urgent, .tasks-dialog [role=alert] { color: var(--error); }
 .tasks-action-link { display: inline-flex; min-height: 44px; align-items: center; }

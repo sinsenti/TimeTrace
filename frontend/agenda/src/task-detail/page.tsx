@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { localDay } from "../local-day";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { PreviewNavigation } from "../preview-navigation";
@@ -57,7 +57,19 @@ function History({ stats, fallback }: { stats: Stats; fallback: string }) {
   </section>;
 }
 
-function Detail({ id, fallback, returnTo }: { id: string; fallback: string; returnTo: string }) {
+export type WorkspaceActivity = () => { dirty: boolean; busy: boolean };
+
+export function TaskWorkspace({ id, fallback, returnTo, inline }: {
+  id: string; fallback: string; returnTo: string;
+  inline?: {
+    activity: Ref<WorkspaceActivity>;
+    boardBusy: boolean;
+    readVersion: number;
+    changed: () => void;
+    deleted: () => void;
+    select: (id: string) => void;
+  };
+}) {
   const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof readDetail>>>();
   const [readState, setReadState] = useState<"loading" | "ready" | "failed">("loading");
   const [pending, setPending] = useState(false);
@@ -66,6 +78,8 @@ function Detail({ id, fallback, returnTo }: { id: string; fallback: string; retu
   const [policy, setPolicy] = useState<{ result: Policy; launcher: HTMLButtonElement }>();
   const [child, setChild] = useState<CreateIntent>();
   const [schedule, setSchedule] = useState<HTMLButtonElement>();
+  const [propertiesDirty, setPropertiesDirty] = useState(false);
+  const [review, setReview] = useState({ dirty: false, pending: false });
   const request = useRef<AbortController>(null);
   const writing = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -86,15 +100,21 @@ function Detail({ id, fallback, returnTo }: { id: string; fallback: string; retu
       return false;
     }
   }, [id]);
+  const readVersion = inline?.readVersion;
   useEffect(() => {
     void refresh();
     return () => request.current?.abort();
-  }, [refresh]);
+  }, [refresh, readVersion]);
   usePlanDepartureGuard(pending);
 
-  const blocked = readState !== "ready" || pending || uncertain || !!policy || !!child || !!schedule;
+  useImperativeHandle(inline?.activity, () => () => ({
+    dirty: propertiesDirty || review.dirty,
+    busy: writing.current || pending || review.pending || !!policy || !!child || !!schedule,
+  }), [propertiesDirty, review, pending, policy, child, schedule]);
+
+  const blocked = readState !== "ready" || pending || review.pending || uncertain || !!policy || !!child || !!schedule || !!inline?.boardBusy;
   async function mutate<T>(action: () => Promise<T>, accepted: (result: T) => string, refreshAfter = true) {
-    if (writing.current || uncertain || readState !== "ready") return;
+    if (writing.current || uncertain || readState !== "ready" || review.pending || inline?.boardBusy) return;
     writing.current = true;
     setPending(true);
     setNotice("Saving…");
@@ -102,6 +122,7 @@ function Detail({ id, fallback, returnTo }: { id: string; fallback: string; retu
       const result = await action();
       setNotice(accepted(result));
       if (refreshAfter) void refresh();
+      inline?.changed();
       return result;
     } catch (error) {
       if (error instanceof TaskRequestError && [400, 404, 409, 422].includes(error.status)) setNotice(error.message);
@@ -130,6 +151,7 @@ function Detail({ id, fallback, returnTo }: { id: string; fallback: string; retu
       if (target.id === id) {
         setSnapshot(undefined);
         setReadState("failed");
+        inline?.deleted();
       } else heading.current?.focus();
       return "Task deleted. Saved history was not erased.";
     }, target.id !== id);
@@ -140,15 +162,17 @@ function Detail({ id, fallback, returnTo }: { id: string; fallback: string; retu
   const day = task?.assigned_date?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || localDay();
   const isCompleted = (label: string) => snapshot?.statuses.find(row => row.name === label)?.is_completed
     ?? /^(done|completed)$/i.test(label);
+  const Surface = inline ? "div" : "main";
+  const Controls = inline ? "div" : "nav";
   return <>
-    <PreviewNavigation page="taskDetail" fallback={fallback} links={previewLinks("taskDetail", day,
-      { calendar: pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id }) })} />
-    <main className="td-root">
-      <nav className="td-actions" aria-label="Task context">
-        <a href={returnTo}>Return to source</a>
-        <button type="button" ref={refreshButton} disabled={pending || readState === "loading" || !!policy || !!child || !!schedule}
+    {!inline && <PreviewNavigation page="taskDetail" fallback={fallback} links={previewLinks("taskDetail", day,
+      { calendar: pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id }) })} />}
+    <Surface className={inline ? "td-root td-inline" : "td-root"}>
+      <Controls className="td-actions" aria-label="Task context">
+        {!inline && <a href={returnTo}>Return to source</a>}
+        <button type="button" ref={refreshButton} disabled={pending || review.pending || readState === "loading" || !!policy || !!child || !!schedule || !!inline?.boardBusy}
           onClick={() => void refresh()}>{readState === "failed" ? "Retry refresh" : "Refresh task"}</button>
-      </nav>
+      </Controls>
       {notice && <p role="status">{notice}</p>}
       {readState === "loading" && <p role="status">{snapshot ? "Refreshing task…" : "Loading exact task…"}</p>}
       {readState === "failed" && <p role="alert">{snapshot ? "Refresh unavailable. Last saved details and drafts were kept; Retry refresh reads only." : "This exact task is unavailable or was deleted."}</p>}
@@ -158,23 +182,23 @@ function Detail({ id, fallback, returnTo }: { id: string; fallback: string; retu
           if (await confirm("Allow a new write?", "After checking the saved values and schedules, allow a new explicit action. No original request will be repeated for you.", "Allow new actions")) setUncertain(false);
         }}>Check and allow new actions</button></div>}
       {ready && snapshot && task && <>
-        {task.parent_id && <Parent key={task.parent_id} id={task.parent_id} returnTo={returnTo} />}
+        {task.parent_id && <Parent key={task.parent_id} id={task.parent_id} returnTo={returnTo} newTab={Boolean(inline)} />}
         <Accounting stats={ready} focus={heading} />
         <div className="td-actions">
           <button type="button" disabled={blocked} onClick={e => setSchedule(e.currentTarget)}>Schedule session</button>
           <a href={pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id })}
             target="_blank" rel="noopener">Task schedule in Calendar (new tab)</a>
         </div>
-        <Properties task={task} statuses={snapshot.statuses} blocked={blocked} submit={(body, launcher) => update(id, body, launcher)} />
-        <Hierarchy root={snapshot.tree} actions={{ blocked, isCompleted, returnTo,
+        <Properties task={task} statuses={snapshot.statuses} blocked={blocked} onDirty={inline ? setPropertiesDirty : undefined} submit={(body, launcher) => update(id, body, launcher)} />
+        <Hierarchy root={snapshot.tree} actions={{ blocked, isCompleted, returnTo, select: inline?.select,
           add: (parent, launcher) => setChild({ parent, launcher }), remove: node => void remove(node),
           toggle: (node, launcher) => void update(node.id, { status: isCompleted(node.status)
             ? snapshot.statuses.find(row => !row.is_completed && !row.is_scheduled_trigger)?.name ?? "To Do"
             : snapshot.statuses.find(row => row.is_completed)?.name ?? "Done" }, launcher) }} />
         <History stats={ready} fallback={fallback} />
-        <Postmortem stats={ready} blocked={blocked} />
+        <Postmortem stats={ready} blocked={blocked} onActivity={inline ? setReview : undefined} />
         <section className="panel td-panel" aria-label="Delete task"><button type="button" disabled={blocked} onClick={() => void remove(task)}>Delete task</button></section>
-        {schedule && <Schedule task={task} launcher={schedule} close={() => setSchedule(undefined)} refresh={() => void refresh()} />}
+        {schedule && <Schedule task={task} launcher={schedule} close={() => setSchedule(undefined)} refresh={() => { void refresh(); inline?.changed(); }} />}
         {child && <ChildEditor intent={child} statuses={snapshot.statuses} pending={pending} blocked={pending || uncertain || readState !== "ready"} close={() => setChild(undefined)}
           submit={async body => Boolean(await mutate(() => addChild(child.parent.id, { ...body, category: child.parent.category }),
             saved => {
@@ -192,6 +216,7 @@ function Detail({ id, fallback, returnTo }: { id: string; fallback: string; retu
             setPolicy(undefined);
             setNotice(`Cleared ${count} future ${count === 1 ? "session" : "sessions"}. Task status remains saved.`);
             void refresh();
+            inline?.changed();
           } catch (error) {
             const rejected = error instanceof TaskRequestError && [400, 404, 409, 422].includes(error.status);
             if (!rejected) void refresh();
@@ -199,7 +224,7 @@ function Detail({ id, fallback, returnTo }: { id: string; fallback: string; retu
           } finally { writing.current = false; setPending(false); }
         }} />}
       </>}
-    </main>
+    </Surface>
   </>;
 }
 
@@ -214,7 +239,7 @@ function appendNode(node: Node, parent: string, child: Node): Node {
 
 export default function TaskDetailPage() {
   const context = taskDetailContext(location.href);
-  if (context.id) return <Detail key={context.id} {...context} id={context.id} />;
+  if (context.id) return <TaskWorkspace key={context.id} {...context} id={context.id} />;
   return <><PreviewNavigation page="taskDetail" fallback={context.fallback} links={previewLinks("taskDetail", localDay())} />
     <main className="td-root"><p role="alert">Open Task details from a task link with an exact task ID.</p><a href={context.returnTo}>Return to source</a></main></>;
 }
