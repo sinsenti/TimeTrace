@@ -19,7 +19,7 @@ function ActivityMetadata({ task }: { task: LauncherTask }) {
   </small>;
 }
 
-function PriorityActivities({ tag, idleValue }: { tag: string; idleValue: RefObject<boolean> }) {
+function PriorityActivities({ tag, idleValue, returnTo }: { tag: string; idleValue: RefObject<boolean>; returnTo: string }) {
   const { state, control, quick } = useTimerWorkspace();
   const [published, publish] = useState<LauncherState>();
   const quickPending = useRef(quick.pending);
@@ -83,7 +83,7 @@ function PriorityActivities({ tag, idleValue }: { tag: string; idleValue: RefObj
               {rows.length === 0 && <li className="muted">No tasks in this result list.</li>}
               {rows.map(task => <li key={task.id}>
                 <div><strong>{task.title}</strong><ActivityMetadata task={task} /></div>
-                <ActivityActions task={task} blocked={blocked} start={() => {
+                <ActivityActions task={task} returnTo={returnTo} blocked={blocked} start={() => {
                   const index = launcher.snapshot().rows.findIndex(row => row.id === task.id && row.title === task.title);
                   if (index !== -1 && launcher.choose(index)) void launcher.start({ explicitButton: true });
                 }} />
@@ -96,7 +96,7 @@ function PriorityActivities({ tag, idleValue }: { tag: string; idleValue: RefObj
   </>;
 }
 
-export function ActivityDiscovery({ tag, idleValue }: { tag: string; idleValue: RefObject<boolean> }) {
+export function ActivityDiscovery({ tag, idleValue, returnTo }: { tag: string; idleValue: RefObject<boolean>; returnTo: string }) {
   const [pinned, showPinned] = useState(false);
   const [manager, setManager] = useState<HTMLButtonElement | null>(null);
   const pins = useActivityPins();
@@ -111,8 +111,8 @@ export function ActivityDiscovery({ tag, idleValue }: { tag: string; idleValue: 
     </nav>
     <p className="muted"><a href="#agenda-task-tag">Task tag</a> filters priority results by task tags and History &amp; Plans by saved entry or plan tags.</p>
     {/* Preserve the priority filter and group choices while browsing pins. */}
-    <div hidden={pinned}><PriorityActivities tag={tag.trim().toLowerCase()} idleValue={idleValue} /></div>
-    {pinned && <PinnedActivities pins={pins} />}
+    <div hidden={pinned}><PriorityActivities tag={tag.trim().toLowerCase()} idleValue={idleValue} returnTo={returnTo} /></div>
+    {pinned && <PinnedActivities pins={pins} returnTo={returnTo} />}
     {manager && <PinManager pins={pins} launcher={manager} close={() => setManager(null)} />}
   </section>;
 }

@@ -35,6 +35,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/task-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Or Update Task Review */
+        post: operations["create_or_update_task_review_api_task_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Task */
+        post: operations["create_task_api_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/launcher": {
         parameters: {
             query?: never;
@@ -78,6 +112,59 @@ export interface paths {
         };
         /** Get Task By Id */
         get: operations["get_task_by_id_api_tasks__task_id__get"];
+        /** Update Task */
+        put: operations["update_task_api_tasks__task_id__put"];
+        post?: never;
+        /** Delete Task */
+        delete: operations["delete_task_api_tasks__task_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/clear-scheduled-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear Scheduled Sessions */
+        post: operations["clear_scheduled_sessions_api_tasks__task_id__clear_scheduled_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Statistics */
+        get: operations["get_task_statistics_api_tasks__task_id__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Tree */
+        get: operations["get_task_tree_api_tasks__task_id__tree_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -97,6 +184,40 @@ export interface paths {
         get: operations["get_operation_operations__operation_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rating-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rating Definitions */
+        get: operations["list_rating_definitions_rating_definitions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rating-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Rating Entry */
+        post: operations["create_rating_entry_rating_entries_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -765,6 +886,23 @@ export interface components {
             /** Total */
             total: number | null;
         };
+        /** ClearScheduledSessionsRequest */
+        ClearScheduledSessionsRequest: {
+            /**
+             * Include Subtasks
+             * @default false
+             */
+            include_subtasks: boolean;
+            /** Session Ids */
+            session_ids?: string[] | null;
+        };
+        /** ClearScheduledSessionsResponse */
+        ClearScheduledSessionsResponse: {
+            /** Deleted Count */
+            deleted_count: number;
+            /** Deleted Session Ids */
+            deleted_session_ids: string[];
+        };
         /** ColumnSpec */
         ColumnSpec: {
             dimension?: components["schemas"]["Dimension"] | null;
@@ -806,6 +944,26 @@ export interface components {
          * @enum {string}
          */
         ComparisonMode: "none" | "previous_period" | "same_period_last_year" | "custom";
+        /** CompletionPolicyPrompt */
+        CompletionPolicyPrompt: {
+            /** Reason */
+            reason: string;
+            /** Scheduled Seconds */
+            scheduled_seconds: number;
+            /** Scheduled Sessions */
+            scheduled_sessions: components["schemas"]["ScheduledSessionInfo"][];
+            /**
+             * Subtask Protected Plan Count
+             * @default 0
+             */
+            subtask_protected_plan_count: number;
+            /** Subtask Scheduled Count */
+            subtask_scheduled_count: number;
+            /** Task Id */
+            task_id: string;
+            /** Task Title */
+            task_title: string;
+        };
         /** CorrectionBufferedTarget */
         CorrectionBufferedTarget: {
             /**
@@ -1164,6 +1322,89 @@ export interface components {
             /** Value Seconds */
             value_seconds?: number | null;
         };
+        /** RatingDefinition */
+        RatingDefinition: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id?: string;
+            /**
+             * Is Required
+             * @default false
+             */
+            is_required: boolean;
+            /**
+             * Max Score
+             * @default 10
+             */
+            max_score: number;
+            /**
+             * Min Score
+             * @default 1
+             */
+            min_score: number;
+            /** Name */
+            name: string;
+            /**
+             * Target Type
+             * @default session
+             */
+            target_type: string;
+        };
+        /** RatingEntry */
+        RatingEntry: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean;
+            /** Id */
+            id?: string;
+            /** Notes */
+            notes?: string | null;
+            /** Rating Definition Id */
+            rating_definition_id: string;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number | null;
+            /** Target Id */
+            target_id: string;
+            /** Target Type */
+            target_type: string;
+        };
+        /** RatingEntryCreate */
+        RatingEntryCreate: {
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean | null;
+            /** Notes */
+            notes?: string | null;
+            /** Rating Definition Id */
+            rating_definition_id: string;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number | null;
+            /** Target Id */
+            target_id: string;
+            /** Target Type */
+            target_type: string;
+        };
         /**
          * RecordedWorkCreate
          * @description Explicit manual work; legacy session input deliberately stays separate.
@@ -1418,6 +1659,30 @@ export interface components {
             /** Operation Id */
             operation_id: string;
         };
+        /** ScheduledSessionInfo */
+        ScheduledSessionInfo: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @default legacy_uncertain
+             * @enum {string}
+             */
+            kind: "legacy_uncertain" | "scheduled_session";
+            /** Notes */
+            notes: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+        };
         /** ScheduledSessionRead */
         ScheduledSessionRead: {
             /** Duration Seconds */
@@ -1642,6 +1907,78 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TaskCreate */
+        TaskCreate: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /**
+             * Attachments
+             * @default
+             */
+            attachments: string | null;
+            /**
+             * Category
+             * @default work
+             */
+            category: string;
+            /**
+             * Color
+             * @default auto
+             */
+            color: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Estimated Minutes
+             * @default 15
+             */
+            estimated_minutes: number | null;
+            /**
+             * Is Recurring
+             * @default false
+             */
+            is_recurring: boolean;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Priority
+             * @default -
+             */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /**
+             * Requires Session Review
+             * @default true
+             */
+            requires_session_review: boolean;
+            /**
+             * Status
+             * @default To Do
+             */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Title */
+            title: string;
+        };
         /** TaskLauncherRead */
         TaskLauncherRead: {
             /** Measurement At */
@@ -1676,6 +2013,54 @@ export interface components {
             scheduled_state: ("now" | "soon") | null;
             /** Title */
             title: string;
+        };
+        /** TaskReview */
+        TaskReview: {
+            /** Blockers */
+            blockers?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Difficulty
+             * @default 3
+             */
+            difficulty: number;
+            /** Id */
+            id?: string;
+            /** Key Takeaways */
+            key_takeaways?: string | null;
+            /** Task Id */
+            task_id: string;
+            /** What Went Well */
+            what_went_well?: string | null;
+        };
+        /** TaskReviewCreate */
+        TaskReviewCreate: {
+            /**
+             * Blockers
+             * @default
+             */
+            blockers: string | null;
+            /**
+             * Difficulty
+             * @default 3
+             */
+            difficulty: number | null;
+            /**
+             * Key Takeaways
+             * @default
+             */
+            key_takeaways: string | null;
+            /** Task Id */
+            task_id: string;
+            /**
+             * What Went Well
+             * @default
+             */
+            what_went_well: string | null;
         };
         /** TaskStatus */
         TaskStatus: {
@@ -1713,6 +2098,107 @@ export interface components {
              * @default 0
              */
             position: number;
+        };
+        /** TaskUpdate */
+        TaskUpdate: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /**
+             * Attachments
+             * @default
+             */
+            attachments: string | null;
+            /** Category */
+            category?: string | null;
+            /** Color */
+            color?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Is Recurring */
+            is_recurring?: boolean | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Priority */
+            priority?: string | null;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /** Requires Session Review */
+            requires_session_review?: boolean | null;
+            /** Status */
+            status?: string | null;
+            /** Status Id */
+            status_id?: string | null;
+            /** Tags */
+            tags?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** TaskWithPolicyResponse */
+        TaskWithPolicyResponse: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /** Attachments */
+            attachments?: string | null;
+            /** Category */
+            category: string;
+            /** Color */
+            color: string;
+            completion_policy?: components["schemas"]["CompletionPolicyPrompt"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Id */
+            id: string;
+            /** Is Recurring */
+            is_recurring: boolean;
+            /** Next Occurrence Date */
+            next_occurrence_date?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Priority */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /** Requires Session Review */
+            requires_session_review: boolean;
+            /** Status */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /** Tags */
+            tags: string;
+            /** Title */
+            title: string;
         };
         /** TimerMutation */
         TimerMutation: {
@@ -1826,6 +2312,72 @@ export interface operations {
             };
         };
     };
+    create_or_update_task_review_api_task_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskReviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_task_api_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     task_launcher_api_tasks_launcher_get: {
         parameters: {
             query?: {
@@ -1914,6 +2466,167 @@ export interface operations {
             };
         };
     };
+    update_task_api_tasks__task_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskWithPolicyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_task_api_tasks__task_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_scheduled_sessions_api_tasks__task_id__clear_scheduled_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearScheduledSessionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearScheduledSessionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_statistics_api_tasks__task_id__stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_tree_api_tasks__task_id__tree_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_operation_operations__operation_id__get: {
         parameters: {
             query?: never;
@@ -1932,6 +2645,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rating_definitions_rating_definitions_get: {
+        parameters: {
+            query?: {
+                target_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingDefinition"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_rating_entry_rating_entries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingEntry"];
                 };
             };
             /** @description Validation Error */

@@ -2,6 +2,7 @@ export const previewRoutes = {
   agenda: { label: "Agenda", preview: "/agenda-preview", current: "/agenda-view" },
   calendar: { label: "Calendar", preview: "/calendar-preview", current: "/dashboard" },
   tasks: { label: "Tasks", current: "/tasks" },
+  taskDetail: { label: "Task details", preview: "/task-detail-preview", current: "/tasks-detail" },
   statistics: { label: "Statistics", current: "/stats" },
   habits: { label: "Habits", current: "/habits-view" },
   revision: { label: "Revision", current: "/revision" },
@@ -23,7 +24,7 @@ export function previewLinks(page: PreviewPage, day: string, overrides: Partial<
     agenda: { date: day }, calendar: { date: day, view: "timeGridDay" },
     revision: { date: day }, weekly: { week_start: day },
   };
-  return (Object.keys(previewRoutes) as PreviewPage[]).filter(key => key !== page).map(key => {
+  return (Object.keys(previewRoutes) as PreviewPage[]).filter(key => key !== page && key !== "taskDetail").map(key => {
     const route = previewRoutes[key];
     return { label: route.label, href: overrides[key] ?? pageHref("preview" in route ? route.preview : route.current, context[key]) };
   });

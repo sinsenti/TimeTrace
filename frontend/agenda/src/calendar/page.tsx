@@ -3,6 +3,7 @@ import { localDay, parseLocalDay, shiftDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
+import { locationContext, taskDetailHref } from "../task-detail/context";
 import { calendarContext, calendarHref, calendarRange, calendarTags, matchesCalendarFilter,
   moveCalendarDate, viewLabels, type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
 import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
@@ -78,6 +79,7 @@ function EntryDetails({ row, titles, close, heading }: {
         {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
       </dl>
       {row.kind === "legacy_uncertain" && <p>This entry is not confirmed recorded work.</p>}
+      {row.task_id && <p><a href={taskDetailHref(row.task_id, locationContext())} target="_blank" rel="noopener">Open exact Task details (new tab)</a></p>}
       {agenda && <>
         {!agenda.exact && <p>Agenda does not include this entry in its start-day view. The link opens the day without selecting it.</p>}
         <a href={agenda.href} target="_blank" rel="noopener">

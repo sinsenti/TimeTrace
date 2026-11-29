@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { localDay } from "../local-day";
+import { usePlanDepartureGuard } from "../plan-shared";
+import { PreviewNavigation } from "../preview-navigation";
+import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
+import { taskDetailContext } from "./context";
+import { addChild, clearSchedules, deleteTask, readDetail, saveTask, TaskRequestError, type Stats, type TaskUpdate, type Node, type Policy } from "./data";
+import { Completion } from "./completion";
+import { ChildEditor, Hierarchy, Parent, type CreateIntent } from "./hierarchy";
+import { Properties } from "./properties";
+import { Postmortem } from "./review";
+import { Schedule } from "./schedule";
+import "./style.css";
+
+const confirm = (title: string, message: string, confirmLabel: string) =>
+  window.appDialogs?.confirm({ title, message, confirmLabel, cancelLabel: "Cancel", danger: true }) ?? Promise.resolve(false);
+
+function accountingHours(value: number | null, suffix = "") {
+  return value == null ? "Unbounded" : `${value} h${value < 0 ? suffix : ""}`;
+}
+
+function Accounting({ stats, focus }: { stats: Stats; focus: React.Ref<HTMLHeadingElement> }) {
+  const task = stats.task;
+  return <section className="panel td-panel" aria-labelledby="details-title">
+    <h2 id="details-title" ref={focus} tabIndex={-1}>{task.title}</h2>
+    <p>{task.status} · Priority {task.priority} · {task.category} · Task {task.id.slice(-8)}</p>
+    <dl className="td-accounting">
+      <div><dt>{task.is_recurring ? "Estimate per occurrence" : "Estimate"}</dt><dd>{task.estimated_minutes == null ? "—" : `${task.estimated_minutes} min`}</dd></div>
+      <div><dt>Logged</dt><dd>{stats.logged_hours} h</dd></div>
+      <div><dt>Scheduled ahead</dt><dd>{stats.scheduled_hours} h</dd></div>
+      <div><dt>Logged / estimate</dt><dd>{stats.progress_pct == null ? "N/A" : `${stats.progress_pct}%`}</dd></div>
+      <div><dt>Remaining</dt><dd>{accountingHours(stats.remaining_hours, " (over estimate)")}</dd></div>
+      {!stats.is_unbounded && <div><dt>Unscheduled</dt><dd>{accountingHours(stats.unscheduled_hours, " (overallocated)")}</dd></div>}
+    </dl>
+    <p>Own-task totals only. Logged counts closed session rows ended by the measurement time. Scheduled ahead includes future closed rows and saved plans. Open or straddling rows, running timers and virtual occurrences are excluded. These totals do not certify individual legacy rows as performed work.</p>
+  </section>;
+}
+
+function History({ stats, fallback }: { stats: Stats; fallback: string }) {
+  return <section className="panel td-panel" aria-labelledby="task-history">
+    <h2 id="task-history">Own session history</h2>
+    <p>Only rows linked directly to this task, not its descendants or projected occurrences. Not every row represents performed work.</p>
+    {stats.sessions.length === 0 ? <p>No own history.</p> : <ul className="td-history">{stats.sessions.map(row => {
+      const date = row.start_time ? new Date(row.start_time) : null;
+      const valid = date && Number.isFinite(date.getTime());
+      const isMidnightPoint = date && date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() === 0 &&
+        date.getMilliseconds() === 0 && Date.parse(row.end_time ?? "") === date.getTime();
+      const href = valid && pageHref(previewRoutes.agenda.preview, { date: localDay(date), ...(!isMidnightPoint && { entry: row.id }) });
+      return <li key={row.id}>
+        <strong>{valid ? date.toLocaleString() : "Start unavailable"}</strong> · {row.duration_seconds == null ? "Open / duration unavailable" : `${Math.round(row.duration_seconds / 6) / 10} min`}
+        {row.kind === "legacy_uncertain" && " · Legacy (uncertain)"}
+        {row.notes && <p className="td-note">{row.notes}</p>}{row.tags && <p>{row.tags}</p>}
+        {href && <a href={href} target="_blank" rel="noopener">{isMidnightPoint ? "Open Agenda day" : "Open exact entry in Agenda"}<span className="td-sr"> · {row.id.slice(-8)} (new tab)</span></a>}
+      </li>;
+    })}</ul>}
+    {stats.sessions.length > 0 && <p><a href={`${fallback}#detail_session_focus`} target="_blank" rel="noopener">Edit legacy session history in current Task details (new tab)</a></p>}
+  </section>;
+}
+
+function Detail({ id, fallback, returnTo }: { id: string; fallback: string; returnTo: string }) {
+  const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof readDetail>>>();
+  const [readState, setReadState] = useState<"loading" | "ready" | "failed">("loading");
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [uncertain, setUncertain] = useState(false);
+  const [policy, setPolicy] = useState<{ result: Policy; launcher: HTMLButtonElement }>();
+  const [child, setChild] = useState<CreateIntent>();
+  const [schedule, setSchedule] = useState<HTMLButtonElement>();
+  const request = useRef<AbortController>(null);
+  const writing = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const refreshButton = useRef<HTMLButtonElement>(null);
+  const refresh = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setReadState("loading");
+    try {
+      const fresh = await readDetail(id, controller.signal);
+      if (controller.signal.aborted) return false;
+      setSnapshot(fresh);
+      setReadState("ready");
+      return true;
+    } catch {
+      if (!controller.signal.aborted) setReadState("failed");
+      return false;
+    }
+  }, [id]);
+  useEffect(() => {
+    void refresh();
+    return () => request.current?.abort();
+  }, [refresh]);
+  usePlanDepartureGuard(pending);
+
+  const blocked = readState !== "ready" || pending || uncertain || !!policy || !!child || !!schedule;
+  async function mutate<T>(action: () => Promise<T>, accepted: (result: T) => string, refreshAfter = true) {
+    if (writing.current || uncertain || readState !== "ready") return;
+    writing.current = true;
+    setPending(true);
+    setNotice("Saving…");
+    try {
+      const result = await action();
+      setNotice(accepted(result));
+      if (refreshAfter) void refresh();
+      return result;
+    } catch (error) {
+      if (error instanceof TaskRequestError && [400, 404, 409, 422].includes(error.status)) setNotice(error.message);
+      else {
+        setUncertain(true);
+        setNotice("Write not confirmed. Check the saved task and its schedules before allowing another write. Nothing will be replayed.");
+      }
+    } finally {
+      writing.current = false;
+      setPending(false);
+    }
+  }
+  function update(target: string, body: TaskUpdate, launcher: HTMLButtonElement | null) {
+    return mutate(() => saveTask(target, body), result => {
+      // Adopt confirmed task/display data before requesting any fallible follow-up reads.
+      setSnapshot(old => old && ({ ...old, ...(target === id
+        ? { stats: { ...old.stats, task: result } }
+        : { tree: replaceNode(old.tree, target, result.title, result.status) }) }));
+      if (result.completion_policy) setPolicy({ result: result.completion_policy, launcher: launcher ?? refreshButton.current! });
+      return "Task saved. Refresh reads only; it does not resubmit changes.";
+    });
+  }
+  async function remove(target: Pick<Node, "id" | "title">) {
+    if (blocked || !await confirm("Delete task?", `Delete “${target.title}” and its descendants? Saved history is kept without those task links, and saved plans are detached.`, "Delete task")) return;
+    await mutate(async () => { await deleteTask(target.id); return true; }, () => {
+      if (target.id === id) {
+        setSnapshot(undefined);
+        setReadState("failed");
+      } else heading.current?.focus();
+      return "Task deleted. Saved history was not erased.";
+    }, target.id !== id);
+  }
+
+  const ready = snapshot?.stats;
+  const task = ready?.task;
+  const day = task?.assigned_date?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || localDay();
+  const isCompleted = (label: string) => snapshot?.statuses.find(row => row.name === label)?.is_completed
+    ?? /^(done|completed)$/i.test(label);
+  return <>
+    <PreviewNavigation page="taskDetail" fallback={fallback} links={previewLinks("taskDetail", day,
+      { calendar: pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id }) })} />
+    <main className="td-root">
+      <nav className="td-actions" aria-label="Task context">
+        <a href={returnTo}>Return to source</a>
+        <button type="button" ref={refreshButton} disabled={pending || readState === "loading" || !!policy || !!child || !!schedule}
+          onClick={() => void refresh()}>{readState === "failed" ? "Retry refresh" : "Refresh task"}</button>
+      </nav>
+      {notice && <p role="status">{notice}</p>}
+      {readState === "loading" && <p role="status">{snapshot ? "Refreshing task…" : "Loading exact task…"}</p>}
+      {readState === "failed" && <p role="alert">{snapshot ? "Refresh unavailable. Last saved details and drafts were kept; Retry refresh reads only." : "This exact task is unavailable or was deleted."}</p>}
+      {uncertain && <div className="panel td-panel"><p>Inspect the current task or Calendar before proceeding. A successful refresh cannot recover a lost completion prompt.</p>
+        <button type="button" disabled={readState !== "ready"} onClick={async () => {
+          if (!await refresh()) return;
+          if (await confirm("Allow a new write?", "After checking the saved values and schedules, allow a new explicit action. No original request will be repeated for you.", "Allow new actions")) setUncertain(false);
+        }}>Check and allow new actions</button></div>}
+      {ready && snapshot && task && <>
+        {task.parent_id && <Parent key={task.parent_id} id={task.parent_id} returnTo={returnTo} />}
+        <Accounting stats={ready} focus={heading} />
+        <div className="td-actions">
+          <button type="button" disabled={blocked} onClick={e => setSchedule(e.currentTarget)}>Schedule session</button>
+          <a href={pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id })}
+            target="_blank" rel="noopener">Task schedule in Calendar (new tab)</a>
+        </div>
+        <Properties task={task} statuses={snapshot.statuses} blocked={blocked} submit={(body, launcher) => update(id, body, launcher)} />
+        <Hierarchy root={snapshot.tree} actions={{ blocked, isCompleted, returnTo,
+          add: (parent, launcher) => setChild({ parent, launcher }), remove: node => void remove(node),
+          toggle: (node, launcher) => void update(node.id, { status: isCompleted(node.status)
+            ? snapshot.statuses.find(row => !row.is_completed && !row.is_scheduled_trigger)?.name ?? "To Do"
+            : snapshot.statuses.find(row => row.is_completed)?.name ?? "Done" }, launcher) }} />
+        <History stats={ready} fallback={fallback} />
+        <Postmortem stats={ready} blocked={blocked} />
+        <section className="panel td-panel" aria-label="Delete task"><button type="button" disabled={blocked} onClick={() => void remove(task)}>Delete task</button></section>
+        {schedule && <Schedule task={task} launcher={schedule} close={() => setSchedule(undefined)} refresh={() => void refresh()} />}
+        {child && <ChildEditor intent={child} statuses={snapshot.statuses} pending={pending} blocked={pending || uncertain || readState !== "ready"} close={() => setChild(undefined)}
+          submit={async body => Boolean(await mutate(() => addChild(child.parent.id, { ...body, category: child.parent.category }),
+            saved => {
+              setSnapshot(old => old && ({ ...old, tree: appendNode(old.tree, child.parent.id, { ...saved, subtasks: [] }) }));
+              return `Subtask saved · ${saved.id.slice(-8)}.`;
+            }))} />}
+        {policy && <Completion policy={policy.result} launcher={policy.launcher} pending={pending} keep={() => {
+          setPolicy(undefined); setNotice("Schedules kept. The task status remains saved.");
+        }} clear={async (ids, include) => {
+          if (writing.current) return;
+          writing.current = true;
+          setPending(true);
+          try {
+            const count = await clearSchedules(policy.result.task_id, ids, include);
+            setPolicy(undefined);
+            setNotice(`Cleared ${count} future ${count === 1 ? "session" : "sessions"}. Task status remains saved.`);
+            void refresh();
+          } catch (error) {
+            const rejected = error instanceof TaskRequestError && [400, 404, 409, 422].includes(error.status);
+            if (!rejected) void refresh();
+            return { error: rejected ? error.message : "Clear not confirmed. Check Calendar before any further action. This clear cannot be repeated here.", uncertain: !rejected };
+          } finally { writing.current = false; setPending(false); }
+        }} />}
+      </>}
+    </main>
+  </>;
+}
+
+function replaceNode(node: Node, id: string, title: string, status: string): Node {
+  return node.id === id ? { ...node, title, status } : { ...node, subtasks: node.subtasks.map(child => replaceNode(child, id, title, status)) };
+}
+
+function appendNode(node: Node, parent: string, child: Node): Node {
+  if (node.id === parent) return { ...node, subtasks: [...node.subtasks, child] };
+  return { ...node, subtasks: node.subtasks.map(node => appendNode(node, parent, child)) };
+}
+
+export default function TaskDetailPage() {
+  const context = taskDetailContext(location.href);
+  if (context.id) return <Detail key={context.id} {...context} id={context.id} />;
+  return <><PreviewNavigation page="taskDetail" fallback={context.fallback} links={previewLinks("taskDetail", localDay())} />
+    <main className="td-root"><p role="alert">Open Task details from a task link with an exact task ID.</p><a href={context.returnTo}>Return to source</a></main></>;
+}
