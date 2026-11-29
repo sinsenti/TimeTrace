@@ -44,11 +44,73 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
         dateInput.value = revisionEntryDate(window.location.search || '', localDayToday());
     }
 
-    const initialHash = window.location.hash || '#day';
+    const query = new URLSearchParams(window.location.search);
+    const initialHash = window.location.hash || `#${query.get('tab') || 'day'}`;
     const initialTab = HASH_TAB_MAP[initialHash] || 'day';
     switchRevisionTab(initialTab, false);
     if (initialHash === '#overview') toggleDayHistory(true);
+    const task = query.get('task');
+    if (initialTab === 'task_inspector' && task) selectTaskInspectorById(task);
+    const session = query.get('session');
+    if (session) openRevisionHandoff(session);
+    const preview = document.getElementById('revision_preview_link');
+    preview?.addEventListener('click', () => {
+        const params = new URLSearchParams({date:dateInput?.value || localDayToday(),
+            tab:dayHistoryVisible && currentActiveRevTab === 'day' ? 'overview' : TAB_HASH_MAP[currentActiveRevTab].slice(1)});
+        if (currentActiveRevTab === 'task_inspector' && selectedInspectedTaskId) params.set('task', selectedInspectedTaskId);
+        if (sessionReviewEditor?.id) params.set('session', sessionReviewEditor.id);
+        preview.href = `/revision-preview?${params}`;
+    });
 });
+
+// Opt-in exact handoff only. The legacy editor cannot mutate typed work; keep its
+// fallback read-only and use the same typed lineage rather than opening a fragment's ratings.
+async function openRevisionHandoff(sessionId) {
+    const encode = encodeURIComponent;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'app-dialog';
+    dialog.setAttribute('aria-label', 'Exact session review');
+    const title = document.createElement('h2'); title.textContent = 'Exact session review';
+    const status = document.createElement('p'); status.setAttribute('role', 'status');
+    const close = document.createElement('button'); close.textContent = 'Close'; close.type = 'button';
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    dialog.append(title, close, status); document.body.append(dialog); dialog.showModal();
+    status.textContent = 'Checking exact session…';
+    function append(tag, text, href) {
+        const element = document.createElement(tag); element.textContent = text;
+        if (href) element.href = href;
+        dialog.append(element);
+    }
+    try {
+        let work;
+        try { work = await api.get(`/recorded-work/${encode(sessionId)}`); }
+        catch (error) { if (error.status !== 404) throw error; }
+        if (!dialog.open) return;
+        if (!work) {
+            const row = await api.get(`/sessions/${encode(sessionId)}`);
+            if (!dialog.open) return;
+            if (row.id !== sessionId || row.is_virtual) throw Error('The exact saved interval is unavailable.');
+            dialog.close(); await openSessionReviewModal(sessionId); return;
+        }
+        if (work.id !== sessionId) throw Error('The exact saved interval is unavailable.');
+        const original = work.correction_lineage?.rating_source_work_id || work.id;
+        const ratings = await api.get(`/rating-entries?target_type=session&target_id=${encode(original)}`);
+        if (!dialog.open) return;
+        status.textContent = `Selected interval: ${work.id}`;
+        append('p', `${new Date(work.start_time).toLocaleString()} – ${new Date(work.end_time).toLocaleString()}`);
+        append('p', `Entry note: ${work.notes || 'None'}`);
+        append('p', `Tags: ${work.tags || '#general'}`);
+        if (work.task_id) append('a', 'Current task details', `/tasks-detail/${encode(work.task_id)}`);
+        if (work.scheduled_session_id) append('p', `Linked plan: ${work.scheduled_session_id}`);
+        append('p', `${original === work.id ? 'Rating identity' : 'Corrected fragment; original rating identity'}: ${original}`);
+        for (const entry of ratings) append('p', `${entry.definition?.name || 'Rating'}: ${entry.dismissed ? 'Dismissed' : entry.score}`);
+        if (!ratings.length) append('p', 'No saved ratings on this identity.');
+        append('p', 'Recorded-work review is read only on the current Revision page.');
+    } catch (error) {
+        if (dialog.open) status.textContent = `Could not load exact session: ${error.message}`;
+    }
+}
 
 function updateSessionReviewTabVisibility() {
     const enabled = getUserSettings().enableSessionReview !== false;

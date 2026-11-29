@@ -1,0 +1,45 @@
+.revision-page { width: min(100%, 1320px); margin-inline: auto; padding: clamp(.75rem, 2vw, 1.5rem); }
+.revision-page, .revision-days, .revision-stack, .revision-list { display: grid; gap: .85rem; min-width: 0; }
+.revision-page [hidden] { display: none !important; }
+.revision-page .panel, .revision-dialog { overflow-wrap: anywhere; min-width: 0; }
+.revision-page :is(h2, h3, h4, p), .revision-dialog :is(h2, h3, p) { margin-block: .35em; }
+.revision-line { display: flex; gap: .5rem .75rem; flex-wrap: wrap; align-items: center; }
+.revision-line > :is(h2, h3) { margin-inline-end: auto; }
+.revision-page :is(button, nav a, input:not([type='checkbox'], [type='range']), select),
+.revision-dialog :is(button, input:not([type='checkbox'], [type='range']), select) { min-height: 44px; max-width: 100%; }
+.revision-page :is(a, button, input, textarea, select, summary):focus-visible,
+.revision-dialog :is(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--focus-ring, #a855f7); outline-offset: 2px; }
+.revision-page nav a { display: inline-flex; align-items: center; padding: .35rem .6rem; }
+.revision-page [aria-current], .revision-page [aria-pressed='true'] { box-shadow: inset 0 -3px 0 var(--accent, #7c3aed); font-weight: 650; }
+.revision-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.revision-page form, .revision-dialog form, .revision-page label, .revision-dialog label { display: grid; gap: .55rem; min-width: 0; }
+.revision-page :is(textarea, input:not([type='checkbox']), select), .revision-dialog :is(textarea, input:not([type='checkbox']), select) { width: 100%; min-width: 0; }
+.revision-page label.revision-check, .revision-dialog label.revision-check { display: flex; align-items: center; min-height: 44px; }
+.revision-history-area { display: grid; justify-items: start; gap: .55rem; }
+.revision-history-area > div { width: 100%; }
+.revision-history { display: grid; margin-top: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem; }
+.revision-history button, .revision-session-row { display: grid; gap: .25rem; justify-items: start; text-align: start; }
+.revision-breakdown { display: grid; grid-template-columns: 1fr auto; gap: .2rem .5rem; text-align: start; }
+.revision-breakdown progress { grid-column: 1 / -1; width: 100%; height: .5rem; }
+.revision-list-row, .revision-callout { padding: .65rem; border: 1px solid var(--border-color, #64748b); border-radius: .5rem; }
+.revision-list-row { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.revision-list-row .revision-session-row { flex: 1 1 16rem; min-width: 0; }
+.revision-dialog { width: min(calc(100% - 1.5rem), 42rem); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1rem; }
+.revision-dialog::backdrop { background: rgb(15 23 42 / .65); }
+.revision-id, .revision-note { overflow-wrap: anywhere; }
+.revision-note { white-space: pre-wrap; }
+.revision-ratings { display: grid; gap: .55rem; padding: .55rem; min-width: 0; }
+.revision-rating { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .35rem .5rem; align-items: center; }
+.revision-rating label { grid-column: 1 / -1; }
+.revision-rating p { grid-column: 1 / -1; }
+.revision-rating input[type='range'] { min-height: 28px; accent-color: var(--accent, #7c3aed); }
+.revision-grade { padding: .2em .5em; border-radius: .3rem; }
+.revision-page [data-grade='1'], .revision-dialog [data-grade='1'] { background: #fee2e2; color: #7f1d1d; }
+.revision-page [data-grade='2'], .revision-dialog [data-grade='2'] { background: #ffedd5; color: #7c2d12; }
+.revision-page [data-grade='3'], .revision-dialog [data-grade='3'] { background: #fef3c7; color: #78350f; }
+.revision-page [data-grade='4'], .revision-dialog [data-grade='4'] { background: #ecfccb; color: #365314; }
+.revision-page [data-grade='5'], .revision-dialog [data-grade='5'] { background: #dcfce7; color: #14532d; }
+.revision-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem,1fr)); gap: .6rem; }
+.revision-metrics dd { margin-inline-start: 0; font-weight: 650; }
+.revision-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 800px) { .revision-columns { grid-template-columns: minmax(0,1fr); } }

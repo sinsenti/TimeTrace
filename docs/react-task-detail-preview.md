@@ -1,0 +1,53 @@
+# Task details React preview (#113)
+
+Opt-in route: `/task-detail-preview?task=<full-task-uuid>&return=<encoded-source-href>`. The
+current `/tasks-detail/<id>` and `/task-inspector/<id>` aliases are unchanged and read the same
+records. No preview replaces `/tasks`, `/tasks-view` or `/kanban`. If the optional build is missing,
+the preview offers the current editor for that exact ID. Missing or unavailable task IDs do not
+select a different task. The source link accepts only same-origin, root-relative Agenda, Calendar, Tasks or Revision paths.
+
+## Navigation seam for other pages
+
+Use `taskDetailHref(task.id, sourceHref)` from `frontend/agenda/src/task-detail/context.ts`. Use the
+full API identity, never a title, display suffix, or an Agenda/Calendar entry ID. Supply the
+source's effective route/query/hash, including date/filter/selection encoded by that page. Open a
+normal new tab with `rel="noopener"` to retain transient selection, scroll and drafts in the source.
+`Return to source` reconstructs the supplied URL; it does not reconstruct in-memory view state.
+The Tasks board/list, Revision’s Task Inspector and its exact interval use this seam without
+adopting the detail page's form state. Parent
+and child links open their own exact details; browser Back also works between them. No taskless entry
+is added to the shared destinations list.
+
+## Existing workflow inventory
+
+| Workflow in current dedicated details / shared editor | Preview or handoff |
+| --- | --- |
+| Inspect exact task, parent and nested hierarchy | Exact detail, parent link, descendant tree with completion counts; exact child links replace the duplicate quick-edit surface. |
+| Add root or nested subtasks, edit or remove them | Add one under a captured parent, including title syntax, estimate, inherited tags and category. Follow the exact child link for full edits. Complete/reopen and explicit confirmed delete directly in the tree. Queueing multiple children in a shared modal is not ported as a separate flow; repeat Add subtask. There is no new reparenting workflow. |
+| Edit title, description, tags, status, category, priority, estimate, target/due dates and attachments | A caller-owned draft with explicit Save/Cancel and Ctrl/Command+Enter; saved receipt and later drafts are separate. Sends only edited fields, leaving parsing and field effects to `TaskService`. For a due datetime the form labels the daemon's UTC wall time; a date-only value retains the existing 23:59 request. |
+| Shared editor's custom/automatic color, review preference, local pin | Edit color (`auto` or a custom value), session-review preference, and pin/unpin using the existing same-browser pin store. The legacy color swatch chooser itself remains in the current editor. |
+| Recurring flag and preset frequency, existing custom repeat | Toggle or select a preset; retain custom rules unless intentionally replaced. Date/estimate and recurrence fields are not treated as a new series editor; anchor, generated occurrences and exceptions stay server-owned. |
+| Completion and leave-scheduled prompts | Task update first returns a policy. Keep changes no schedules. Clear passes selected own legacy IDs explicitly (empty when none); the descendants checkbox is an independent subtree-wide choice. Explicit plans stay protected, including a subtree containing plans. An uncertain clear is not replayed; check Calendar. |
+| Schedule a session from this task | Task-bound planner invokes the same scheduled-session endpoint and same-tab create safety hold as Agenda. The task is fixed to the exact loaded identity. Saved original/current intervals appear in its confirmation. Calendar's task-filtered view is the handoff for schedule editing and occurrence-scope actions. |
+| Inspect budget, own sessions and recorded history | Daemon own-task accounting: logged, scheduled ahead, percentage, remaining/unscheduled and per-occurrence estimate vs unbounded series. No virtual/timer/descendant rows added to the history. Exact valid history rows link to Agenda; midnight zero-duration points link to their day only. Current detail's legacy history section is the fallback for legacy session edits and embedded legacy session rating/review features. |
+| Review task and custom ratings | Own-task post-mortem and rating save/dismiss, independently acknowledged; these do not change status or plans. Manage rating definitions in their existing owning surface. |
+| Delete current task | Explicit confirmation for subtree deletion and history/plan detachment. No work deletion control added. |
+| Timer strip and Assistant in current template | Existing timer workflows remain in Agenda/current pages. No new timer writer, timer controls, or Assistant in this route. Shared settings/navigation are unchanged. |
+
+`task-detail/data.ts` uses generated daemon request/response contracts; the legacy read-only
+`tree` and `stats` routes lack response schemas, so that adapter names only the needed fields.
+Property/status/child/clear writes are not coupled to follow-up reads. Failed refresh keeps the last
+snapshot and newer draft fields; Retry refresh never resends an acknowledged write. The page does
+not claim transport idempotency, recover a missing policy by replaying a PUT, or infer whether
+an unconfirmed write reached the server.
+
+## Verification
+
+Run `tests/test_react_task_detail_preview.py` against the root app through its API seam, including
+separate own/subtree scopes, an explicit plan, retained work, a newly arrived own legacy row and a
+custom recurrence anchor. Run the preview's generated-contract check, TypeScript, Node tests and
+optional build. In a private scratch daemon, exercise an exact linked task with own history, a
+nested child, own legacy schedules, a descendant schedule, a protected plan and a separate custom
+series. Use Orca desktop and 390px emulation; verify public API readback after Keep, own-only clear,
+descendant-only clear, metadata changes and schedule creation. Use the same ID on the current page.
+Emulated width is not physical iPhone/Android, desktop assistive technology or release evidence.

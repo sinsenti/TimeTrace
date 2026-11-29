@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { AgendaItem } from "./ledger";
+import { taskDetailHref } from "./task-detail/context";
 import { useTimerWorkspace, type TimerState } from "./timer-workspace";
 
 declare global {
@@ -26,12 +27,12 @@ function StartAgain({ taskId, available }: { taskId: string | null; available: b
   </>;
 }
 
-export function LedgerActions({ row, taskAvailable }: { row: AgendaItem; taskAvailable: boolean }) {
+export function LedgerActions({ row, taskAvailable, returnTo }: { row: AgendaItem; taskAvailable: boolean; returnTo: string }) {
   const id = row.task_id ?? null;
   const taskLink = id && taskAvailable;
   if (row.kind === "scheduled_session" && !taskLink) return null;
   return <div className="ledger-actions">
-    {taskLink && <a href={`/tasks-detail/${encodeURIComponent(id)}`} target="_blank" rel="noopener">Task details</a>}
+    {taskLink && <a href={taskDetailHref(id, returnTo)} target="_blank" rel="noopener">Task details</a>}
     {row.kind !== "scheduled_session" && <StartAgain key={row.id} taskId={id} available={!id || taskAvailable} />}
   </div>;
 }

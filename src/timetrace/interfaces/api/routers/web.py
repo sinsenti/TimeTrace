@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -44,6 +45,17 @@ def get_calendar_preview(request: Request):
     return serve_preview(request, page="Calendar", fallback="/dashboard")
 
 
+@router.get("/task-detail-preview", include_in_schema=False)
+def get_task_detail_preview(request: Request, task: str = ""):
+    try:
+        # A task identity is a UUID, never a path or an arbitrary link target.
+        canonical = str(UUID(task))
+    except ValueError:
+        canonical = None
+    fallback = f"/tasks-detail/{task}" if canonical == task else "/tasks"
+    return serve_preview(request, page="Task details", fallback=fallback)
+
+
 @router.get("/timer-settings")
 def get_timer_settings_page(request: Request):
     return templates.TemplateResponse(
@@ -61,6 +73,11 @@ def get_weekly_review_page(request: Request):
     return templates.TemplateResponse(
         request=request, name="weekly_review.html", context={"active_page": "weekly_review"}
     )
+
+
+@router.get("/tasks-preview", include_in_schema=False)
+def get_tasks_preview(request: Request):
+    return serve_preview(request, page="Tasks", fallback="/tasks")
 
 
 @router.get("/tasks")
@@ -99,9 +116,19 @@ def get_stats_dashboard(request: Request):
     )
 
 
+@router.get("/habits-preview", include_in_schema=False)
+def get_habits_preview(request: Request):
+    return serve_preview(request, page="Habits", fallback="/habits-view")
+
+
 @router.get("/habits-view")
 def get_habits_dashboard(request: Request):
     return templates.TemplateResponse(request=request, name="habits.html", context={"active_page": "habits"})
+
+
+@router.get("/revision-preview", include_in_schema=False)
+def get_revision_preview(request: Request):
+    return serve_preview(request, page="Revision", fallback="/revision")
 
 
 @router.get("/revision")
