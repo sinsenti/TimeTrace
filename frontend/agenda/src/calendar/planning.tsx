@@ -3,22 +3,41 @@ import { PlanDialog, PlanSaved, PlanTimeField, usePlanDepartureGuard } from "../
 import { planEndpoint, planInputTime, planInterval } from "../plan-times";
 import type { SavedPlan } from "../plan-api";
 import { useRead } from "../use-read";
-import type { CalendarContext } from "./context";
+import { calendarHref, type CalendarContext } from "./context";
+import { previewRoutes } from "../preview-routes";
+import { taskDetailHref } from "../task-detail/context";
+import { categories, emptyFilter, matches, priorities, type Filter } from "../tasks/model";
 import { clearTaskHold, createPlanningTask, markScheduled, planningPlanHeld, planningStatuses, planningTasks,
   readTaskHold, saveSlotPlan, type PlanningTask } from "./planning-api";
 import type { SlotRecordingSeed } from "../work-recording";
 
 const statusKey = "timetrace_calendar_preview_planning_status";
-function initialStatus() {
+type PlanningFilter = Filter & { title: string };
+const estimateOperators = { "": "Any estimate", lt: "Less than", lte: "At most", eq: "Exactly", gte: "At least" };
+function normalizedFilter(raw: Partial<PlanningFilter> | null, status: string): PlanningFilter {
+  return {
+    status: typeof raw?.status === "string" && raw.status ? raw.status : status,
+    title: typeof raw?.title === "string" ? raw.title : "",
+    query: typeof raw?.query === "string" ? raw.query : "",
+    category: typeof raw?.category === "string" && raw.category ? raw.category : "all",
+    priority: raw?.priority && priorities.includes(raw.priority) ? raw.priority : "all",
+    estOp: raw?.estOp && Object.hasOwn(estimateOperators, raw.estOp) ? raw.estOp : "",
+    estMins: typeof raw?.estMins === "number" && Number.isFinite(raw.estMins) && raw.estMins > 0 ? raw.estMins : 30,
+  };
+}
+function initialPlanningFilter(): PlanningFilter {
+  let status = "all";
   try {
+    status = localStorage.getItem("timetrace_dashboard_status_filter") || status;
     const preview = localStorage.getItem(statusKey);
-    if (preview) return preview;
-    const legacy = localStorage.getItem("timetrace_dashboard_status_filter") || "all";
-    try {
-      const custom = JSON.parse(localStorage.getItem("timetrace_dashboard_custom_filter") || "null");
-      return typeof custom?.status === "string" && custom.status ? custom.status : legacy;
-    } catch { return legacy; }
-  } catch { return "all"; }
+    const saved = normalizedFilter(JSON.parse(localStorage.getItem("timetrace_dashboard_custom_filter") || "null"), status);
+    return { ...saved, status: preview || saved.status };
+  } catch { return normalizedFilter(null, status); }
+}
+function scopedPlanningFilter(value: string | undefined, fallback: PlanningFilter) {
+  if (!value) return fallback;
+  try { return normalizedFilter(JSON.parse(value), fallback.status); }
+  catch { return fallback; }
 }
 
 type Captured = { launcher: HTMLButtonElement; owner: CalendarContext };
@@ -112,7 +131,7 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
   </PlanDialog>;
 }
 
-function TaskCreator({ launcher, close, statuses, created }: Dialog & { statuses: string[]; created: () => void }) {
+function TaskCreator({ launcher, close, statuses, created, returnTo }: Dialog & { statuses: string[]; created: () => void; returnTo: string }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState("");
@@ -166,7 +185,7 @@ function TaskCreator({ launcher, close, statuses, created }: Dialog & { statuses
   }
   return <PlanDialog launcher={launcher} title="Create planning task" cancel={cancel}>
     {saved ? <>
-      <p role="status">Task created. <a href={`/task-inspector/${encodeURIComponent(saved.id)}`} target="_blank" rel="noopener">{saved.title}</a></p>
+      <p role="status">Task created. <a href={taskDetailHref(saved.id, returnTo)}>{saved.title}</a></p>
       <button type="button" onClick={close}>Done</button>
     </> : broken ? <>
       <p role="alert">Task safety storage is unavailable or unreadable. No new task can be sent.</p>
@@ -179,7 +198,7 @@ function TaskCreator({ launcher, close, statuses, created }: Dialog & { statuses
         <label>Search checked tasks<input type="search" value={query} onChange={event => setQuery(event.currentTarget.value)} /></label>
         <ul className="calendar-checked-tasks">{[...results].sort((a,b) => b.created_at.localeCompare(a.created_at))
           .filter(task => task.title.toLowerCase().includes(query.trim().toLowerCase())).map(task => <li key={task.id}>
-            <a href={`/task-inspector/${encodeURIComponent(task.id)}`} target="_blank" rel="noopener">{task.title} · {task.id.slice(-8)}</a>
+            <a href={taskDetailHref(task.id, returnTo)}>{task.title} · {task.id.slice(-8)}</a>
           </li>)}</ul>
         <button type="button" disabled={pending} onClick={() => {
           if (!hold) return;
@@ -221,13 +240,17 @@ function TaskCreator({ launcher, close, statuses, created }: Dialog & { statuses
   </PlanDialog>;
 }
 
-export function CalendarPlanning({ context, recordingBlocked, record, planSaved, tasksChanged }: {
-  context: CalendarContext; recordingBlocked: boolean; record: (capture: Captured, seed: SlotRecordingSeed) => void;
+export function CalendarPlanning({ context, updateFilters, recordingBlocked, record, planSaved, tasksChanged }: {
+  context: CalendarContext; updateFilters: (value: string) => void; recordingBlocked: boolean;
+  record: (capture: Captured, seed: SlotRecordingSeed) => void;
   planSaved: (owner: CalendarContext, plan: SavedPlan) => void; tasksChanged: () => void;
 }) {
-  const [started, setStarted] = useState(false);
-  const [status, setStatus] = useState(initialStatus);
-  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(Boolean(context.planning));
+  const [started, setStarted] = useState(open);
+  const [defaults] = useState(initialPlanningFilter);
+  const filter = scopedPlanningFilter(context.planning, defaults);
+  const returnTo = calendarHref(previewRoutes.calendar.preview, { ...context, planning: JSON.stringify(filter) });
+  useEffect(() => { if (context.planning) { setOpen(true); setStarted(true); } }, [context.planning]);
   const [version, setVersion] = useState(0);
   const [intent, setIntent] = useState<Intent>();
   const summary = useRef<HTMLElement>(null);
@@ -237,25 +260,31 @@ export function CalendarPlanning({ context, recordingBlocked, record, planSaved,
       if (!intent?.launcher.isConnected || intent.launcher.disabled || !intent.launcher.getClientRects().length) summary.current?.focus();
     });
   };
-  return <details className="panel calendar-planning" onToggle={event => { if (event.currentTarget.open) setStarted(true); }}>
+  return <details className="panel calendar-planning" open={open} onToggle={event => {
+    setOpen(event.currentTarget.open);
+    if (event.currentTarget.open) setStarted(true);
+  }}>
     <summary ref={summary}>Planning tasks</summary>
-    {started && <PlanningCards {...{ status, query, version, setQuery }} refresh={() => setVersion(n => n + 1)} changeStatus={value => {
-      setStatus(value);
-      try { localStorage.setItem(statusKey, value); } catch { /* The current tab still owns the filter. */ }
+    {started && <PlanningCards {...{ filter, version, returnTo }} refresh={() => setVersion(n => n + 1)} change={next => {
+      updateFilters(JSON.stringify(next));
+      if (next.status !== filter.status) {
+        try { localStorage.setItem(statusKey, next.status); } catch { /* URL still owns the scoped filter. */ }
+      }
     }} create={launcher => setIntent({ launcher, owner: context, mode: "task" })}
       choose={(task, launcher) => setIntent({ launcher, owner: context, mode: "slot", task })}
-      dialog={statuses => intent?.mode === "task" ? <TaskCreator launcher={intent.launcher} close={close} statuses={statuses}
+      dialog={statuses => intent?.mode === "task" ? <TaskCreator launcher={intent.launcher} close={close} statuses={statuses} returnTo={returnTo}
         created={() => { setVersion(n => n + 1); tasksChanged(); }} /> : intent?.mode === "slot" ? <SlotOwner {...intent} close={close}
         recordingBlocked={recordingBlocked} saved={plan => planSaved(intent.owner, plan)} statusRead={() => setVersion(n => n + 1)}
         record={seed => { setIntent(undefined); record(intent, seed); }} /> : null} />}
   </details>;
 }
 
-function PlanningCards({ status, query, version, setQuery, refresh, changeStatus, create, choose, dialog }: {
-  status: string; query: string; version: number; setQuery: (query: string) => void; refresh: () => void;
-  changeStatus: (status: string) => void; create: (launcher: HTMLButtonElement) => void;
+function PlanningCards({ filter, version, returnTo, refresh, change, create, choose, dialog }: {
+  filter: PlanningFilter; version: number; returnTo: string; refresh: () => void;
+  change: (filter: PlanningFilter) => void; create: (launcher: HTMLButtonElement) => void;
   choose: (task: PlanningTask, launcher: HTMLButtonElement) => void; dialog: (statuses: string[]) => React.ReactNode;
 }) {
+  const { status } = filter;
   const tasks = useRead(planningTasks, JSON.stringify([status, version]));
   const statuses = useRead(planningStatuses, "calendar-planning");
   const names = statuses.read.status === "ready" ? statuses.read.data : [];
@@ -265,28 +294,48 @@ function PlanningCards({ status, query, version, setQuery, refresh, changeStatus
   const fresh = tasks.read.status === "ready" ? tasks.read.data : undefined;
   useEffect(() => { if (fresh) retain({ status, rows: fresh }); }, [fresh, status]);
   const previous = lastReady?.status === status ? lastReady.rows : undefined;
-  const rows = (fresh ?? previous ?? []).filter(row => row.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const advanced = { ...filter, query: filter.query.trim().toLowerCase() };
+  const rows = (fresh ?? previous ?? []).filter(row => row.title.toLocaleLowerCase().includes(filter.title.trim().toLocaleLowerCase())
+    && matches(row, "", advanced));
+  const select = (label: string, name: "category" | "priority", values: string[]) => <label>{label}
+    <select value={filter[name]} onChange={event => change({ ...filter, [name]: event.currentTarget.value })}>
+      {[...new Set(["all", ...values, filter[name]])].map(value => <option key={value} value={value}>{value === "all" ? "All" : value}</option>)}
+    </select></label>;
   return <>
     <div className="calendar-filters">
-      <label>Planning status<select value={status} onChange={event => changeStatus(event.currentTarget.value)}>
+      <label>Planning status<select value={status} onChange={event => change({ ...filter, status: event.currentTarget.value })}>
         {[...choices].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select></label>
-      <label>Find a planning task<input type="search" value={query} onChange={event => setQuery(event.currentTarget.value)} /></label>
+      <label>Find a planning task<input type="search" value={filter.title} onChange={event => change({ ...filter, title: event.currentTarget.value })} /></label>
       <button type="button" onClick={event => create(event.currentTarget)}>+ Task</button>
       <button type="button" onClick={refresh}>Refresh tasks</button>
     </div>
+    <details>
+      <summary>Advanced planning filters</summary>
+      <div className="calendar-filters">
+        <label>Title, description or tags<input type="search" value={filter.query} onChange={event => change({ ...filter, query: event.currentTarget.value })} /></label>
+        {select("Planning category", "category", categories)}
+        {select("Planning priority", "priority", priorities)}
+        <label>Estimate comparison<select value={filter.estOp} onChange={event => change({ ...filter, estOp: event.currentTarget.value })}>
+          {Object.entries(estimateOperators).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        {filter.estOp && <label>Estimate minutes<input type="number" min={1} value={filter.estMins}
+          onChange={event => { const n = event.currentTarget.valueAsNumber; if (n > 0) change({ ...filter, estMins: n }); }} /></label>}
+        <button type="button" onClick={() => change({ ...emptyFilter, title: "" })}>Clear planning filters</button>
+      </div>
+    </details>
     {statuses.read.status === "failed" && <p role="alert">Could not load configured statuses. <button type="button" onClick={statuses.retry}>Retry statuses</button></p>}
     {tasks.read.status === "loading" ? <p role="status">Loading planning tasks…</p> : tasks.read.status === "failed" ?
       <p role="alert">Could not load planning tasks.{previous && " Previous results are shown without slot actions."} <button type="button" onClick={tasks.retry}>Retry planning tasks</button></p>
       : <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "task" : "tasks"}` : "No matching planning tasks."}</p>}
     <ul className="calendar-task-cards">{rows.map(task => <li key={task.id}>
-      <a href={`/task-inspector/${encodeURIComponent(task.id)}`} target="_blank" rel="noopener"><strong>{task.title}</strong> · {task.id.slice(-8)}</a>
+      <a href={taskDetailHref(task.id, returnTo)}><strong>{task.title}</strong> · {task.id.slice(-8)}</a>
       <span>{task.status} · {task.estimated_minutes || 15} min · {task.category || "No category"}{task.priority !== "-" && ` · ${task.priority}`}</span>
       {task.description && <span>{task.description}</span>}
       {task.tags && <span>{task.tags}</span>}
       {task.is_recurring && <span>Recurring task</span>}
       {(task.next_occurrence_date || task.assigned_date) && <span>Target: {task.next_occurrence_date || task.assigned_date}</span>}
-      {task.parent_id && <a href={`/task-inspector/${encodeURIComponent(task.parent_id)}`} target="_blank" rel="noopener">Open parent task</a>}
+      {task.parent_id && <a href={taskDetailHref(task.parent_id, returnTo)}>Open parent task</a>}
       <button type="button" disabled={!fresh} onClick={event => choose(task, event.currentTarget)}>Choose slot for {task.title}</button>
     </li>)}</ul>
     {dialog(names)}

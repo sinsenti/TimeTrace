@@ -1,0 +1,52 @@
+import { readSessionRows } from "../legacy-session-rows";
+import { dayWindow } from "../local-day";
+import { useRead } from "../use-read";
+import { calendarTags, viewLabels, type CalendarContext, type CalendarFilter } from "./context";
+import { type CalendarTitles } from "./data";
+
+async function readTotals(key: string, signal: AbortSignal) {
+  const [first, next] = JSON.parse(key) as [string, string];
+  const start = dayWindow(first).start, end = dayWindow(next).start;
+  const rows = await readSessionRows(signal, { start, end });
+  let total = 0;
+  const tags = new Map<string, number>();
+  const tasks = new Map<string, number>();
+  const sum = (group: Map<string, number>, key: string, seconds: number) => group.set(key, (group.get(key) ?? 0) + seconds);
+  for (const row of rows) {
+    const seconds = row.duration_seconds || 0;
+    total += seconds;
+    sum(tasks, row.task_id || "__none__", seconds);
+    for (const tag of calendarTags(row.tags || "")) sum(tags, tag, seconds);
+  }
+  return { total, tags, tasks };
+}
+const hours = (seconds: number) => `${(seconds / 3600).toFixed(1)}h`;
+
+export function CalendarTotals({ readKey, context, titles, change }: {
+  readKey: string; context: CalendarContext; titles: CalendarTitles; change: (filter: CalendarFilter | null) => void;
+}) {
+  const { read, retry } = useRead(readTotals, readKey);
+  const label = `${viewLabels[context.view]} total`;
+  if (read.status === "loading") return <p role="status">Loading {label.toLowerCase()}…</p>;
+  if (read.status === "failed") return <p role="alert">{label} unavailable. <button type="button" onClick={retry}>Retry totals</button></p>;
+  const { total, tags, tasks } = read.data;
+  const breakdown = (type: CalendarFilter["type"], group: Map<string, number>) => <ul className="calendar-breakdown">{
+    [...group.entries()].sort((a, b) => b[1] - a[1]).map(([value, seconds]) => {
+      const active = context.filter?.type === type && value === context.filter.value;
+      const name = type === "tag" ? value : value === "__none__" ? "Direct Session Log"
+        : titles?.[value] ?? `Task unavailable · ${value.slice(-8)}`;
+      return <li key={value}><button type="button" aria-pressed={active} onClick={() => change(active ? null : { type, value })}>
+        <span>{name}</span> <strong>{hours(seconds)}</strong>{type === "tag" && ` (${(total > 0 ? 100 * seconds / total : 0).toFixed(1)}%)`}
+      </button></li>;
+    })
+  }</ul>;
+  return <details className="calendar-totals" open={getUserSettings().totalsVisible || undefined}>
+    <summary>{label}: <strong>{hours(total)}</strong></summary>
+    <p>Current Calendar accounting · full durations of compatibility rows that start in this range, including uncertain legacy rows and projected occurrences returned by this read. Not performed-work-only. The schedule filter does not change totals. Typed schedules and unsaved live time are not added to this total.</p>
+    <div className="calendar-totals-columns">
+      <section aria-label="Tag breakdown"><h3>By tag</h3>{tags.size ? <>{breakdown("tag", tags)}
+        <p>Multi-tag rows count in full under each tag; totals overlap.</p></> : <p>No activities in this range.</p>}</section>
+      <section aria-label="Task breakdown"><h3>By task</h3>{tasks.size ? breakdown("task", tasks) : <p>No tracked tasks in this range.</p>}</section>
+    </div>
+  </details>;
+}

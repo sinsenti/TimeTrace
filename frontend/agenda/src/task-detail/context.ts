@@ -7,6 +7,8 @@ const sourcePaths = new Set<string>([
   previewRoutes.agenda.preview, previewRoutes.agenda.current,
   previewRoutes.calendar.preview, previewRoutes.calendar.current,
   previewRoutes.revision.preview, previewRoutes.revision.current,
+  previewRoutes.weekly.preview, previewRoutes.weekly.current,
+  previewRoutes.statistics.preview,
 ]);
 
 export function isTaskId(value: string | null): value is string {

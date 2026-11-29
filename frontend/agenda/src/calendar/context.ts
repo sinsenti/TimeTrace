@@ -5,7 +5,7 @@ export const viewLabels = {
 } as const;
 export type CalendarView = keyof typeof viewLabels;
 export type CalendarFilter = { type: "tag" | "task"; value: string };
-export type CalendarContext = { date: string; view: CalendarView; filter: CalendarFilter | null; entry: string | null };
+export type CalendarContext = { date: string; view: CalendarView; filter: CalendarFilter | null; entry: string | null; planning?: string };
 export type CalendarPreferences = { firstDayOfWeek: number; defaultView: string; lastSelectedView: string };
 
 export type CalendarTimePreferences = { slotDuration: "auto" | number; lastSelectedSlot: number; autoScrollNow: boolean };
@@ -25,7 +25,9 @@ export function calendarContext(search: string, prefs: CalendarPreferences, toda
   const view = [query.get("view"), prefs.defaultView, prefs.lastSelectedView].find(
     (value): value is CalendarView => value !== null && Object.hasOwn(viewLabels, value),
   ) ?? "timeGridWeek";
+  const planning = query.get("planning");
   return {
+    ...(planning && { planning }),
     date: parseLocalDay(query.get("date")) ?? today,
     view,
     filter: tag ? { type: "tag", value: tag } : task ? { type: "task", value: task } : null,
@@ -33,10 +35,11 @@ export function calendarContext(search: string, prefs: CalendarPreferences, toda
   };
 }
 
-export function calendarHref(path: string, { date, view, filter, entry }: CalendarContext) {
+export function calendarHref(path: string, { date, view, filter, entry, planning }: CalendarContext) {
   const query = new URLSearchParams({ date, view });
   if (filter) query.set(filter.type, filter.value);
   if (entry) query.set("entry", entry);
+  if (planning && path === "/calendar-preview") query.set("planning", planning);
   return `${path}?${query}`;
 }
 

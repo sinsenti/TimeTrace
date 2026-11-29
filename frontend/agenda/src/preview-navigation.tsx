@@ -4,7 +4,7 @@ import type { CalendarPreferences, CalendarTimePreferences } from "./calendar/co
 import "./agenda-navigation.css";
 
 declare global {
-  function getUserSettings(): CalendarPreferences & CalendarTimePreferences & { appearance: "light" | "dark"; lightTheme: string };
+  function getUserSettings(): CalendarPreferences & CalendarTimePreferences & { appearance: "light" | "dark"; lightTheme: string; totalsVisible: boolean };
   function applyAppearance(): void;
   function setAppearancePreference(key: "appearance" | "lightTheme", value: string): void;
 }

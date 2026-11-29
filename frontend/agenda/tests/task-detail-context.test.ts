@@ -32,6 +32,11 @@ test("returning to Revision restores the task or the exact interval that opened 
   }
 });
 
+test("Weekly task and goal links retain the exact week, view and context epoch", () => {
+  const source = "/weekly-review-preview?week_start=2026-01-05&view=C&context_revision=4";
+  assert.equal(taskDetailContext(origin + taskDetailHref(task, source)).returnTo, source);
+});
+
 test("task detail accepts only supported navigation sources", () => {
   for (const external of ["//example.org", "/\\example.org", "/.//example.org", "https://example.org", "javascript:alert(1)", "/settings", "/api/tasks", "/task-detail-preview"]) {
     assert.equal(taskDetailContext(origin + taskDetailHref(task, external)).returnTo, "/tasks", external);

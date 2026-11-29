@@ -1,5 +1,6 @@
 import { shiftDay } from "../local-day";
 import { pageHref, previewDestination, type PreviewPage } from "../preview-routes";
+import { taskDetailHref } from "../task-detail/context";
 import type { WeeklyEvidence } from "./data";
 
 const hours = (value: number | null | undefined) => `${(value ?? 0).toFixed(2)}h`;
@@ -10,12 +11,12 @@ function destination(page: PreviewPage, query?: Record<string, string>) {
   return pageHref(previewDestination(page), query);
 }
 
-function TaskDetails({ id, label = "Task details" }: { id: string; label?: string }) {
-  return <a href={`/tasks-detail/${encodeURIComponent(id)}`} target="_blank" rel="noopener">{label}</a>;
+function TaskDetails({ id, label = "Task details", returnTo }: { id: string; label?: string; returnTo: string }) {
+  return <a href={taskDetailHref(id, returnTo)}>{label}</a>;
 }
 
-export function Evidence({ report: d, focused, toOverview }: {
-  report: WeeklyEvidence; focused: boolean; toOverview: () => void;
+export function Evidence({ report: d, focused, toOverview, returnTo }: {
+  report: WeeklyEvidence; focused: boolean; toOverview: () => void; returnTo: string;
 }) {
   const meta = d.summed_recorded_work.meta;
   const daily = new Map(d.daily.rows.map(row => [row.keys[0], row.value]));
@@ -48,7 +49,7 @@ export function Evidence({ report: d, focused, toOverview }: {
           return <li key={g.id}>{g.task_title || g.owner_kind} {g.cadence}: {duration(g.summed_recorded_work_seconds)} / {duration(g.target_seconds)}
             {` · ${g.percentage_display} · ${g.cadence === "total" ? `current all-time evidence since ${g.start_date || "the beginning"}` :
               `${g.period_start} – ${g.period_end}`} · ${g.include_descendants ? "all nested subtasks" : "own work only"}`}
-            {g.task_id && <> · <TaskDetails id={g.task_id} /></>}
+            {g.task_id && <> · <TaskDetails id={g.task_id} returnTo={returnTo} /></>}
             {estimate && <p>Existing own-task estimate: {hours(estimate.logged_hours)} logged / {hours(estimate.estimated_hours)} estimated
               {` (${estimate.progress_pct === null ? "unbounded" : `${estimate.progress_pct}%`})`}</p>}
           </li>;
@@ -61,7 +62,7 @@ export function Evidence({ report: d, focused, toOverview }: {
           return <li key={day}>{day}: {hours(daily.get(day))} summed work · <a href={revision} target="_blank" rel="noopener">Day review</a>
             {(d.daily_goals[day] ?? []).map(g => <p key={g.id}>{g.task_title || "Global"} daily goal: {duration(g.summed_recorded_work_seconds)} / {duration(g.target_seconds)}
               {` · ${g.percentage_display} · ${g.include_descendants ? "all nested subtasks" : "own work only"}`}
-              {g.task_id && <> · <TaskDetails id={g.task_id} /></>}</p>)}
+              {g.task_id && <> · <TaskDetails id={g.task_id} returnTo={returnTo} /></>}</p>)}
           </li>;
         })}</ul>
         {dailyTargets.length > 0 && <p>Global daily targets reached: {dailyTargets.filter(g => g.summed_recorded_work_seconds! >= g.target_seconds).length}
@@ -74,7 +75,7 @@ export function Evidence({ report: d, focused, toOverview }: {
           const id = row.keys[0];
           if (!id) return null; // The authoritative cohort includes only task-associated rows.
           const estimate = d.estimate_accounting[id];
-          return <li key={id}><TaskDetails id={id} label={row.labels[0] || id} /> · {hours(row.value)} summed recorded work this week
+          return <li key={id}><TaskDetails id={id} label={row.labels[0] || id} returnTo={returnTo} /> · {hours(row.value)} summed recorded work this week
             {estimate && <p>Existing estimate accounting (all-time, unchanged): {hours(estimate.logged_hours)} logged / {hours(estimate.estimated_hours)} estimated
               {` · ${estimate.progress_pct === null ? "unbounded" : `${estimate.progress_pct}%`}`}</p>}
           </li>;
@@ -105,7 +106,7 @@ export function Evidence({ report: d, focused, toOverview }: {
         <p>No new journal or automatic review submission. Notes and ratings remain in Revision and task details.</p>
         <div className="weekly-links">
           <a href={destination("revision", { date: d.week_start })} target="_blank" rel="noopener">Revision notes / ratings</a>
-          <a href={destination("statistics")} target="_blank" rel="noopener">Statistics</a>
+          <a href={destination("statistics", { date: d.week_start })} target="_blank" rel="noopener">Statistics</a>
           <a href={destination("calendar", { date: d.week_start })} target="_blank" rel="noopener">Calendar</a>
           <a href={destination("agenda", { date: d.week_start })} target="_blank" rel="noopener">Agenda / corrections / export</a>
         </div>

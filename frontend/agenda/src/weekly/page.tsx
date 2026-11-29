@@ -118,7 +118,7 @@ function WeeklyReview() {
       {read.status === "loading" && <p role="status">Reading selected week…</p>}
       {read.status === "failed" && <p role="alert">Weekly evidence unavailable. Refresh retries the read only; no review or settings were submitted.</p>}
     </section>
-    {report && <Evidence report={report} focused={selection.focused} toOverview={() => {
+    {report && <Evidence report={report} focused={selection.focused} returnTo={pageHref(route.preview, parameters(scope))} toOverview={() => {
       toggleView();
       topToggle.current?.focus();
     }} />}

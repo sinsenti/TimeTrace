@@ -7,6 +7,7 @@ import { localDay, shiftDay } from "../local-day";
 import { calendarHref, calendarScrollTime, type CalendarContext } from "./context";
 import { entryKind, entryTitle, type CalendarEntry, type CalendarTitles } from "./data";
 import { previewRoutes } from "../preview-routes";
+import type { LivePlacement } from "./live";
 
 const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -14,7 +15,7 @@ const plugins = [dayGridPlugin, timeGridPlugin];
 
 type Range = { start: string; end: string };
 type ScheduleProps = {
-  range: Range; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean; rows: CalendarEntry[]; titles: CalendarTitles;
+  range: Range; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean; rows: CalendarEntry[]; titles: CalendarTitles; live: LivePlacement[];
   inspect: (entry: string, launcher: HTMLElement) => void;
 };
 
@@ -29,7 +30,7 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
   inspect(entry, launcher);
 }
 
-export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, inspect }: ScheduleProps) {
+export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect }: ScheduleProps) {
   return <div className="calendar-grid" aria-label="Calendar grid">
     <FullCalendar key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
@@ -38,33 +39,37 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={false}
       dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
       views={{ timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, dateAlignment: "day" } }}
-      events={rows.map(row => ({
+      events={[...rows.map(row => ({
         id: row.id, title: entryTitle(row, titles), start: row.start_time, end: row.end_time ?? undefined,
         url: entryHref(context, row.id),
         extendedProps: { label: entryKind(row) },
         classNames: [`calendar-event-${row.is_virtual ? "projection" : row.kind}`],
-      }))}
+      })), ...live.map(row => ({ id: row.id, title: row.title, start: row.start, end: row.end,
+        url: row.href, extendedProps: { label: row.label, live: true }, classNames: ["calendar-event-live"] }))]}
       eventContent={({ event, timeText }) => <span className="calendar-event-text">
         {timeText && <span>{timeText} · </span>}<strong>{event.title}</strong><br />{event.extendedProps.label}
       </span>}
       eventDidMount={({ event, el, timeText }) => {
         el.setAttribute("aria-label", [event.title, event.extendedProps.label, timeText].filter(Boolean).join(", "));
       }}
-      eventClick={({ event, el, jsEvent }) => openEntry(jsEvent, event.id, el, inspect)} />
+      eventClick={({ event, el, jsEvent }) => {
+        if (!event.extendedProps.live) openEntry(jsEvent, event.id, el, inspect);
+      }} />
   </div>;
 }
 
-export function CalendarList({ range, context, rows, titles, inspect }: ScheduleProps) {
+export function CalendarList({ range, context, rows, titles, live, inspect }: ScheduleProps) {
   const intervals = rows.map(row => ({ row, start: Date.parse(row.start_time), end: Date.parse(row.end_time ?? row.start_time) }));
   const groups = [];
   for (let day = range.start; day < range.end; day = shiftDay(day, 1)) {
     const from = +new Date(`${day}T00:00:00`);
     const before = +new Date(`${shiftDay(day, 1)}T00:00:00`);
     const entries = intervals.filter(({ start, end }) => start < before && (start >= from || end > from));
-    if (entries.length || context.view === "timeGridThreeDay") groups.push({ day, from, entries });
+    const timers = live.filter(row => Date.parse(row.start) < before && Date.parse(row.end) > from);
+    if (entries.length || timers.length || context.view === "timeGridThreeDay") groups.push({ day, from, entries, timers });
   }
   return <div className="calendar-list" aria-label="Calendar entries by day">
-    {groups.map(({ day, from, entries }) => {
+    {groups.map(({ day, from, entries, timers }) => {
       const list = (items: typeof entries) => <ul>{items.map(({ row, start, end }) => <li key={row.id}>
         <a href={entryHref(context, row.id)} aria-current={context.entry === row.id ? "true" : undefined}
           onClick={event => openEntry(event, row.id, event.currentTarget, inspect)}>
@@ -75,7 +80,12 @@ export function CalendarList({ range, context, rows, titles, inspect }: Schedule
       </li>)}</ul>;
       return <section key={day} data-date={day}>
         <h3>{dayLabel.format(new Date(`${day}T12:00:00`))}</h3>
-        {entries.length ? list(entries.slice(0, 4)) : <p className="muted">No entries on this date.</p>}
+        {timers.length > 0 && <ul>{timers.map(timer => <li key={timer.id}>
+          <a className="calendar-live-link" href={timer.href}><strong>{timer.title}</strong>
+            <span>{timer.label} · {clock.format(new Date(timer.start))} – {clock.format(new Date(timer.end))}</span>
+            <span>Open exact timer in current Agenda</span></a>
+        </li>)}</ul>}
+        {entries.length ? list(entries.slice(0, 4)) : !timers.length && <p className="muted">No entries on this date.</p>}
         {entries.length > 4 && <details>
           <summary>{entries.length - 4} more {entries.length === 5 ? "entry" : "entries"}</summary>
           {list(entries.slice(4))}

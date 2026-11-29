@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { localDay, parseLocalDay, shiftDay } from "../local-day";
+import { dayWindow, localDay, parseLocalDay, shiftDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
@@ -8,6 +8,8 @@ import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, cale
   moveCalendarDate, viewLabels, type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
 import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
 import { CalendarGrid, CalendarList } from "./schedule";
+import { CalendarTotals } from "./totals";
+import { useCalendarLive } from "./live";
 import { agendaHandoff } from "./handoff";
 import { useCalendarActions, type CalendarChange } from "./actions";
 import { CalendarMarkdownExport } from "./markdown-export";
@@ -102,7 +104,11 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   narrow: boolean; listLayout: boolean; toggleLayout: () => void; readVersion: number;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
-  const { read, retry } = useRead(readCalendar, calendarReadKey(range, readVersion));
+  const readKey = calendarReadKey(range, readVersion);
+  const { read, retry } = useRead(readCalendar, readKey);
+  const { placements, unavailable: liveUnavailable } = useCalendarLive();
+  const rangeStart = dayWindow(range.start).start, rangeEnd = dayWindow(range.end).start;
+  const live = placements.filter(row => Date.parse(row.start) < Date.parse(rangeEnd) && Date.parse(row.end) > Date.parse(rangeStart));
   const heading = useRef<HTMLHeadingElement>(null);
   const launcher = useRef<HTMLElement | null>(null);
   const entries = read.status === "ready" ? read.data.items : null;
@@ -116,21 +122,25 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     <p role="alert">Could not load the Calendar range.</p>
     <button type="button" aria-label="Retry Calendar range" onClick={() => { dateField.current?.focus(); retry(); }}>Retry</button>
   </div>;
-  const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, inspect(entry: string, from: HTMLElement) {
+  const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect(entry: string, from: HTMLElement) {
     launcher.current = from;
     update({ ...context, entry });
     requestAnimationFrame(() => heading.current?.focus());
   } };
+  const changeFilter = (filter: CalendarFilter | null) => update({ ...context, filter, entry: null });
   return <>
+    <CalendarTotals {...{ readKey, context, titles }} change={changeFilter} />
     <CalendarFilters rows={read.data.items} titles={titles} filter={context.filter}
-      change={filter => update({ ...context, filter, entry: null })} />
+      change={changeFilter} />
+    {liveUnavailable && <p role="status">Live timer placement unavailable. Saved schedule and totals are separate.</p>}
     <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
       ? "No entries match this filter." : "No entries in this Calendar range."}</p>
     {context.entry && <EntryDetails row={selected} titles={titles} heading={heading} entryControls={entryControls} close={() => {
       update({ ...context, entry: null });
       requestAnimationFrame(() => (launcher.current?.isConnected ? launcher.current : dateField.current)?.focus());
     }} />}
-    {rows.length > 0 && <>
+    {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
+    {(rows.length > 0 || live.length > 0) && <>
       {!narrow && <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
         {listLayout ? "Show calendar grid" : "Show as list"}
       </button>}
@@ -211,7 +221,11 @@ export default function CalendarPage() {
   return <main className="calendar-page">
     <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
       links={previewLinks("calendar", context.date)} />
-    <CalendarPlanning context={context} recordingBlocked={actions.recordingBlocked} record={actions.recordSlot}
+    <CalendarPlanning context={context} updateFilters={planning => {
+      const next = { ...context, planning };
+      history.replaceState(null, "", calendarHref(calendarPath, next));
+      setContext(next);
+    }} recordingBlocked={actions.recordingBlocked} record={actions.recordSlot}
       planSaved={(owner, saved) => committed({ owner, saved, source: null, message: "Scheduled session saved." })}
       tasksChanged={() => committed({})} />
     <section className="panel" aria-labelledby="calendar-range">

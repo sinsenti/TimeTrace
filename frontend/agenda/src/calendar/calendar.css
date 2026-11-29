@@ -45,6 +45,13 @@
 .calendar-grid .fc .fc-event { color: inherit; border-inline-start: 3px solid var(--accent); background: var(--panel); }
 .calendar-grid .fc .fc-event.calendar-event-recorded_work { background: var(--selected); }
 .calendar-grid .fc .fc-event.calendar-event-projection { border: 1px dashed var(--accent); border-inline-start-width: 3px; }
+.calendar-grid .fc .fc-event.calendar-event-live, .calendar-list .calendar-live-link { border-style: dashed; border-inline-start: 3px solid var(--accent); }
+.calendar-totals { margin-block: .75rem; }
+.calendar-totals summary { cursor: pointer; min-height: 44px; padding: .5rem; }
+.calendar-totals-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
+.calendar-breakdown { list-style: none; padding: 0; }
+.calendar-breakdown button { text-align: start; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+.calendar-breakdown button[aria-pressed="true"] { background: var(--selected); }
 .calendar-grid .fc .fc-event.calendar-event-legacy_uncertain { border-color: var(--border); color: var(--muted); }
 .calendar-grid .fc .fc-event-main { color: inherit; }
 .calendar-grid .fc-event-text { display: block; overflow: hidden; padding-inline: .15rem; }
