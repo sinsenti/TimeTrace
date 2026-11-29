@@ -38,9 +38,17 @@
   font-size: .875rem; overflow-wrap: anywhere;
 }
 .tasks-columns .tasks-group { padding: 0 .7rem .7rem; }
-.tasks-columns .tasks-group-heading { padding-inline: .1rem; }
+.tasks-columns .tasks-group-heading { padding-inline: .1rem; scroll-margin-block-start: .5rem; }
 .tasks-group > ul, .tasks-outline { margin: 0; }
-.tasks-columns .tasks-group > ul { display: grid; gap: .55rem; padding-top: .65rem; }
+.tasks-column-cards { display: grid; align-content: start; gap: .55rem; padding: .65rem .25rem .35rem; }
+.tasks-status-nav { margin-bottom: .85rem; }
+.tasks-status-nav form, .tasks-status-nav label { display: flex; align-items: center; gap: .45rem; }
+.tasks-status-nav label { flex: 1; min-width: 0; font-size: .8125rem; }
+.tasks-status-nav select {
+  flex: 1; min-width: 0; min-height: 44px; padding: .45rem .65rem; font: inherit;
+  background: var(--panel); color: inherit; border: 1px solid var(--border); border-radius: .45rem;
+}
+.tasks-status-return { margin-top: .3rem; color: var(--muted); font-size: .75rem; }
 .tasks-group-empty, .tasks-list-summary { color: var(--muted); padding: .75rem .85rem; margin: 0; }
 .tasks-group-empty { font-size: .75rem; padding-inline: .1rem; }
 .tasks-swatch { border-radius: 50%; flex: 0 0 .7rem; height: .7rem; }
@@ -119,9 +127,21 @@
 .tasks-urgent, .tasks-dialog [role=alert] { color: var(--error); }
 .tasks-action-link { display: inline-flex; min-height: 44px; align-items: center; }
 @media (min-width: 50rem) {
-  .tasks-page--kanban { display: flex; flex-direction: column; min-height: 100dvh; }
+  .tasks-page--kanban { display: flex; flex-direction: column; height: 100dvh; }
+  .tasks-page--kanban .tasks-toolbar { flex-shrink: 0; }
   .tasks-page--kanban .tasks-workspace, .tasks-board { display: flex; flex-direction: column; flex: 1; }
-  .tasks-columns { flex: 1; min-height: 24rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+  .tasks-page--kanban .tasks-workspace { min-height: 18rem; }
+  .tasks-board { min-height: 0; }
+  .tasks-columns {
+    flex: 1; min-height: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    grid-auto-rows: minmax(12rem, 1fr);
+  }
+  .tasks-columns .tasks-group { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+  /* Contain the cards' absolutely positioned accessible names inside the scroller. */
+  .tasks-column-cards { position: relative; overflow-y: auto; scroll-padding-block: .3rem; }
+  .tasks-column-cards:focus-visible { outline-offset: -2px; }
+  .tasks-status-nav, .tasks-status-return { display: none; }
   .tasks-groups .tasks-card { display: flex; gap: 1.25rem; align-items: center; justify-content: space-between; }
   .tasks-groups .tasks-card-copy { flex: 1; min-width: 0; }
   .tasks-groups .tasks-card-title { justify-content: start; }

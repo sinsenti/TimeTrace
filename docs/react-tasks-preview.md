@@ -23,10 +23,12 @@ filter. No Python-only installation needs the React build; an unbuilt preview li
 | Clear Completed acts on the daemon's completed scope, not just the visible filter. | Explicit confirmation and the same endpoint; task deletion retains saved sessions, as in the current page. |
 | Other navigation, shared timer workspace and Assistant. | Preview destinations use the shared navigation. Timer management remains in Agenda/current surfaces; AI Quick Add/Assistant remains current-only. No changes to task/timer service, schema or deployment defaults. |
 
-The desktop board uses full-height status wells and compact cards; Grouped uses status sections with
-row actions. Outline keeps separate hierarchy and inspector rails on desktop. Narrow viewports keep
-columns and rails stacked, with explicit Move and disclosure buttons instead of requiring a drag or
-horizontal pan.
+The desktop board uses bounded status wells: each task list scrolls independently, with its heading
+and adjacent statuses still visible. Focus a list to scroll with the keyboard. On narrow viewports,
+statuses stay stacked and **Jump to status** moves focus to a selected heading without changing the
+search, filter, URL or results. Each heading offers a return to the picker. Grouped uses status sections
+with row actions. Outline keeps separate hierarchy and inspector rails on desktop and stacks them on
+narrow screens. Explicit Move and disclosure buttons do not require a drag or horizontal pan.
 
 ### Task details handoff
 
@@ -77,5 +79,8 @@ outcomes, pristine and dirty cancel, lost nested task acknowledgement, and a del
 acknowledgement followed by read-only recovery. Use distinct tokens for desktop and 390px.
 `tests/browser_react_outline_112.js` exercises the inline editor on both widths:
 exact selection, dirty cancel/discard, view and branch retention, explicit completion scope, and
-exact return/fallback context. The API regressions are in `tests/test_react_tasks_preview.py`. Physical devices,
+exact return/fallback context. For the dense #122 fixture on 18261, use
+`tests/browser_react_kanban_density_122.js` to exercise the 80th-card focus and independent well scrolling
+at 1440×1000, and direct status navigation with all results retained at 390×844.
+The API regressions are in `tests/test_react_tasks_preview.py`. Physical devices,
 actual touch hardware, other engines and assistive-technology audits remain separate release checks.
