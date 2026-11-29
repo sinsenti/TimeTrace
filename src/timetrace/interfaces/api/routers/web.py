@@ -51,6 +51,11 @@ def get_timer_settings_page(request: Request):
     )
 
 
+@router.get("/weekly-review-preview", include_in_schema=False)
+def get_weekly_review_preview(request: Request):
+    return serve_preview(request, page="Weekly review", fallback="/weekly-review-view")
+
+
 @router.get("/weekly-review-view")
 def get_weekly_review_page(request: Request):
     return templates.TemplateResponse(

@@ -5,7 +5,7 @@ export const previewRoutes = {
   statistics: { label: "Statistics", current: "/stats" },
   habits: { label: "Habits", current: "/habits-view" },
   revision: { label: "Revision", current: "/revision" },
-  weekly: { label: "Weekly review", current: "/weekly-review-view" },
+  weekly: { label: "Weekly review", preview: "/weekly-review-preview", current: "/weekly-review-view" },
   focus: { label: "Focus & goals", current: "/timer-settings" },
   preferences: { label: "Preferences", current: "/settings" },
 } as const;
