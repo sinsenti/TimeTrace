@@ -1,16 +1,4 @@
 .calendar-page { max-width: none; min-height: 100dvh; padding: 0; background: var(--bg-main); color: var(--text-main); }
-:root[data-appearance="dark"] .calendar-page {
-  --bg-main: var(--preview-shell-main);
-  --bg-header: var(--preview-shell-header);
-  --bg-sidebar: var(--preview-shell-header);
-  --text-main: var(--preview-shell-text);
-  --panel: var(--preview-shell-card);
-  --line: var(--preview-shell-rule);
-  --border: var(--preview-shell-control-border);
-  --muted: var(--text-muted);
-  --accent: color-mix(in srgb, var(--preview-shell-accent), var(--text-main) 24%);
-  --selected: color-mix(in srgb, var(--panel) 78%, var(--preview-shell-accent));
-}
 .calendar-page .agenda-navigation { margin: 0; }
 .calendar-workspace { display: grid; grid-template-columns: 16rem minmax(0, 1fr); }
 .calendar-range { min-width: 0; }

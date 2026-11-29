@@ -11,17 +11,37 @@
   --selected: var(--accent-soft, #e6f3ed);
   --error: #9f2426;
 }
+/* Regular app dark palettes. Keep muted rules separate from stronger control/focus edges. */
 :root[data-appearance="dark"] {
   color-scheme: dark;
-  --bg-main: #161d1a;
-  --text-main: #edf5f0;
-  --panel: #222c27;
-  --border: #62776b;
-  --line: #465a51;
-  --muted: #becfc6;
-  --accent: #a5e3ce;
-  --selected: #27483a;
+  --bg-main: #0b0c10; --bg-header: #12131d; --bg-card: #161824; --bg-sidebar: #12131d;
+  --border-color: #1a1c26; --border-muted: #262938; --text-main: #e2e8f0; --accent-primary: #a855f7;
+  --border: #64718a;
+  --accent: color-mix(in srgb, var(--accent-primary), var(--text-main) 24%);
+  --accent-soft: color-mix(in srgb, var(--bg-card) 78%, var(--accent-primary));
   --error: #ffb3ae;
+}
+:root[data-appearance="dark"][data-theme="midnight"]:has(.agenda-page) {
+  --bg-card: #181923; --border-color: #252738; --border-muted: #54586b; --accent-primary: #c4b5fd;
+}
+:root[data-appearance="dark"][data-theme="midnight"]:has(.tasks-page, .statistics-preview) {
+  --bg-card: var(--bg-header);
+}
+:root[data-theme="nord"] {
+  --bg-main: #2e3440; --bg-header: #242933; --bg-card: #3b4252; --bg-sidebar: #242933;
+  --border-color: #434c5e; --border-muted: #4c566a; --text-main: #eceff4; --accent-primary: #88c0d0;
+}
+:root[data-theme="dracula"] {
+  --bg-main: #282a36; --bg-header: #21222c; --bg-card: #343746; --bg-sidebar: #21222c;
+  --border-color: #44475a; --border-muted: #6272a4; --text-main: #f8f8f2; --accent-primary: #ff79c6;
+}
+:root[data-theme="cyberpunk"] {
+  --bg-main: #0d0221; --bg-header: #150538; --bg-card: #1d0847; --bg-sidebar: #150538;
+  --border-color: #2b0b5c; --border-muted: #ff0055; --text-main: #fff; --accent-primary: #00f0ff;
+}
+:root[data-theme="monokai"] {
+  --bg-main: #2d2a2e; --bg-header: #221f22; --bg-card: #3a373d; --bg-sidebar: #221f22;
+  --border-color: #4a474f; --border-muted: #5b5760; --text-main: #fcfcfa; --accent-primary: #ffd866;
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; line-height: 1.5; }

@@ -11,9 +11,9 @@ main:has(> .agenda-navigation) { padding-block-start: 0; }
   gap: 4px 10px;
   min-height: 56px;
   padding: 8px 16px;
-  border-bottom: 1px solid var(--preview-shell-rule, var(--border-color));
-  background: var(--nav-bg, var(--preview-shell-header));
-  color: var(--nav-text, var(--preview-shell-text));
+  border-bottom: 1px solid var(--border-color);
+  background: var(--nav-bg, var(--bg-header));
+  color: var(--nav-text, var(--text-main));
   font-size: 12px;
 }
 .preview-brand { font-size: 16px; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; }
@@ -42,11 +42,11 @@ main:has(> .agenda-navigation) { padding-block-start: 0; }
   font: inherit;
   min-height: 32px;
   max-width: 100%;
-  border: 1px solid var(--preview-shell-control-border, var(--border-muted));
+  border: 1px solid var(--border);
   border-radius: 7px;
   padding: 4px 9px;
-  background: var(--preview-shell-card, var(--bg-card));
-  color: var(--preview-shell-text, var(--text-main));
+  background: var(--bg-card);
+  color: var(--text-main);
 }
 .preview-app-bar .masthead a { text-decoration: none; }
 @media (hover: hover) { .preview-app-bar .masthead a:hover { text-decoration: underline; } }
@@ -72,28 +72,4 @@ main:has(> .agenda-navigation) { padding-block-start: 0; }
   .preview-app-bar :is(nav > :is(a, [aria-current]), .agenda-appearance button, .agenda-appearance select, .masthead a) {
     min-height: 44px;
   }
-}
-
-/* The preview shell and Calendar use the regular Calendar's dark palette tokens.
-   Other preview page bodies retain their own styles until their page-level pass. */
-:root[data-appearance="dark"] {
-  --preview-shell-main: #0b0c10; --preview-shell-header: #12131d; --preview-shell-card: #161824;
-  --preview-shell-rule: #262938; --preview-shell-control-border: #64718a;
-  --preview-shell-text: #e2e8f0; --preview-shell-accent: #a855f7;
-}
-:root[data-theme="nord"] {
-  --preview-shell-main: #2e3440; --preview-shell-header: #242933; --preview-shell-card: #3b4252;
-  --preview-shell-rule: #434c5e; --preview-shell-text: #eceff4; --preview-shell-accent: #88c0d0;
-}
-:root[data-theme="dracula"] {
-  --preview-shell-main: #282a36; --preview-shell-header: #21222c; --preview-shell-card: #343746;
-  --preview-shell-rule: #44475a; --preview-shell-text: #f8f8f2; --preview-shell-accent: #ff79c6;
-}
-:root[data-theme="cyberpunk"] {
-  --preview-shell-main: #0d0221; --preview-shell-header: #150538; --preview-shell-card: #1d0847;
-  --preview-shell-rule: #2b0b5c; --preview-shell-text: #fff; --preview-shell-accent: #00f0ff;
-}
-:root[data-theme="monokai"] {
-  --preview-shell-main: #2d2a2e; --preview-shell-header: #221f22; --preview-shell-card: #3a373d;
-  --preview-shell-rule: #4a474f; --preview-shell-text: #fcfcfa; --preview-shell-accent: #ffd866;
 }
