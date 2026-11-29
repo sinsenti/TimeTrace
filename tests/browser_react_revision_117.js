@@ -123,6 +123,11 @@ const revisionProbe = async (phase) => {
         assert((await api(`/rating-entries?target_type=session&target_id=${fixture.fragment}`)).length === 0, 'No copied fragment rating');
         const link = links(modal).find(node => node.textContent === 'Current Revision with this interval');
         assert(new URL(link.href).searchParams.get('session') === fixture.fragment, 'Fallback retains exact fragment');
+        const taskLink = links(modal).find(node => node.textContent === 'Open exact Task details (new tab)');
+        taskLink.scrollIntoView({block:'center'});
+        const box = taskLink.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        assert(box.height >= 44 && taskLink.contains(hit), 'Task details handoff has a contiguous pointer target');
         return {phase, href:link.href, width:innerWidth, scrollWidth:document.documentElement.scrollWidth};
     }
     if (phase === 'original') {

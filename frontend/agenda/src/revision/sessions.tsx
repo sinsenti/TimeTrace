@@ -75,7 +75,9 @@ export function SessionEditor({ id, close, jump, changed, fallback, returnTo }: 
     {evidence && saved && fields && <>
       <p className="revision-id">Selected interval: {id}</p>
       <p>{new Date(saved.start_time).toLocaleString()} – {saved.end_time ? new Date(saved.end_time).toLocaleString() : "Open"}</p>
-      {saved.task && saved.task_id && <p>{saved.task.title} · <a href={taskDetailHref(saved.task_id, returnTo)} target="_blank" rel="noopener">Open exact Task details (new tab)</a></p>}
+      {saved.task && saved.task_id && <p className="revision-line"><span>{saved.task.title}</span>
+        <a className="revision-task-link" href={taskDetailHref(saved.task_id, returnTo)} target="_blank" rel="noopener">Open exact Task details (new tab)</a>
+      </p>}
       {recorded?.scheduled_session_id && <p>Linked plan: {evidence.plan ? <a href={pageHref(previewRoutes.calendar.preview,
         { date: localDay(new Date(evidence.plan.start_time)), entry: recorded.scheduled_session_id, view: "timeGridDay" })} target="_blank" rel="noopener">{recorded.scheduled_session_id}</a>
         : recorded.scheduled_session_id}</p>}
