@@ -35,6 +35,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/analytics/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Analytics Query */
+        post: operations["run_analytics_query_analytics_query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/sql": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Analytics Sql
+         * @description Run a read-only SQL widget query. Sandbox: see `core/sql_guard.py`.
+         *
+         *     Disabled unless `TIMETRACE_SQL_WIDGETS_ENABLED` is set; the service raises
+         *     `ValidationError` (HTTP 400) when it is off.
+         */
+        post: operations["run_analytics_sql_analytics_sql_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Dashboards */
+        get: operations["list_dashboards_api_dashboards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dashboard */
+        get: operations["get_dashboard_api_dashboards__dashboard_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/launcher": {
         parameters: {
             query?: never;
@@ -784,6 +858,48 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /**
+         * AnalyticsQuery
+         * @description A saved widget IS one of these. Nothing client-specific belongs in here.
+         */
+        AnalyticsQuery: {
+            /** @default bar */
+            chart: components["schemas"]["ChartType"];
+            comparison?: components["schemas"]["ComparisonSpec"] | null;
+            date_range?: components["schemas"]["DateRange"];
+            /**
+             * Fill Gaps
+             * @default false
+             */
+            fill_gaps: boolean;
+            /** Filters */
+            filters?: components["schemas"]["QueryFilter"][];
+            /** Group By */
+            group_by?: components["schemas"]["Dimension"][];
+            /**
+             * Limit
+             * @default 200
+             */
+            limit: number;
+            measure: components["schemas"]["Measure"];
+            /** Plan Basis */
+            plan_basis?: string | null;
+            /** Plan Ids */
+            plan_ids?: string[];
+            /** @default value_desc */
+            sort: components["schemas"]["SortKey"];
+            source: components["schemas"]["QuerySource"];
+            /** @default fan_out */
+            tag_attribution: components["schemas"]["TagAttribution"];
+        };
+        /** AnalyticsQueryRequest */
+        AnalyticsQueryRequest: {
+            /** First Day Of Week */
+            first_day_of_week?: number | null;
+            query: components["schemas"]["AnalyticsQuery"];
+            /** Timezone */
+            timezone?: string | null;
+        };
         /** AnalyticsQueryResponse */
         AnalyticsQueryResponse: {
             /** Columns */
@@ -799,6 +915,11 @@ export interface components {
             /** Total */
             total: number | null;
         };
+        /**
+         * ChartType
+         * @enum {string}
+         */
+        ChartType: "tile" | "bar" | "line" | "doughnut" | "stacked_bar" | "table";
         /** ColumnSpec */
         ColumnSpec: {
             dimension?: components["schemas"]["Dimension"] | null;
@@ -840,6 +961,22 @@ export interface components {
          * @enum {string}
          */
         ComparisonMode: "none" | "previous_period" | "same_period_last_year" | "custom";
+        /**
+         * ComparisonSpec
+         * @description Per-widget baseline period (statistics dashboards, slice 4).
+         *
+         *     Dates are LOCAL `YYYY-MM-DD`, like `DateRange` -- the comparison window is resolved on
+         *     local calendar dates and only then converted to UTC, so a DST boundary inside the shifted
+         *     window cannot slide session buckets by an hour.
+         */
+        ComparisonSpec: {
+            /** End Date */
+            end_date?: string | null;
+            /** @default none */
+            mode: components["schemas"]["ComparisonMode"];
+            /** Start Date */
+            start_date?: string | null;
+        };
         /** CorrectionBufferedTarget */
         CorrectionBufferedTarget: {
             /**
@@ -1021,6 +1158,76 @@ export interface components {
              */
             kind: "step_start";
         };
+        /** DashboardDetailRead */
+        DashboardDetailRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Is Seeded */
+            is_seeded: boolean;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Slug */
+            slug: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Widget Count
+             * @default 0
+             */
+            widget_count: number;
+            /**
+             * Widgets
+             * @default []
+             */
+            widgets: components["schemas"]["WidgetRead"][];
+        };
+        /** DashboardRead */
+        DashboardRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Is Seeded */
+            is_seeded: boolean;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Slug */
+            slug: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Widget Count
+             * @default 0
+             */
+            widget_count: number;
+        };
+        /** DateRange */
+        DateRange: {
+            /** End Date */
+            end_date?: string | null;
+            /** @default all_time */
+            preset: components["schemas"]["RangePreset"];
+            /** Start Date */
+            start_date?: string | null;
+        };
         /** DatedCorrectionEnvelope */
         DatedCorrectionEnvelope: {
             /**
@@ -1094,6 +1301,16 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /**
+         * FilterField
+         * @enum {string}
+         */
+        FilterField: "day" | "week" | "month" | "hour_of_day" | "weekday" | "tag" | "category" | "task" | "status" | "priority" | "habit" | "rating_type" | "estimation_bucket" | "notes" | "task_parent" | "has_task" | "duration_seconds" | "session_time_relative" | "provenance" | "rating_score";
+        /**
+         * FilterOp
+         * @enum {string}
+         */
+        FilterOp: "eq" | "neq" | "in" | "not_in" | "contains" | "gt" | "gte" | "lt" | "lte" | "is_null" | "is_not_null";
         /** FocusActionRequest */
         FocusActionRequest: {
             /**
@@ -1140,6 +1357,14 @@ export interface components {
             consent_token: string;
             /** Operation Id */
             operation_id: string;
+        };
+        /** QueryFilter */
+        QueryFilter: {
+            field: components["schemas"]["FilterField"];
+            /** @default eq */
+            op: components["schemas"]["FilterOp"];
+            /** Values */
+            values?: (string | number | boolean)[];
         };
         /** QueryMeta */
         QueryMeta: {
@@ -1203,6 +1428,16 @@ export interface components {
             /** Value Seconds */
             value_seconds?: number | null;
         };
+        /**
+         * QuerySource
+         * @enum {string}
+         */
+        QuerySource: "recorded_work" | "sessions" | "tasks" | "habit_logs" | "day_reviews" | "rating_entries";
+        /**
+         * RangePreset
+         * @enum {string}
+         */
+        RangePreset: "all_time" | "today" | "yesterday" | "last_7_days" | "last_14_days" | "last_30_days" | "this_week" | "this_month" | "custom";
         /**
          * RecordedWorkCreate
          * @description Explicit manual work; legacy session input deliberately stays separate.
@@ -1526,6 +1761,57 @@ export interface components {
              */
             start_time: string;
         };
+        /**
+         * SortKey
+         * @enum {string}
+         */
+        SortKey: "value_desc" | "value_asc" | "dimension_asc" | "dimension_desc";
+        /** SqlQueryResponse */
+        SqlQueryResponse: {
+            /** Columns */
+            columns: string[];
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Row Count */
+            row_count: number;
+            /** Rows */
+            rows: unknown[][];
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /**
+         * SqlWidgetQuery
+         * @description A SQL-mode widget's saved definition. See `core/sql_guard.py` for the sandbox.
+         */
+        SqlWidgetQuery: {
+            /** @default table */
+            chart: components["schemas"]["ChartType"];
+            /** Label Column */
+            label_column?: string | null;
+            /**
+             * Limit
+             * @default 200
+             */
+            limit: number;
+            /** Sql */
+            sql: string;
+            /** Value Column */
+            value_column?: string | null;
+        };
+        /** SqlWidgetSpec */
+        SqlWidgetSpec: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "sql";
+            sql: components["schemas"]["SqlWidgetQuery"];
+        };
         /** StartTimer */
         StartTimer: {
             /** Expected Plan Revision */
@@ -1598,6 +1884,15 @@ export interface components {
             expected_revision: number;
             /** Operation Id */
             operation_id: string;
+        };
+        /** StructuredWidgetSpec */
+        StructuredWidgetSpec: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "structured";
+            query: components["schemas"]["AnalyticsQuery"];
         };
         /**
          * TagAttribution
@@ -1791,6 +2086,36 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** WidgetRead */
+        WidgetRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dashboard Id */
+            dashboard_id: string;
+            /** Id */
+            id: string;
+            /** Position */
+            position: number;
+            /** Seed Key */
+            seed_key?: string | null;
+            /** Spec */
+            spec?: (components["schemas"]["StructuredWidgetSpec"] | components["schemas"]["SqlWidgetSpec"]) | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Width
+             * @enum {string}
+             */
+            width: "half" | "full";
+        };
     };
     responses: never;
     parameters: never;
@@ -1852,6 +2177,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | components["schemas"]["AgendaLegacyRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_analytics_query_analytics_query_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsQueryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_analytics_sql_analytics_sql_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SqlWidgetQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SqlQueryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_dashboards_api_dashboards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardRead"][];
+                };
+            };
+        };
+    };
+    get_dashboard_api_dashboards__dashboard_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetailRead"];
                 };
             };
             /** @description Validation Error */

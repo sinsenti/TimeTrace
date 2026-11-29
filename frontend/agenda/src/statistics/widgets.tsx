@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { pageHref, previewRoutes } from "../preview-routes";
+import { useRead } from "../use-read";
+import { measureUnit, ReportChart } from "./chart";
+import { getContext, readWidget, type SqlResult, type StructuredResult, type Widget } from "./data";
+import { formatReportCell, formatTileValue } from "./format";
+
+function displayTitle(widget: Widget) {
+  if (widget.seed_key === "total_time" && widget.title === "Total Time Logged") return "Recorded session time";
+  if (widget.seed_key === "total_sessions" && widget.title === "Logged Sessions") return "Recorded sessions";
+  return widget.title;
+}
+
+const sessionTile = { total_time: "sum_duration", total_sessions: "session_count" } as const;
+const drilldowns = ["daily_trend", "tags_breakdown", "estimation_breakdown"];
+const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+export function DashboardWidgets({ widgets, context }: { widgets: Widget[]; context: ReturnType<typeof getContext> }) {
+  const [siblings, setSiblings] = useState<Record<string, number | null>>({});
+  const onSibling = useCallback((key: string, total: number | null) => {
+    setSiblings(old => old[key] === total ? old : { ...old, [key]: total });
+  }, []);
+  const tracked = siblings.total_time;
+  const estimated = siblings.est_total_hours;
+  const subtitle = tracked != null || estimated != null ? `Tracked: ${formatTileValue(tracked, "hours")} / Est: ${formatTileValue(estimated, "hours")}` : null;
+  if (!widgets.length) return <p>This dashboard has no saved widgets.</p>;
+  return <div className="statistics-grid" aria-label="Dashboard widgets">
+    {widgets.map(widget => <WidgetCard key={widget.id} widget={widget} context={context}
+      onSibling={onSibling} subtitle={widget.seed_key === "estimation_score" ? subtitle : null} />)}
+  </div>;
+}
+
+function WidgetCard({ widget, context, onSibling, subtitle }: {
+  widget: Widget; context: ReturnType<typeof getContext>; onSibling: (key: string, total: number | null) => void; subtitle: string | null;
+}) {
+  const article = useRef<HTMLElement>(null);
+  const load = useCallback(async (_id: string, signal: AbortSignal) => {
+    try {
+      return { result: await readWidget(widget, context, signal) };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : "Could not load this widget." };
+    }
+  }, [widget, context]);
+  const { read, retry } = useRead(load, widget.id);
+  const result = read.status === "ready" ? read.data.result : undefined;
+  const total = result?.mode === "structured" ? result.data.total : null;
+  useEffect(() => {
+    if (widget.seed_key === "total_time" || widget.seed_key === "est_total_hours") onSibling(widget.seed_key, total);
+  }, [widget.seed_key, total, onSibling]);
+  const error = read.status === "ready" ? read.data.error : read.status === "failed" ? "Could not load this widget." : null;
+  const span = widget.width === "full" ? 4 : widget.spec?.mode === "structured" && widget.spec.query.chart === "tile" ? 1 : 2;
+  const title = displayTitle(widget);
+  return <article ref={article} id={`widget_${widget.id}`} tabIndex={-1} aria-labelledby={`report_${widget.id}`}
+    aria-busy={read.status === "loading"} className={`statistics-widget statistics-span-${span}`}>
+    <h3 id={`report_${widget.id}`}>{title}</h3>
+    {read.status === "loading" && <p role="status">Loading report…</p>}
+    {error && <div><p role="alert">{error}</p><button aria-label={`Retry ${title}`} onClick={() => { article.current?.focus(); retry(); }}>Retry</button></div>}
+    {result?.mode === "structured" && <StructuredReport widget={widget} result={result.data} subtitle={subtitle} title={title} />}
+    {result?.mode === "sql" && <SqlReport widget={widget} result={result.data} title={title} />}
+  </article>;
+}
+
+function StructuredReport({ widget, result, title, subtitle }: {
+  widget: Widget; result: StructuredResult; title: string; subtitle: string | null;
+}) {
+  const inspectHref = useCallback((row: { keys: string[]; labels: string[] }) => pageHref(previewRoutes.statistics.current, {
+    dashboard: widget.dashboard_id, widget: widget.id, inspect: JSON.stringify([row.keys, row.labels]),
+  }), [widget.dashboard_id, widget.id]);
+  const inspect = useCallback((row: Parameters<typeof inspectHref>[0]) => location.assign(inspectHref(row)), [inspectHref]);
+  if (widget.spec?.mode !== "structured") return null;
+  const query = widget.spec.query;
+  const { meta, comparison } = result;
+  const unit = measureUnit(result);
+  const dimensions = result.columns.filter(column => column.kind === "dimension");
+  const tile = query.chart === "tile";
+  const canInspect = !tile && query.chart !== "table" && drilldowns.includes(widget.seed_key ?? "");
+  const hasPercentChange = result.rows.some(row => row.delta_pct != null);
+  const summaryRow = result.rows[0]; // Tile comparisons use the server's scalar row, never a sum of groups.
+  const tileDelta = formatTileValue(summaryRow?.delta, unit, true);
+  const tileChange = formatTileValue(summaryRow?.delta_pct, "percent", true);
+  const legacyCount = widget.seed_key === "total_time" || widget.seed_key === "total_sessions";
+  const recordedTile = tile && query.source === "sessions" && legacyCount && query.measure === sessionTile[widget.seed_key as keyof typeof sessionTile]
+    && !query.filters?.length && !query.group_by?.length && (query.date_range?.preset ?? "all_time") === "all_time";
+  return <>
+    {tile ? <p className="statistics-value">{formatTileValue(result.total, unit)}</p> : <>
+      {query.chart !== "table" && <ReportChart rows={result.rows} title={title} kind={query.chart}
+        baseline={comparison?.label} twoDimensions={dimensions.length === 2} inspect={canInspect ? inspect : undefined} />}
+      {result.total != null && <p>Full-range total: <strong>{formatTileValue(result.total, unit)}</strong></p>}
+    </>}
+    {recordedTile && <p className="statistics-note">Includes past and future recorded rows, not only performed work.</p>}
+    {subtitle && <p className="statistics-note">{subtitle}</p>}
+    {comparison && <div className="statistics-comparison">
+      <strong>{comparison.label}</strong>
+      {result.comparison_total != null && <p>Baseline total: {formatTileValue(result.comparison_total, unit)}</p>}
+      {tile && <p>{tileDelta === "n/a" ? `No baseline for ${comparison.label}` :
+        `${tileDelta}${tileChange === "n/a" ? "" : ` (${tileChange})`} vs ${comparison.label}`}</p>}
+      {comparison.dropped_keys > 0 && <p>{comparison.dropped_keys} baseline-only groups are not plotted.</p>}
+    </div>}
+    {meta.totals_overlap && <p className="statistics-warning">Totals overlap. The full-range scalar is independent of overlapping groups.</p>}
+    <AccountingNote result={result} query={query} />
+    <Warnings warnings={meta.warnings} truncated={meta.truncated} count={result.row_count} />
+    {!tile && <ReportData title={title} headings={[...dimensions.map(column => column.label), result.columns.at(-1)?.label ?? "Value",
+      ...(comparison ? [comparison.label, "Change", ...(hasPercentChange ? ["Change %"] : [])] : []),
+      ...(canInspect ? ["Inspect"] : [])]} expanded={query.chart === "table"}
+      rows={result.rows.map(row => [...row.labels, formatReportCell(row.value),
+        ...(comparison ? [formatReportCell(row.comparison_value), formatReportCell(row.delta, "delta"),
+          ...(hasPercentChange ? [formatReportCell(row.delta_pct, "percent")] : [])] : []),
+        ...(canInspect ? [<a href={inspectHref(row)}>Inspect {row.labels.join(" / ")} in current Statistics</a>] : [])])} />}
+    <details>
+      <summary>Saved query and context</summary>
+      <dl className="statistics-definition">
+        <dt>Source / measure</dt><dd>{query.source} / {query.measure}</dd>
+        <dt>Grouping</dt><dd>{query.group_by?.join(", ") || "None"}</dd>
+        <dt>Saved range</dt><dd>{query.date_range?.preset ?? "all_time"}{query.date_range?.start_date && ` · ${query.date_range.start_date} to ${query.date_range.end_date}`}</dd>
+        <dt>Filters</dt><dd>{query.filters?.length ? <ul>{query.filters.map((filter, i) => <li key={i}>{filter.field} {filter.op} {JSON.stringify(filter.values ?? [])}</li>)}</ul> : "None"}</dd>
+        <dt>Tag attribution</dt><dd>{meta.tag_attribution === "split_evenly" ? "Split evenly" : "Fan-out (full credit to each tag)"}</dd>
+        <dt>Effective context</dt><dd>{meta.timezone}; week starts {weekdays[meta.first_day_of_week]}</dd>
+        <dt>Resolved range (UTC, end exclusive)</dt><dd>{windowRange(meta.range_start_utc, meta.range_end_utc)}</dd>
+        {comparison && <><dt>Baseline range (UTC, end exclusive)</dt><dd>{windowRange(comparison.range_start_utc, comparison.range_end_utc)} · {comparison.alignment}</dd></>}
+      </dl>
+    </details>
+  </>;
+}
+
+function windowRange(start: string | null, end: string | null) {
+  return start || end ? `${start ?? "Unbounded"} → ${end ?? "Unbounded"}` : "Unbounded";
+}
+
+function AccountingNote({ result: { meta }, query }: { result: StructuredResult; query: Extract<Widget["spec"], { mode: "structured" }>["query"] }) {
+  if (!meta.basis) return query.source === "sessions" ? <p className="statistics-note">Legacy-inclusive session accounting; additive stored durations/counts, not explicit recorded-work unions.</p> : null;
+  const unassigned = meta.basis === "unassigned_recorded_sum";
+  const basis = unassigned ? "Unassigned recorded time sum (overlaps count in full)"
+    : meta.basis === "original" ? "Original plan"
+    : meta.basis === "current" ? "Current schedule"
+    : meta.basis === "summed_recorded_work" ? "Summed recorded time (overlaps count in full)"
+    : query.measure === "elapsed_recorded_time" ? "Elapsed recorded time (clock coverage)"
+    : query.measure === "recorded_task_time" ? "Recorded task time (union per task)" : "Recorded work union";
+  return <div className="statistics-note">
+    <p>{basis}. Values in hours. {meta.cohort}</p>
+    {meta.totals_overlap && <p>{unassigned ? "Non-additive fan-out tag totals may overlap; the full-range scalar counts each matching record once." : "Non-additive grouped/day/plan totals may overlap; the full-range scalar is independent. Plan fills have no additive scalar."}</p>}
+    {meta.physical_cohort_seconds != null && <p>Attributed {meta.attributed_total_seconds} seconds; {unassigned ? "matching record durations" : "physical cohort"} {meta.physical_cohort_seconds} seconds; {meta.cohort_count} records. {unassigned ? "Unassigned sums are not elapsed clock coverage or task credit." : "Taskless/unassigned work is not task credit."}</p>}
+  </div>;
+}
+
+function Warnings({ warnings, truncated, count }: { warnings?: string[]; truncated: boolean; count: number }) {
+  const notes = [...(warnings ?? []), ...(truncated ? [`Showing the first ${count} rows.`] : [])];
+  return notes.length > 0 && <ul className="statistics-warning">{notes.map((warning, index) => <li key={index}>{warning}</li>)}</ul>;
+}
+
+function SqlReport({ widget, result, title }: { widget: Widget; result: SqlResult; title: string }) {
+  if (widget.spec?.mode !== "sql") return null;
+  const { label_column, value_column, chart } = widget.spec.sql;
+  const label = result.columns.indexOf(label_column ?? "");
+  const value = result.columns.indexOf(value_column ?? "");
+  const hasChart = chart !== "table" && label >= 0 && value >= 0;
+  return <>
+    <p className="statistics-note">SQL · Read-only</p>
+    {hasChart && <ReportChart title={title} kind={chart} rows={result.rows.map(row => ({
+      keys: [String(row[label])], labels: [String(row[label] ?? "")], value: Number(row[value]) || 0,
+    }))} />}
+    <Warnings warnings={result.warnings} truncated={result.truncated} count={result.row_count} />
+    <ReportData title={title} headings={result.columns} expanded={!hasChart}
+      rows={result.rows.map(row => row.map(cell => cell == null ? "" : String(cell)))} />
+  </>;
+}
+
+function ReportData({ title, headings, rows, expanded }: { title: string; headings: string[]; rows: ReactNode[][]; expanded: boolean }) {
+  const table = rows.length ? <div className="statistics-table" tabIndex={0} role="region" aria-label={`${title} values`}>
+    <table aria-label={`${title} data`}><thead><tr>{headings.map((label, i) => <th key={i} scope="col">{label}</th>)}</tr></thead>
+      <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody>
+    </table>
+  </div> : <p>No data</p>;
+  return expanded ? table : <details><summary>View data ({rows.length} rows)</summary>{table}</details>;
+}
