@@ -56,17 +56,21 @@ export default function HabitsPage() {
           {(Object.keys(sections) as (keyof typeof sections)[]).map(key => <button type="button" key={key} aria-pressed={view === key}
             onClick={() => setView(key)}>{sections[key]}</button>)}
         </div>
-        <button type="button" ref={newButton} onClick={() => { setNotice(""); setEditor({}); }}>New Habit</button>
+        <button className="habit-create" type="button" ref={newButton} onClick={() => { setNotice(""); setEditor({}); }}>
+          <span aria-hidden="true">+ </span>New Habit
+        </button>
       </div>
-      <details><summary>History coverage</summary><p>The habit list includes recent 365-day history. An absent older date is unknown; the card will warn before editing it. Charts keep their existing data windows.</p></details>
-      <p role="status">{reading ? (habits ? "Refreshing habits…" : "Loading habits…")
-        : error ? (habits ? "Could not refresh habits. Saved writes are not replayed; drafts are retained." : "Could not load habits.")
-          : "Recent 365 days loaded."}</p>
-      {error && <button type="button" onClick={() => void data.refresh()}>Retry refresh</button>}
+      <div className="habit-load-row">
+        <p role="status">{reading ? (habits ? "Refreshing habits…" : "Loading habits…")
+          : error ? (habits ? "Could not refresh habits. Saved writes are not replayed; drafts are retained." : "Could not load habits.")
+            : "Recent 365 days loaded."}</p>
+        {error && <button type="button" onClick={() => void data.refresh()}>Retry refresh</button>}
+        <details><summary>History coverage</summary><p>The habit list includes recent 365-day history. An absent older date is unknown; the card will warn before editing it. Charts keep their existing data windows.</p></details>
+      </div>
       {notice && <p role="status">{notice}</p>}
       {habits && <>
         <section hidden={view !== "cards"} aria-label="Habit cards">
-          <h2>Habit cards</h2>
+          <h2>Habits</h2>
           <p>Choose a day on each card. Edits are not saved until Save; Cancel discards only that day's edits.</p>
           {habits.length === 0 ? <p>No habits yet. Choose New Habit to start.</p> : <div className="habit-preview-grid">
             {habits.map(habit => <HabitCard key={habit.id} habit={habit} data={data} edit={() => setEditor({ habit })}

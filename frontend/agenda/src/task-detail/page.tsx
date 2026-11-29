@@ -6,7 +6,7 @@ import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
 import { taskDetailContext } from "./context";
 import { addChild, clearSchedules, deleteTask, readDetail, saveTask, TaskRequestError, type Stats, type TaskUpdate, type Node, type Policy } from "./data";
 import { Completion } from "./completion";
-import { ChildEditor, Hierarchy, Parent, type CreateIntent } from "./hierarchy";
+import { ChildEditor, descendantCompletion, Hierarchy, Parent, type CreateIntent } from "./hierarchy";
 import { Properties } from "./properties";
 import { Postmortem } from "./review";
 import { Schedule } from "./schedule";
@@ -19,20 +19,33 @@ function accountingHours(value: number | null, suffix = "") {
   return value == null ? "Unbounded" : `${value} h${value < 0 ? suffix : ""}`;
 }
 
-function Accounting({ stats, focus }: { stats: Stats; focus: React.Ref<HTMLHeadingElement> }) {
+function Accounting({ stats, focus, statusColor, completion }: {
+  stats: Stats; focus: Ref<HTMLHeadingElement>; statusColor?: string; completion: ReturnType<typeof descendantCompletion>;
+}) {
   const task = stats.task;
-  return <section className="panel td-panel" aria-labelledby="details-title">
-    <h2 id="details-title" ref={focus} tabIndex={-1}>{task.title}</h2>
-    <p>{task.status} · Priority {task.priority} · {task.category} · Task {task.id.slice(-8)}</p>
+  return <section className="panel td-panel td-summary" aria-labelledby="details-title">
+    <header className="td-summary-header">
+      <div><p className="td-kicker">Task details</p><h2 id="details-title" ref={focus} tabIndex={-1}>{task.title}</h2></div>
+      <div className="td-badges">
+        <span className="td-badge td-status">
+          {statusColor && /^#[\da-f]{3,8}$/i.test(statusColor) && <span className="td-status-dot" aria-hidden="true" style={{ backgroundColor: statusColor }} />}
+          {task.status}
+        </span>
+        <span className="td-badge td-priority"><span className="td-sr">Priority </span>{task.priority || "-"}</span>
+      </div>
+    </header>
     <dl className="td-accounting">
       <div><dt>{task.is_recurring ? "Estimate per occurrence" : "Estimate"}</dt><dd>{task.estimated_minutes == null ? "—" : `${task.estimated_minutes} min`}</dd></div>
-      <div><dt>Logged</dt><dd>{stats.logged_hours} h</dd></div>
-      <div><dt>Scheduled ahead</dt><dd>{stats.scheduled_hours} h</dd></div>
+      <div><dt>Logged</dt><dd className="td-logged">{stats.logged_hours} h</dd></div>
       <div><dt>Logged / estimate</dt><dd>{stats.progress_pct == null ? "N/A" : `${stats.progress_pct}%`}</dd></div>
+      <div><dt>Scheduled ahead</dt><dd>{stats.scheduled_hours} h</dd></div>
       <div><dt>Remaining</dt><dd>{accountingHours(stats.remaining_hours, " (over estimate)")}</dd></div>
       {!stats.is_unbounded && <div><dt>Unscheduled</dt><dd>{accountingHours(stats.unscheduled_hours, " (overallocated)")}</dd></div>}
+      {completion.total > 0 && <div className="td-subtask-completion"><dt id="td-subtask-progress">Subtasks completion</dt>
+        <dd>{completion.completed} of {completion.total} descendants complete</dd></div>}
     </dl>
-    <p>Own-task totals only. Logged counts closed session rows ended by the measurement time. Scheduled ahead includes future closed rows and saved plans. Open or straddling rows, running timers and virtual occurrences are excluded. These totals do not certify individual legacy rows as performed work.</p>
+    {completion.total > 0 && <progress className="td-progress" aria-labelledby="td-subtask-progress" max={completion.total} value={completion.completed} />}
+    <p className="td-summary-context">{task.category} · Task {task.id.slice(-8)}</p>
   </section>;
 }
 
@@ -163,16 +176,11 @@ export function TaskWorkspace({ id, fallback, returnTo, inline }: {
   const isCompleted = (label: string) => snapshot?.statuses.find(row => row.name === label)?.is_completed
     ?? /^(done|completed)$/i.test(label);
   const Surface = inline ? "div" : "main";
-  const Controls = inline ? "div" : "nav";
   return <>
     {!inline && <PreviewNavigation page="taskDetail" fallback={fallback} links={previewLinks("taskDetail", day,
       { calendar: pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id }) })} />}
     <Surface className={inline ? "td-root td-inline" : "td-root"}>
-      <Controls className="td-actions" aria-label="Task context">
-        {!inline && <a href={returnTo}>Return to source</a>}
-        <button type="button" ref={refreshButton} disabled={pending || review.pending || readState === "loading" || !!policy || !!child || !!schedule || !!inline?.boardBusy}
-          onClick={() => void refresh()}>{readState === "failed" ? "Retry refresh" : "Refresh task"}</button>
-      </Controls>
+      {!inline && <nav className="td-return" aria-label="Task context"><a href={returnTo}>Return to source</a></nav>}
       {notice && <p role="status">{notice}</p>}
       {readState === "loading" && <p role="status">{snapshot ? "Refreshing task…" : "Loading exact task…"}</p>}
       {readState === "failed" && <p role="alert">{snapshot ? "Refresh unavailable. Last saved details and drafts were kept; Retry refresh reads only." : "This exact task is unavailable or was deleted."}</p>}
@@ -183,12 +191,20 @@ export function TaskWorkspace({ id, fallback, returnTo, inline }: {
         }}>Check and allow new actions</button></div>}
       {ready && snapshot && task && <>
         {task.parent_id && <Parent key={task.parent_id} id={task.parent_id} returnTo={returnTo} newTab={Boolean(inline)} />}
-        <Accounting stats={ready} focus={heading} />
-        <div className="td-actions">
+        <Accounting stats={ready} focus={heading} statusColor={snapshot.statuses.find(row => row.name === task.status)?.color}
+          completion={descendantCompletion(snapshot.tree, isCompleted)} />
+        <p className="td-accounting-note">Own-task totals only. Logged counts closed session rows ended by the measurement time. Scheduled ahead includes future closed rows and saved plans. Open or straddling rows, running timers and virtual occurrences are excluded. These totals do not certify individual legacy rows as performed work.</p>
+      </>}
+      <div className="td-actions td-context-actions">
+        {task && <>
           <button type="button" disabled={blocked} onClick={e => setSchedule(e.currentTarget)}>Schedule session</button>
           <a href={pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id })}
             target="_blank" rel="noopener">Task schedule in Calendar (new tab)</a>
-        </div>
+        </>}
+        <button type="button" ref={refreshButton} disabled={pending || review.pending || readState === "loading" || !!policy || !!child || !!schedule || !!inline?.boardBusy}
+          onClick={() => void refresh()}>{readState === "failed" ? "Retry refresh" : "Refresh task"}</button>
+      </div>
+      {ready && snapshot && task && <>
         <Properties task={task} statuses={snapshot.statuses} blocked={blocked} onDirty={inline ? setPropertiesDirty : undefined} submit={(body, launcher) => update(id, body, launcher)} />
         <Hierarchy root={snapshot.tree} actions={{ blocked, isCompleted, returnTo, select: inline?.select,
           add: (parent, launcher) => setChild({ parent, launcher }), remove: node => void remove(node),
@@ -197,7 +213,7 @@ export function TaskWorkspace({ id, fallback, returnTo, inline }: {
             : snapshot.statuses.find(row => row.is_completed)?.name ?? "Done" }, launcher) }} />
         <History stats={ready} fallback={fallback} />
         <Postmortem stats={ready} blocked={blocked} onActivity={setReview} />
-        <section className="panel td-panel" aria-label="Delete task"><button type="button" disabled={blocked} onClick={() => void remove(task)}>Delete task</button></section>
+        <section className="panel td-panel" aria-label="Delete task"><button className="td-danger" type="button" disabled={blocked} onClick={() => void remove(task)}>Delete task</button></section>
         {schedule && <Schedule task={task} launcher={schedule} close={() => setSchedule(undefined)} refresh={() => { void refresh(); inline?.changed(); }} />}
         {child && <ChildEditor intent={child} statuses={snapshot.statuses} pending={pending} blocked={pending || uncertain || readState !== "ready"} close={() => setChild(undefined)}
           submit={async body => Boolean(await mutate(() => addChild(child.parent.id, { ...body, category: child.parent.category }),

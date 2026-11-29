@@ -16,7 +16,10 @@ async function verifyHabitPreview116(mode) {
         throw new Error(message);
     };
     const text = (node, content) => node?.innerText.includes(content);
-    const button = (node, label) => [...node.querySelectorAll('button')].find(item => item.textContent === label);
+    const button = (node, label) => [...node.querySelectorAll('button')].find(item => (item.getAttribute('aria-label')
+        || [...item.childNodes].filter(child => !(child instanceof Element && child.getAttribute('aria-hidden') === 'true'))
+            .map(child => child.textContent).join('').trim()) === label);
+    const selectedResult = (card, value) => text(card.querySelector('.habit-selected-result strong'), value);
     const click = (node, label) => {
         const item = button(node, label);
         check(item && !item.disabled, `Missing or disabled control: ${label}`);
@@ -78,6 +81,25 @@ async function verifyHabitPreview116(mode) {
         check(habit && card(checkbox), 'Missing Checkmark fixture');
         const checkCard = card(checkbox);
         const today = activeDay(checkCard);
+        if (mode === 'layout') {
+            const week = checkCard.querySelector('[aria-label^="Choose a day"]');
+            const columns = getComputedStyle(week).gridTemplateColumns.split(' ').length;
+            const narrow = innerWidth === 390;
+            check(week.children.length === 7 && columns === (narrow ? 4 : 7), 'Week buttons did not reflow as expected');
+            const previous = button(checkCard, 'Previous week');
+            check(previous.getBoundingClientRect().width >= (narrow ? 44 : 32), 'Week action too small');
+            const result = checkCard.querySelector('.habit-result-segment');
+            const actions = checkCard.querySelector('.habit-entry-actions');
+            check(narrow === (actions.getBoundingClientRect().top > result.getBoundingClientRect().bottom), 'Result/action footer did not reflow');
+            check(document.documentElement.scrollWidth === document.documentElement.clientWidth, 'Page overflows horizontally');
+            previous.focus();
+            check(document.activeElement === previous, 'Week action cannot take focus');
+            click(checkCard, 'Previous week'); await sync();
+            check(activeDay(checkCard) !== today && document.activeElement === previous, 'Week navigation lost focus or the selected day');
+            click(checkCard, 'Next week'); await sync();
+            check(activeDay(checkCard) === today && writes().length === 0, 'Week navigation changed persisted data or date');
+            return { width: innerWidth, columns, today };
+        }
         if (mode === 'desktop') {
             check(!Object.keys(habit.logs).length, 'Expected an empty Checkmark log');
             click(checkCard, 'Done');
@@ -111,7 +133,7 @@ async function verifyHabitPreview116(mode) {
             hold = undefined;
             await until(() => text(document.querySelector('main'), 'Could not refresh habits.'), 'Missing failed readback warning');
             click(checkCard, 'Today');
-            await until(() => text(checkCard, 'Day saved.') && text(checkCard, '· Done'), 'Saved receipt not visible');
+            await until(() => text(checkCard, 'Day saved.') && selectedResult(checkCard, 'Done'), 'Saved receipt not visible');
             check(writes().length === 1 && writes()[0].body.date_str === today && writes()[0].body.status === 'completed', 'Duplicate or wrong-day write');
             click(document, 'Retry refresh');
             await until(() => text(document.querySelector('main'), 'Recent 365 days loaded.'), 'Retry did not recover');
@@ -126,7 +148,7 @@ async function verifyHabitPreview116(mode) {
             await until(() => text(checkCard, 'Save was not acknowledged'), 'Missing rejected-write message');
             check(text(checkCard, 'Unsaved') && (await getHabit(checkbox)).logs[today].status === 'completed', 'Rejected save lost draft or wrote data');
             click(checkCard, 'Save');
-            await until(() => text(checkCard, '· Failed'), 'Correction not shown');
+            await until(() => selectedResult(checkCard, 'Failed'), 'Correction not shown');
             const corrected = (await getHabit(checkbox)).logs[today];
             check(corrected.status === 'failed' && corrected.id === first.id, 'Correction changed record identity');
 
@@ -135,7 +157,7 @@ async function verifyHabitPreview116(mode) {
             click(checkCard, 'Skipped');
             await sync();
             click(checkCard, 'Save');
-            await until(() => text(checkCard, '· Skipped'), 'Skipped not saved');
+            await until(() => selectedResult(checkCard, 'Skipped'), 'Skipped not saved');
             click(checkCard, 'Today');
             await sync();
             button(checkCard, 'Clear day').focus();
@@ -156,11 +178,11 @@ async function verifyHabitPreview116(mode) {
         if (mode === 'historical') {
             for (let i = 0; i < 53; i++) { click(checkCard, 'Previous week'); await sync(); }
             const oldDay = activeDay(checkCard);
-            check(text(checkCard, 'Unknown') && text(checkCard, 'Outside loaded history'), 'Older absence was not distinguished');
+            check(selectedResult(checkCard, 'Unknown') && text(checkCard, 'Outside loaded history'), 'Older absence was not distinguished');
             click(checkCard, 'Done');
             await sync();
             click(checkCard, 'Save');
-            await until(() => text(checkCard, 'Day saved.') && text(checkCard, '· Done'), 'Old-day receipt was not shown');
+            await until(() => text(checkCard, 'Day saved.') && selectedResult(checkCard, 'Done'), 'Old-day receipt was not shown');
             await until(() => text(document.querySelector('main'), 'Recent 365 days loaded.'), 'Old-day refresh did not settle');
             const persisted = await getHabit(checkbox);
             const stats = () => json(`/habits/${persisted.id}/stats`);

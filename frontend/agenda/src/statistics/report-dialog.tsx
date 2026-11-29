@@ -14,11 +14,7 @@ export function ReportDialog({ title, launcher, close, busy, dirty, children }: 
     if (busy) return;
     if (!dirty) close();
     else if (!confirming) { cancelLauncher.current = document.activeElement as HTMLElement; setConfirming(true); }
-    else {
-      const target = cancelLauncher.current;
-      setConfirming(false);
-      requestAnimationFrame(() => { if (target?.getClientRects().length) target.focus(); });
-    }
+    else setConfirming(false);
   };
   useEffect(() => {
     const dialog = node.current;
@@ -29,17 +25,28 @@ export function ReportDialog({ title, launcher, close, busy, dirty, children }: 
       if (launcher.isConnected) launcher.focus({ preventScroll: true });
     };
   }, [launcher]);
-  useEffect(() => { if (confirming) keep.current?.focus(); }, [confirming]);
+  useEffect(() => {
+    if (confirming) keep.current?.focus();
+    else {
+      // The form is visible again after this commit; no rendered frame is needed to restore focus.
+      const target = cancelLauncher.current;
+      cancelLauncher.current = null;
+      if (target?.getClientRects().length) target.focus();
+    }
+  }, [confirming]);
   return <dialog ref={node} className="statistics-editor" aria-labelledby={heading} onCancel={event => { event.preventDefault(); cancel(); }}
     onKeyDown={event => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (!event.repeat) cancel(); }
     }}>
-    <h2 id={heading}>{title}</h2>
-    <div hidden={confirming}>{children(cancel)}</div>
-    {confirming && <div>
-      <p role="alert">Discard unsaved report changes?</p>
-      <div className="report-actions"><button type="button" ref={keep} onClick={cancel}>Keep editing</button>
-        <button type="button" onClick={close}>Discard changes</button></div>
+    <header className="statistics-editor-header">
+      <p className="statistics-eyebrow">Statistics · Widget canvas</p>
+      <h2 id={heading}>{title}</h2>
+    </header>
+    <div className="statistics-editor-content" hidden={confirming}>{children(cancel)}</div>
+    {confirming && <div className="statistics-editor-content">
+      <div className="statistics-editor-body"><p role="alert">Discard unsaved report changes?</p></div>
+      <div className="report-actions statistics-editor-footer"><button type="button" ref={keep} onClick={cancel}>Keep editing</button>
+        <button type="button" className="statistics-danger" onClick={close}>Discard changes</button></div>
     </div>}
   </dialog>;
 }

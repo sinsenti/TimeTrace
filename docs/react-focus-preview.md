@@ -28,6 +28,10 @@ that shared transport. Goal and reporting mutations use their existing separate 
 controllers. The activity picker intentionally reads the same task catalog as current goal settings
 so it can select an exact eligible activity including completed tasks; there are no per-row reads.
 
+The preview follows the current page’s quiet tab strip, separate goal cards and Work/Break
+figures, with stacked cards on narrow screens. The current period and saved On/Off state are
+distinct. Reporting, active timers and recovery remain page-local and keep their explicit controls.
+
 ## Verification boundaries
 
 Build using `docs/react-web-preview.md` and use an isolated daemon with synthetic data. Exercise

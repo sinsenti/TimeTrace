@@ -14,6 +14,11 @@ Use `/revision-preview` from the shared [React web preview](react-web-preview.md
 | Handoffs | `date`, `tab` (`day`, `overview`, `sessions`, `tasks`, `ratings`), exact `session`, and exact `task` are URL context. The built preview accepts the old hash aliases. Generated handoffs use query parameters so the unbuilt page can pass context to current Revision. Opening from a linked interval uses the interval's local start day. Task details from an interval returns to that exact session context. The current exact typed-work fallback shows the same saved note, links and original ratings read-only; for an uncertain legacy session it opens the existing editor. No route or DB cutover. |
 | Mobile and accessibility | Plain links, labelled fields, native modal focus, explicit buttons and single-column flow at narrow widths. Physical iPhone/Android, assistive technology, and perf gates are separate. |
 
+The Day workspace toolbar keeps the exact selected date next to Today. On desktop, the
+retrospective and recorded evidence share a divided editor; on narrow screens they stack. Midnight
+uses a dark overall-rating field with graded text and the existing focus ring. The `layout` phase
+of the browser probe checks the toolbar, reflow, Midnight grade colors, and evidence control focus.
+
 ## Real-daemon check
 
 Use the optional build in `frontend/agenda`, loopback port `18237`, `TZ=Europe/Warsaw`, and a fresh absolute `TIMETRACE_DB_FILE` in a private temp directory from `mktemp -d -t tt-rev117.XXXXXX` (filename `revision.db`). Set the environment before all TimeTrace imports. Do not use personal data or disable unrelated safeguards. Confirm `/health` matches the isolated path. In Orca open `/revision-preview?date=2000-10-29&tab=overview`, then evaluate `tests/browser_react_revision_117.js` inside an async function: call `revisionFixture()` once, reload, and call `revisionProbe('days')`. The fixture spans the Warsaw autumn transition. The day probe briefly substitutes one 503 at the rating POST boundary; it checks exact server reads and confirms that retry does not replay acknowledged requests.

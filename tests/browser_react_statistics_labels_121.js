@@ -14,9 +14,11 @@ async ({ expectedHours, expectedSessions }) => {
     throw Error(`Wrong mixed cohort: ${time.querySelector('.statistics-value').textContent}, ${sessions.querySelector('.statistics-value').textContent}`);
   }
   if (!time.textContent.includes('future legacy rows') || !sessions.textContent.includes('future legacy rows')) throw Error('Missing future legacy evidence label');
+  const tileLabel = widget => widget.querySelector('.statistics-tile-label')?.textContent;
+  if (tileLabel(time) !== 'Stored' || tileLabel(sessions) !== 'Sessions') throw Error('Mixed-cohort tile badges must not imply recorded work');
   const performed = card('Typed work fixture');
   if (!performed?.textContent.includes('Elapsed recorded time (clock coverage)') || performed.querySelector('.statistics-value')?.textContent !== '0.5h') {
     throw Error('Typed work label or cohort changed');
   }
-  return { mixed: expectedHours, count: expectedSessions, typedLabel: performed.querySelector('h3').textContent };
+  return { mixed: expectedHours, count: expectedSessions, mixedBadge: tileLabel(time), typedBasis: 'Elapsed recorded time (clock coverage)' };
 }

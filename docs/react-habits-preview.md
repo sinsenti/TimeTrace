@@ -25,6 +25,10 @@ second timer controller. No new streak, scheduling, notifications, note editing,
 or history-window behavior is introduced. The chart summary's denominator includes all loaded
 records (including Pending and In progress), not expected calendar days.
 
+The compact desktop layout keeps the seven-day strip and groups the result and log actions on
+one line when there is room. At narrow widths the week wraps and the footer stacks without hiding
+any date or action. History coverage and failed reads stay beside the card controls.
+
 ## Checks
 
 - `tests/test_react_habits_preview.py`: public FastAPI routes and exact mutation receipts, saved
@@ -32,5 +36,6 @@ records (including Pending and In progress), not expected calendar days.
 - `tests/browser_react_habits_116.js`: manual Orca probe against a loopback scratch daemon on
   port 18236, using only synthetic data. See the fixture and sequence at the top of the file.
   It holds one write and deliberately substitutes individual 503 responses at the browser fetch
-  boundary. Other writes and data readbacks hit the daemon. Width/pointer emulation and DOM
+  boundary. Other writes and data readbacks hit the daemon. The `layout` mode checks the week and
+  footer reflow, focus retention and date navigation at 1440px and 390px without writes. Width/pointer emulation and DOM
   workflows are not evidence for a physical phone, other engines or assistive technology.

@@ -69,55 +69,59 @@ export default function PreferencesPage() {
 
   return <main className="preferences-page">
     <PreviewNavigation page="preferences" fallback={fallback} links={previewLinks("preferences", localDay())} />
-    <nav className="preferences-actions" aria-label="Settings categories">
-      <span aria-current="page">Browser preferences</span>
-      <a href="/settings/ai" target="_blank" rel="noopener">AI behavior (current, new tab)</a>
-      <a href="/settings?category=providers" target="_blank" rel="noopener">Providers (current, new tab)</a>
-    </nav>
+    <div className="preferences-workspace">
+      <nav className="preferences-categories" aria-label="Settings categories">
+        <span aria-current="page">Browser preferences</span>
+        <a href="/settings/ai" target="_blank" rel="noopener">AI behavior (current, new tab)</a>
+        <a href="/settings?category=providers" target="_blank" rel="noopener">Providers (current, new tab)</a>
+      </nav>
 
-    <section className="panel" aria-labelledby="browser-preferences-heading">
-      <h2 id="browser-preferences-heading">Browser preferences</h2>
-      <p>Preferences are saved in this browser. Inactivity detection also updates this daemon. AI behavior and providers save separately.</p>
-      <p>Appearance is manual, never automatic. Explicit task, status and habit colors are preserved.</p>
-      {draft ? <form onSubmit={event => { event.preventDefault(); void save(); }}
-        onKeyDown={event => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            cancel();
-          } else if (event.ctrlKey && event.key === "Enter") {
-            event.preventDefault();
-            void save();
-          }
-        }}>
-        <div className="preferences-grid">
-          {selectFields.map(([key, label, options]) => <label key={key}>{label}
-            <select name={key} value={String(draft[key])} onChange={event => {
-              const value = options.find(([value]) => String(value) === event.currentTarget.value)?.[0];
-              if (value !== undefined) change(key, value);
-            }}>
-              {options.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
-            </select>
-          </label>)}
-          {checkFields.map(([key, label]) => <label key={key} className="preferences-check">
-            <input type="checkbox" name={key} checked={draft[key]} onChange={event => change(key, event.currentTarget.checked)} />
-            <span>{label}</span>
-          </label>)}
-        </div>
-        <p className="muted">Slot interval also sets the default session duration. Remembered view, slot and sidebar sizes stay intact.</p>
-        <div className="preferences-actions">
-          <button type="button" onClick={reshuffle}>Reshuffle automatic task colors now</button>
-        </div>
-        <p className="muted">Reshuffle changes only the color seed immediately; it does not save this form.</p>
-        <div className="preferences-actions">
-          <button type="button" disabled={saving} onClick={cancel}>Cancel changes</button>
-          <button type="submit" disabled={saving}>Save browser preferences</button>
-        </div>
-        {edited && <p className="muted">Unsaved form changes</p>}
-      </form> : <>
-        <p>Could not read browser storage. Preferences were not loaded.</p>
-        <button type="button" onClick={cancel}>Retry browser storage</button>
-      </>}
-      <p role="status">{status}</p>
-    </section>
+      <section className="preferences-browser" aria-labelledby="browser-preferences-heading">
+        <h2 id="browser-preferences-heading">Browser preferences</h2>
+        <p>Preferences are saved in this browser. Inactivity detection also updates this daemon. AI behavior and providers save separately.</p>
+        <p>Appearance is manual, never automatic. Explicit task, status and habit colors are preserved.</p>
+        {draft ? <form onSubmit={event => { event.preventDefault(); void save(); }}
+          onKeyDown={event => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              cancel();
+            } else if (event.ctrlKey && event.key === "Enter") {
+              event.preventDefault();
+              void save();
+            }
+          }}>
+          <div className="preferences-grid">
+            {selectFields.map(([key, label, options]) => <label key={key}>{label}
+              <select name={key} value={String(draft[key])} onChange={event => {
+                const value = options.find(([value]) => String(value) === event.currentTarget.value)?.[0];
+                if (value !== undefined) change(key, value);
+              }}>
+                {options.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
+              </select>
+            </label>)}
+          </div>
+          <div className="preferences-grid preferences-checks">
+            {checkFields.map(([key, label]) => <label key={key} className="preferences-check">
+              <input type="checkbox" name={key} checked={draft[key]} onChange={event => change(key, event.currentTarget.checked)} />
+              <span>{label}</span>
+            </label>)}
+          </div>
+          <p className="muted">Slot interval also sets the default session duration. Remembered view, slot and sidebar sizes stay intact.</p>
+          <div className="preferences-color-action">
+            <button type="button" onClick={reshuffle}>Reshuffle automatic task colors now</button>
+            <p className="muted">Reshuffle changes only the color seed immediately; it does not save this form.</p>
+          </div>
+          <div className="preferences-actions">
+            <button type="button" disabled={saving} onClick={cancel}>Cancel changes</button>
+            <button type="submit" disabled={saving}>Save browser preferences</button>
+          </div>
+          {edited && <p className="muted">Unsaved form changes</p>}
+        </form> : <>
+          <p>Could not read browser storage. Preferences were not loaded.</p>
+          <button type="button" onClick={cancel}>Retry browser storage</button>
+        </>}
+        <p role="status">{status}</p>
+      </section>
+    </div>
   </main>;
 }
