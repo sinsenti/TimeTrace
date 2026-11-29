@@ -198,7 +198,7 @@ function App() {
     search: () => launcherShortcuts.current?.search(),
     start: () => launcherShortcuts.current?.start(),
   }), []);
-  return <main>
+  return <main className="agenda-page">
     <AgendaNavigation day={day} entry={selection} requestedTimer={entry.timer} />
     <div className="agenda-preview-body">
       <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={holdPlanActions}
