@@ -128,10 +128,10 @@ export function DefinitionEditor({ habit, data, close, markDirty, notify }: {
         </select></label>
         <label>Reminder Time<input value={draft.reminder_time} onChange={event => change("reminder_time", event.currentTarget.value)} /></label>
       </div>
-      <div className="habit-preview-actions">
-        {saved && <button type="button" ref={deleteButton} disabled={data.pending} onClick={() => { setMessage(""); setConfirm(true); }}>Delete</button>}
+      <div className="habit-preview-actions habit-definition-actions">
+        {saved && <button className="habit-definition-delete" type="button" ref={deleteButton} disabled={data.pending} onClick={() => { setMessage(""); setConfirm(true); }}>Delete</button>}
         <button type="button" onClick={cancel} disabled={working}>Cancel</button>
-        <button type="submit" aria-disabled={data.pending}>Save Habit</button>
+        <button className="habit-create" type="submit" aria-disabled={data.pending}>Save Habit</button>
       </div>
     </form>}
   </Modal>;

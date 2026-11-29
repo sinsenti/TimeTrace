@@ -77,7 +77,7 @@ export default function RevisionPage() {
   return <>
     <PreviewNavigation page="revision" fallback={path({ ...context, tab: enableSessions ? context.tab : tab }, true)} links={previewLinks("revision", context.day)} />
     <main className="revision-page">
-      <nav className="panel revision-line" aria-label="Revision views" ref={viewNav} tabIndex={-1}>
+      <nav className="revision-tabs" aria-label="Revision views" ref={viewNav} tabIndex={-1}>
         {tabs.filter(([id]) => id !== "sessions" || enableSessions).map(([id, label]) => <a key={id} aria-current={tab === id ? "page" : undefined}
           href={path({ ...context, tab: id, session: null })} onClick={e => {
             if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -85,7 +85,10 @@ export default function RevisionPage() {
           }}>{label}</a>)}
       </nav>
       <section className="revision-days" hidden={!dayActive} aria-label="Day workspace">
-        <div className="panel revision-date"><DatePicker day={context.day} select={select} /></div>
+        <div className="revision-line revision-toolbar">
+          <h2>Day workspace</h2>
+          <DatePicker day={context.day} select={select} />
+        </div>
         {[
           ...days.filter(day => day === context.day).map(day => <DayEditor key={day} day={day} active={dayActive}
             open={open} changed={changedDay} evidenceVersion={versions.sessions} />),
