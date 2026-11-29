@@ -45,6 +45,8 @@
 .statistics-span-4 { grid-column: 1 / -1; }
 .statistics-value { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
 .statistics-chart { height: clamp(14rem, 32vw, 20rem); position: relative; }
+/* Bound the previous chart size while its resize observer catches up. */
+.statistics-chart canvas { max-width: 100%; }
 .statistics-table { overflow: auto; max-height: 23rem; }
 .statistics-table table { width: 100%; border-collapse: collapse; }
 .statistics-table :is(th, td) { padding: 0.55rem; text-align: start; border-bottom: 1px solid var(--border-muted); }

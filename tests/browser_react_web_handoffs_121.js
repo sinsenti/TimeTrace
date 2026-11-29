@@ -111,7 +111,7 @@ async ({ mode, day, id, parent, timer, title = 'Handoff field work', total, note
     await wait(() => panel.textContent.includes(notes), `Scoped inspection missing evidence: ${notes}`);
     const current = getLink('/stats', 'current Statistics', panel);
     check(current && new URL(current.href).searchParams.get('inspect') === new URL(location.href).searchParams.get('inspect'), 'Current fallback lost the exact group');
-    check(document.documentElement.scrollWidth <= innerWidth + 1, 'Inspector overflows viewport');
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1, 'Inspector overflows viewport');
     return { mode, heading: panel.querySelector('h5').textContent, current: current.href, width: document.documentElement.scrollWidth };
   }
   if (mode === 'stats-missing') {
