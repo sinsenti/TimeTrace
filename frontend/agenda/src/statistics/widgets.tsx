@@ -17,7 +17,7 @@ const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 
 // Presentation roles from the current canvas, not saved widget properties.
 const seededTiles: Record<string, { label: string; tone: string }> = {
-  total_time: { label: "Recorded", tone: "recorded" },
+  total_time: { label: "Stored", tone: "recorded" },
   total_sessions: { label: "Sessions", tone: "sessions" },
   total_tasks: { label: "Tasks", tone: "tasks" },
   estimation_score: { label: "Accuracy", tone: "estimate" },
