@@ -8,6 +8,7 @@ const pages = {
   [previewRoutes.calendar.preview]: lazy(() => import("./calendar/page")),
   [previewRoutes.tasks.preview]: lazy(() => import("./tasks/page")),
   [previewRoutes.taskDetail.preview]: lazy(() => import("./task-detail/page")),
+  [previewRoutes.habits.preview]: lazy(() => import("./habits/page")),
 };
 const path = location.pathname as keyof typeof pages;
 const Page = pages[path] ?? pages[previewRoutes.agenda.preview]; // Vite's local root opens Agenda.

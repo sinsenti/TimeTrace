@@ -106,6 +106,11 @@ def get_stats_dashboard(request: Request):
     )
 
 
+@router.get("/habits-preview", include_in_schema=False)
+def get_habits_preview(request: Request):
+    return serve_preview(request, page="Habits", fallback="/habits-view")
+
+
 @router.get("/habits-view")
 def get_habits_dashboard(request: Request):
     return templates.TemplateResponse(request=request, name="habits.html", context={"active_page": "habits"})
