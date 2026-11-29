@@ -14,7 +14,10 @@
     function assert(value, label) { if (!value) throw Error(label); }
     const button = (name, within = document) => [...within.querySelectorAll('button')].find(b => b.textContent.trim() === name && b.getClientRects().length);
     const activeDialog = () => document.querySelector('dialog[open]');
-    const open = async (name) => { (await until(() => button(name))).click(); return until(activeDialog); };
+    const open = async (name) => {
+        (await until(() => { const control = button(name); return control && !control.disabled && control; })).click();
+        return until(activeDialog);
+    };
     const field = (name, within) => [...within.querySelectorAll('label')].find(label =>
         [...label.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim() === name)?.control;
     const edit = (input, value) => {
