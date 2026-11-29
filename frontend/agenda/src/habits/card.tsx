@@ -105,45 +105,50 @@ export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
 
   return <article className="habit-preview-card" aria-label={name}>
     <header className="habit-preview-row"><h3><span className="habit-preview-color" style={{ backgroundColor: habit.color }} />{name}</h3>
-      <button type="button" onClick={edit}>Edit</button></header>
-    <p>{numeric && <>Target {habit.target_value} {habit.unit} · </>}{habit.frequency}</p>
-    <div className="habit-preview-row" role="group" aria-label="Week navigation">
-      <button type="button" onClick={() => move(shiftDay(end, -7))}>Previous week</button>
-      <button type="button" onClick={() => move(localDay())}>Today</button>
-      <button type="button" onClick={() => move(shiftDay(end, 7))}>Next week</button>
+      <button className="habit-quiet" type="button" onClick={edit}>Edit</button></header>
+    <p className="habit-card-meta">{numeric && <>Target {habit.target_value} {habit.unit} · </>}{habit.frequency}</p>
+    <div className="habit-week-nav" role="group" aria-label="Week navigation">
+      <button type="button" aria-label="Previous week" title="Previous week" onClick={() => move(shiftDay(end, -7))}>‹</button>
+      <button className="habit-today" type="button" onClick={() => move(localDay())}>Today</button>
+      <button type="button" aria-label="Next week" title="Next week" onClick={() => move(shiftDay(end, 7))}>›</button>
     </div>
     <div className="habit-preview-week" role="group" aria-label={`Choose a day for ${name}`}>
       {Array.from({ length: 7 }, (_, i) => shiftDay(end, i - 6)).map(day => {
         const dayLog = logFor(day);
         const weekday = new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" });
         return <button type="button" aria-pressed={day === date} aria-current={day === date ? "date" : undefined}
+          data-unknown={!dayLog && !covered(day) || undefined}
           aria-label={`${weekday} ${day}: ${result(dayLog, day)}`} key={day} onClick={() => select(day)}>
           <small>{weekday}</small><strong>{Number(day.slice(-2))}</strong>
           <small aria-hidden="true">{dayLog ? ({ completed: "Done", failed: "Fail", skipped: "Skip", pending: "Pending", in_progress: "Active" }[dayLog.status] ?? "Log") : covered(day) ? "—" : "?"}</small>
         </button>;
       })}
     </div>
-    <p>Selected day <time dateTime={date}>{date}</time> · <strong>{result(log, date)}{numeric && log ? ` (${log.value}${habit.unit ? ` ${habit.unit}` : ""})` : ""}</strong>
-      {isDirty(date, input) && " · Unsaved"}</p>
-    {!log && !covered(date) && <p>Outside loaded history; a record may exist. Save explicitly to update this date.</p>}
-    <div onKeyDown={event => {
+    <p className="habit-selected-result"><span>Selected day <time dateTime={date}>{date}</time></span>{" "}
+      <strong>{result(log, date)}{numeric && log ? ` (${log.value}${habit.unit ? ` ${habit.unit}` : ""})` : ""}
+        {isDirty(date, input) && " · Unsaved"}</strong></p>
+    {!log && !covered(date) && <p className="habit-history-warning">Outside loaded history; a record may exist. Save explicitly to update this date.</p>}
+    <div className="habit-entry-editor" onKeyDown={event => {
       if (event.key === "Escape" && !pending) { event.preventDefault(); discard(date); note(date, ""); }
       if (event.key === "Enter" && event.ctrlKey) { event.preventDefault(); write(); }
     }}>
-      {numeric ? <label>Amount {habit.unit}<input key={date} type="number" step="any" value={input} readOnly={pending}
+      {numeric && <label>Amount {habit.unit}<input key={date} type="number" step="any" value={input} readOnly={pending}
         onChange={event => {
           const raw = event.currentTarget.value;
           stage(Number(raw) < 0 ? "0" : raw);
           if (Number(raw) < 0) note(date, "Negative amounts are clamped to zero.");
-        }} /></label>
-        : <div className="habit-preview-actions" role="group" aria-label="Result">
+        }} /></label>}
+      <div className="habit-entry-footer">
+        {!numeric && <div className="habit-result-segment" role="group" aria-label="Result">
+          <span aria-hidden="true">Result</span>
           {choices.map(([key, label]) => <button type="button" key={key} aria-pressed={input === key} disabled={pending}
             onClick={() => stage(key)}>{label}</button>)}
         </div>}
-      <div className="habit-preview-actions">
-        <button type="button" ref={saveButton} aria-disabled={data.pending} onClick={() => write()}>{pending ? "Saving…" : "Save"}</button>
-        <button type="button" disabled={pending} onClick={() => { discard(date); note(date, ""); }}>Cancel</button>
-        <button type="button" ref={clearButton} disabled={data.pending || !log} onClick={() => { restore.current = true; setConfirm(true); }}>Clear day</button>
+        <div className="habit-entry-actions">
+          <button className="habit-save" type="button" ref={saveButton} aria-disabled={data.pending} onClick={() => write()}>{pending ? "Saving…" : "Save"}</button>
+          <button className="habit-quiet" type="button" disabled={pending} onClick={() => { discard(date); note(date, ""); }}>Cancel</button>
+          <button className="habit-quiet habit-clear" type="button" ref={clearButton} disabled={data.pending || !log} onClick={() => { restore.current = true; setConfirm(true); }}>Clear day</button>
+        </div>
       </div>
       {message && <p role="status">{message}</p>}
     </div>

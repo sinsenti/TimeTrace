@@ -63,6 +63,24 @@ const revisionProbe = async (phase) => {
     const field = (label, root) => [...root.querySelectorAll('label')].find(row => row.textContent.trim().startsWith(label))?.querySelector('input, textarea');
     const links = root => Array.from(root.querySelectorAll('a'));
     const day = '2000-10-29', prior = '2000-10-28';
+    if (phase === 'layout') {
+        const main = await wait(() => document.querySelector('.revision-day:not([hidden])'), 'Main day');
+        await wait(() => field('Notes', main), 'Main review initialized');
+        const narrow = innerWidth === 390;
+        const columns = getComputedStyle(main.querySelector('.revision-columns')).gridTemplateColumns.split(' ').length;
+        assert(columns === (narrow ? 1 : 2), 'Day workspace editor and evidence did not reflow');
+        assert(document.documentElement.scrollWidth === document.documentElement.clientWidth, 'Page overflows horizontally');
+        const dayTab = document.querySelector('.revision-tabs a[aria-current="page"]');
+        assert(dayTab?.textContent === 'Day workspace', 'Day tab lacks its selected state');
+        const dayInput = document.querySelector('.revision-date input');
+        assert(dayInput.value === new URL(location.href).searchParams.get('date'), 'Toolbar lost the exact selected date');
+        dayInput.focus();
+        assert(document.activeElement === dayInput && dayInput.getBoundingClientRect().height >= 44, 'Date field cannot take focus or is too small');
+        const tasks = await click('Tasks', main);
+        assert(tasks.getAttribute('aria-pressed') === 'true' && document.activeElement === tasks, 'Evidence group lost selection or focus');
+        assert(!narrow || tasks.getBoundingClientRect().height >= 44, 'Evidence toggle is too small for touch');
+        return { width: innerWidth, columns, day: dayInput.value };
+    }
     if (phase === 'days') {
         const main = await wait(() => document.querySelector(`[aria-label="Day review ${day}"]`), 'Main day');
         await wait(() => field('Notes', main), 'Main review initialized');
