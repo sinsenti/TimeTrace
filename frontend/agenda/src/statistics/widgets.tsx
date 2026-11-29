@@ -4,22 +4,12 @@ import { pageHref, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
 import { measureUnit, ReportChart } from "./chart";
 import { getContext, readWidget, type SqlResult, type StructuredResult, type Widget } from "./data";
+import { formatReportCell, formatTileValue } from "./format";
 
 function displayTitle(widget: Widget) {
   if (widget.seed_key === "total_time" && widget.title === "Total Time Logged") return "Recorded session time";
   if (widget.seed_key === "total_sessions" && widget.title === "Logged Sessions") return "Recorded sessions";
   return widget.title;
-}
-
-function format(value: number | null | undefined, unit?: ReturnType<typeof measureUnit>, delta = false) {
-  if (value == null) return "n/a";
-  const digits = unit === "count" ? 0 : unit ? 1 : 2;
-  const suffix = unit === "hours" ? "h" : unit === "minutes" ? "m" : unit === "percent" ? (delta ? " pp" : "%") : "";
-  return `${value.toLocaleString(undefined, { maximumFractionDigits: digits })}${suffix}`;
-}
-
-function signed(value: number | null | undefined, unit?: ReturnType<typeof measureUnit>) {
-  return `${value != null && value > 0 ? "+" : ""}${format(value, unit, true)}`;
 }
 
 const sessionTile = { total_time: "sum_duration", total_sessions: "session_count" } as const;
@@ -33,7 +23,7 @@ export function DashboardWidgets({ widgets, context }: { widgets: Widget[]; cont
   }, []);
   const tracked = siblings.total_time;
   const estimated = siblings.est_total_hours;
-  const subtitle = tracked != null || estimated != null ? `Tracked: ${format(tracked, "hours")} / Est: ${format(estimated, "hours")}` : null;
+  const subtitle = tracked != null || estimated != null ? `Tracked: ${formatTileValue(tracked, "hours")} / Est: ${formatTileValue(estimated, "hours")}` : null;
   if (!widgets.length) return <p>This dashboard has no saved widgets.</p>;
   return <div className="statistics-grid" aria-label="Dashboard widgets">
     {widgets.map(widget => <WidgetCard key={widget.id} widget={widget} context={context}
@@ -87,22 +77,24 @@ function StructuredReport({ widget, result, title, subtitle }: {
   const canInspect = !tile && query.chart !== "table" && drilldowns.includes(widget.seed_key ?? "");
   const hasPercentChange = result.rows.some(row => row.delta_pct != null);
   const summaryRow = result.rows[0]; // Tile comparisons use the server's scalar row, never a sum of groups.
+  const tileDelta = formatTileValue(summaryRow?.delta, unit, true);
+  const tileChange = formatTileValue(summaryRow?.delta_pct, "percent", true);
   const legacyCount = widget.seed_key === "total_time" || widget.seed_key === "total_sessions";
   const recordedTile = tile && query.source === "sessions" && legacyCount && query.measure === sessionTile[widget.seed_key as keyof typeof sessionTile]
     && !query.filters?.length && !query.group_by?.length && (query.date_range?.preset ?? "all_time") === "all_time";
   return <>
-    {tile ? <p className="statistics-value">{format(result.total, unit)}</p> : <>
+    {tile ? <p className="statistics-value">{formatTileValue(result.total, unit)}</p> : <>
       {query.chart !== "table" && <ReportChart rows={result.rows} title={title} kind={query.chart}
         baseline={comparison?.label} twoDimensions={dimensions.length === 2} inspect={canInspect ? inspect : undefined} />}
-      {result.total != null && <p>Full-range total: <strong>{format(result.total, unit)}</strong></p>}
+      {result.total != null && <p>Full-range total: <strong>{formatTileValue(result.total, unit)}</strong></p>}
     </>}
     {recordedTile && <p className="statistics-note">Includes past and future recorded rows, not only performed work.</p>}
     {subtitle && <p className="statistics-note">{subtitle}</p>}
     {comparison && <div className="statistics-comparison">
       <strong>{comparison.label}</strong>
-      {result.comparison_total != null && <p>Baseline total: {format(result.comparison_total, unit)}</p>}
-      {tile && <p>{summaryRow?.delta == null ? `No baseline for ${comparison.label}` :
-        `${signed(summaryRow.delta, unit)}${summaryRow.delta_pct == null ? "" : ` (${signed(summaryRow.delta_pct)}%)`} vs ${comparison.label}`}</p>}
+      {result.comparison_total != null && <p>Baseline total: {formatTileValue(result.comparison_total, unit)}</p>}
+      {tile && <p>{tileDelta === "n/a" ? `No baseline for ${comparison.label}` :
+        `${tileDelta}${tileChange === "n/a" ? "" : ` (${tileChange})`} vs ${comparison.label}`}</p>}
       {comparison.dropped_keys > 0 && <p>{comparison.dropped_keys} baseline-only groups are not plotted.</p>}
     </div>}
     {meta.totals_overlap && <p className="statistics-warning">Totals overlap. The full-range scalar is independent of overlapping groups.</p>}
@@ -111,9 +103,9 @@ function StructuredReport({ widget, result, title, subtitle }: {
     {!tile && <ReportData title={title} headings={[...dimensions.map(column => column.label), result.columns.at(-1)?.label ?? "Value",
       ...(comparison ? [comparison.label, "Change", ...(hasPercentChange ? ["Change %"] : [])] : []),
       ...(canInspect ? ["Inspect"] : [])]} expanded={query.chart === "table"}
-      rows={result.rows.map(row => [...row.labels, format(row.value, unit),
-        ...(comparison ? [format(row.comparison_value, unit), signed(row.delta, unit),
-          ...(hasPercentChange ? [row.delta_pct == null ? "n/a" : `${signed(row.delta_pct)}%`] : [])] : []),
+      rows={result.rows.map(row => [...row.labels, formatReportCell(row.value),
+        ...(comparison ? [formatReportCell(row.comparison_value), formatReportCell(row.delta, "delta"),
+          ...(hasPercentChange ? [formatReportCell(row.delta_pct, "percent")] : [])] : []),
         ...(canInspect ? [<a href={inspectHref(row)}>Inspect {row.labels.join(" / ")} in current Statistics</a>] : [])])} />}
     <details>
       <summary>Saved query and context</summary>
