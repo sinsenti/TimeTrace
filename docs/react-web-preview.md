@@ -50,9 +50,9 @@ mount a timer workspace.
   snapshot. No unbounded task registry, per-row fetches, totals reconstruction or read-side
   materialization. The inspector presents full saved intervals, not screen-clipped fragments.
 - `src/calendar/context.ts` owns navigation and the bounded window; `data.ts` owns the read adapter;
-  `schedule.tsx` owns the grid/list display; `page.tsx` owns filters and the inspector. Session
-  editing and recurrence-scope actions belong to [#111](https://github.com/sinsenti/TimeTrace/issues/111).
-  Task planning controls, timer overlays, report totals and other legacy workflows are not shown
+  `schedule.tsx` owns the grid/list display; `page.tsx` owns filters and the inspector. See the
+  [Calendar write workflow inventory](react-calendar-writes.md) for editing and recurrence scopes.
+  The legacy planning sidebar, timer overlays, report totals and other legacy workflows are not shown
   as disabled placeholders; use the current Calendar for them. Uncertain history is never labeled
   recorded work, and a projection's original plan is provisional.
 

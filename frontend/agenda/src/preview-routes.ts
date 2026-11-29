@@ -19,13 +19,17 @@ export function pageHref(path: string, query: Record<string, string> = {}) {
   return params.size ? `${path}?${params}` : path;
 }
 
+export function previewDestination(page: PreviewPage) {
+  const route: { current: string; preview?: string } = previewRoutes[page];
+  return route.preview ?? route.current;
+}
+
 export function previewLinks(page: PreviewPage, day: string, overrides: Partial<Record<PreviewPage, string>> = {}): PreviewLink[] {
   const context: Partial<Record<PreviewPage, Record<string, string>>> = {
     agenda: { date: day }, calendar: { date: day, view: "timeGridDay" },
     statistics: { date: day }, revision: { date: day }, weekly: { week_start: day }, focus: { date: day },
   };
   return (Object.keys(previewRoutes) as PreviewPage[]).filter(key => key !== page && key !== "taskDetail").map(key => {
-    const route = previewRoutes[key];
-    return { label: route.label, href: overrides[key] ?? pageHref("preview" in route ? route.preview : route.current, context[key]) };
+    return { label: previewRoutes[key].label, href: overrides[key] ?? pageHref(previewDestination(key), context[key]) };
   });
 }
