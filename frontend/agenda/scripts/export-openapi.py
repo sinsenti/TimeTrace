@@ -17,6 +17,10 @@ def export():
 
     operations = {
         "/agenda": ("get",),
+        "/habits": ("get", "post"),
+        "/habits/{habit_id}": ("put", "delete"),
+        "/habits/{habit_id}/log": ("post",),
+        "/habits/{habit_id}/stats": ("get",),
         "/api/tasks/launcher": ("get",),
         "/api/tasks/{task_id}": ("get",),
         "/api/tasks/statuses": ("get",),

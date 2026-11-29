@@ -86,6 +86,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/habits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Habits */
+        get: operations["list_habits_habits_get"];
+        put?: never;
+        /** Create Habit */
+        post: operations["create_habit_habits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/habits/{habit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Habit */
+        put: operations["update_habit_habits__habit_id__put"];
+        post?: never;
+        /** Delete Habit */
+        delete: operations["delete_habit_habits__habit_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/habits/{habit_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log Habit Progress */
+        post: operations["log_habit_progress_habits__habit_id__log_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/habits/{habit_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Habit Stats */
+        get: operations["get_habit_stats_habits__habit_id__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operations/{operation_id}": {
         parameters: {
             query?: never;
@@ -1079,6 +1149,105 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Habit */
+        Habit: {
+            /**
+             * Color
+             * @default #10b981
+             */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Frequency
+             * @default Every day
+             */
+            frequency: string;
+            /**
+             * Habit Type
+             * @default boolean
+             */
+            habit_type: string;
+            /** Id */
+            id?: string;
+            /** Name */
+            name: string;
+            /** Reminder Time */
+            reminder_time?: string | null;
+            /**
+             * Target Value
+             * @default 1
+             */
+            target_value: number;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+        };
+        /** HabitCreate */
+        HabitCreate: {
+            /**
+             * Color
+             * @default #10b981
+             */
+            color: string;
+            /**
+             * Frequency
+             * @default Every day
+             */
+            frequency: string;
+            /**
+             * Habit Type
+             * @default boolean
+             */
+            habit_type: string;
+            /** Name */
+            name: string;
+            /** Reminder Time */
+            reminder_time?: string | null;
+            /**
+             * Target Value
+             * @default 1
+             */
+            target_value: number;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+        };
+        /** HabitLogRequest */
+        HabitLogRequest: {
+            /** Date Str */
+            date_str: string;
+            /** Delta Value */
+            delta_value?: number | null;
+            /** Set Value */
+            set_value?: number | null;
+            /** Status */
+            status?: string | null;
+        };
+        /** HabitUpdate */
+        HabitUpdate: {
+            /** Color */
+            color?: string | null;
+            /** Frequency */
+            frequency?: string | null;
+            /** Habit Type */
+            habit_type?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Reminder Time */
+            reminder_time?: string | null;
+            /** Target Value */
+            target_value?: number | null;
+            /** Unit */
+            unit?: string | null;
+        };
         /**
          * Measure
          * @enum {string}
@@ -1901,6 +2070,191 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_habits_habits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    create_habit_habits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Habit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_habit_habits__habit_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Habit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_habit_habits__habit_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_habit_progress_habits__habit_id__log_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitLogRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_habit_stats_habits__habit_id__stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

@@ -3,7 +3,7 @@ export const previewRoutes = {
   calendar: { label: "Calendar", preview: "/calendar-preview", current: "/dashboard" },
   tasks: { label: "Tasks", current: "/tasks" },
   statistics: { label: "Statistics", current: "/stats" },
-  habits: { label: "Habits", current: "/habits-view" },
+  habits: { label: "Habits", preview: "/habits-preview", current: "/habits-view" },
   revision: { label: "Revision", current: "/revision" },
   weekly: { label: "Weekly review", current: "/weekly-review-view" },
   focus: { label: "Focus & goals", current: "/timer-settings" },
