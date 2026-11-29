@@ -25,6 +25,13 @@ test("board details retain the exact task, view and literal search on return", (
   }
 });
 
+test("returning to Revision restores the task or the exact interval that opened details", () => {
+  const day = "/revision-preview?date=2000-10-29";
+  for (const source of [`${day}&tab=tasks&task=${task}`, `${day}&tab=sessions&session=entry-id`]) {
+    assert.equal(taskDetailContext(origin + taskDetailHref(task, source)).returnTo, source);
+  }
+});
+
 test("task detail accepts only supported navigation sources", () => {
   for (const external of ["//example.org", "/\\example.org", "/.//example.org", "https://example.org", "javascript:alert(1)", "/settings", "/api/tasks", "/task-detail-preview"]) {
     assert.equal(taskDetailContext(origin + taskDetailHref(task, external)).returnTo, "/tasks", external);

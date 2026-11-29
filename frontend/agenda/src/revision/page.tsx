@@ -108,7 +108,7 @@ export default function RevisionPage() {
         {tasks.map(id => <TaskEditor key={id} id={id} active={id === context.task} open={open} returnTo={path(context)} />)}
       </section>}
       {tab === "ratings" && <Scales />}
-      {context.session && <SessionEditor key={context.session} id={context.session} close={close} fallback={path(context, true)}
+      {context.session && <SessionEditor key={context.session} id={context.session} close={close} fallback={path(context, true)} returnTo={path(context)}
         jump={session => update({ ...context, session })} changed={deleted => {
           setVersions(old => ({ history: old.history + 1, sessions: old.sessions + 1 }));
           if (deleted) close();

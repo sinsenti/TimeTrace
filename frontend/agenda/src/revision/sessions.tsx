@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { localDay } from "../local-day";
 import { pageHref, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
+import { taskDetailHref } from "../task-detail/context";
 import { SessionRow } from "./day";
 import { ratingSource, readSession, readSessions, readWork, writes, type Session, type SessionWrite } from "./data";
 import { confirm, errorText, handleSave, HistoricalRatings, RatingFields, saveShortcut, useReview } from "./editor";
@@ -9,7 +10,9 @@ import { confirm, errorText, handleSave, HistoricalRatings, RatingFields, saveSh
 type SessionEvidence = Awaited<ReturnType<typeof readSession>>["value"];
 const sessionFields = ({ row }: SessionEvidence): SessionWrite => ({ tags: row.tags, notes: row.notes ?? "", review_skipped: row.review_skipped });
 
-export function SessionEditor({ id, close, jump, changed, fallback }: { id: string; close: () => void; jump: (id: string) => void; changed: (deleted?: boolean) => void; fallback: string }) {
+export function SessionEditor({ id, close, jump, changed, fallback, returnTo }: {
+  id: string; close: () => void; jump: (id: string) => void; changed: (deleted?: boolean) => void; fallback: string; returnTo: string;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeControl = useRef<HTMLButtonElement>(null);
   const [resetPending, setResetPending] = useState(false);
@@ -72,7 +75,7 @@ export function SessionEditor({ id, close, jump, changed, fallback }: { id: stri
     {evidence && saved && fields && <>
       <p className="revision-id">Selected interval: {id}</p>
       <p>{new Date(saved.start_time).toLocaleString()} – {saved.end_time ? new Date(saved.end_time).toLocaleString() : "Open"}</p>
-      {saved.task && <p>{saved.task.title} · <a href={`/tasks-detail/${encodeURIComponent(saved.task_id ?? "")}`} target="_blank" rel="noopener">Current task details</a></p>}
+      {saved.task && saved.task_id && <p>{saved.task.title} · <a href={taskDetailHref(saved.task_id, returnTo)} target="_blank" rel="noopener">Open exact Task details (new tab)</a></p>}
       {recorded?.scheduled_session_id && <p>Linked plan: {evidence.plan ? <a href={pageHref(previewRoutes.calendar.preview,
         { date: localDay(new Date(evidence.plan.start_time)), entry: recorded.scheduled_session_id, view: "timeGridDay" })} target="_blank" rel="noopener">{recorded.scheduled_session_id}</a>
         : recorded.scheduled_session_id}</p>}
