@@ -1,0 +1,171 @@
+import { useRef, useState } from "react";
+import type { components } from "../api.generated";
+import { localDay } from "../local-day";
+import { PlanRecovery, usePlanSafetyHold } from "../plan-confirmation";
+import { PlanCreate, planCreatePending } from "../plan-create";
+import { PlanExtension } from "../plan-extension";
+import type { PlanOperationResult } from "../plan-operation";
+import { PlanRemoval } from "../plan-removal";
+import { planInterval } from "../plan-times";
+import { workApi } from "../work-api";
+import { ManualRecording, ManualRecordingRecovery, type SlotRecordingSeed } from "../work-recording";
+import type { CalendarContext } from "./context";
+import type { CalendarEntry, CalendarPosition } from "./data";
+import { CalendarEntryEditor, LegacyRemoval, type WriteReview } from "./entry-editor";
+import { entryIdentity, occurrenceIdentity, readLatest } from "./mutations";
+
+type Action = "edit" | "extend" | "remove" | "record";
+type Selection = { row: CalendarEntry; title: string; taskTitle: string };
+type Intent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
+  { action: "create" | "record-new"; slot?: SlotRecordingSeed } | ({ action: Action } & Selection)
+);
+export type CalendarChange = {
+  saved?: CalendarPosition;
+  source?: string | null;
+  owner?: CalendarContext;
+  message?: string;
+  clear?: boolean;
+  select?: string;
+};
+
+type Recording = components["schemas"]["AgendaRecordedWorkRead"] & Partial<components["schemas"]["RecordedWorkCreated"]>;
+
+function ReviewAttempt({ review, reviewed }: {
+  review: WriteReview; reviewed: (latest: Awaited<ReturnType<typeof readLatest>>) => void;
+}) {
+  const [latest, setLatest] = useState<Awaited<ReturnType<typeof readLatest>>>();
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+  async function check() {
+    if (lock.current) return;
+    lock.current = true;
+    setChecking(true);
+    setLatest(undefined);
+    setError("");
+    try { setLatest(await readLatest(review.row)); }
+    catch (failure) { setError(`${(failure as Error).message} No write was sent. Retry the read.`); }
+    finally { lock.current = false; setChecking(false); }
+  }
+  return <section className="plan-recovery" aria-label="Review unconfirmed Calendar change">
+    <p role="status">{review.message} {review.attempt} Read the current entry before editing it again. This will not repeat the attempt.</p>
+    {latest === null && <p role="status">This exact entry is no longer available.</p>}
+    {latest && <p role="status">Latest saved: {latest.id} · {latest.end_time ? planInterval(latest.start_time, latest.end_time)
+      : `${new Date(latest.start_time).toLocaleString()} · End unknown`}. This read does not confirm the attempted write.</p>}
+    {error && <p role="alert">{error}</p>}
+    <div className="plan-actions">
+      <button type="button" disabled={checking} onClick={check}>{checking ? "Reading entry…" : "Read latest entry (read only)"}</button>
+      {latest !== undefined && <button type="button" disabled={checking} onClick={() => reviewed(latest)}>Reviewed — discard attempt</button>}
+    </div>
+  </section>;
+}
+
+export function useCalendarActions(context: CalendarContext, change: (change: CalendarChange) => void, fallbackFocus: () => void) {
+  const [intent, setIntent] = useState<Intent>();
+  const [reviews, setReviews] = useState<WriteReview[]>([]);
+  const [, journalChanged] = useState(0);
+  const planHold = usePlanSafetyHold();
+  const planBlocked = Boolean(planHold.operation || planHold.error);
+  let recordingBlocked: boolean;
+  try { recordingBlocked = Boolean(workApi.recordingAttempt()); } catch { recordingBlocked = true; }
+
+  function close() {
+    const launcher = intent?.launcher;
+    setIntent(undefined);
+    requestAnimationFrame(() => {
+      const heading = document.getElementById("calendar-entry-title");
+      if (launcher?.isConnected && !launcher.disabled) launcher.focus({ preventScroll: true });
+      else if (heading) heading.focus({ preventScroll: true });
+      else fallbackFocus();
+    });
+  }
+
+  function hold(review: WriteReview) {
+    setReviews(current => [...current.filter(item => entryIdentity(item.row) !== entryIdentity(review.row)), review]);
+    change({});
+  }
+
+  function recordingSaved(row: Recording, current?: Intent) {
+    const linked = row.linked_plan;
+    const source = current && "row" in current ? current.row.id : linked && (occurrenceIdentity(linked) ?? linked.id);
+    const warning = row.warnings?.length ? " Same-task overlaps were kept as separate intervals." : "";
+    change({ owner: current?.owner, saved: linked ?? row, source: source || (current ? null : undefined),
+      message: `Recorded work saved.${warning}` });
+  }
+
+  function planAccepted(result: PlanOperationResult, source?: string, owner?: CalendarContext) {
+    change({ ...result, source: source ?? result.removedId, owner, clear: Boolean(result.removedId) });
+  }
+
+  const recoveries = <>
+    <PlanRecovery {...planHold} acknowledge={result => planAccepted(result, planHold.operation?.plan_id)} />
+    <ManualRecordingRecovery changed={() => journalChanged(n => n + 1)} onSaved={row => recordingSaved(row)} />
+    {reviews.map(review => <ReviewAttempt key={entryIdentity(review.row)} review={review} reviewed={latest => {
+      setReviews(current => current.filter(item => item !== review));
+      change({ source: review.row.id, clear: !latest, select: latest?.id, message: "Attempt discarded. No write was repeated." });
+      fallbackFocus();
+    }} />)}
+  </>;
+
+  let editor;
+  if (intent) {
+    const { owner, launcher, action } = intent;
+    const dialog = { launcher, close };
+    if (action === "create") editor = <PlanCreate {...dialog} day={owner.date}
+      acknowledge={saved => change({ owner, source: saved ? null : undefined, saved, message: saved ? "Scheduled session saved." : undefined })} />;
+    if (action === "record-new" || action === "record" && "row" in intent && intent.row.kind === "scheduled_session") {
+      const plan = "row" in intent && intent.row.kind === "scheduled_session" ? intent.row : undefined;
+      editor = <ManualRecording day={plan ? localDay(new Date(plan.start_time)) : owner.date} plan={plan}
+        title={"title" in intent ? intent.title : undefined} slot={"slot" in intent ? intent.slot : undefined}
+        onClose={close} onSaved={row => recordingSaved(row, intent)}
+        journalChanged={() => journalChanged(n => n + 1)} />;
+    }
+    if ("row" in intent && intent.row.kind !== "recorded_work") {
+      const { row, title, taskTitle } = intent;
+      const source = row.id;
+      const acknowledge = (result: PlanOperationResult) => planAccepted(result, source, owner);
+      if (action === "edit") editor = <CalendarEntryEditor {...dialog} {...{ row, title, taskTitle, hold }}
+        saved={saved => change({ owner, source, saved, message: row.kind === "scheduled_session" ? "Current schedule saved." : "Legacy entry saved." })} />;
+      if (action === "extend" && row.kind === "scheduled_session") editor = <PlanExtension {...dialog} plan={row} title={title}
+        acknowledge={acknowledge} refresh={() => change({})} />;
+      if (action === "remove") editor = row.kind === "scheduled_session"
+        ? <PlanRemoval {...dialog} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} />
+        : <LegacyRemoval {...dialog} {...{ row, title, hold }} removed={scope => change({ owner, source,
+          clear: scope === "only_this", message: scope === "only_this" ? "Legacy entry deleted." : "Recurrence scope applied." })} />;
+    }
+  }
+
+  function entryControls(selection: Selection) {
+    const { row } = selection;
+    if (row.kind === "recorded_work") return <p>Recorded work is read-only in Calendar.</p>;
+    const entryBlocked = reviews.some(review => entryIdentity(review.row) === entryIdentity(row));
+    const blocked = entryBlocked || (row.kind === "scheduled_session" && planBlocked);
+    function button(action: Action, label: string, disabled = blocked) {
+      return <button type="button" disabled={disabled} onClick={event => {
+        setIntent({ owner: context, launcher: event.currentTarget, action, ...selection });
+      }}>{label}</button>;
+    }
+    return <>
+      <div className="plan-actions">
+        {button("edit", row.kind === "scheduled_session" ? "Edit current schedule" : "Edit legacy entry")}
+        {row.kind === "scheduled_session" && button("extend", "Extend current schedule")}
+        {row.kind === "scheduled_session" && row.task_id && button("record", "Record time from this plan", blocked || recordingBlocked)}
+        {button("remove", row.kind === "scheduled_session" ? "Remove, delete or fit schedule" : "Delete legacy entry…")}
+      </div>
+      {entryBlocked && <p>Review the earlier Calendar attempt before editing this entry again.</p>}
+    </>;
+  }
+
+  const createControls = <div className="plan-actions">
+    <button type="button" onClick={event => {
+      if (!planCreatePending()) setIntent({ owner: context, launcher: event.currentTarget, action: "create" });
+    }}>Plan session</button>
+    <button type="button" disabled={recordingBlocked} onClick={event => setIntent({
+      owner: context, launcher: event.currentTarget, action: "record-new",
+    })}>Record actual work</button>
+  </div>;
+  return { createControls, editor, recoveries, entryControls, recordingBlocked,
+    recordSlot(capture: Pick<Intent, "owner" | "launcher">, slot: SlotRecordingSeed) {
+      if (!recordingBlocked) setIntent({ ...capture, action: "record-new", slot });
+    } };
+}

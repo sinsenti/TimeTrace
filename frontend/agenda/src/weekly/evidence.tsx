@@ -1,5 +1,5 @@
 import { shiftDay } from "../local-day";
-import { pageHref, previewRoutes, type PreviewPage } from "../preview-routes";
+import { pageHref, previewDestination, type PreviewPage } from "../preview-routes";
 import type { WeeklyEvidence } from "./data";
 
 const hours = (value: number | null | undefined) => `${(value ?? 0).toFixed(2)}h`;
@@ -7,8 +7,7 @@ const duration = (seconds: number | null) => seconds === null ? "unavailable" :
   seconds > 0 && seconds < 1 ? `${seconds.toExponential(3)}s` : hours(seconds / 3600);
 
 function destination(page: PreviewPage, query?: Record<string, string>) {
-  const route = previewRoutes[page];
-  return pageHref("preview" in route ? route.preview : route.current, query);
+  return pageHref(previewDestination(page), query);
 }
 
 function TaskDetails({ id, label = "Task details" }: { id: string; label?: string }) {
