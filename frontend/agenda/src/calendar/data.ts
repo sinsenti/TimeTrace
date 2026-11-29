@@ -2,10 +2,11 @@ import type { components } from "../api.generated";
 import { client } from "../reads";
 
 export type CalendarEntry = components["schemas"]["AgendaRead"]["items"][number];
+export type CalendarPosition = Pick<CalendarEntry, "id" | "start_time" | "tags" | "task_id">;
 export type CalendarTitles = components["schemas"]["AgendaRead"]["task_titles"];
 
-export function calendarReadKey(range: { start: string; end: string }) {
-  return JSON.stringify([range.start, range.end]);
+export function calendarReadKey(range: { start: string; end: string }, version?: number) {
+  return JSON.stringify([range.start, range.end, version]);
 }
 
 export async function readCalendar(key: string, signal: AbortSignal) {

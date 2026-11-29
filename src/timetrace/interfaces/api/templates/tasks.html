@@ -67,6 +67,7 @@
             </select>
         </label>
         <label class="text-xs"><span class="sr-only">Search tasks</span><input id="tasks_search" type="search" placeholder="Search tasks or tags" oninput="renderCurrentTaskView()" class="bg-[var(--bg-card)] border border-[var(--border-muted)] px-3 py-2 rounded-lg"></label>
+        <a id="tasks_preview_link" href="/tasks-preview" class="border border-[var(--border-muted)] px-3 py-2 rounded-lg text-xs">Open Tasks preview</a>
         <button onclick="openCustomFilterModal()" class="custom-filter-trigger-btn border border-[var(--border-muted)] px-3 py-2 rounded-lg text-xs">Filter</button>
         <span id="status_board_feedback" role="status"></span>
         <button id="status_board_order_retry" type="button" hidden onclick="continueStatusOrder(statusBoardOrder)">Retry remaining column order writes</button>

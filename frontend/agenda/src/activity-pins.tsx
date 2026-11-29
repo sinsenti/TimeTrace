@@ -3,6 +3,7 @@ import { preventRepeatedButtonActivation } from "./agenda-keyboard";
 import { client } from "./reads";
 import { useTimerWorkspace } from "./timer-workspace";
 import { useRead } from "./use-read";
+import { taskDetailHref } from "./task-detail/context";
 
 const pinStorageKey = "timetrace.workspace.pins.v1";
 const pinsChanged = "timetrace:pins-changed";
@@ -103,11 +104,11 @@ function PinPages({ paged, count }: { paged: ReturnType<typeof usePinPage>; coun
   </nav>;
 }
 
-export function ActivityActions({ task, blocked, start }: { task: ActivityTask; blocked: boolean; start: () => void }) {
+export function ActivityActions({ task, blocked, start, returnTo }: { task: ActivityTask; blocked: boolean; start: () => void; returnTo: string }) {
   return <div className="activity-view-buttons">
     <button type="button" disabled={blocked} aria-label={`Start timer for ${task.title}`}
       onKeyDown={event => preventRepeatedButtonActivation(event.nativeEvent)} onClick={start}>Start</button>
-    <a href={`/tasks-detail/${encodeURIComponent(task.id)}`} target="_blank" rel="noopener"
+    <a href={taskDetailHref(task.id, returnTo)} target="_blank" rel="noopener"
       aria-label={`Task details for ${task.title}`}>Task details</a>
   </div>;
 }
@@ -128,7 +129,7 @@ function MissingPin({ id, unavailable }: Extract<PinRow, { unavailable: boolean 
   return <span>{unavailable ? "Task unavailable" : "Task metadata unavailable"}{id && ` · ${id.slice(-8)}`}</span>;
 }
 
-export function PinnedActivities({ pins }: { pins: PinState }) {
+export function PinnedActivities({ pins, returnTo }: { pins: PinState; returnTo: string }) {
   const paged = usePinPage(pins.ids);
   const { state, control, quick } = useTimerWorkspace();
   const quickPending = useRef(quick.pending);
@@ -183,7 +184,7 @@ export function PinnedActivities({ pins }: { pins: PinState }) {
     <PinPageRows paged={paged} row={pin => {
       if (!pin.task) return <MissingPin {...pin} />;
       const task = pin.task;
-      return <><strong>{task.title}</strong><ActivityActions task={task}
+      return <><strong>{task.title}</strong><ActivityActions task={task} returnTo={returnTo}
         blocked={pending || quick.pending || !canStartTaskFromTimerState(state)} start={() => void start(task)} /></>;
     }} />
     <PinPages paged={paged} count={pins.ids.length} />

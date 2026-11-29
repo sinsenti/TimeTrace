@@ -13,6 +13,18 @@
   min-width: 0;
   padding: .35rem .5rem;
 }
+.calendar-planning > summary { cursor: pointer; min-height: 44px; font-weight: 600; }
+.calendar-task-cards {
+  list-style: none; padding: 0; display: grid; gap: .5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.calendar-task-cards li {
+  display: grid; align-content: start; gap: .3rem; min-width: 0; overflow-wrap: anywhere;
+  border: 1px solid var(--line); border-radius: .45rem; padding: .65rem;
+}
+.calendar-task-cards a { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; min-height: 44px; }
+.calendar-checked-tasks { max-height: 12rem; overflow: auto; }
+.calendar-planning .plan-dialog select { max-width: 100%; }
 .calendar-details { margin: .75rem 0; border-color: var(--accent); }
 .calendar-details h3 { scroll-margin-top: 1rem; }
 .calendar-details a { display: inline-flex; align-items: center; min-height: 44px; }

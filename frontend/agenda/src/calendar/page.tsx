@@ -3,12 +3,15 @@ import { localDay, parseLocalDay, shiftDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
+import { locationContext, taskDetailHref } from "../task-detail/context";
 import { calendarContext, calendarHref, calendarRange, calendarTags, matchesCalendarFilter,
   moveCalendarDate, viewLabels, type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
 import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
 import { CalendarGrid, CalendarList } from "./schedule";
 import { agendaHandoff } from "./handoff";
+import { useCalendarActions, type CalendarChange } from "./actions";
 import { CalendarMarkdownExport } from "./markdown-export";
+import { CalendarPlanning } from "./planning";
 import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
@@ -53,8 +56,9 @@ function CalendarFilters({ rows, titles, filter, change }: {
   </div>;
 }
 
-function EntryDetails({ row, titles, close, heading }: {
+function EntryDetails({ row, titles, close, heading, entryControls }: {
   row?: CalendarEntry; titles: CalendarTitles; close: () => void; heading: React.Ref<HTMLHeadingElement>;
+  entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
   const agenda = row && agendaHandoff(row);
   return <section className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title">
@@ -79,22 +83,26 @@ function EntryDetails({ row, titles, close, heading }: {
         {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
       </dl>
       {row.kind === "legacy_uncertain" && <p>This entry is not confirmed recorded work.</p>}
+      {row.task_id && <p><a href={taskDetailHref(row.task_id, locationContext())} target="_blank" rel="noopener">Open exact Task details (new tab)</a></p>}
+      {entryControls({ row, title: entryTitle(row, titles), taskTitle: row.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task" })}
       {agenda && <>
         {!agenda.exact && <p>Agenda does not include this entry in its start-day view. The link opens the day without selecting it.</p>}
         <a href={agenda.href} target="_blank" rel="noopener">
-          {agenda.exact ? "Open this entry in Agenda (new tab)" : "Open this day in Agenda (new tab)"}
+          {!agenda.exact ? "Open this day in Agenda (new tab)" : row.kind === "scheduled_session" && row.task_id
+            ? "Start working on this plan in Agenda (new tab)" : "Open this entry in Agenda (new tab)"}
         </a>
       </>}
     </>}
   </section>;
 }
 
-function CalendarResults({ range, context, firstDay, update, dateField, narrow, listLayout, toggleLayout }: {
+function CalendarResults({ range, context, firstDay, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls }: {
   range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number;
   update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
-  narrow: boolean; listLayout: boolean; toggleLayout: () => void;
+  narrow: boolean; listLayout: boolean; toggleLayout: () => void; readVersion: number;
+  entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
-  const { read, retry } = useRead(readCalendar, calendarReadKey(range));
+  const { read, retry } = useRead(readCalendar, calendarReadKey(range, readVersion));
   const heading = useRef<HTMLHeadingElement>(null);
   const launcher = useRef<HTMLElement | null>(null);
   const entries = read.status === "ready" ? read.data.items : null;
@@ -118,7 +126,7 @@ function CalendarResults({ range, context, firstDay, update, dateField, narrow, 
       change={filter => update({ ...context, filter, entry: null })} />
     <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
       ? "No entries match this filter." : "No entries in this Calendar range."}</p>
-    {context.entry && <EntryDetails row={selected} titles={titles} heading={heading} close={() => {
+    {context.entry && <EntryDetails row={selected} titles={titles} heading={heading} entryControls={entryControls} close={() => {
       update({ ...context, entry: null });
       requestAnimationFrame(() => (launcher.current?.isConnected ? launcher.current : dateField.current)?.focus());
     }} />}
@@ -137,6 +145,25 @@ export default function CalendarPage() {
   const dateField = useRef<HTMLInputElement>(null);
   const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 44rem)").matches);
   const [listLayout, setListLayout] = useState(false);
+  const [readVersion, setReadVersion] = useState(0);
+  const [notice, setNotice] = useState<Pick<CalendarChange, "message" | "saved">>();
+  const actions = useCalendarActions(context, committed, () => dateField.current?.focus({ preventScroll: true }));
+
+  function committed({ message, saved, source, owner, clear, select }: CalendarChange) {
+    // Apply a replacement only to the current context. The write still belongs to
+    // the exact entry captured at launch, even if Back/Forward changed the viewport.
+    const current = calendarContext(location.search, getUserSettings());
+    const sameViewport = !owner || calendarHref(calendarPath, current) === calendarHref(calendarPath, owner);
+    const ownsSelection = source === null || current.entry === source;
+    if (sameViewport && ownsSelection && (saved || clear || select)) {
+      const entry = clear ? null : select ?? saved?.id ?? current.entry;
+      const next = { ...current, entry };
+      history.replaceState(null, "", calendarHref(calendarPath, next));
+      setContext(next);
+    }
+    if (message) setNotice({ message, saved });
+    setReadVersion(version => version + 1);
+  }
   useEffect(() => {
     const media = matchMedia("(max-width: 44rem)");
     const change = () => setNarrow(media.matches);
@@ -181,8 +208,11 @@ export default function CalendarPage() {
   return <main className="calendar-page">
     <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
       links={previewLinks("calendar", context.date)} />
+    <CalendarPlanning context={context} recordingBlocked={actions.recordingBlocked} record={actions.recordSlot}
+      planSaved={(owner, saved) => committed({ owner, saved, source: null, message: "Scheduled session saved." })}
+      tasksChanged={() => committed({})} />
     <section className="panel" aria-labelledby="calendar-range">
-      <div className="section-heading"><h2 id="calendar-range">{rangeLabel}</h2><span className="muted">Read-only preview</span></div>
+      <div className="section-heading"><h2 id="calendar-range">{rangeLabel}</h2></div>
       <div className="day-controls">
         <label className="day-field">Local date
           <input type="date" ref={dateField} value={context.date} onChange={event => {
@@ -201,9 +231,16 @@ export default function CalendarPage() {
             <button key={view} type="button" aria-pressed={context.view === view} onClick={() => showView(view)}>{label}</button>)}
         </div>
       </div>
+      {actions.createControls}
+      {actions.recoveries}
+      {notice?.message && <p role="status">{notice.message}{notice.saved && <> {" "}
+        <a href={calendarHref(calendarPath, { date: localDay(new Date(notice.saved.start_time)), view: context.view,
+          entry: notice.saved.id, filter: matchesCalendarFilter(notice.saved, context.filter) ? context.filter : null })}>Open saved entry on its start date</a>
+      </>}</p>}
       {/* A→B→A uses a new read owner, even if the first A settled before leaving. */}
-      <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, update, dateField, narrow, listLayout }}
-        toggleLayout={() => setListLayout(value => !value)} />
+      <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, update, dateField, narrow, listLayout, readVersion }}
+        entryControls={actions.entryControls} toggleLayout={() => setListLayout(value => !value)} />
     </section>
+    {actions.editor}
   </main>;
 }

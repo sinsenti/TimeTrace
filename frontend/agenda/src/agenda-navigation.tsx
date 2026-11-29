@@ -26,7 +26,7 @@ export function AgendaNavigation({ day, entry, requestedTimer }: { day: string; 
   const timer = state.selectedTimerId;
   const links = previewLinks("agenda", day);
   if (timer) links.push({ label: "Selected timer Focus settings",
-    href: pageHref(previewRoutes.focus.current, { tab: "focus", scope: "timer", timer }) });
+    href: pageHref(previewRoutes.focus.preview, { tab: "focus", scope: "timer", timer, date: day, ...(entry ? { entry } : {}) }) });
   const fallback = pageHref(previewRoutes.agenda.current, { date: day, ...(entry ? { entry } : {}), ...(timer ? { timer } : {}) });
   return <PreviewNavigation page="agenda" fallback={fallback} links={links} />;
 }
