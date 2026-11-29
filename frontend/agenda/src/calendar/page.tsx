@@ -9,6 +9,7 @@ import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntr
 import { CalendarGrid, CalendarList } from "./schedule";
 import { agendaHandoff } from "./handoff";
 import { useCalendarActions, type CalendarChange } from "./actions";
+import { CalendarPlanning } from "./planning";
 import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
@@ -204,6 +205,9 @@ export default function CalendarPage() {
   return <main className="calendar-page">
     <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
       links={previewLinks("calendar", context.date)} />
+    <CalendarPlanning context={context} recordingBlocked={actions.recordingBlocked} record={actions.recordSlot}
+      planSaved={(owner, saved) => committed({ owner, saved, source: null, message: "Scheduled session saved." })}
+      tasksChanged={() => committed({})} />
     <section className="panel" aria-labelledby="calendar-range">
       <div className="section-heading"><h2 id="calendar-range">{rangeLabel}</h2></div>
       <div className="day-controls">

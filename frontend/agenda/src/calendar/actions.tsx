@@ -8,7 +8,7 @@ import type { PlanOperationResult } from "../plan-operation";
 import { PlanRemoval } from "../plan-removal";
 import { planInterval } from "../plan-times";
 import { workApi } from "../work-api";
-import { ManualRecording, ManualRecordingRecovery } from "../work-recording";
+import { ManualRecording, ManualRecordingRecovery, type SlotRecordingSeed } from "../work-recording";
 import type { CalendarContext } from "./context";
 import type { CalendarEntry, CalendarPosition } from "./data";
 import { CalendarEntryEditor, LegacyRemoval, type WriteReview } from "./entry-editor";
@@ -17,7 +17,7 @@ import { entryIdentity, occurrenceIdentity, readLatest } from "./mutations";
 type Action = "edit" | "extend" | "remove" | "record";
 type Selection = { row: CalendarEntry; title: string; taskTitle: string };
 type Intent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
-  { action: "create" | "record-new" } | ({ action: Action } & Selection)
+  { action: "create" | "record-new"; slot?: SlotRecordingSeed } | ({ action: Action } & Selection)
 );
 export type CalendarChange = {
   saved?: CalendarPosition;
@@ -116,7 +116,8 @@ export function useCalendarActions(context: CalendarContext, change: (change: Ca
     if (action === "record-new" || action === "record" && "row" in intent && intent.row.kind === "scheduled_session") {
       const plan = "row" in intent && intent.row.kind === "scheduled_session" ? intent.row : undefined;
       editor = <ManualRecording day={plan ? localDay(new Date(plan.start_time)) : owner.date} plan={plan}
-        title={"title" in intent ? intent.title : undefined} onClose={close} onSaved={row => recordingSaved(row, intent)}
+        title={"title" in intent ? intent.title : undefined} slot={"slot" in intent ? intent.slot : undefined}
+        onClose={close} onSaved={row => recordingSaved(row, intent)}
         journalChanged={() => journalChanged(n => n + 1)} />;
     }
     if ("row" in intent && intent.row.kind !== "recorded_work") {
@@ -163,5 +164,8 @@ export function useCalendarActions(context: CalendarContext, change: (change: Ca
       owner: context, launcher: event.currentTarget, action: "record-new",
     })}>Record actual work</button>
   </div>;
-  return { createControls, editor, recoveries, entryControls };
+  return { createControls, editor, recoveries, entryControls, recordingBlocked,
+    recordSlot(capture: Pick<Intent, "owner" | "launcher">, slot: SlotRecordingSeed) {
+      if (!recordingBlocked) setIntent({ ...capture, action: "record-new", slot });
+    } };
 }

@@ -130,3 +130,40 @@ def test_calendar_legacy_delete_scopes_do_not_convert_or_erase_recorded_history(
     assert [int(row["start_time"][8:10]) for row in agenda(client, "2090-02-06", "2090-02-10")] == expected
     assert client.get(f"/recorded-work/{work['id']}").json()["start_time"] == work["start_time"]
     assert client.get(f"/api/tasks/{task}").json()["estimated_minutes"] == 17
+
+
+def test_calendar_planning_search_status_and_slot_status_write_keep_existing_contract(client):
+    task = send(
+        client,
+        "post",
+        "/api/tasks",
+        {"title": "Inline notes [25m] #calendar", "attachments": "references/notes.md"},
+        201,
+    )
+    finished = send(client, "post", "/api/tasks", {"title": "Finished task", "status": "Done"}, 201)
+    assert (task["title"], task["tags"], task["estimated_minutes"], task["status"]) == (
+        "Inline notes",
+        "#calendar",
+        25,
+        "To Do",
+    )
+    assert agenda(client, "2090-02-06", "2090-02-07") == []
+    for status, expected in [("all", {task["id"], finished["id"]}), ("hide_completed", {task["id"]})]:
+        rows = client.get("/api/tasks", params={"status": status, "sort": "smart_gap_filler"}).json()
+        assert {row["id"] for row in rows} == expected
+    plan = send(
+        client,
+        "post",
+        "/scheduled-sessions",
+        {**interval("2090-02-06", "09:05", "09:30"), "task_id": task["id"], "tags": task["tags"], "notes": ""},
+        201,
+    )
+    path = f"/api/tasks/{task['id']}"
+    assert client.get(path).json()["status"] == "To Do"  # Plan creation is independently committed.
+    saved = send(client, "put", path, {"status": "Scheduled"})
+    assert saved["completion_policy"] is None
+    assert saved["attachments"] == "references/notes.md"
+    assert saved["estimated_minutes"] == 25 and saved["tags"] == "#calendar"
+    assert [row["id"] for row in client.get("/api/tasks", params={"status": "Scheduled"}).json()] == [task["id"]]
+    assert agenda(client, "2090-02-06", "2090-02-07") == [plan]
+    assert client.get("/sessions").json() == []

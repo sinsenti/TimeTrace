@@ -1,12 +1,14 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import type { components } from "./api.generated";
 import { localDay } from "./local-day";
+import { planEndpoint, planInputTime } from "./plan-times";
 import { useRead } from "./use-read";
 import type { TimerResult } from "./timer-workspace";
 import { type PlanRow, type RecordingDraft, type RecordingPreview, type WorkRow, WorkHttpError, workApi } from "./work-api";
 import { WorkDialog, WorkInterval, localWorkInput, workError } from "./work-fields";
 
-type Capture = { day: string; plan?: PlanRow; title?: string };
+export type SlotRecordingSeed = { task: { id: string; title: string }; start: string; end: string; tags: string };
+type Capture = { day: string; plan?: PlanRow; title?: string; slot?: SlotRecordingSeed };
 type RecordingAck = WorkRow & Partial<Pick<components["schemas"]["RecordedWorkCreated"], "warnings">>;
 type OnSaved = (row: RecordingAck) => void;
 export type WorkUpdate = { message: string; id: string | null; focus?: boolean };
@@ -123,13 +125,15 @@ function instant(value: string) {
   return date.toISOString();
 }
 
-export function ManualRecording({ day, plan, title, onClose, onSaved, journalChanged }: Capture & {
+export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged }: Capture & {
   onClose: () => void; onSaved: OnSaved; journalChanged: () => void;
 }) {
   const [context, setContext] = useState(plan);
-  const [task, setTask] = useState({ id: plan?.task_id ?? null, title: plan?.task_id ? title ?? "Selected plan task" : "Unassigned" });
+  const [task, setTask] = useState<{ id: string | null; title: string }>(slot?.task ??
+    { id: plan?.task_id ?? null, title: plan?.task_id ? title ?? "Selected plan task" : "Unassigned" });
   const [attach, setAttach] = useState(false);
-  const [initial] = useState(() => ({ ...initialTimes(day), tags: "", notes: "" }));
+  const [initial] = useState(() => ({ ...(slot ? { start: planInputTime(slot.start), end: planInputTime(slot.end) }
+    : initialTimes(day)), tags: slot?.tags ?? "", notes: "" }));
   const [fields, setFields] = useState(initial);
   const [approved, setApproved] = useState<{ draft: RecordingDraft; preview: RecordingPreview }>();
   const [consent, setConsent] = useState(false);
@@ -154,7 +158,8 @@ export function ManualRecording({ day, plan, title, onClose, onSaved, journalCha
     invalidate();
     setBusy("preview");
     try {
-      const start_time = instant(fields.start), end_time = instant(fields.end);
+      const start_time = slot ? planEndpoint(fields.start, slot.start) : instant(fields.start);
+      const end_time = slot ? planEndpoint(fields.end, slot.end) : instant(fields.end);
       if (Date.parse(end_time) <= Date.parse(start_time)) throw new Error("Choose an end after the start.");
       const draft: RecordingDraft = { start_time, end_time, task_id: task.id, tags: fields.tags, notes: fields.notes };
       if (attach && context && context.task_id && context.task_id === task.id) {
@@ -211,7 +216,7 @@ export function ManualRecording({ day, plan, title, onClose, onSaved, journalCha
     }
   }
 
-  const dirty = attach || task.id !== (plan?.task_id ?? null) || Object.keys(initial).some((key) => {
+  const dirty = attach || task.id !== (slot?.task.id ?? plan?.task_id ?? null) || Object.keys(initial).some((key) => {
     const field = key as keyof typeof initial;
     return initial[field] !== fields[field];
   });
@@ -220,6 +225,7 @@ export function ManualRecording({ day, plan, title, onClose, onSaved, journalCha
     <form onSubmit={preview}>
       <fieldset disabled={Boolean(busy) || blocked} aria-describedby={requirements}>
         <p>Task: <strong>{task.title}</strong></p>
+        {slot && <p>No scheduled session will be linked.</p>}
         <TaskPicker choose={(choice) => { setTask(choice); setAttach(false); invalidate(); }} />
         {context && <div className="work-preview">
           <p>Selected plan: {title ?? context.id} · <WorkInterval start={context.start_time} end={context.end_time} /></p>

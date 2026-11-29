@@ -8,7 +8,10 @@ range/selection view, not a second timer workspace or a different definition of 
 
 | Current Calendar workflow | Preview equivalent and boundary |
 | --- | --- |
-| Select time and schedule; schedule an existing task from planning cards or by drop | **Plan session** for the displayed date, with editable local start/end, an explicit bounded task picker, tags and plan notes. The native time selection/drop gesture, planning sidebar and its inline **+ Task** are still available in current Calendar. The preview uses the same typed create as Agenda; its initial times are the Agenda form defaults, not a gesture's selected times. |
+| Select time and schedule | **Plan session** for the displayed date, with editable local start/end, a bounded task picker, tags and plan notes. This generic plan form does not change task status. |
+| Discover tasks in the planning sidebar | Expand **Planning tasks** to load the same status-filtered, smart-gap-sorted task list. **All**, **Active**, configured statuses and a title search are independent of the Calendar range/tag/task filter. It retains the current Calendar's status as its initial preference and remembers preview changes separately. Details and parent links open in new tabs; advanced filter/tab layout settings remain in current Calendar. A failed refresh retains results for the same status without making stale cards actionable. |
+| Create a task inline | **+ Task** uses the existing human task-create endpoint, title tokens (including estimate, tags and quick scheduling), notes, tags, priority, estimate, initial status and category. It does not reset the planning filter. Advanced hierarchy/recurrence editing is available on the task's details page; no Assistant is mounted. Cancel makes no writes. An unknown create response holds the tab until an explicit read-only task-list review and dismissal; this does not acknowledge or repeat the create. |
+| Schedule an existing task by placing its planning card on a slot | **Choose slot for …** takes an exact local start and the card's tags, using the current drop defaults (estimate or 15 minutes, over two hours becomes 30). It seeds the displayed date and current quarter-hour. A slot not yet ended saves a plan first; only a confirmed plan for the exact task/interval permits a separate best-effort `Scheduled` update. Current Ongoing status, observed intervening changes or completion configuration are not overwritten. If status fails or is unknown the plan remains saved; no replay. A slot already ended opens the shared manual recording editor with that task, interval and tags, no plan association or status write. The preview uses forms rather than pointer-only placement. |
 | Record actual past time as a distinct choice | **Record actual work**; optional task and entry note. Requires review before save, including explicit acknowledgement of existing work when required. No plan is inferred from timing, task, or filter. |
 | Record time from a task's scheduled session | **Record time from this plan** opens reviewed recording with the exact plan as context. Enter the actual endpoints and explicitly opt into the full-interval attachment; the selected task must match. Taskless plans are not an implicit way to assign or attach work. Acknowledged materialization replaces the selected occurrence with its returned UUID. |
 | Drag to move; resize; edit times in details | **Edit current schedule** in the exact entry inspector is the form equivalent for keyboard, touch and mouse. Edit both endpoints to move; change only the end to resize. The preview grid itself is not draggable/resizable. Original plan, recorded intervals, task estimate and unrelated occurrences are not rewritten. |
@@ -28,8 +31,12 @@ actions for that identity in the page until an exact read and explicit discard; 
 confirm that an attempted write succeeded. For recurring plans this guard keys by the original
 anchor (even if its real UUID now sits outside the displayed range). This edit hold is page-local;
 receipt-backed actions use the existing session storage recovery across reloads. No schema, router,
-domain-policy or default-route changes. The only added generated operations are the existing
-`GET`, `PUT`, `DELETE /sessions/{session_id}` for uncertain legacy rows.
+domain-policy or default-route changes. `planning.tsx` and `planning-api.ts` own the task-to-slot
+flow and reuse the same plan-create safety hold as the generic form. Plan recovery never sends a
+late status update; the task status API has no conditional update token, so the fresh check avoids
+observed differences but cannot make the follow-up PUT atomic with that read. The generated client
+adds existing legacy exact session operations and task list/create/status operations. The recorded
+work editor accepts only a draft seed; its preview, consent and receipt rules are unchanged.
 
 ## Verification
 
@@ -42,6 +49,10 @@ Calendar tab before using `recover` on the original tab after reload. The extens
 only the browser acknowledgement *after* a successful commit; recovery must not repeat the write.
 Run `mobile` in a separate 390px Orca mobile-emulation tab (with coarse pointer). The probe uses
 fixed past and future local-day fixtures and checks actual HTTP read-back, not component state.
+`tests/browser_react_calendar_planning_111.js` adds real `desktop` and `mobile` modes for the planning
+panel and inline task creation. It tests refused and lost replies at the fetch boundary, read-only
+review and retry, and a competing Ongoing status change after real plan commit but before the
+Calendar status step. The 390px flow checks the elapsed draft and both discard and reviewed save.
 
 `tests/test_react_calendar_writes.py` covers exact projected identity after moving out of range,
 immutable originals, stale revisions and manifests, extension/removal receipts, whole linked work,
