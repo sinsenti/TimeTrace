@@ -118,7 +118,7 @@ function ReviewForm({ stats, definitions, blocked, onActivity }: { stats: Stats;
         const difficulty = Number(e.target.value);
         setForm(value => ({ ...value, review: { ...value.review, draft: { ...value.review.draft, difficulty } } }));
       }}>
-        {[...new Set([1, 2, 3, 4, 5, review.draft.difficulty])].map(n => <option key={n}>{n}</option>)}
+        {[...new Set([...Array.from({ length: 10 }, (_, i) => i + 1), review.draft.difficulty])].map(n => <option key={n}>{n}</option>)}
       </select></label>
       {textFields.map(([key, label]) => <label key={key}>{label}<textarea rows={2} value={review.draft[key]}
         onChange={e => {
