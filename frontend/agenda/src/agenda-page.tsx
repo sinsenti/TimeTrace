@@ -21,6 +21,7 @@ import { LedgerExport } from "./ledger-export";
 import { AgendaNavigation, agendaEntry } from "./agenda-navigation";
 import { AgendaFocus } from "./agenda-focus";
 import { AgendaAssignment } from "./agenda-assignment";
+import { pageHref, previewRoutes } from "./preview-routes";
 
 function Retry({ noun, action }: { noun: string; action: () => void }) {
   return <div className="read-error">
@@ -29,8 +30,8 @@ function Retry({ noun, action }: { noun: string; action: () => void }) {
   </div>;
 }
 
-function Inspector({ row, title, taskAvailable, goBack, onRecordPlan, onWorkIntent, holdPlanActions, refresh }: {
-  row: AgendaItem; title: string; taskAvailable: boolean; goBack: () => void;
+function Inspector({ row, title, taskAvailable, returnTo, goBack, onRecordPlan, onWorkIntent, holdPlanActions, refresh }: {
+  row: AgendaItem; title: string; taskAvailable: boolean; returnTo: string; goBack: () => void;
   holdPlanActions: boolean; refresh: () => void;
   onRecordPlan?: (plan: PlanRow, title: string) => void;
   onWorkIntent: (intent: WorkIntent) => void;
@@ -58,7 +59,7 @@ function Inspector({ row, title, taskAvailable, goBack, onRecordPlan, onWorkInte
     </div>}
     {row.kind === "recorded_work" && <WorkInspectorActions row={row} title={title} onIntent={onWorkIntent} />}
     {row.kind === "legacy_uncertain" && <p className="muted">This entry is not confirmed recorded work.</p>}
-    <LedgerActions row={row} taskAvailable={taskAvailable} />
+    <LedgerActions row={row} taskAvailable={taskAvailable} returnTo={returnTo} />
     <button type="button" onClick={goBack}>Back to selected entry</button>
   </>;
 }
@@ -146,6 +147,7 @@ function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, 
       <h2 id="details-title" tabIndex={-1} ref={heading}>Entry details</h2>
       {read.status === "ready" && selected ?
         <Inspector row={selected} title={rowTitle(selected, read.data.task_titles)}
+          returnTo={pageHref(previewRoutes.agenda.preview, { date: day, entry: selected.id })}
           taskAvailable={Boolean(selected.task_id && Object.hasOwn(read.data.task_titles ?? {}, selected.task_id))}
           onRecordPlan={onRecordPlan} onWorkIntent={setWorkIntent} holdPlanActions={holdPlanActions} refresh={retry}
           goBack={() => {
@@ -222,7 +224,8 @@ function App() {
       {work.update && <p role="status" className="work-notice">{work.update.message}</p>}
     </section>
     <TaskToTime shortcuts={launcherShortcuts} idleValue={launchIdle} />
-    <ActivityDiscovery tag={historyFilters.tag} idleValue={launchIdle} />
+    <ActivityDiscovery tag={historyFilters.tag} idleValue={launchIdle}
+      returnTo={pageHref(previewRoutes.agenda.preview, { date: day, ...(selection ? { entry: selection } : {}) })} />
     <details className="panel">
       <summary>Agenda keyboard shortcuts</summary>
       <p>Outside editors and dialogs: Alt+Shift+1–9 selects an active timer; Alt+Shift+P pauses or resumes it;

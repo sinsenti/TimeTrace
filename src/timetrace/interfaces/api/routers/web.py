@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -42,6 +43,17 @@ def get_agenda_preview(request: Request):
 @router.get("/calendar-preview", include_in_schema=False)
 def get_calendar_preview(request: Request):
     return serve_preview(request, page="Calendar", fallback="/dashboard")
+
+
+@router.get("/task-detail-preview", include_in_schema=False)
+def get_task_detail_preview(request: Request, task: str = ""):
+    try:
+        # A task identity is a UUID, never a path or an arbitrary link target.
+        canonical = str(UUID(task))
+    except ValueError:
+        canonical = None
+    fallback = f"/tasks-detail/{task}" if canonical == task else "/tasks"
+    return serve_preview(request, page="Task details", fallback=fallback)
 
 
 @router.get("/timer-settings")

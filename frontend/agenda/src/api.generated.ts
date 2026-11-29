@@ -35,6 +35,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/task-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Or Update Task Review */
+        post: operations["create_or_update_task_review_api_task_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks": {
         parameters: {
             query?: never;
@@ -159,6 +176,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Statistics */
+        get: operations["get_task_statistics_api_tasks__task_id__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Tree */
+        get: operations["get_task_tree_api_tasks__task_id__tree_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operations/{operation_id}": {
         parameters: {
             query?: never;
@@ -170,6 +221,40 @@ export interface paths {
         get: operations["get_operation_operations__operation_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rating-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rating Definitions */
+        get: operations["list_rating_definitions_rating_definitions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rating-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Rating Entry */
+        post: operations["create_rating_entry_rating_entries_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1274,6 +1359,89 @@ export interface components {
             /** Value Seconds */
             value_seconds?: number | null;
         };
+        /** RatingDefinition */
+        RatingDefinition: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id?: string;
+            /**
+             * Is Required
+             * @default false
+             */
+            is_required: boolean;
+            /**
+             * Max Score
+             * @default 10
+             */
+            max_score: number;
+            /**
+             * Min Score
+             * @default 1
+             */
+            min_score: number;
+            /** Name */
+            name: string;
+            /**
+             * Target Type
+             * @default session
+             */
+            target_type: string;
+        };
+        /** RatingEntry */
+        RatingEntry: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean;
+            /** Id */
+            id?: string;
+            /** Notes */
+            notes?: string | null;
+            /** Rating Definition Id */
+            rating_definition_id: string;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number | null;
+            /** Target Id */
+            target_id: string;
+            /** Target Type */
+            target_type: string;
+        };
+        /** RatingEntryCreate */
+        RatingEntryCreate: {
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean | null;
+            /** Notes */
+            notes?: string | null;
+            /** Rating Definition Id */
+            rating_definition_id: string;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number | null;
+            /** Target Id */
+            target_id: string;
+            /** Target Type */
+            target_type: string;
+        };
         /**
          * RecordedWorkCreate
          * @description Explicit manual work; legacy session input deliberately stays separate.
@@ -1943,6 +2111,54 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TaskReview */
+        TaskReview: {
+            /** Blockers */
+            blockers?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Difficulty
+             * @default 3
+             */
+            difficulty: number;
+            /** Id */
+            id?: string;
+            /** Key Takeaways */
+            key_takeaways?: string | null;
+            /** Task Id */
+            task_id: string;
+            /** What Went Well */
+            what_went_well?: string | null;
+        };
+        /** TaskReviewCreate */
+        TaskReviewCreate: {
+            /**
+             * Blockers
+             * @default
+             */
+            blockers: string | null;
+            /**
+             * Difficulty
+             * @default 3
+             */
+            difficulty: number | null;
+            /**
+             * Key Takeaways
+             * @default
+             */
+            key_takeaways: string | null;
+            /** Task Id */
+            task_id: string;
+            /**
+             * What Went Well
+             * @default
+             */
+            what_went_well: string | null;
+        };
         /** TaskStatus */
         TaskStatus: {
             /**
@@ -2225,6 +2441,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | components["schemas"]["AgendaLegacyRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_or_update_task_review_api_task_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskReviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskReview"];
                 };
             };
             /** @description Validation Error */
@@ -2613,6 +2862,68 @@ export interface operations {
             };
         };
     };
+    get_task_statistics_api_tasks__task_id__stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_tree_api_tasks__task_id__tree_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_operation_operations__operation_id__get: {
         parameters: {
             query?: never;
@@ -2631,6 +2942,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rating_definitions_rating_definitions_get: {
+        parameters: {
+            query?: {
+                target_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingDefinition"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_rating_entry_rating_entries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingEntry"];
                 };
             };
             /** @description Validation Error */
