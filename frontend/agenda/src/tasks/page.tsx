@@ -220,18 +220,23 @@ export default function TasksPage() {
     void order(ids).catch((error: Error) => setNotice(error.message));
   }
 
-  return <main className="tasks-page">
+  return <main className={`tasks-page tasks-page--${context.view}`}>
     <PreviewNavigation page="tasks" links={previewLinks("tasks", localDay())} fallback={taskBoardHref(previewRoutes.tasks.current, context)} />
-    <section className="panel tasks-toolbar" aria-label="Task controls">
-      <div className="tasks-actions">
-        <label>View<select id="tasks-view" value={context.view} onChange={event => chooseView(event.target.value as View)}>
-          <Options current={context.view} values={[["kanban", "Kanban"], ["grouped", "Grouped list"], ["outline", "Outline"]]} />
-        </select></label>
-        <label>Search tasks<input type="search" value={context.q} placeholder="Tasks or tags" onChange={event => navigate({ ...context, q: event.target.value }, "replaceState")} /></label>
-        <button onClick={event => open({ kind: "filter" }, event.currentTarget)}>{activeFilter(filter) ? "Filter · ON" : "Filter"}</button>
-        <button onClick={event => open({ kind: "statuses" }, event.currentTarget)}>Statuses Config</button>
-        <button disabled={disabled} onClick={event => open({ kind: "clear" }, event.currentTarget)}>Clear Completed</button>
-        <button disabled={disabled} onClick={event => open({ kind: "edit" }, event.currentTarget)}>Create task</button>
+    <section className="tasks-toolbar" aria-label="Task controls">
+      <div className="tasks-toolbar-row">
+        <p className="tasks-toolbar-hint">Plan work, then open a task for details.</p>
+        <div className="tasks-actions tasks-toolbar-filters">
+          <label>View<select id="tasks-view" value={context.view} onChange={event => chooseView(event.target.value as View)}>
+            <Options current={context.view} values={[["kanban", "Kanban"], ["grouped", "Grouped list"], ["outline", "Outline"]]} />
+          </select></label>
+          <label><span className="tasks-sr">Search tasks</span><input type="search" value={context.q} placeholder="Search tasks or tags" onChange={event => navigate({ ...context, q: event.target.value }, "replaceState")} /></label>
+          <button className={activeFilter(filter) ? "tasks-filter-active" : undefined} onClick={event => open({ kind: "filter" }, event.currentTarget)}>{activeFilter(filter) ? "Filter · ON" : "Filter"}</button>
+        </div>
+        <div className="tasks-actions tasks-toolbar-manage">
+          <button onClick={event => open({ kind: "statuses" }, event.currentTarget)}>Statuses Config</button>
+          <button className="tasks-urgent" disabled={disabled} onClick={event => open({ kind: "clear" }, event.currentTarget)}>Clear Completed</button>
+          <button className="tasks-primary" disabled={disabled} onClick={event => open({ kind: "edit" }, event.currentTarget)}>Create task</button>
+        </div>
       </div>
       {(warning || prefWarning) && <p role="status">{[warning, prefWarning].filter(Boolean).join(" ")}</p>}
       {notice && <p role="status">{notice}</p>}
@@ -239,34 +244,40 @@ export default function TasksPage() {
       {state === "failed" && <div className="read-error"><p role="alert">Task refresh failed.{board && " Showing the last saved snapshot; editing is paused."}</p>
         <button onClick={() => void readBoardAndDetails()}>Retry task read</button></div>}
     </section>
-    <div className={context.view === "outline" ? "tasks-outline-workspace" : undefined}>
+    <div className={`tasks-workspace${context.view === "outline" ? " tasks-outline-workspace" : ""}`}>
       {board && <TaskBoard board={board} context={context} filter={filter} disabled={disabled} selectOutline={selectOutline} actions={{
         edit: (task, launcher) => open({ kind: "edit", id: task.id }, launcher),
         chooseStatus: (task, launcher) => open({ kind: "move", task }, launcher),
         schedule: (task, launcher) => open({ kind: "schedule", task, launcher, openedAt: new Date() }, launcher),
         moveTo: move, reorder,
       }} />}
-      <aside className="tasks-outline-inspector" aria-label="Inline task inspector" hidden={context.view !== "outline"}>
-        <h2 tabIndex={-1} ref={heading}>Task inspector</h2>
-        {outlineNotice && <p role="status">{outlineNotice}</p>}
-        {context.selected ? <>
-          <div className="tasks-actions">
-            <button type="button" onClick={() => focusHierarchy(context.selected)}>Back to hierarchy</button>
-            <button type="button" onClick={() => void selectOutline(null)}>Close inspector</button>
+      <aside className="tasks-outline-inspector tasks-outline-rail" aria-label="Inline task inspector" hidden={context.view !== "outline"}>
+        <div className="tasks-outline-header">
+          <h2 tabIndex={-1} ref={heading}>Task inspector</h2>
+          {context.selected && <div className="tasks-actions">
             <a className="tasks-action-link" href={taskDetailsFromBoard(context.selected, context)} target="_blank" rel="noopener">Open full Task details (new tab)</a>
-            <a className="tasks-action-link" href={currentTaskHref(context.selected)} target="_blank" rel="noopener">Open current exact task (new tab)</a>
-          </div>
-          <TaskWorkspace key={context.selected} id={context.selected} fallback={currentTaskHref(context.selected)}
-            returnTo={taskBoardHref(previewRoutes.tasks.preview, context)} inline={{
-              activity: workspace, readVersion: detailVersion, boardBusy: Boolean(modal) || pending,
-              select: id => void selectOutline(id), changed: () => void refresh(),
-              deleted: () => {
-                setNotice("Task deleted. Saved history was not erased.");
-                navigate({ ...current.current, selected: null }, "replaceState");
-                focusHierarchy();
-              },
-            }} />
-        </> : <p>Select a task to view and edit its properties, hierarchy and history.</p>}
+            <button type="button" onClick={() => void selectOutline(null)}>Close inspector</button>
+          </div>}
+        </div>
+        <div className="tasks-outline-body">
+          {outlineNotice && <p role="status">{outlineNotice}</p>}
+          {context.selected ? <>
+            <div className="tasks-actions tasks-inspector-support">
+              <button type="button" onClick={() => focusHierarchy(context.selected)}>Back to hierarchy</button>
+              <a className="tasks-action-link" href={currentTaskHref(context.selected)} target="_blank" rel="noopener">Open current exact task (new tab)</a>
+            </div>
+            <TaskWorkspace key={context.selected} id={context.selected} fallback={currentTaskHref(context.selected)}
+              returnTo={taskBoardHref(previewRoutes.tasks.preview, context)} inline={{
+                activity: workspace, readVersion: detailVersion, boardBusy: Boolean(modal) || pending,
+                select: id => void selectOutline(id), changed: () => void refresh(),
+                deleted: () => {
+                  setNotice("Task deleted. Saved history was not erased.");
+                  navigate({ ...current.current, selected: null }, "replaceState");
+                  focusHierarchy();
+                },
+              }} />
+          </> : <p className="tasks-inspector-empty">Select a task to view and edit its properties, hierarchy and history.</p>}
+        </div>
       </aside>
     </div>
     {modal?.kind === "filter" && <FilterDialog value={filter} statuses={board?.statuses ?? []} apply={applyFilter} close={close} />}

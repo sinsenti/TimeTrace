@@ -83,14 +83,17 @@ function Children({ nodes, actions }: { nodes: Node[]; actions: TreeActions }) {
   </li>)}</ul>;
 }
 
-export function Hierarchy({ root, actions }: { root: Node; actions: TreeActions }) {
+export function descendantCompletion(root: Node, isCompleted: TreeActions["isCompleted"]) {
   let completed = 0, total = 0;
-  const count = (node: Node) => { total++; if (actions.isCompleted(node.status)) completed++; node.subtasks.forEach(count); };
+  const count = (node: Node) => { total++; if (isCompleted(node.status)) completed++; node.subtasks.forEach(count); };
   root.subtasks.forEach(count);
+  return { completed, total };
+}
+
+export function Hierarchy({ root, actions }: { root: Node; actions: TreeActions }) {
   return <section className="panel td-panel" aria-labelledby="task-hierarchy">
     <h2 id="task-hierarchy">Subtasks hierarchy</h2>
     <button type="button" disabled={actions.blocked} onClick={e => actions.add(root, e.currentTarget)}>Add subtask</button>
-    {total ? <><p>{completed} of {total} descendants complete</p><Children nodes={root.subtasks} actions={actions} /></>
-      : <p>No subtasks.</p>}
+    {root.subtasks.length ? <Children nodes={root.subtasks} actions={actions} /> : <p>No subtasks.</p>}
   </section>;
 }

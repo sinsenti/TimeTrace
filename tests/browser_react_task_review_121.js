@@ -45,7 +45,34 @@ async ({ mode, id }) => {
     await wait(() => !button('Refresh task')?.disabled);
   };
   await wait(() => field());
-  if (mode === 'other-tab') {
+  if (mode === 'difficulty-range') {
+    const select = document.querySelector('#td-postmortem').parentElement.querySelector('select');
+    const choices = [...select.options].map(option => option.value);
+    ok(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].every(value => choices.includes(value)),
+      `Expected Difficulty 1–10, got ${choices.join(', ')}`);
+    const prior = await request(`/api/task-reviews/${id}`);
+    ok(select.value === String(prior.difficulty), 'Editor must show the exact published Difficulty');
+    const original = window.fetch;
+    let writes = 0;
+    window.fetch = (...args) => {
+      if ((args[0]?.method ?? args[1]?.method) === 'POST' && new URL(args[0]?.url ?? args[0], location.href).pathname === '/api/task-reviews') writes++;
+      return original(...args);
+    };
+    try {
+      select.value = '10';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(() => !button('Save task review').disabled);
+      ok(writes === 0 && (await request(`/api/task-reviews/${id}`)).difficulty === prior.difficulty, 'Selection is a draft only');
+      button('Save task review').click();
+      await wait(() => document.querySelector('#td-postmortem').parentElement.textContent.includes('Review saved'));
+      await refresh();
+      const saved = await request(`/api/task-reviews/${id}`);
+      ok(writes === 1 && saved.difficulty === 10 && select.value === '10', 'Difficulty 10 must round trip with one acknowledged write');
+      for (const key of ['what_went_well', 'blockers', 'key_takeaways']) ok(saved[key] === prior[key], `Unexpected change to ${key}`);
+      ok(button('Discard review edits').disabled, 'Acknowledged Difficulty 10 must stay clean after refresh');
+      return { mode, choices, writes, saved: saved.difficulty };
+    } finally { window.fetch = original; }
+  } else if (mode === 'other-tab') {
     input('Published by another tab');
     button('Save task review').click();
     await wait(() => document.querySelector('#td-postmortem').parentElement.textContent.includes('Review saved'));
