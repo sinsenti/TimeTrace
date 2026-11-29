@@ -5,7 +5,7 @@ export const previewRoutes = {
   taskDetail: { label: "Task details", preview: "/task-detail-preview", current: "/tasks-detail" },
   statistics: { label: "Statistics", current: "/stats" },
   habits: { label: "Habits", preview: "/habits-preview", current: "/habits-view" },
-  revision: { label: "Revision", current: "/revision" },
+  revision: { label: "Revision", preview: "/revision-preview", current: "/revision" },
   weekly: { label: "Weekly review", current: "/weekly-review-view" },
   focus: { label: "Focus & goals", current: "/timer-settings" },
   preferences: { label: "Preferences", current: "/settings" },

@@ -31,8 +31,6 @@ def export():
         "/api/tasks/statuses/{status_id}": ("put", "delete"),
         "/api/tasks/completed": ("delete",),
         "/api/task-reviews": ("post",),
-        "/rating-definitions": ("get",),
-        "/rating-entries": ("post",),
         "/timers": ("get", "post"),
         "/timers/{timer_id}/{action}": ("post",),
         "/timers/{timer_id}/discard": ("post",),
@@ -57,6 +55,17 @@ def export():
         "/recorded-work/{work_id}/note": ("patch",),
         "/recorded-work/{work_id}/correction-preview": ("post",),
         "/recorded-work/{work_id}/correction": ("post",),
+        "/revision/day-history": ("get",),
+        "/revision/day-summary": ("get",),
+        "/revision/day-review": ("post",),
+        "/rating-definitions": ("get", "post"),
+        "/rating-definitions/{def_id}": ("put", "delete"),
+        "/rating-entries": ("get", "post", "delete"),
+        "/sessions": ("get",),
+        "/sessions/{session_id}": ("get", "put", "delete"),
+        "/api/tasks": ("get",),
+        "/api/tasks/{task_id}/stats": ("get",),
+        "/api/task-reviews": ("post",),
     }
     paths = {
         path: {method: schema["paths"][path][method] for method in methods} for path, methods in operations.items()
