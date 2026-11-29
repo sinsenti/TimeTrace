@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPlan, findPlanTasks, PlanRequestError, type PlanDraft, type SavedPlan } from "./plan-api";
 import { PlanDialog, PlanSaved, PlanTimeField, usePlanDepartureGuard } from "./plan-shared";
-import { planEndpoint, planInterval } from "./plan-times";
+import { planEndpoint, planInputTime, planInterval } from "./plan-times";
 import { localDay } from "./local-day";
 import { readDay } from "./reads";
 import { useRead } from "./use-read";
@@ -61,12 +61,14 @@ type CreateOptions = {
   attachment: (draft: PlanAttachment) => ReactNode;
 };
 
-export function PlanCreate({ day, launcher, close, acknowledge, options }: {
+export function PlanCreate({ day, launcher, close, acknowledge, options, defaultMinutes }: {
   day: string; launcher: HTMLButtonElement; close: () => void; acknowledge: (saved?: SavedPlan) => void;
   options?: CreateOptions;
+  defaultMinutes?: number;
 }) {
   const initialStart = options?.seed.start ?? `${day}T09:00`;
-  const initialEnd = options?.seed.end ?? `${day}T10:00`;
+  const initialEnd = options?.seed.end ?? (defaultMinutes === undefined ? `${day}T10:00`
+    : planInputTime(new Date(+new Date(initialStart) + defaultMinutes * 60_000).toISOString()).slice(0, 16));
   const initialTags = options?.seed.tags ?? "";
   const initialTask = options?.seed.task;
   const [start, setStart] = useState(initialStart);

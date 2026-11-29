@@ -4,7 +4,7 @@ import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
 import { locationContext, taskDetailHref } from "../task-detail/context";
-import { calendarContext, calendarHref, calendarRange, calendarTags, matchesCalendarFilter,
+import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, calendarTags, matchesCalendarFilter,
   moveCalendarDate, viewLabels, type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
 import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
 import { CalendarGrid, CalendarList } from "./schedule";
@@ -96,8 +96,8 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   </section>;
 }
 
-function CalendarResults({ range, context, firstDay, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls }: {
-  range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number;
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls }: {
+  range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
   update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
   narrow: boolean; listLayout: boolean; toggleLayout: () => void; readVersion: number;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
@@ -116,7 +116,7 @@ function CalendarResults({ range, context, firstDay, update, dateField, narrow, 
     <p role="alert">Could not load the Calendar range.</p>
     <button type="button" aria-label="Retry Calendar range" onClick={() => { dateField.current?.focus(); retry(); }}>Retry</button>
   </div>;
-  const scheduleProps = { range, context, firstDay, rows, titles, inspect(entry: string, from: HTMLElement) {
+  const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, inspect(entry: string, from: HTMLElement) {
     launcher.current = from;
     update({ ...context, entry });
     requestAnimationFrame(() => heading.current?.focus());
@@ -140,14 +140,17 @@ function CalendarResults({ range, context, firstDay, update, dateField, narrow, 
 }
 
 export default function CalendarPage() {
-  const [firstDay, setFirstDay] = useState(() => getUserSettings().firstDayOfWeek);
+  const [settings, setSettings] = useState(getUserSettings);
+  const firstDay = settings.firstDayOfWeek;
+  const slotMinutes = calendarSlotMinutes(settings);
+  const autoScroll = settings.autoScrollNow;
   const [context, setContext] = useState(() => calendarContext(location.search, getUserSettings()));
   const dateField = useRef<HTMLInputElement>(null);
   const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 44rem)").matches);
   const [listLayout, setListLayout] = useState(false);
   const [readVersion, setReadVersion] = useState(0);
   const [notice, setNotice] = useState<Pick<CalendarChange, "message" | "saved">>();
-  const actions = useCalendarActions(context, committed, () => dateField.current?.focus({ preventScroll: true }));
+  const actions = useCalendarActions(context, slotMinutes, committed, () => dateField.current?.focus({ preventScroll: true }));
 
   function committed({ message, saved, source, owner, clear, select }: CalendarChange) {
     // Apply a replacement only to the current context. The write still belongs to
@@ -173,11 +176,11 @@ export default function CalendarPage() {
   useEffect(() => {
     function restore() {
       const prefs = getUserSettings();
-      setFirstDay(prefs.firstDayOfWeek);
+      setSettings(prefs);
       setContext(calendarContext(location.search, prefs));
     }
     function storage(event: StorageEvent) {
-      if (event.key === "timetrace_user_settings" || event.key === null) setFirstDay(getUserSettings().firstDayOfWeek);
+      if (event.key === "timetrace_user_settings" || event.key === null) setSettings(getUserSettings());
     }
     history.replaceState(null, "", calendarHref(calendarPath, calendarContext(location.search, getUserSettings())));
     window.addEventListener("popstate", restore);
@@ -238,7 +241,7 @@ export default function CalendarPage() {
           entry: notice.saved.id, filter: matchesCalendarFilter(notice.saved, context.filter) ? context.filter : null })}>Open saved entry on its start date</a>
       </>}</p>}
       {/* A→B→A uses a new read owner, even if the first A settled before leaving. */}
-      <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, update, dateField, narrow, listLayout, readVersion }}
+      <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, readVersion }}
         entryControls={actions.entryControls} toggleLayout={() => setListLayout(value => !value)} />
     </section>
     {actions.editor}

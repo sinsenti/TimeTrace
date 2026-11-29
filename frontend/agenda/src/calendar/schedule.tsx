@@ -4,7 +4,7 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import type { MouseEvent } from "react";
 import type { EventClickArg } from "@fullcalendar/core";
 import { localDay, shiftDay } from "../local-day";
-import { calendarHref, type CalendarContext } from "./context";
+import { calendarHref, calendarScrollTime, type CalendarContext } from "./context";
 import { entryKind, entryTitle, type CalendarEntry, type CalendarTitles } from "./data";
 import { previewRoutes } from "../preview-routes";
 
@@ -14,7 +14,7 @@ const plugins = [dayGridPlugin, timeGridPlugin];
 
 type Range = { start: string; end: string };
 type ScheduleProps = {
-  range: Range; context: CalendarContext; firstDay: number; rows: CalendarEntry[]; titles: CalendarTitles;
+  range: Range; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean; rows: CalendarEntry[]; titles: CalendarTitles;
   inspect: (entry: string, launcher: HTMLElement) => void;
 };
 
@@ -29,11 +29,12 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
   inspect(entry, launcher);
 }
 
-export function CalendarGrid({ context, firstDay, rows, titles, inspect }: ScheduleProps) {
+export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, inspect }: ScheduleProps) {
   return <div className="calendar-grid" aria-label="Calendar grid">
-    <FullCalendar key={`${context.date}:${context.view}:${firstDay}`} plugins={plugins}
+    <FullCalendar key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
-      height="min(68vh, 46rem)" allDaySlot={false} scrollTime="08:00:00" nowIndicator
+      height="min(68vh, 46rem)" allDaySlot={false} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
+      slotDuration={{ minutes: slotMinutes }} defaultTimedEventDuration={{ minutes: slotMinutes }} nowIndicator
       eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={false}
       dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
       views={{ timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, dateAlignment: "day" } }}

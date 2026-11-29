@@ -17,7 +17,7 @@ import { entryIdentity, occurrenceIdentity, readLatest } from "./mutations";
 type Action = "edit" | "extend" | "remove" | "record";
 type Selection = { row: CalendarEntry; title: string; taskTitle: string };
 type Intent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
-  { action: "create" | "record-new"; slot?: SlotRecordingSeed } | ({ action: Action } & Selection)
+  { action: "create"; minutes: number } | { action: "record-new"; slot?: SlotRecordingSeed } | ({ action: Action } & Selection)
 );
 export type CalendarChange = {
   saved?: CalendarPosition;
@@ -60,7 +60,7 @@ function ReviewAttempt({ review, reviewed }: {
   </section>;
 }
 
-export function useCalendarActions(context: CalendarContext, change: (change: CalendarChange) => void, fallbackFocus: () => void) {
+export function useCalendarActions(context: CalendarContext, slotMinutes: number, change: (change: CalendarChange) => void, fallbackFocus: () => void) {
   const [intent, setIntent] = useState<Intent>();
   const [reviews, setReviews] = useState<WriteReview[]>([]);
   const [, journalChanged] = useState(0);
@@ -111,7 +111,7 @@ export function useCalendarActions(context: CalendarContext, change: (change: Ca
   if (intent) {
     const { owner, launcher, action } = intent;
     const dialog = { launcher, close };
-    if (action === "create") editor = <PlanCreate {...dialog} day={owner.date}
+    if (action === "create") editor = <PlanCreate {...dialog} day={owner.date} defaultMinutes={intent.minutes}
       acknowledge={saved => change({ owner, source: saved ? null : undefined, saved, message: saved ? "Scheduled session saved." : undefined })} />;
     if (action === "record-new" || action === "record" && "row" in intent && intent.row.kind === "scheduled_session") {
       const plan = "row" in intent && intent.row.kind === "scheduled_session" ? intent.row : undefined;
@@ -158,7 +158,7 @@ export function useCalendarActions(context: CalendarContext, change: (change: Ca
 
   const createControls = <div className="plan-actions">
     <button type="button" onClick={event => {
-      if (!planCreatePending()) setIntent({ owner: context, launcher: event.currentTarget, action: "create" });
+      if (!planCreatePending()) setIntent({ owner: context, launcher: event.currentTarget, action: "create", minutes: slotMinutes });
     }}>Plan session</button>
     <button type="button" disabled={recordingBlocked} onClick={event => setIntent({
       owner: context, launcher: event.currentTarget, action: "record-new",

@@ -8,6 +8,17 @@ export type CalendarFilter = { type: "tag" | "task"; value: string };
 export type CalendarContext = { date: string; view: CalendarView; filter: CalendarFilter | null; entry: string | null };
 export type CalendarPreferences = { firstDayOfWeek: number; defaultView: string; lastSelectedView: string };
 
+export type CalendarTimePreferences = { slotDuration: "auto" | number; lastSelectedSlot: number; autoScrollNow: boolean };
+
+export function calendarSlotMinutes(prefs: CalendarTimePreferences) {
+  return prefs.slotDuration === "auto" ? prefs.lastSelectedSlot || 15 : prefs.slotDuration;
+}
+
+export function calendarScrollTime(autoScroll: boolean, now = new Date()) {
+  const hour = autoScroll ? Math.max(0, now.getHours() - 1) : 8;
+  return `${String(hour).padStart(2, "0")}:00:00`;
+}
+
 export function calendarContext(search: string, prefs: CalendarPreferences, today = localDay()): CalendarContext {
   const query = new URLSearchParams(search);
   const tag = query.get("tag"), task = query.get("task");
