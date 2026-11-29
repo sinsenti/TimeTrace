@@ -72,7 +72,16 @@ async def import_markdown(request: Request, db: DBSession = Depends(get_session)
     return {"status": "success", "imported_sessions": added_count}
 
 
-@router.get("/api/agenda/export")
+@router.get(
+    "/api/agenda/export",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"text/markdown": {"schema": {"type": "string"}}},
+            "headers": {"Content-Disposition": {"schema": {"type": "string"}}},
+        },
+    },
+)
 def export_agenda_briefing(
     mode: str = Query(
         "sessions",
@@ -80,15 +89,11 @@ def export_agenda_briefing(
     ),
     start_date: str | None = Query(None, description="Optional YYYY-MM-DD start filter"),
     end_date: str | None = Query(None, description="Optional YYYY-MM-DD end filter"),
-    db: DBSession = Depends(get_session)
+    db: DBSession = Depends(get_session),
 ):
     """Exports structured, scannable Markdown briefing logs without decorative icons."""
-    content = AnalyticsService(db).export_agenda_briefing(
-        mode=mode, start_date=start_date, end_date=end_date
-    )
+    content = AnalyticsService(db).export_agenda_briefing(mode=mode, start_date=start_date, end_date=end_date)
     filename = f"timetrace_export_{mode}.md"
     return Response(
-        content=content,
-        media_type="text/markdown",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
+        content=content, media_type="text/markdown", headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
