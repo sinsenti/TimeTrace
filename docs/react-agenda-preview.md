@@ -164,7 +164,17 @@ focus. Escape dismisses the choice without clearing the query; Enter cannot star
 choice is armed again. A close match isn't picked automatically: use an arrow key or its **Start**
 button. No shortcut starts an unassigned timer or links a schedule hint.
 
-The preview's **Agenda keyboard shortcuts** help lists the existing Agenda chords. Outside editors
+The compact Task to time strip keeps **Start unassigned** and its idle preference visible. Focus
+**Find an activity…** or open **Task suggestions** to reveal the bounded picker, keyboard guidance
+and its own Include completed filter. The separate **Filter activities** field never starts a timer.
+
+The Activity bar puts local date and day navigation beside Plan session, Record actual work and
+**Shortcuts & help**. The authoritative day progress sits above activity discovery; History & Plans
+keeps a separate search and inspector (a side rail on desktop, stacked at narrow widths).
+`tests/browser_react_agenda_visual_parity_122.js` checks this hierarchy, independent searches and
+focus in Orca on the disposable #122 fixture at 1440 and 390 CSS pixels.
+
+The preview's **Shortcuts & help** dialog lists the existing Agenda chords. Outside editors
 and dialogs, **Alt+Shift+1–9** selects a timer in the displayed order, **Alt+Shift+P** pauses or
 resumes the selected timer, **Alt+Shift+S** opens its reviewed Stop, **Alt+Shift+F** focuses Task to
 time, and **Alt+Shift+Enter** starts its picked task. Repeats don't issue another action. Shortcuts

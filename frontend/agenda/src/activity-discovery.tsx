@@ -44,20 +44,20 @@ function PriorityActivities({ tag, idleValue, returnTo }: { tag: string; idleVal
   return <>
     <div className="activity-filter-fields">
       <label>Filter activities<input type="search" maxLength={200} autoComplete="off" value={model.query}
-        aria-controls="activity-priority-results" aria-busy={loading}
+        placeholder="Filter by activity title…" aria-controls="activity-priority-results" aria-busy={loading}
         onChange={event => void launcher.input(event.target.value)} onKeyDown={event => {
           // This search is not a chooser. In particular native Escape must not clear the filter.
           if (!event.nativeEvent.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
             (event.key === "Escape" || event.key === "Enter")) event.preventDefault();
         }} /></label>
-      <label>Priority<select value={model.priority}
+      <label className="activity-completed"><input type="checkbox" checked={model.includeCompleted}
+        onChange={event => void launcher.includeCompleted(event.target.checked)} /> Include completed</label>
+      <label className="activity-priority-field">Priority<select value={model.priority}
         onChange={event => void launcher.priority(event.target.value as ActivityPriority)}>
         <option value="all">Any priority</option>
         <option value="high">High</option><option value="medium">Medium</option>
         <option value="low">Low</option><option value="none">No priority</option>
       </select></label>
-      <label className="activity-completed"><input type="checkbox" checked={model.includeCompleted}
-        onChange={event => void launcher.includeCompleted(event.target.checked)} /> Include completed</label>
     </div>
     <p className="muted">Filter activities narrows this list only. Use Start on a row to begin. Schedule hints do not attach a plan.</p>
     <p role="status" className="timer-notice">{model.pending ? "Starting activity…" : model.actionMessage}</p>
@@ -78,7 +78,9 @@ function PriorityActivities({ tag, idleValue, returnTo }: { tag: string; idleVal
           const id = `activity-priority-${priority}`;
           return <section className="activity-priority-group" key={priority}>
             <h3><button type="button" aria-expanded={expanded} aria-controls={id}
-              onClick={() => launcher.toggleGroup("default", priority)}>{label} ({rows.length})</button></h3>
+              onClick={() => launcher.toggleGroup("default", priority)}>
+              <span>{label}</span><span className="agenda-group-count"> ({rows.length})</span>
+            </button></h3>
             <ul className="activity-rows" id={id} hidden={!expanded}>
               {rows.length === 0 && <li className="muted">No tasks in this result list.</li>}
               {rows.map(task => <li key={task.id}>
@@ -105,11 +107,13 @@ export function ActivityDiscovery({ tag, idleValue, returnTo }: { tag: string; i
       <h2 id="activity-discovery-title">Start an activity</h2>
       <button type="button" onClick={event => setManager(event.currentTarget)}>Manage pins</button>
     </div>
-    <nav className="activity-view-buttons" aria-label="Activity list">
-      <button type="button" aria-pressed={!pinned} onClick={() => showPinned(false)}>By priority</button>
-      <button type="button" aria-pressed={pinned} onClick={() => showPinned(true)}>Pinned activities</button>
-    </nav>
-    <p className="muted"><a href="#agenda-task-tag">Task tag</a> filters priority results by task tags and History &amp; Plans by saved entry or plan tags.</p>
+    <div className="agenda-activity-views">
+      <nav className="activity-view-buttons" aria-label="Activity list">
+        <button type="button" aria-pressed={!pinned} onClick={() => showPinned(false)}>By priority</button>
+        <button type="button" aria-pressed={pinned} onClick={() => showPinned(true)}>Pinned activities</button>
+      </nav>
+      <p className="muted"><a href="#agenda-task-tag">Task tag</a> filters priority results by task tags and History &amp; Plans by saved entry or plan tags.</p>
+    </div>
     {/* Preserve the priority filter and group choices while browsing pins. */}
     <div hidden={pinned}><PriorityActivities tag={tag.trim().toLowerCase()} idleValue={idleValue} returnTo={returnTo} /></div>
     {pinned && <PinnedActivities pins={pins} returnTo={returnTo} />}

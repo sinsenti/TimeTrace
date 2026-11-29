@@ -144,7 +144,8 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
     finishOpening();
   }
 
-  return <section className="panel timer-panel" aria-labelledby="timers-title" onKeyDown={event => {
+  return <section className="panel timer-panel" aria-labelledby="timers-title"
+    data-empty={state.fresh && state.timers.length === 0} data-has-timer={Boolean(current)} onKeyDown={event => {
     if (event.target instanceof Element && event.target.closest("button")) preventRepeatedButtonActivation(event.nativeEvent);
   }}>
     <div className="section-heading">
@@ -152,7 +153,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       <button type="button" ref={refreshButton} disabled={state.pending} onClick={() => void control.refresh()}>Refresh timers</button>
     </div>
     {loading && <p role="status">Loading active timers…</p>}
-    {state.fresh && state.timers.length === 0 && <p role="status">No active timers.</p>}
+    {state.fresh && state.timers.length === 0 && <p className="timer-empty" role="status">No active timers.</p>}
     {current && <div className="timer-current" role="group" aria-label="Selected timer">
       <div className="timer-summary"><TimerSummary timer={current} fresh={state.fresh} /></div>
       <div className="timer-actions">
@@ -193,7 +194,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
         </button>
       </li>)}
     </ul>}
-    {state.observed_at && <p className="muted">As of <time dateTime={state.observed_at}>{observedTime.format(new Date(state.observed_at))}</time></p>}
+    {state.observed_at && <p className="muted timer-observed">As of <time dateTime={state.observed_at}>{observedTime.format(new Date(state.observed_at))}</time></p>}
     <IdleReview blocked={blocked} />
     {!state.fresh && state.message.includes("status unavailable") && <div className="read-error">
       <button type="button" aria-label="Retry active timers" onClick={() => void control.refresh()}>Retry</button>
@@ -211,6 +212,6 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       {canRetry && <button type="button" disabled={state.pending} onClick={() => void control.retry()}>Retry same operation</button>}
       {state.receipt.outcome === "legacy" && <p>Resolve this hold in the existing timer controls.</p>}
     </div>}
-    <p><a className="timer-fallback" href={currentLink}>More timer controls in the current Agenda</a></p>
+    <p className="timer-fallback-row"><a className="timer-fallback" href={currentLink}>More timer controls in the current Agenda</a></p>
   </section>;
 }
