@@ -40,7 +40,7 @@ export function LedgerProgress({ day, items, selected }: {
     day, planIds: items.filter(row => row.kind === "scheduled_session").map(row => row.id),
   } satisfies Cohort));
   return <section className="ledger-progress" aria-label="Day progress">
-    <p className="muted">Day progress · Daemon-local start date · Not narrowed by ledger filters</p>
+    <p className="muted ledger-progress-scope">Day progress · Daemon-local start date · Not narrowed by ledger filters</p>
     {read.status === "loading" && <p role="status">Loading day progress…</p>}
     {read.status === "failed" && <div className="read-error">
       <p role="alert">Could not load recorded-work progress.</p>

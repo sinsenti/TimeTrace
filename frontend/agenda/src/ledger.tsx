@@ -87,10 +87,12 @@ export function LedgerEntries({ items, titles, day, selection, filters, selected
 
   const entry = (row: AgendaItem) => <button type="button" aria-pressed={row.id === selection} aria-controls="entry-details"
     ref={row.id === selection ? selectedButton : undefined} onClick={() => onSelect(row.id)}>
-    <strong>{rowTitle(row, titles)}</strong>
-    <span className="kind" data-kind={row.kind} data-projected={row.is_virtual}>{kindLabel(row)}</span>
-    <span>{interval(row.start_time, row.end_time, day)}
+    <span className="agenda-ledger-time">{interval(row.start_time, row.end_time, day)}
       {localDay(new Date(row.start_time)) < day && <> · <span className="carry-in">Carry-in</span></>}
+    </span>
+    <span className="agenda-ledger-label">
+      <span className="kind" data-kind={row.kind} data-projected={row.is_virtual}>{kindLabel(row)}</span>
+      <strong>{rowTitle(row, titles)}</strong>
     </span>
   </button>;
 
