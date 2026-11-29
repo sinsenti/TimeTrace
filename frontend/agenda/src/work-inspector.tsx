@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { localDay } from "./local-day";
+import { revisionHref } from "./revision/context";
 import { useTimerWorkspace } from "./timer-workspace";
 import { WorkHttpError, type WorkRow, workApi } from "./work-api";
 import { type SavedCorrectionBinding, WorkCorrection } from "./work-correction";
@@ -110,6 +112,9 @@ export function WorkInspectorActions({ row, title, onIntent }: {
       <a href={`/rating-entries?target_type=session&target_id=${encodeURIComponent(lineage)}`} target="_blank" rel="noopener noreferrer">
         View original rating inputs (read only)
       </a></p>}
+    <p><a href={revisionHref(localDay(new Date(row.start_time)), "sessions", { session: row.id })} target="_blank" rel="noopener">
+      Review this interval and its ratings
+    </a></p>
     {row.tags && <p>Tags: {row.tags}</p>}
     {correctionHeld && <p className="muted">Resolve the saved correction before editing a note or deleting work.</p>}
     <div className="work-editor-actions">

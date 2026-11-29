@@ -94,6 +94,11 @@ def get_habits_dashboard(request: Request):
     return templates.TemplateResponse(request=request, name="habits.html", context={"active_page": "habits"})
 
 
+@router.get("/revision-preview", include_in_schema=False)
+def get_revision_preview(request: Request):
+    return serve_preview(request, page="Revision", fallback="/revision")
+
+
 @router.get("/revision")
 def get_revision_dashboard(request: Request):
     return templates.TemplateResponse(request=request, name="revision.html", context={"active_page": "revision"})

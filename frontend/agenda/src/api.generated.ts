@@ -35,6 +35,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/task-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Or Update Task Review */
+        post: operations["create_or_update_task_review_api_task_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tasks */
+        get: operations["list_tasks_api_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/launcher": {
         parameters: {
             query?: never;
@@ -86,6 +120,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Statistics */
+        get: operations["get_task_statistics_api_tasks__task_id__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operations/{operation_id}": {
         parameters: {
             query?: never;
@@ -98,6 +149,61 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rating-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rating Definitions */
+        get: operations["list_rating_definitions_rating_definitions_get"];
+        put?: never;
+        /** Create Rating Definition */
+        post: operations["create_rating_definition_rating_definitions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rating-definitions/{def_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Rating Definition */
+        put: operations["update_rating_definition_rating_definitions__def_id__put"];
+        post?: never;
+        /** Delete Rating Definition */
+        delete: operations["delete_rating_definition_rating_definitions__def_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rating-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rating Entries */
+        get: operations["get_rating_entries_rating_entries_get"];
+        put?: never;
+        /** Create Rating Entry */
+        post: operations["create_rating_entry_rating_entries_post"];
+        /** Delete Rating Entries */
+        delete: operations["delete_rating_entries_rating_entries_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -223,6 +329,57 @@ export interface paths {
         patch: operations["update_work_note_recorded_work__work_id__note_patch"];
         trace?: never;
     };
+    "/revision/day-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Day History Overview */
+        get: operations["get_day_history_overview_revision_day_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/revision/day-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Day Review */
+        post: operations["save_day_review_revision_day_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/revision/day-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Day Summary */
+        get: operations["get_day_summary_revision_day_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scheduled-sessions": {
         parameters: {
             query?: never;
@@ -304,6 +461,42 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["list_sessions_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session By Id */
+        get: operations["get_session_by_id_sessions__session_id__get"];
+        /** Update Session */
+        put: operations["update_session_sessions__session_id__put"];
+        post?: never;
+        /** Delete Session */
+        delete: operations["delete_session_sessions__session_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1015,6 +1208,71 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** DayReview */
+        DayReview: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Date Str */
+            date_str: string;
+            /** Friction */
+            friction?: string | null;
+            /** Highlights */
+            highlights?: string | null;
+            /** Id */
+            id?: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Rating
+             * @default 3
+             */
+            rating: number;
+            /**
+             * Review Skipped
+             * @default false
+             */
+            review_skipped: boolean;
+        };
+        /**
+         * DayReviewCreate
+         * @description A day review addressed by its local calendar date.
+         *
+         *     The date is deliberately a strict local ``YYYY-MM-DD`` value rather than a datetime or a
+         *     database UUID: it is the natural key used by the revision UI and by AI draft staleness
+         *     checks. Text limits keep both the API and the AI proposal path on the same contract.
+         */
+        DayReviewCreate: {
+            /** Date Str */
+            date_str: string;
+            /**
+             * Friction
+             * @default
+             */
+            friction: string | null;
+            /**
+             * Highlights
+             * @default
+             */
+            highlights: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string | null;
+            /**
+             * Rating
+             * @default 3
+             */
+            rating: number | null;
+            /**
+             * Review Skipped
+             * @default false
+             */
+            review_skipped: boolean | null;
+        };
         /**
          * Dimension
          * @enum {string}
@@ -1078,6 +1336,39 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * LegacySessionRead
+         * @description The pre-Agenda row shape; never expose storage-only fields to legacy editors.
+         */
+        LegacySessionRead: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Extended Properties Json */
+            extended_properties_json: string;
+            /** External Provider */
+            external_provider: string | null;
+            /** External Sync Id */
+            external_sync_id: string | null;
+            /** Id */
+            id: string;
+            /** Notes */
+            notes: string | null;
+            /** Review Skipped */
+            review_skipped: boolean;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            /** Task Id */
+            task_id: string | null;
+            /** Timezone */
+            timezone: string;
         };
         /**
          * Measure
@@ -1163,6 +1454,131 @@ export interface components {
             value: number | null;
             /** Value Seconds */
             value_seconds?: number | null;
+        };
+        /** RatingDefinition */
+        RatingDefinition: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id?: string;
+            /**
+             * Is Required
+             * @default false
+             */
+            is_required: boolean;
+            /**
+             * Max Score
+             * @default 10
+             */
+            max_score: number;
+            /**
+             * Min Score
+             * @default 1
+             */
+            min_score: number;
+            /** Name */
+            name: string;
+            /**
+             * Target Type
+             * @default session
+             */
+            target_type: string;
+        };
+        /** RatingDefinitionCreate */
+        RatingDefinitionCreate: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Is Required
+             * @default false
+             */
+            is_required: boolean;
+            /**
+             * Max Score
+             * @default 10
+             */
+            max_score: number;
+            /**
+             * Min Score
+             * @default 1
+             */
+            min_score: number;
+            /** Name */
+            name: string;
+            /**
+             * Target Type
+             * @default session
+             */
+            target_type: string;
+        };
+        /** RatingDefinitionUpdate */
+        RatingDefinitionUpdate: {
+            /** Description */
+            description?: string | null;
+            /** Is Required */
+            is_required?: boolean | null;
+            /** Max Score */
+            max_score?: number | null;
+            /** Min Score */
+            min_score?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Target Type */
+            target_type?: string | null;
+        };
+        /** RatingEntry */
+        RatingEntry: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean;
+            /** Id */
+            id?: string;
+            /** Notes */
+            notes?: string | null;
+            /** Rating Definition Id */
+            rating_definition_id: string;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number | null;
+            /** Target Id */
+            target_id: string;
+            /** Target Type */
+            target_type: string;
+        };
+        /** RatingEntryCreate */
+        RatingEntryCreate: {
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean | null;
+            /** Notes */
+            notes?: string | null;
+            /** Rating Definition Id */
+            rating_definition_id: string;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number | null;
+            /** Target Id */
+            target_id: string;
+            /** Target Type */
+            target_type: string;
         };
         /**
          * RecordedWorkCreate
@@ -1487,6 +1903,21 @@ export interface components {
              */
             start_time: string;
         };
+        /** SessionUpdate */
+        SessionUpdate: {
+            /** End Time */
+            end_time?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Review Skipped */
+            review_skipped?: boolean | null;
+            /** Start Time */
+            start_time?: string | null;
+            /** Tags */
+            tags?: string | null;
+            /** Task Id */
+            task_id?: string | null;
+        };
         /** StartTimer */
         StartTimer: {
             /** Expected Plan Revision */
@@ -1677,6 +2108,114 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * TaskReadResponse
+         * @description Read shape for a task, including derived display-only values.
+         *
+         *     `next_occurrence_date` is computed from the RRULE for recurring tasks (owner decision Q1:
+         *     the Target Day badge follows the next projected occurrence). It is never stored, and
+         *     `assigned_date` now always reports the real DB column -- the old implementation overwrote
+         *     `assigned_date` in memory, so the API reported a value the database did not hold.
+         */
+        TaskReadResponse: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /** Attachments */
+            attachments?: string | null;
+            /** Category */
+            category: string;
+            /** Color */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Id */
+            id: string;
+            /** Is Recurring */
+            is_recurring: boolean;
+            /** Next Occurrence Date */
+            next_occurrence_date?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Priority */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /** Requires Session Review */
+            requires_session_review: boolean;
+            /** Status */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /** Tags */
+            tags: string;
+            /** Title */
+            title: string;
+        };
+        /** TaskReview */
+        TaskReview: {
+            /** Blockers */
+            blockers?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Difficulty
+             * @default 3
+             */
+            difficulty: number;
+            /** Id */
+            id?: string;
+            /** Key Takeaways */
+            key_takeaways?: string | null;
+            /** Task Id */
+            task_id: string;
+            /** What Went Well */
+            what_went_well?: string | null;
+        };
+        /** TaskReviewCreate */
+        TaskReviewCreate: {
+            /**
+             * Blockers
+             * @default
+             */
+            blockers: string | null;
+            /**
+             * Difficulty
+             * @default 3
+             */
+            difficulty: number | null;
+            /**
+             * Key Takeaways
+             * @default
+             */
+            key_takeaways: string | null;
+            /** Task Id */
+            task_id: string;
+            /**
+             * What Went Well
+             * @default
+             */
+            what_went_well: string | null;
+        };
         /** TaskStatus */
         TaskStatus: {
             /**
@@ -1826,6 +2365,77 @@ export interface operations {
             };
         };
     };
+    create_or_update_task_review_api_task_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskReviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tasks_api_tasks_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                category?: string | null;
+                assigned_date?: string | null;
+                due_before?: string | null;
+                sort?: string | null;
+                title_contains?: string | null;
+                tag_contains?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskReadResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     task_launcher_api_tasks_launcher_get: {
         parameters: {
             query?: {
@@ -1914,6 +2524,37 @@ export interface operations {
             };
         };
     };
+    get_task_statistics_api_tasks__task_id__stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_operation_operations__operation_id__get: {
         parameters: {
             query?: never;
@@ -1933,6 +2574,229 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rating_definitions_rating_definitions_get: {
+        parameters: {
+            query?: {
+                target_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingDefinition"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_rating_definition_rating_definitions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingDefinitionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingDefinition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_rating_definition_rating_definitions__def_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                def_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingDefinitionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingDefinition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rating_definition_rating_definitions__def_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                def_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rating_entries_rating_entries_get: {
+        parameters: {
+            query: {
+                target_type: string;
+                target_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_rating_entry_rating_entries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rating_entries_rating_entries_delete: {
+        parameters: {
+            query: {
+                target_type: string;
+                target_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -2211,6 +3075,91 @@ export interface operations {
             };
         };
     };
+    get_day_history_overview_revision_day_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    save_day_review_revision_day_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DayReviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_day_summary_revision_day_summary_get: {
+        parameters: {
+            query: {
+                /** @description YYYY-MM-DD */
+                date_str: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_scheduled_session_scheduled_sessions_post: {
         parameters: {
             query?: never;
@@ -2401,6 +3350,143 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_sessions_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                /** @description Include projected occurrences of recurring tasks */
+                include_virtual?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_by_id_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_session_sessions__session_id__put: {
+        parameters: {
+            query?: {
+                /** @description 'only_this' or 'all_future' */
+                scope?: "only_this" | "all_future";
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacySessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_session_sessions__session_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Deletion scope: 'only_this', 'following', 'all' */
+                scope?: "only_this" | "following" | "all";
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
