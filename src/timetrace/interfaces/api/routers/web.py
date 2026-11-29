@@ -51,6 +51,11 @@ def get_timer_settings_page(request: Request):
     )
 
 
+@router.get("/weekly-review-preview", include_in_schema=False)
+def get_weekly_review_preview(request: Request):
+    return serve_preview(request, page="Weekly review", fallback="/weekly-review-view")
+
+
 @router.get("/weekly-review-view")
 def get_weekly_review_page(request: Request):
     return templates.TemplateResponse(
@@ -97,6 +102,11 @@ def get_habits_dashboard(request: Request):
 @router.get("/revision")
 def get_revision_dashboard(request: Request):
     return templates.TemplateResponse(request=request, name="revision.html", context={"active_page": "revision"})
+
+
+@router.get("/settings-preview", include_in_schema=False)
+def get_preferences_preview(request: Request):
+    return serve_preview(request, page="Preferences", fallback="/settings")
 
 
 @router.get("/settings")

@@ -9,7 +9,7 @@ async function probeReactAgendaSharedLinks() {
   for (const [label, path, params] of [
     ['Calendar', '/calendar-preview', {date: day, view: 'timeGridDay'}], ['Tasks', '/tasks', {}],
     ['Statistics', '/stats', {}], ['Habits', '/habits-view', {}], ['Revision', '/revision', {date: day}],
-    ['Weekly review', '/weekly-review-view', {week_start: day}], ['Focus & goals', '/timer-settings', {}],
+    ['Weekly review', '/weekly-review-preview', {week_start: day}], ['Focus & goals', '/timer-settings', {}],
     ['Preferences', '/settings', {}],
   ]) {
     const link = links[label];
