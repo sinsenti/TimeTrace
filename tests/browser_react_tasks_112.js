@@ -1,0 +1,137 @@
+// Manual Orca probe: evaluate at /tasks-preview on the isolated daemon, not on a personal DB.
+// Use a distinct token at desktop and at 390px. API seed and assertions use the real daemon.
+async function probeReactTasks(token) {
+    if (location.origin !== 'http://127.0.0.1:18232' || location.pathname !== '/tasks-preview') throw Error('Wrong scratch origin/route');
+    const assert = (condition, message) => { if (!condition) throw Error(message); };
+    const wait = async (fn, label) => {
+        for (let i = 0; i < 300; i++) {
+            const value = fn();
+            if (value) return value;
+            await new Promise(resolve => setTimeout(resolve, 40));
+        }
+        throw Error(`Timed out: ${label}`);
+    };
+    const native = window.fetch.bind(window);
+    const http = async (path, body, method = body ? 'POST' : 'GET') => {
+        const response = await native(path, { method, ...(body && { headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) }) });
+        assert(response.ok, `${method} ${path}: ${response.status}`);
+        return response.status === 204 ? undefined : response.json();
+    };
+    const select = (element, val) => {
+        const prototype = element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, val);
+        element.dispatchEvent(new Event('input', { bubbles: true }));
+        element.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const button = (name, root = document) => [...root.querySelectorAll('button')].find(el => el.textContent.trim() === name && !el.disabled);
+    const click = async (name, root = document) => (await wait(() => button(name, root), name)).click();
+    const dialog = (title) => wait(() => [...document.querySelectorAll('dialog[open]')].find(el => el.querySelector('h2').textContent === title), title);
+    const field = (dialog, label) => [...dialog.querySelectorAll('label')].find(el => el.childNodes[0].textContent.trim() === label)?.querySelector('input, select');
+    const workspace = () => document.querySelector('section[aria-label="Kanban board"], section[aria-label="Grouped task list"], section[aria-label="Task hierarchy"]');
+    const card = (title) => [...(workspace()?.querySelectorAll('article') ?? [])].find(el => el.getAttribute('aria-label') === title);
+    const getBoard = () => http('/api/tasks?status=all&sort=smart_gap_filler');
+    const parentTitle = `${token} Field notes`;
+    const childTitle = `${token} Index cards`;
+    const statuses = await http('/api/tasks/statuses');
+    const column = name => statuses.find(row => row.name === name);
+    assert(column('Done').is_hide_by_default, 'Expected default hidden Done');
+    const hidden = await http('/api/tasks', { title: `${token} Hidden task`, status: 'Done' });
+    await wait(workspace, 'board read');
+    const search = document.querySelector('input[type="search"]');
+    select(search, token);
+    await wait(() => workspace()?.textContent.includes('No matching tasks'), 'empty search');
+    assert(!card(hidden.title), 'Hidden status leaked into board');
+    await click('Create task');
+    const create = await dialog('Create task');
+    select(field(create, 'Task title'), `${parentTitle} [45m] #field112 !high`);
+    select(field(create, 'Status'), 'Scheduled');
+    select(field(create, 'Subtask title'), childTitle);
+    await click('Add subtask', create);
+    await click('Save task', create);
+    await wait(() => card(parentTitle) && card(childTitle), 'quick add cards');
+    const board = await getBoard();
+    const parent = board.find(row => row.title === parentTitle);
+    const child = board.find(row => row.title === childTitle);
+    assert(parent.estimated_minutes === 45 && parent.priority === 'high' && parent.tags === '#field112', 'Server title parsing');
+    assert(child.parent_id === parent.id && child.tags === parent.tags, 'Exact child parent/tags');
+    await click('Filter');
+    const filter = await dialog('Advanced task filters');
+    select(field(filter, 'Priority'), 'high');
+    await click('Apply filter', filter);
+    await wait(() => card(parentTitle) && !card(childTitle), 'advanced filter');
+    await click('Filter · ON');
+    await click('Clear filter', await dialog('Advanced task filters'));
+    await wait(() => card(childTitle), 'filter cleared');
+    select(document.getElementById('tasks-view'), 'outline');
+    select(search, childTitle);
+    await wait(() => card(parentTitle) && card(childTitle) && workspace().textContent.includes('Parent context'), 'outline ancestor context');
+    await click(`Collapse ${parentTitle}`);
+    await wait(() => !card(childTitle), 'collapsed hierarchy');
+    await click(`Expand ${parentTitle}`);
+    select(document.getElementById('tasks-view'), 'grouped');
+    select(search, token);
+    await wait(() => card(parentTitle) && card(childTitle), 'grouped list');
+    const detail = new URL(card(parentTitle).querySelector('a').href);
+    assert(detail.pathname === `/task-inspector/${parent.id}` && detail.searchParams.get('return_to') === `/tasks-preview?view=grouped&q=${token}`, 'Exact detail and return context');
+    const fallback = new URL([...document.querySelectorAll('a')].find(a => a.textContent === 'Back to current Tasks').href);
+    assert(fallback.pathname === '/tasks' && fallback.searchParams.get('q') === token && fallback.searchParams.get('view') === 'grouped', 'Exact same-data fallback URL');
+
+    const future = { start_time: '2099-02-02T10:00:00Z', end_time: '2099-02-02T11:00:00Z' };
+    const own = await http('/sessions', { ...future, task_id: parent.id, notes: 'own future session' });
+    const childSession = await http('/sessions', { ...future, task_id: child.id });
+    const protectedPlan = await http('/scheduled-sessions', { ...future, task_id: parent.id });
+    const work = await http('/recorded-work', { task_id: parent.id, start_time: '2000-02-02T10:00:00Z', end_time: '2000-02-02T11:00:00Z' });
+    const puts = [], clears = [];
+    let failRefresh = false;
+    window.fetch = async (input, init) => {
+        const req = input instanceof Request ? input : new Request(new URL(input, location.origin), init);
+        const path = new URL(req.url).pathname;
+        if (path === `/api/tasks/${parent.id}` && req.method === 'PUT') {
+            puts.push(await req.clone().json());
+            const response = await native(input, init);
+            failRefresh = true; // Force the first post-ACK status refresh to fail, not the write.
+            return response;
+        }
+        if (path === '/api/tasks/statuses' && req.method === 'GET' && failRefresh) {
+            failRefresh = false;
+            return new Response('{}', { status: 503, headers: {'Content-Type': 'application/json'} });
+        }
+        if (path === `/api/tasks/${parent.id}/clear-scheduled-sessions` && req.method === 'POST') clears.push(await req.clone().json());
+        return native(input, init);
+    };
+    try {
+        await click(`Move ${parentTitle}`, card(parentTitle));
+        const move = await dialog('Move task');
+        select(field(move, 'Destination status'), column('Done').id);
+        await click('Move task', move);
+        let policy = await dialog('Task completed');
+        assert(policy.textContent.includes('Plan (clear unavailable)'), 'Explicit plan distinguished');
+        await click('Keep them', policy);
+        await wait(() => !card(parentTitle), 'completed hidden after refresh');
+        assert(puts.length === 1 && clears.length === 0, 'Keep/failed refresh must not replay a status write or clear');
+        assert((await http(`/sessions/${own.id}`)).id === own.id && (await http(`/sessions/${childSession.id}`)).id === childSession.id, 'Keep preserves own and child sessions');
+        assert((await http(`/api/tasks/${parent.id}`)).status === 'Done', 'Saved Done despite failed refresh');
+        await http(`/api/tasks/${parent.id}`, { status: 'Scheduled' }, 'PUT');
+        // Reconcile an external edit with the same supported read path as a return from Task details.
+        window.dispatchEvent(new Event('pageshow'));
+        await wait(() => card(parentTitle)?.querySelector('button:not([disabled])'), 'updated task after page return');
+        await click(`Move ${parentTitle}`, card(parentTitle));
+        const leave = await dialog('Move task');
+        select(field(leave, 'Destination status'), column('To Do').id);
+        await click('Move task', leave);
+        policy = await dialog('Task status changed');
+        const ownControl = [...policy.querySelectorAll('label')].find(row => row.textContent.includes('own future session')).querySelector('input');
+        ownControl.click();
+        [...policy.querySelectorAll('label')].find(row => row.textContent.includes('on subtasks')).querySelector('input').click();
+        await click('Clear selected schedules', policy);
+        await wait(() => !document.querySelector('dialog[open]'), 'completion save');
+        assert(puts.length === 2 && clears.length === 1 && !clears[0].session_ids.length && clears[0].include_subtasks, 'Exact independent subtree clear scope');
+        assert((await native(`/sessions/${childSession.id}`)).status === 404, 'Only selected subtree cleared');
+        assert((await http(`/sessions/${own.id}`)).id === own.id, 'Unselected own session preserved');
+        assert((await http(`/scheduled-sessions/${protectedPlan.id}`)).id === protectedPlan.id, 'Explicit plan preserved');
+        assert((await http(`/recorded-work/${work.id}`)).id === work.id, 'Recorded work preserved');
+    } finally { window.fetch = native; }
+    assert(document.documentElement.scrollWidth <= innerWidth, 'Tasks must not require horizontal panning');
+    return { token, parent: parent.id, child: child.id, detail: detail.href, fallback: fallback.href,
+        width: innerWidth, coarse: matchMedia('(pointer: coarse)').matches, writes: puts.length, clears };
+}

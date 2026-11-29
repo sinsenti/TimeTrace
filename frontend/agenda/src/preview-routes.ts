@@ -1,7 +1,7 @@
 export const previewRoutes = {
   agenda: { label: "Agenda", preview: "/agenda-preview", current: "/agenda-view" },
   calendar: { label: "Calendar", preview: "/calendar-preview", current: "/dashboard" },
-  tasks: { label: "Tasks", current: "/tasks" },
+  tasks: { label: "Tasks", preview: "/tasks-preview", current: "/tasks" },
   statistics: { label: "Statistics", current: "/stats" },
   habits: { label: "Habits", current: "/habits-view" },
   revision: { label: "Revision", current: "/revision" },
