@@ -18,6 +18,11 @@ Normal preview destinations open in ordinary tabs, leaving the review in place.
 | Day review/notes/ratings, task details, Statistics, Calendar, Agenda/corrections/export | Same destinations, using their preview routes when registered. Day links use the server's exact local date labels. Task and goal links open React Task details with full IDs and return to the same week, mode and explicit epoch. Statistics receives the week start for onward navigation without replacing saved report ranges. The Agenda export handoff starts on the first day of the week, as in current Weekly Review; select dates and saved records in the existing export dialog. There is no weekly export, secondary export implementation or new review submission form. |
 | Narrow layout and explicit controls | Week controls wrap into a two-column layout; evidence stacks, exact IDs wrap, and the shared assignment controls remain available without desktop-only gestures. |
 
+The focused reader uses the current page’s 800px content limit; overview can use the wider
+1180px workspace. Both share a single evidence metric surface with a four-, two- or one-column
+layout. The quiet timer disclosure stays reachable alongside the epoch control without adding a
+shared timer writer or displacing the normal evidence with an always-open workspace.
+
 ## Checks
 
 Use `tests/test_react_weekly_preview.py` for the built/unbuilt root route and a public API worked

@@ -98,12 +98,14 @@ function GoalSettingsEditors({ focusOpen, weekly }: { focusOpen: boolean; weekly
   const uncertain = state.journal?.outcome === "uncertain";
 
   return <>
-    <section className="panel" aria-labelledby="goals-title" hidden={focusOpen}>
-      <div className="section-heading"><h2 id="goals-title">Your goals</h2><button type="button"
+    <section className="focus-goals" aria-labelledby="goals-title" hidden={focusOpen}>
+      <header className="section-heading focus-goals-heading">
+        <div><h2 id="goals-title">Your goals</h2><p>Optional targets for an activity, a task group or all recorded work.</p></div>
+        <button type="button" className="focus-settings-primary"
         disabled={state.blocked || state.pending || Boolean(draft) || uncertain}
         onClick={() => goals.edit(null, { owner_kind: "task", task_id: null, cadence: "day", target_seconds: null, enabled: true,
-          include_descendants: false, first_day_of_week: reporting.context?.first_day_of_week, timezone: reporting.context?.timezone })}>Add goal</button></div>
-      <p>Optional targets for an activity, a task group or all recorded work.</p>
+          include_descendants: false, first_day_of_week: reporting.context?.first_day_of_week, timezone: reporting.context?.timezone })}>Add goal</button>
+      </header>
       <p role="status">{state.pending ? "Saving goal…" : state.message}</p>
       {activities.read.status === "failed" && <p role="alert">Activity names unavailable. Retained selection and draft. <button type="button" onClick={activities.retry}>Retry activity read</button></p>}
       {!state.goals.length && <p>{state.fresh ? "No goals yet. Add a target when you want one." : "No current goal read available."}</p>}
@@ -113,20 +115,22 @@ function GoalSettingsEditors({ focusOpen, weekly }: { focusOpen: boolean; weekly
         const total = goal.summed_recorded_work_seconds;
         const minutes = total == null ? null : Math.round(total / 60);
         return <article className="focus-settings-card" key={goal.id} aria-label={`${title(goal)} goal · ${goal.cadence}`}>
-          <h3>{title(goal)}</h3><small>{goal.owner_kind === "global" ? "All recorded activities" : goal.include_descendants ? "Includes child activities" : "Selected activity only"}</small>
-          <p>{target} {goal.cadence === "day" ? "per day" : goal.cadence === "week" ? "per week" : "in total"}</p>
+          <header>
+            <div><h3>{title(goal)}</h3><small>{goal.owner_kind === "global" ? "All recorded activities" : goal.include_descendants ? "Includes child activities" : "Selected activity only"}</small></div>
+            <button type="button" aria-label={`Edit ${title(goal)} goal · ${goal.cadence}`}
+              disabled={state.blocked || state.pending || uncertain || Boolean(draft && goal.id !== draft.id)} onClick={() => goals.edit(goal.id)}>Edit</button>
+          </header>
+          <p className="focus-goal-target">{target} {goal.cadence === "day" ? "per day" : goal.cadence === "week" ? "per week" : "in total"}</p>
           {total != null && <progress max={goal.target_seconds} value={Math.min(goal.target_seconds, total)} aria-label={`${title(goal)} summed recorded-work progress`} />}
           <p>{minutes == null ? "Progress unavailable" : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m recorded`} · {goal.percentage_display ?? "unavailable"} · {goal.enabled ? "Enabled" : "Paused"}</p>
           {!state.fresh && <p>Last-read goal settings and progress; authoritative refresh needed.</p>}
           {goal.context?.warnings?.length ? <p>{goal.context.warnings.join(" ")}</p> : null}
-          <button type="button" aria-label={`Edit ${title(goal)} goal · ${goal.cadence}`}
-            disabled={state.blocked || state.pending || uncertain || Boolean(draft && goal.id !== draft.id)} onClick={() => goals.edit(goal.id)}>Edit</button>
         </article>;
       })}</div>
       {draft && <GoalForm key={draft.id ?? "new"} {...{ draft, saved, state, uncertain, goals, taskRows, title }} />}
-      <details><summary>How goals are counted</summary><p>Goals add saved work durations, including overlaps. Live timers count after recording. Goals are separate from estimates and elapsed-time totals. A task group includes its selected task and, optionally, child activities—not a tag or category filter.</p></details>
+      <details className="focus-settings-disclosure"><summary>How goals are counted</summary><p>Goals add saved work durations, including overlaps. Live timers count after recording. Goals are separate from estimates and elapsed-time totals. A task group includes its selected task and, optionally, child activities—not a tag or category filter.</p></details>
       <p><a href={weekly} target="_blank" rel="noopener">Weekly overview / review</a></p>
-      <details open={uncertain || undefined}><summary>Retained request and recovery</summary>
+      <details className="focus-settings-disclosure" open={uncertain || undefined}><summary>Retained request and recovery</summary>
         <p>{state.journal ? `Retained ${state.journal.outcome} request: ${state.journal.payload.target_seconds} seconds; enabled: ${state.journal.payload.enabled}; include children: ${state.journal.payload.include_descendants}. Exact retry confirms only this request.` : "No retained request."}</p>
         <div className="focus-settings-actions"><button type="button" onClick={() => { activities.retry(); void goals.refresh(); }}>Refresh latest goal settings</button>
           <button type="button" disabled={state.pending || uncertain || !draft} onClick={() => void goals.rebase()}>Keep draft with latest revision</button></div>
@@ -149,7 +153,7 @@ function GoalForm({ draft, saved, state, uncertain, goals, taskRows, title }: {
   const [validation, setValidation] = useState("");
   const ownerFound = taskRows.some(task => task.id === owner);
   const blocked = state.pending || state.blocked;
-  return <form className="focus-settings-fields" noValidate onSubmit={event => {
+  return <form className="focus-settings-editor" noValidate onSubmit={event => {
     event.preventDefault();
     if (!uncertain && (!event.currentTarget.reportValidity() || !Number.isFinite(draft.target_seconds) || !(draft.target_seconds! > 0))) {
       setValidation("Enter a positive finite target and select an activity."); return;
@@ -165,16 +169,18 @@ function GoalForm({ draft, saved, state, uncertain, goals, taskRows, title }: {
     }}><option value="">Choose an activity…</option><option value="global">All activities</option>
       {owner && !global && !ownerFound && <option value={owner}>{title(baseline)} · {owner.slice(-8)}</option>}
       {taskRows.map(task => <option key={task.id} value={task.id}>{task.title} · {task.id.slice(-8)}</option>)}</select></label>
-    <label>Target {scale === 1 ? "seconds" : "hours"}<input type="number" min="0" step="any" required value={target} onChange={event => {
-      const value = event.target.value;
-      setTarget(value); setValidation("");
-      const seconds = Number(value) * scale;
-      goals.edit(draft.id, { target_seconds: value && Number.isFinite(seconds) ? seconds : null });
-    }} /></label>
-    <label>Repeat<select value={cadence} disabled={Boolean(draft.id)} onChange={event => {
-      const next = event.target.value as Cadence;
-      goals.edit(draft.id, { cadence: next, ...(next !== "total" ? { start_date: null } : {}) });
-    }}><option value="day">Per day</option><option value="week">Per week</option><option value="total" disabled={global}>Total target</option></select></label>
+    <div className="focus-settings-fields">
+      <label>Target {scale === 1 ? "seconds" : "hours"}<input type="number" min="0" step="any" required value={target} onChange={event => {
+        const value = event.target.value;
+        setTarget(value); setValidation("");
+        const seconds = Number(value) * scale;
+        goals.edit(draft.id, { target_seconds: value && Number.isFinite(seconds) ? seconds : null });
+      }} /></label>
+      <label>Repeat<select value={cadence} disabled={Boolean(draft.id)} onChange={event => {
+        const next = event.target.value as Cadence;
+        goals.edit(draft.id, { cadence: next, ...(next !== "total" ? { start_date: null } : {}) });
+      }}><option value="day">Per day</option><option value="week">Per week</option><option value="total" disabled={global}>Total target</option></select></label>
+    </div>
     <label><input type="checkbox" disabled={global} checked={draft.include_descendants && !global} onChange={event => goals.edit(draft.id, { include_descendants: event.target.checked })} /> Include child activities</label>
     <label><input type="checkbox" checked={draft.enabled} onChange={event => goals.edit(draft.id, { enabled: event.target.checked })} /> Goal enabled</label>
     {cadence === "total" && <label>Count from (optional)<input type="date" value={draft.start_date ?? ""} onChange={event => goals.edit(draft.id, { start_date: event.target.value || null })} /></label>}
@@ -189,16 +195,16 @@ function ReportingPreferences({ state, controller }: { state: ReportState; contr
   const [open, setOpen] = useState(Boolean(state.draft));
   const { context, draft, pending, blocked } = state;
   const uncertain = state.journal?.outcome === "uncertain";
-  return <details className="panel" open={uncertain || undefined}>
+  return <details className="focus-settings-disclosure" open={uncertain || undefined}>
     <summary>Reporting preferences</summary>
     <p>{context ? `Week starts ${weekdays[context.first_day_of_week]} · Time zone ${context.timezone}` : "Reporting preferences not available yet."}</p>
-    {open || uncertain ? <section className="focus-settings-fields" aria-label="Edit reporting week">
+    {open || uncertain ? <section className="focus-settings-editor" aria-label="Edit reporting week">
       <label>Start the week on<select value={draft?.first_day_of_week ?? context?.first_day_of_week ?? ""} disabled={pending || blocked || uncertain || !context}
         onChange={event => controller.edit(Number(event.target.value))}>
         {[1, 2, 3, 4, 5, 6, 0].map(day => <option key={day} value={day}>{weekdays[day]}</option>)}
       </select></label>
       <p>Changes affect current and future periods; completed earlier periods keep their settings.</p>
-      <div className="focus-settings-actions"><button type="button" disabled={pending || blocked || (!uncertain && (!draft || draft.first_day_of_week === context?.first_day_of_week))}
+      <div className="focus-settings-actions"><button type="button" className="focus-settings-primary" disabled={pending || blocked || (!uncertain && (!draft || draft.first_day_of_week === context?.first_day_of_week))}
         onClick={async () => { await controller.save(); if (!controller.snapshot().draft) setOpen(false); }}>{uncertain ? "Confirm earlier reporting save" : "Save reporting preferences"}</button>
       <button type="button" disabled={pending || uncertain} onClick={() => { if (controller.cancel()) setOpen(false); }}>Cancel reporting edit</button></div>
     </section> : <button type="button" disabled={pending || blocked || !context} onClick={() => setOpen(true)}>Edit reporting preferences</button>}

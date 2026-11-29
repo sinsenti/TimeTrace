@@ -63,18 +63,20 @@ function FocusPage() {
   const weekly = links.find(link => link.label === previewRoutes.weekly.label)!.href;
   return <main className="focus-settings-page">
     <PreviewNavigation page="focus" fallback={pageHref(previewRoutes.focus.current, navigation(tab, target))} links={links} />
-    <p>Choose your targets and how you want to focus. <a href="#timers-title">{state.receipt ? "Go to timer operation recovery" : "Go to active timers"}</a></p>
-    <AgendaFocus />
-    <nav className="focus-settings-actions focus-settings-tabs" aria-label="Timer settings sections">
-      <button type="button" aria-pressed={tab === "goals"} onClick={() => change("goals", target)}>Goals</button>
-      <button type="button" aria-pressed={tab === "focus"} onClick={() => change("focus", target)}>Focus &amp; breaks</button>
-    </nav>
-    <div hidden={tab !== "focus"}><FocusSettings target={target} changeTarget={next => change("focus", next)} /></div>
-    <GoalSettingsPanels focusOpen={tab === "focus"} weekly={weekly} />
-    <PlanRecovery {...planHold} acknowledge={() => void control.refresh()} />
-    <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={Boolean(planHold.operation || planHold.error)} onTimerPlanChanged={() => {}}
-      onSelectTimer={id => { if (target.scope === "timer" && target.id !== id) change(tab, { scope: "timer", id }); }} />
-    <details className="panel" ref={launcherPanel}><summary>Start another timer</summary><TaskToTime shortcuts={launcherShortcuts} idleValue={idle} /></details>
+    <div className="focus-settings-content">
+      <p className="focus-intro">Choose your targets and how you want to focus. <a href="#timers-title">{state.receipt ? "Go to timer operation recovery" : "Go to active timers"}</a></p>
+      <AgendaFocus />
+      <nav className="focus-settings-tabs" aria-label="Timer settings sections">
+        <button type="button" aria-pressed={tab === "goals"} onClick={() => change("goals", target)}>Goals</button>
+        <button type="button" aria-pressed={tab === "focus"} onClick={() => change("focus", target)}>Focus &amp; breaks</button>
+      </nav>
+      <div hidden={tab !== "focus"}><FocusSettings target={target} changeTarget={next => change("focus", next)} /></div>
+      <GoalSettingsPanels focusOpen={tab === "focus"} weekly={weekly} />
+      <PlanRecovery {...planHold} acknowledge={() => void control.refresh()} />
+      <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={Boolean(planHold.operation || planHold.error)} onTimerPlanChanged={() => {}}
+        onSelectTimer={id => { if (target.scope === "timer" && target.id !== id) change(tab, { scope: "timer", id }); }} />
+      <details className="panel" ref={launcherPanel}><summary>Start another timer</summary><TaskToTime shortcuts={launcherShortcuts} idleValue={idle} /></details>
+    </div>
   </main>;
 }
 

@@ -143,13 +143,13 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
   const retained = focus.timerDraftIds().filter(savedId => savedId !== id);
   const retainedDefaults = !global && focus.hasDefaultsDraft();
 
-  return <section className="panel focus-settings-fields" aria-labelledby="focus-routine-title">
+  return <section className="focus-routine" aria-labelledby="focus-routine-title">
     <h2 id="focus-routine-title" tabIndex={-1} ref={heading}>Focus &amp; breaks</h2>
-    <label>Apply to<select value={target.scope} onChange={event => {
+    <label className="focus-scope">Apply to<select value={target.scope} onChange={event => {
       setMessage("");
       changeTarget(event.target.value === "defaults" ? { scope: "defaults" } : { scope: "timer", id: control.snapshot().selectedTimerId });
     }}><option value="defaults">Future timers</option><option value="timer">Selected timer</option></select></label>
-    {!global && <label>Timer<select value={timer?.id ?? ""} onChange={event => {
+    {!global && <label className="focus-scope">Timer<select value={timer?.id ?? ""} onChange={event => {
       if (!event.target.value || !control.select(event.target.value)) return;
       setMessage("");
       changeTarget({ scope: "timer", id: event.target.value });
@@ -158,21 +158,31 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
       `Timer ${id.slice(-8)} is no longer available. No other timer was selected for these settings.` : "Choose an unfinished timer to edit its routine."}</p>}
     {global && defaultsStatus !== "ready" && <p role="status">{defaultsStatus === "loading" ? "Reading future defaults…" :
       <>Future defaults unavailable. <button type="button" onClick={() => void refreshDefaults()}>Retry defaults read</button></>}</p>}
-    <h3>Focus routine · {saved ? saved.enabled ? "On" : "Off" : "Unavailable"}</h3>
-    {saved && <><p>{saved.work_minutes} min work / {saved.break_minutes} min break</p>
+    <article className="focus-settings-card focus-routine-card" aria-labelledby="focus-routine-card-title" aria-describedby="focus-routine-state">
+      <header>
+        <h3 id="focus-routine-card-title">Focus routine</h3>
+        <span id="focus-routine-state" className="focus-routine-state" data-enabled={saved?.enabled}>{saved ? saved.enabled ? "On" : "Off" : "Unavailable"}</span>
+      </header>
+      {saved && <><div className="focus-periods">
+        <div><strong>{saved.work_minutes} min</strong><small>Work</small></div>
+        <div><strong>{saved.break_minutes} min</strong><small>Break</small></div>
+      </div>
       <p>{saved.behavior === "automatic_break" ? "When time is up: pause this timer for a break." : "When time is up: notify me and keep recording."}</p></>}
-    {timer?.focus && <p>Current period: {timer.focus.phase.replaceAll("_", " ")}{state.fresh && timer.focus.remaining_seconds != null &&
-      ` · ${Math.ceil(timer.focus.remaining_seconds / 60)} min remaining as of last read`}</p>}
-    {dirty && <p>Unsaved changes kept.</p>}
-    <p role="status">{state.pending ? "Timer operation pending…" : message}</p>
-    {!open && <button type="button" ref={editButton} disabled={!canEdit} onClick={() => { focusNewView.current = true; setOpen(true); }}>Edit routine</button>}
-    {open && values && <form ref={form} onSubmit={event => { event.preventDefault(); void save(); }}>
+      {timer?.focus && <p>Current period: {timer.focus.phase.replaceAll("_", " ")}{state.fresh && timer.focus.remaining_seconds != null &&
+        ` · ${Math.ceil(timer.focus.remaining_seconds / 60)} min remaining as of last read`}</p>}
+      {dirty && <p>Unsaved changes kept.</p>}
+      <p role="status">{state.pending ? "Timer operation pending…" : message}</p>
+      {!open && <button type="button" ref={editButton} disabled={!canEdit} onClick={() => { focusNewView.current = true; setOpen(true); }}>Edit routine</button>}
+    </article>
+    {open && values && <form className="focus-settings-editor" ref={form} onSubmit={event => { event.preventDefault(); void save(); }}>
       <h3>Edit focus routine</h3>
       <label><input type="checkbox" checked={values.enabled} onChange={event => update({ enabled: event.target.checked })} /> Enable focus routine</label>
-      <label>Work period (minutes)<input type="number" min={1} max={1440} step={1} required value={values.work_minutes || ""}
-        onChange={event => update({ work_minutes: Number(event.target.value) })} /></label>
-      <label>Break (minutes)<input type="number" min={1} max={1440} step={1} required value={values.break_minutes || ""}
-        onChange={event => update({ break_minutes: Number(event.target.value) })} /></label>
+      <div className="focus-settings-fields">
+        <label>Work period (minutes)<input type="number" min={1} max={1440} step={1} required value={values.work_minutes || ""}
+          onChange={event => update({ work_minutes: Number(event.target.value) })} /></label>
+        <label>Break (minutes)<input type="number" min={1} max={1440} step={1} required value={values.break_minutes || ""}
+          onChange={event => update({ break_minutes: Number(event.target.value) })} /></label>
+      </div>
       <label>When time is up<select value={values.behavior} onChange={event => update({ behavior: event.target.value as Routine["behavior"] })}>
         <option value="notify_only">Notify me; keep recording</option><option value="automatic_break">Pause this timer for a break</option>
       </select></label>
@@ -190,7 +200,7 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
         <button type="button" disabled={blocked} onClick={() => { focus.reset(savedId); redraw(n => n + 1); }}>Discard unavailable timer draft</button>}</li>)}
     </ul></section>}
     {!global && timer && !timer.focus && <button type="button" disabled={blocked} onClick={() => void control.initializeFocus()}>Initialize retained focus state</button>}
-    <details><summary>Notifications and details</summary><p>Future defaults do not change existing timer overrides. The fixed two-hour warning includes pauses and never stops recording.</p>
+    <details className="focus-settings-disclosure"><summary>Notifications and details</summary><p>Future defaults do not change existing timer overrides. The fixed two-hour warning includes pauses and never stops recording.</p>
       <p>{capability.read.status === "ready" ? capability.read.data.reason : capability.read.status === "loading" ? "Reading notification capability…" : "Notification capability unavailable."}</p>
       {capability.read.status === "failed" && <button type="button" onClick={capability.retry}>Retry capability read</button>}{" "}
       <button type="button" onClick={async () => {

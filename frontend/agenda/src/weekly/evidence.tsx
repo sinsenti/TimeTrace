@@ -23,23 +23,23 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
   const configured = Object.values(d.daily_goals).flat();
   const dailyTargets = configured.filter(g => g.owner_kind === "global" && g.summed_recorded_work_seconds !== null);
   return <>
-    <section className="panel" aria-label="Reporting scope">
-      <p><strong>{d.week_start} – {d.week_end}</strong> · epoch {d.context_revision} · {d.reporting_context.timezone || meta.timezone}
+    <section className="weekly-report-scope" aria-label="Reporting scope">
+      <p>{d.week_start} – {d.week_end} · epoch {d.context_revision} · {d.reporting_context.timezone || meta.timezone}
         {` · week start ${meta.first_day_of_week} · measured ${d.measurement_at}`}</p>
-      <p>Summed recorded work counts each saved explicit interval in full, including same-task overlaps.
+      <p className="weekly-notice">Summed recorded work counts each saved explicit interval in full, including same-task overlaps.
         Live/paused buffers, plans and uncertain legacy evidence do not advance goals. Existing unions and estimates remain separate.</p>
       {[...new Set([...d.warnings, ...meta.warnings])].map(warning => <p key={warning}>{warning}</p>)}
       {!d.available && <p role="status">The frozen reporting context is unavailable for this period on this daemon.
         No fallback totals or goal credit are shown. Choose a supported epoch or explicitly start a current/future epoch in Goal / weekly reporting context.</p>}
     </section>
     {d.available && <>
-      <dl className="weekly-metrics" aria-label="Weekly evidence totals">
+      <dl className="panel weekly-evidence-panel weekly-metrics" aria-label="Weekly evidence totals">
         {([
           ["Summed recorded work", d.summed_recorded_work.total], ["Elapsed recorded time · union", d.elapsed_recorded_time.total],
           ["Taskless summed work", d.taskless_summed_recorded_work.total], ["Recorded task time · within-task union", d.recorded_task_time.total],
-        ] as const).map(([label, value]) => <div className="panel" key={label}><dt>{label}</dt><dd>{hours(value)}</dd></div>)}
+        ] as const).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{hours(value)}</dd></div>)}
       </dl>
-      <section className="panel" aria-labelledby="weekly-goals">
+      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-goals">
         <h3 id="weekly-goals">Personal goals · independent of estimates</h3>
         {!d.goals.length && !configured.length ? <p>No goals configured for this period. Set your own targets in Focus &amp; goals.</p> :
           <p>Daily targets appear beside each day below. Task / ancestor and different-cadence goal totals overlap;
@@ -55,7 +55,7 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
           </li>;
         })}</ul>
       </section>
-      <section className="panel" aria-labelledby="weekly-days">
+      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-days">
         <h3 id="weekly-days">{focused ? "01 · What did you put in?" : "Your daily rhythm"}</h3>
         <ul className="weekly-rows">{Array.from({ length: 7 }, (_, i) => shiftDay(d.week_start, i)).map(day => {
           const revision = destination("revision", { date: day });
@@ -68,7 +68,7 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
         {dailyTargets.length > 0 && <p>Global daily targets reached: {dailyTargets.filter(g => g.summed_recorded_work_seconds! >= g.target_seconds).length}
           {` / ${dailyTargets.length} configured enabled days. Unconfigured / disabled days omitted.`}</p>}
       </section>
-      <section className="panel" aria-labelledby="weekly-tasks">
+      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-tasks">
         <h3 id="weekly-tasks">{focused ? "02 · Where did your attention go?" : "Where your time went"}</h3>
         {!d.tasks.rows.length && <p>No task-associated recorded work starts in this selected week.</p>}
         <ul className="weekly-rows">{d.tasks.rows.map(row => {
@@ -82,7 +82,7 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
         })}</ul>
         {d.tasks.meta.truncated && <p>Task display truncated; global totals computed independently.</p>}
       </section>
-      <section className="panel" aria-labelledby="weekly-plans">
+      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-plans">
         <h3 id="weekly-plans">{focused ? "03 · How did reality differ from the plan?" : "Plans are not work"}</h3>
         <p>{d.plan_cohort}</p>
         {!d.plans.length && <p>No original or current plans overlap this selected week.</p>}
@@ -92,7 +92,7 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
           <p>Current: {p.start_time} → {p.end_time} ({p.current_in_week ? "overlaps week" : "outside week"})</p>
         </li>)}</ul>
       </section>
-      <section className="panel" aria-labelledby="weekly-legacy">
+      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-legacy">
         <h3 id="weekly-legacy">Uncertain legacy evidence · never goal credit</h3>
         {!d.uncertain_legacy.items.length && <p>No uncertain legacy rows start in this selected week.</p>}
         <ul className="weekly-rows">{d.uncertain_legacy.items.map(row => <li key={row.id}>
@@ -101,7 +101,7 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
         </li>)}</ul>
         {d.uncertain_legacy.truncated && <p>Legacy display truncated; refine in Calendar or Revision. These rows never enter recorded-work totals.</p>}
       </section>
-      <section className="panel" aria-labelledby="weekly-actions">
+      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-actions">
         <h3 id="weekly-actions">{focused ? "04 · Make sense of your week" : "Explore existing records"}</h3>
         <p>No new journal or automatic review submission. Notes and ratings remain in Revision and task details.</p>
         <div className="weekly-links">
