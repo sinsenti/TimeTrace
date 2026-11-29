@@ -35,6 +35,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tasks */
+        get: operations["list_tasks_api_tasks_get"];
+        put?: never;
+        /** Create Task */
+        post: operations["create_task_api_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/completed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Completed Tasks */
+        delete: operations["delete_completed_tasks_api_tasks_completed_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/launcher": {
         parameters: {
             query?: never;
@@ -62,8 +97,27 @@ export interface paths {
         /** List Task Statuses */
         get: operations["list_task_statuses_api_tasks_statuses_get"];
         put?: never;
-        post?: never;
+        /** Create Task Status */
+        post: operations["create_task_status_api_tasks_statuses_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/statuses/{status_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Task Status */
+        put: operations["update_task_status_api_tasks_statuses__status_id__put"];
+        post?: never;
+        /** Delete Task Status */
+        delete: operations["delete_task_status_api_tasks_statuses__status_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -78,8 +132,27 @@ export interface paths {
         };
         /** Get Task By Id */
         get: operations["get_task_by_id_api_tasks__task_id__get"];
-        put?: never;
+        /** Update Task */
+        put: operations["update_task_api_tasks__task_id__put"];
         post?: never;
+        /** Delete Task */
+        delete: operations["delete_task_api_tasks__task_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/clear-scheduled-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear Scheduled Sessions */
+        post: operations["clear_scheduled_sessions_api_tasks__task_id__clear_scheduled_sessions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -765,6 +838,23 @@ export interface components {
             /** Total */
             total: number | null;
         };
+        /** ClearScheduledSessionsRequest */
+        ClearScheduledSessionsRequest: {
+            /**
+             * Include Subtasks
+             * @default false
+             */
+            include_subtasks: boolean;
+            /** Session Ids */
+            session_ids?: string[] | null;
+        };
+        /** ClearScheduledSessionsResponse */
+        ClearScheduledSessionsResponse: {
+            /** Deleted Count */
+            deleted_count: number;
+            /** Deleted Session Ids */
+            deleted_session_ids: string[];
+        };
         /** ColumnSpec */
         ColumnSpec: {
             dimension?: components["schemas"]["Dimension"] | null;
@@ -806,6 +896,26 @@ export interface components {
          * @enum {string}
          */
         ComparisonMode: "none" | "previous_period" | "same_period_last_year" | "custom";
+        /** CompletionPolicyPrompt */
+        CompletionPolicyPrompt: {
+            /** Reason */
+            reason: string;
+            /** Scheduled Seconds */
+            scheduled_seconds: number;
+            /** Scheduled Sessions */
+            scheduled_sessions: components["schemas"]["ScheduledSessionInfo"][];
+            /**
+             * Subtask Protected Plan Count
+             * @default 0
+             */
+            subtask_protected_plan_count: number;
+            /** Subtask Scheduled Count */
+            subtask_scheduled_count: number;
+            /** Task Id */
+            task_id: string;
+            /** Task Title */
+            task_title: string;
+        };
         /** CorrectionBufferedTarget */
         CorrectionBufferedTarget: {
             /**
@@ -1418,6 +1528,30 @@ export interface components {
             /** Operation Id */
             operation_id: string;
         };
+        /** ScheduledSessionInfo */
+        ScheduledSessionInfo: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @default legacy_uncertain
+             * @enum {string}
+             */
+            kind: "legacy_uncertain" | "scheduled_session";
+            /** Notes */
+            notes: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+        };
         /** ScheduledSessionRead */
         ScheduledSessionRead: {
             /** Duration Seconds */
@@ -1642,6 +1776,78 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TaskCreate */
+        TaskCreate: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /**
+             * Attachments
+             * @default
+             */
+            attachments: string | null;
+            /**
+             * Category
+             * @default work
+             */
+            category: string;
+            /**
+             * Color
+             * @default auto
+             */
+            color: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Estimated Minutes
+             * @default 15
+             */
+            estimated_minutes: number | null;
+            /**
+             * Is Recurring
+             * @default false
+             */
+            is_recurring: boolean;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Priority
+             * @default -
+             */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /**
+             * Requires Session Review
+             * @default true
+             */
+            requires_session_review: boolean;
+            /**
+             * Status
+             * @default To Do
+             */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Title */
+            title: string;
+        };
         /** TaskLauncherRead */
         TaskLauncherRead: {
             /** Measurement At */
@@ -1674,6 +1880,66 @@ export interface components {
             scheduled_start: string | null;
             /** Scheduled State */
             scheduled_state: ("now" | "soon") | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * TaskReadResponse
+         * @description Read shape for a task, including derived display-only values.
+         *
+         *     `next_occurrence_date` is computed from the RRULE for recurring tasks (owner decision Q1:
+         *     the Target Day badge follows the next projected occurrence). It is never stored, and
+         *     `assigned_date` now always reports the real DB column -- the old implementation overwrote
+         *     `assigned_date` in memory, so the API reported a value the database did not hold.
+         */
+        TaskReadResponse: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /** Attachments */
+            attachments?: string | null;
+            /** Category */
+            category: string;
+            /** Color */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Id */
+            id: string;
+            /** Is Recurring */
+            is_recurring: boolean;
+            /** Next Occurrence Date */
+            next_occurrence_date?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Priority */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /** Requires Session Review */
+            requires_session_review: boolean;
+            /** Status */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /** Tags */
+            tags: string;
             /** Title */
             title: string;
         };
@@ -1713,6 +1979,152 @@ export interface components {
              * @default 0
              */
             position: number;
+        };
+        /** TaskStatusCreate */
+        TaskStatusCreate: {
+            /**
+             * Color
+             * @default #7c3aed
+             */
+            color: string;
+            /**
+             * Is Completed
+             * @default false
+             */
+            is_completed: boolean;
+            /**
+             * Is Hide By Default
+             * @default false
+             */
+            is_hide_by_default: boolean;
+            /**
+             * Is Scheduled Trigger
+             * @default false
+             */
+            is_scheduled_trigger: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+        };
+        /** TaskStatusUpdate */
+        TaskStatusUpdate: {
+            /** Color */
+            color?: string | null;
+            /** Is Completed */
+            is_completed?: boolean | null;
+            /** Is Hide By Default */
+            is_hide_by_default?: boolean | null;
+            /** Is Scheduled Trigger */
+            is_scheduled_trigger?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Position */
+            position?: number | null;
+        };
+        /** TaskUpdate */
+        TaskUpdate: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /**
+             * Attachments
+             * @default
+             */
+            attachments: string | null;
+            /** Category */
+            category?: string | null;
+            /** Color */
+            color?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Is Recurring */
+            is_recurring?: boolean | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Priority */
+            priority?: string | null;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /** Requires Session Review */
+            requires_session_review?: boolean | null;
+            /** Status */
+            status?: string | null;
+            /** Status Id */
+            status_id?: string | null;
+            /** Tags */
+            tags?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** TaskWithPolicyResponse */
+        TaskWithPolicyResponse: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /** Attachments */
+            attachments?: string | null;
+            /** Category */
+            category: string;
+            /** Color */
+            color: string;
+            completion_policy?: components["schemas"]["CompletionPolicyPrompt"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Id */
+            id: string;
+            /** Is Recurring */
+            is_recurring: boolean;
+            /** Next Occurrence Date */
+            next_occurrence_date?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Priority */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /** Requires Session Review */
+            requires_session_review: boolean;
+            /** Status */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /** Tags */
+            tags: string;
+            /** Title */
+            title: string;
         };
         /** TimerMutation */
         TimerMutation: {
@@ -1826,6 +2238,97 @@ export interface operations {
             };
         };
     };
+    list_tasks_api_tasks_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                category?: string | null;
+                assigned_date?: string | null;
+                due_before?: string | null;
+                sort?: string | null;
+                title_contains?: string | null;
+                tag_contains?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskReadResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_task_api_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_completed_tasks_api_tasks_completed_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     task_launcher_api_tasks_launcher_get: {
         parameters: {
             query?: {
@@ -1883,6 +2386,103 @@ export interface operations {
             };
         };
     };
+    create_task_status_api_tasks_statuses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskStatusCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_status_api_tasks_statuses__status_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                status_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_task_status_api_tasks_statuses__status_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                status_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_task_by_id_api_tasks__task_id__get: {
         parameters: {
             query?: never;
@@ -1901,6 +2501,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_api_tasks__task_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskWithPolicyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_task_api_tasks__task_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_scheduled_sessions_api_tasks__task_id__clear_scheduled_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearScheduledSessionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearScheduledSessionsResponse"];
                 };
             };
             /** @description Validation Error */

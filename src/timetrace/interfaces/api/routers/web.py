@@ -58,6 +58,11 @@ def get_weekly_review_page(request: Request):
     )
 
 
+@router.get("/tasks-preview", include_in_schema=False)
+def get_tasks_preview(request: Request):
+    return serve_preview(request, page="Tasks", fallback="/tasks")
+
+
 @router.get("/tasks")
 @router.get("/kanban")
 @router.get("/tasks-view")
