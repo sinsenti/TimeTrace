@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { localDay, parseLocalDay, shiftDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
-import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
+import { previewLinks, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
 import { calendarContext, calendarHref, calendarRange, calendarTags, matchesCalendarFilter,
   moveCalendarDate, viewLabels, type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
 import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
 import { CalendarGrid, CalendarList } from "./schedule";
+import { agendaHandoff } from "./handoff";
 import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
@@ -54,6 +55,7 @@ function CalendarFilters({ rows, titles, filter, change }: {
 function EntryDetails({ row, titles, close, heading }: {
   row?: CalendarEntry; titles: CalendarTitles; close: () => void; heading: React.Ref<HTMLHeadingElement>;
 }) {
+  const agenda = row && agendaHandoff(row);
   return <section className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title">
     <div className="section-heading">
       <h3 id="calendar-entry-title" ref={heading} tabIndex={-1}>Entry details</h3>
@@ -76,8 +78,12 @@ function EntryDetails({ row, titles, close, heading }: {
         {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
       </dl>
       {row.kind === "legacy_uncertain" && <p>This entry is not confirmed recorded work.</p>}
-      <a href={pageHref(previewRoutes.agenda.preview, { date: localDay(new Date(row.start_time)), entry: row.id })}
-        target="_blank" rel="noopener">Open this entry in Agenda (new tab)</a>
+      {agenda && <>
+        {!agenda.exact && <p>Agenda does not include this entry in its start-day view. The link opens the day without selecting it.</p>}
+        <a href={agenda.href} target="_blank" rel="noopener">
+          {agenda.exact ? "Open this entry in Agenda (new tab)" : "Open this day in Agenda (new tab)"}
+        </a>
+      </>}
     </>}
   </section>;
 }

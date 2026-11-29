@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { localDay } from "./local-day";
+import { calendarPlanHandoff } from "./calendar/handoff";
 import type { Plan } from "./plan-api";
 import type { PlanOperationResult } from "./plan-operation";
 import { PlanEdit } from "./plan-edit";
@@ -15,15 +15,16 @@ export function PlanInspectorActions({ plan, title, blocked, acknowledge }: {
   const [intent, setIntent] = useState<{ action: Action; plan: Plan; title: string; launcher: HTMLButtonElement }>();
   const close = () => setIntent(undefined);
   const refresh = () => acknowledge({});
+  const calendar = plan && calendarPlanHandoff(plan);
   function button(action: Action, label: string) {
     return <button type="button" disabled={blocked} onClick={event => {
       if (plan) setIntent({ action, plan, title, launcher: event.currentTarget });
     }}>{label}</button>;
   }
   return <>
-    {plan && <>
-      <p><a href={`/dashboard?${new URLSearchParams({ date: localDay(new Date(plan.start_time)), view: "timeGridDay",
-        ...(plan.task_id ? { task: plan.task_id } : {}) })}`}>Open this day in Calendar</a></p>
+    {calendar && <>
+      <p><a href={calendar.preview} target="_blank" rel="noopener">Open this plan in Calendar preview (new tab)</a></p>
+      <p><a href={calendar.current} target="_blank" rel="noopener">Open this day in current Calendar (new tab)</a></p>
       <div className="plan-actions">
         {button("edit", "Edit current schedule")}
         {button("extend", "Extend current schedule")}

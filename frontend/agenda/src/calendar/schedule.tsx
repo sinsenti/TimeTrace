@@ -29,14 +29,14 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
   inspect(entry, launcher);
 }
 
-export function CalendarGrid({ range, context, firstDay, rows, titles, inspect }: ScheduleProps) {
+export function CalendarGrid({ context, firstDay, rows, titles, inspect }: ScheduleProps) {
   return <div className="calendar-grid" aria-label="Calendar grid">
     <FullCalendar key={`${context.date}:${context.view}:${firstDay}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
       height="min(68vh, 46rem)" allDaySlot={false} scrollTime="08:00:00" nowIndicator
       eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={false}
       dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
-      views={{ timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, visibleRange: range } }}
+      views={{ timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, dateAlignment: "day" } }}
       events={rows.map(row => ({
         id: row.id, title: entryTitle(row, titles), start: row.start_time, end: row.end_time ?? undefined,
         url: entryHref(context, row.id),
@@ -60,7 +60,7 @@ export function CalendarList({ range, context, rows, titles, inspect }: Schedule
     const from = +new Date(`${day}T00:00:00`);
     const before = +new Date(`${shiftDay(day, 1)}T00:00:00`);
     const entries = intervals.filter(({ start, end }) => start < before && (start >= from || end > from));
-    if (entries.length) groups.push({ day, from, entries });
+    if (entries.length || context.view === "timeGridThreeDay") groups.push({ day, from, entries });
   }
   return <div className="calendar-list" aria-label="Calendar entries by day">
     {groups.map(({ day, from, entries }) => {
@@ -72,9 +72,9 @@ export function CalendarList({ range, context, rows, titles, inspect }: Schedule
             {clock.format(start)}{row.end_time ? ` – ${clock.format(end)}` : " · End unknown"}</span>
         </a>
       </li>)}</ul>;
-      return <section key={day}>
+      return <section key={day} data-date={day}>
         <h3>{dayLabel.format(new Date(`${day}T12:00:00`))}</h3>
-        {list(entries.slice(0, 4))}
+        {entries.length ? list(entries.slice(0, 4)) : <p className="muted">No entries on this date.</p>}
         {entries.length > 4 && <details>
           <summary>{entries.length - 4} more {entries.length === 5 ? "entry" : "entries"}</summary>
           {list(entries.slice(4))}

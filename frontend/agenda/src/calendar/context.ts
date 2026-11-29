@@ -52,7 +52,7 @@ export function moveCalendarDate(day: string, view: CalendarView, direction: -1 
 
 export function calendarRange(date: string, view: CalendarView, firstDay: number) {
   if (view === "timeGridDay") return { start: date, end: shiftDay(date, 1) };
-  if (view === "timeGridThreeDay") return { start: shiftDay(date, -1), end: shiftDay(date, 2) };
+  if (view === "timeGridThreeDay") return { start: date, end: shiftDay(date, 3) };
   const anchor = view === "dayGridMonth" ? `${date.slice(0, 7)}-01` : date;
   const start = weekStart(anchor, firstDay);
   return { start, end: shiftDay(start, view === "dayGridMonth" ? 42 : 7) };

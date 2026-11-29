@@ -30,10 +30,15 @@ mount a timer workspace.
 - URL context is `date` (browser local calendar date), `view` (`timeGridDay`, `timeGridThreeDay`,
   `timeGridWeek`, `dayGridMonth`), `tag` **or** `task` (including `__none__`), and optional exact
   `entry` (UUID or `virt:` occurrence ID). Current `/dashboard` understands date, view and filter;
-  selecting an exact entry by URL is preview-only. The inspector's Agenda link carries the exact
-  entry ID and its local start day. Browser settings supply starting/remembered view and Sunday or
-  Monday week start. Back/Forward restores the preview URL context.
-- Day is one local date, 3 Day is centered on the chosen date and steps one day, Week uses the
+  selecting an exact entry by URL is preview-only. Inspector links open the exact entry on its
+  local start day in the other preview when that entry belongs to the destination's day cohort.
+  For an imported zero-duration entry exactly at local midnight, Calendar offers an Agenda **day**
+  link, not a broken exact link: Agenda uses overlap, and the legacy exact GET lacks a typed kind.
+  The Agenda plan inspector also offers a labeled current Calendar link with the same day and task
+  filter. Browser settings supply starting/remembered view and Sunday or Monday week start.
+  Back/Forward restores the preview URL context.
+- Day is one local date. Like current Calendar, 3 Day shows the chosen date and the next two dates,
+  stepping one day at a time. Week uses the
   configured week start, and Month shows the six-week grid including adjacent dates. The desktop
   grid offers an equivalent list layout; narrower screens use the list without horizontal panning.
   Dense overlapping entries remain reachable via the grid overflow or the list disclosures.
@@ -63,8 +68,10 @@ entry identity. Repeat with 390px Orca mobile emulation and exercise the collaps
 
 `tests/browser_react_calendar_110.js` is a manual Orca `eval` probe, not a generic fixture loader.
 Its fixed fixture uses browser zone `Europe/Warsaw`, historical normal day `2026-10-25`, one
-additional plan on `2026-10-26`, empty day `2026-10-27`, and 110 plans and 110 recorded intervals
-on `2026-10-28`; see the probe for exact labels, tags and IDs it expects from the fixture argument.
+additional plan on `2026-10-26`, a midnight zero-duration Markdown import and separate plan on
+`2026-10-27`, 110 plans and 110 recorded intervals on `2026-10-28`, and empty day `2026-10-29`.
+Seed an entry confined to `2026-10-24` to check exclusion from the anchor-first three-day view.
+The probe specifies the fixture's exact labels, tags and IDs.
 It deliberately holds one real range response and substitutes one failing HTTP response at the
 browser fetch boundary. Physical devices, other engines, screen reader and release validation
 are separate from width emulation and the scoped tests.

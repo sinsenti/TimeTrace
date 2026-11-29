@@ -37,10 +37,12 @@ async function probeReactCalendar(fixture, narrow) {
   const utcMidnight = day => new Date(`${day}T00:00:00`).toISOString();
   const snapshot = () => Promise.all([
     read('/scheduled-sessions/' + fixture.plan), read('/recorded-work/' + fixture.work), read('/timers/' + fixture.timer),
+    read('/recorded-work/' + fixture.previousOnly),
     read(`/agenda?${new URLSearchParams({start: utcMidnight(fixture.day), end: utcMidnight(fixture.adjacent), legacy_cohort: 'start'})}`)
       .then(range => range.items),
   ]);
   const before = await snapshot();
+  check(before[3].scheduled_session_id === fixture.plan, 'Fixture lost its explicit saved-work association');
   window.fetch = async (input, options) => {
     const request = new Request(input, options);
     const url = new URL(request.url);
@@ -111,12 +113,20 @@ async function probeReactCalendar(fixture, narrow) {
     nextDate(fixture.day);
     await wait(() => at().get('date') === fixture.day && button('Week').getAttribute('aria-pressed') === 'true', 'Week context did not restore');
     click('3 Day');
-    await wait(() => queries.some(q => q.start === '2026-10-23T22:00:00.000Z' && q.end === '2026-10-26T23:00:00.000Z'), 'Centered 3-day range changed');
+    await wait(() => queries.some(q => q.start === '2026-10-24T22:00:00.000Z' && q.end === '2026-10-27T23:00:00.000Z'), 'Anchor-first 3-day range changed');
+    await wait(() => status('7 entries') && entry(fixture.last) && entry(fixture.plan), 'First/last date entries were not both reachable');
+    const dateMarkers = narrow ? '.calendar-list section[data-date]' : '.calendar-grid .fc-col-header-cell[data-date]';
+    check([...document.querySelectorAll(dateMarkers)].map(el => el.dataset.date).join(',') === '2026-10-25,2026-10-26,2026-10-27', 'Three-day rendered dates differ from the read');
+    check(entry(fixture.plan).closest('[data-date]')?.dataset.date === fixture.day &&
+      entry(fixture.last).closest('[data-date]')?.dataset.date === fixture.lastDay, 'Entries were placed on the wrong date');
+    check(text('#calendar-range') === new Intl.DateTimeFormat(undefined, {dateStyle: 'medium'}).formatRange(
+      new Date('2026-10-25T12:00:00'), new Date('2026-10-27T12:00:00')), 'Three-day title describes a different range');
+    check(!entry(fixture.previousOnly), 'Three-day included the date before the anchor');
     click('Next');
     await wait(() => at().get('date') === fixture.adjacent, 'Three-day step did not advance one day');
     click('Month');
     await wait(() => queries.some(q => q.start === '2026-09-27T22:00:00.000Z' && q.end === '2026-11-08T23:00:00.000Z'), 'Six-week month range changed');
-    await wait(() => status('226 entries'), 'Month did not render its full fixture');
+    await wait(() => status('229 entries'), 'Month did not render its full fixture');
     if (!narrow) {
       check(document.querySelectorAll('.fc-daygrid-day').length === 42, 'Month grid did not show six weeks');
       check(document.querySelector('.fc-daygrid-day').dataset.date === '2026-09-28', 'Month grid did not honor week start');
@@ -136,6 +146,16 @@ async function probeReactCalendar(fixture, narrow) {
     check(status('1 entry') && !entry(fixture.plan), 'Late result overwrote current successful read');
     nextDate(fixture.empty, 'timeGridDay');
     await wait(() => status('No entries in this Calendar range.'), 'Empty range state missing');
+    check(!document.querySelector('#calendar-entry'), 'Empty day retained an old inspector');
+    nextDate(fixture.day, 'timeGridDay', {entry: fixture.last});
+    await wait(() => text('#calendar-entry')?.includes('not visible in the current range and filter'), 'Wrong-day selection did not give an honest notice');
+    check(!document.querySelector('#calendar-entry a'), 'Wrong-day selection exposed a link for a different row');
+    nextDate(fixture.lastDay, 'timeGridDay', {entry: fixture.zero});
+    await wait(() => text('#calendar-entry')?.includes('not confirmed recorded work'), 'Calendar lost the midnight legacy row');
+    const legacyHandoff = document.querySelector('#calendar-entry a');
+    check(legacyHandoff.textContent === 'Open this day in Agenda (new tab)' &&
+      new URL(legacyHandoff.href).searchParams.get('date') === fixture.lastDay &&
+      !new URL(legacyHandoff.href).searchParams.has('entry'), 'Calendar offered a broken exact Agenda link for midnight legacy');
     nextDate(fixture.future, 'timeGridDay', {entry: fixture.projected});
     await wait(() => text('#calendar-entry')?.includes('Original plan (provisional)'), 'Projected occurrence deep link failed');
     check(text('#calendar-entry').includes('Projected occurrence'), 'Projection was presented as a persisted plan');

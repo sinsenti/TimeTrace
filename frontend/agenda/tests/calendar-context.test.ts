@@ -13,8 +13,8 @@ test("current Calendar deep links round-trip real dates, view, and opaque identi
     { date: today, view: "timeGridWeek", filter: { type: "task", value: "__none__" }, entry: null });
 });
 
-test("three-day centers on the selected date and moves by one day", () => {
-  assert.deepEqual(calendarRange("2026-11-01", "timeGridThreeDay", 1), { start: "2026-10-31", end: "2026-11-03" });
+test("three-day starts on the selected date like current Calendar and moves by one day", () => {
+  assert.deepEqual(calendarRange("2026-11-01", "timeGridThreeDay", 1), { start: "2026-11-01", end: "2026-11-04" });
   assert.equal(moveCalendarDate("2026-11-01", "timeGridThreeDay", 1), "2026-11-02");
 });
 

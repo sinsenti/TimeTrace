@@ -154,7 +154,9 @@ function History({ day, planUpdate, holdPlanActions, workUpdate, onWorkChanged, 
             if (group) group.open = true;
             (button ?? filterFields.current?.querySelector("input"))?.focus();
           }} /> :
-        <p className="muted">Select an entry to inspect it.</p>}
+        <p className="muted">{selection ? (read.status === "ready" ? "This entry is not available in the selected Agenda day."
+          : read.status === "loading" ? "Looking for this entry in the selected day…" : "Could not check this entry. Retry the day read.")
+          : "Select an entry to inspect it."}</p>}
       <PlanInspectorActions plan={selected?.kind === "scheduled_session" ? selected : undefined}
         title={read.status === "ready" && selected ? rowTitle(selected, read.data.task_titles) : ""}
         blocked={holdPlanActions} acknowledge={refreshPlans} />
