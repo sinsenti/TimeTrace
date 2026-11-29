@@ -25,6 +25,7 @@ function dateBadge(task: Task) {
 export type Actions = {
   edit: (task: Task, launcher: HTMLButtonElement) => void;
   chooseStatus: (task: Task, launcher: HTMLButtonElement) => void;
+  schedule: (task: Task, launcher: HTMLButtonElement) => void;
   moveTo: (task: Task, status: Status) => void;
   reorder: (id: string, reference: string) => void;
 };
@@ -49,7 +50,10 @@ function Summary({ task, parent, context, actions, disabled }: {
     <div className="tasks-actions">
       <button disabled={disabled} onClick={event => actions.edit(task, event.currentTarget)}>Edit<span className="tasks-sr"> {task.title}</span></button>
       <button disabled={disabled} onClick={event => actions.chooseStatus(task, event.currentTarget)}>Move<span className="tasks-sr"> {task.title}</span></button>
-      {context.view === "grouped" && <a className="tasks-action-link" href={`/task-inspector/${encodeURIComponent(task.id)}`} target="_blank" rel="noopener">Schedule / Timer in current task</a>}
+      {context.view === "grouped" && <>
+        <button disabled={disabled} onClick={event => actions.schedule(task, event.currentTarget)}>Schedule session</button>
+        <a className="tasks-action-link" href={`/task-inspector/${encodeURIComponent(task.id)}`} target="_blank" rel="noopener">Schedule in current task (new tab)</a>
+      </>}
     </div>
   </article>;
 }

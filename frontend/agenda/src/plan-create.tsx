@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPlan, findPlanTasks, PlanRequestError, type PlanDraft, type SavedPlan } from "./plan-api";
 import { PlanDialog, PlanSaved, PlanTimeField, usePlanDepartureGuard } from "./plan-shared";
 import { planEndpoint, planInterval } from "./plan-times";
@@ -47,14 +47,33 @@ function TaskPicker({ select }: { select: (task: { id: string; title: string }) 
   </div>;
 }
 
-export function PlanCreate({ day, launcher, close, acknowledge }: {
+type PlanTask = { id: string; title: string };
+export type PlanAttachment = {
+  task?: PlanTask;
+  start: string;
+  end: string;
+  attach: (task?: PlanTask, fields?: { tags?: string; end?: string }) => void;
+};
+
+type CreateOptions = {
+  title: string;
+  seed: { start: string; end: string; tags: string; task: PlanTask };
+  attachment: (draft: PlanAttachment) => ReactNode;
+};
+
+export function PlanCreate({ day, launcher, close, acknowledge, options }: {
   day: string; launcher: HTMLButtonElement; close: () => void; acknowledge: (saved?: SavedPlan) => void;
+  options?: CreateOptions;
 }) {
-  const [start, setStart] = useState(`${day}T09:00`);
-  const [end, setEnd] = useState(`${day}T10:00`);
+  const initialStart = options?.seed.start ?? `${day}T09:00`;
+  const initialEnd = options?.seed.end ?? `${day}T10:00`;
+  const initialTags = options?.seed.tags ?? "";
+  const initialTask = options?.seed.task;
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState(initialEnd);
   const [notes, setNotes] = useState("");
-  const [tags, setTags] = useState("");
-  const [task, setTask] = useState<{ id: string; title: string }>();
+  const [tags, setTags] = useState(initialTags);
+  const [task, setTask] = useState(initialTask);
   const [chooseTask, setChooseTask] = useState(false);
   const taskToggle = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
@@ -68,7 +87,12 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
   });
   const [hold, setHold] = useState<CreateAttempt | null>(initialHold.attempt);
   const [checked, setChecked] = useState<SavedPlan[] | null>(null);
-  const dirty = Boolean(task || notes || tags || start !== `${day}T09:00` || end !== `${day}T10:00`);
+  const dirty = Boolean(notes || task?.id !== initialTask?.id || tags !== initialTags || start !== initialStart || end !== initialEnd);
+  function attach(next?: PlanTask, fields?: { tags?: string; end?: string }) {
+    setTask(next);
+    if (fields?.tags !== undefined) setTags(fields.tags);
+    if (fields?.end !== undefined) setEnd(fields.end);
+  }
   usePlanDepartureGuard(pending || (dirty && !saved && !hold));
 
   function cancel() {
@@ -140,7 +164,7 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
     finally { lock.current = false; setPending(false); }
   }
 
-  return <PlanDialog title="Plan session" launcher={launcher} cancel={cancel}>
+  return <PlanDialog title={options?.title ?? "Plan session"} launcher={launcher} cancel={cancel}>
     {initialHold.broken ? <>
       <p role="alert">Plan-create safety storage is unavailable or unreadable. No new plan can be saved.</p>
       <button type="button" onClick={close}>Close</button>
@@ -173,14 +197,16 @@ export function PlanCreate({ day, launcher, close, acknowledge }: {
           <PlanTimeField label="Start" value={start} change={setStart} />
           <PlanTimeField label="End" value={end} change={setEnd} />
         </div>
-        <div className="plan-actions">
-          <span>Task: {task?.title ?? "No task"}</span>
-          <button type="button" ref={taskToggle} aria-expanded={chooseTask} onClick={() => setChooseTask(value => !value)}>{chooseTask ? "Hide task search" : "Choose a task"}</button>
-          {task && <button type="button" onClick={() => setTask(undefined)}>Use no task</button>}
-        </div>
-        {chooseTask && <TaskPicker select={value => {
-          setTask(value); setChooseTask(false); taskToggle.current?.focus();
-        }} />}
+        {options ? options.attachment({ task, start, end, attach }) : <>
+          <div className="plan-actions">
+            <span>Task: {task?.title ?? "No task"}</span>
+            <button type="button" ref={taskToggle} aria-expanded={chooseTask} onClick={() => setChooseTask(value => !value)}>{chooseTask ? "Hide task search" : "Choose a task"}</button>
+            {task && <button type="button" onClick={() => setTask(undefined)}>Use no task</button>}
+          </div>
+          {chooseTask && <TaskPicker select={value => {
+            setTask(value); setChooseTask(false); taskToggle.current?.focus();
+          }} />}
+        </>}
         <label>Tags<input value={tags} onChange={e => setTags(e.target.value)} /></label>
         <label>Plan notes<textarea value={notes} onChange={e => setNotes(e.target.value)} /></label>
         <div className="plan-actions">

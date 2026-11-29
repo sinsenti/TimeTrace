@@ -10,6 +10,7 @@ import { CompletionDialog } from "./completion";
 import { named, Options, TaskDialog } from "./dialog";
 import { TaskEditor } from "./editor";
 import { FilterDialog } from "./filter";
+import { GroupedSchedule } from "./grouped-schedule";
 import { activeFilter, readFilter, taskBoardHref, taskDetailsFromBoard, taskStatus, viewContext, writeFilter,
   type Context, type Filter, type Status, type Task, type View } from "./model";
 import { StatusManager } from "./statuses";
@@ -18,7 +19,8 @@ import "./page.css";
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings> & { taskView: View }): void;
 
 type Modal = { kind: "filter" | "statuses" | "clear" } | { kind: "edit"; id?: string } |
-  { kind: "move"; task: Task } | { kind: "policy"; policy: Policy };
+  { kind: "move"; task: Task } | { kind: "policy"; policy: Policy } |
+  { kind: "schedule"; task: Task; launcher: HTMLButtonElement; openedAt: Date };
 
 function useBoard() {
   const [board, setBoard] = useState<Board>();
@@ -240,7 +242,9 @@ export default function TasksPage() {
     <div className={context.view === "outline" ? "tasks-outline-workspace" : undefined}>
       {board && <TaskBoard board={board} context={context} filter={filter} disabled={disabled} selectOutline={selectOutline} actions={{
         edit: (task, launcher) => open({ kind: "edit", id: task.id }, launcher),
-        chooseStatus: (task, launcher) => open({ kind: "move", task }, launcher), moveTo: move, reorder,
+        chooseStatus: (task, launcher) => open({ kind: "move", task }, launcher),
+        schedule: (task, launcher) => open({ kind: "schedule", task, launcher, openedAt: new Date() }, launcher),
+        moveTo: move, reorder,
       }} />}
       <aside className="tasks-outline-inspector" aria-label="Inline task inspector" hidden={context.view !== "outline"}>
         <h2 tabIndex={-1} ref={heading}>Task inspector</h2>
@@ -267,6 +271,8 @@ export default function TasksPage() {
     </div>
     {modal?.kind === "filter" && <FilterDialog value={filter} statuses={board?.statuses ?? []} apply={applyFilter} close={close} />}
     {modal?.kind === "statuses" && <StatusManager statuses={board?.statuses ?? []} order={order} refresh={readBoardAndDetails} close={close} stale={disabled} />}
+    {modal?.kind === "schedule" && board && <GroupedSchedule task={modal.task} launcher={modal.launcher} openedAt={modal.openedAt}
+      tasks={board.tasks} statuses={board.statuses} close={close} changed={readBoardAndDetails} />}
     {modal?.kind === "edit" && <TaskEditor id={modal.id} statuses={board?.statuses ?? []} finish={finishEditor} />}
     {modal?.kind === "policy" && <CompletionDialog policy={modal.policy} finish={finishEditor} />}
     {modal?.kind === "move" && <MoveDialog task={modal.task} statuses={board?.statuses ?? []} busy={pending} close={close} move={status => move(modal.task, status)} />}

@@ -15,7 +15,7 @@ filter. No Python-only installation needs the React build; an unbuilt preview li
 | Grouped shows status order, ID-first then name grouping, hidden-status counts and an unknown group. | Same matching and ordering; equivalent stacked list on narrow screens. |
 | Outline follows parent/child links; a matching child keeps its ancestor context even if the ancestor is filtered. | Selecting a node opens the exact inline editor beside the hierarchy on desktop and below it on narrow screens. Back to hierarchy restores row focus without closing the editor. Filtered ancestors expose matching children; filtering or collapsing a selected node does not discard the editor. |
 | Search title/tags/category, plus saved advanced query, status, category, priority and estimated-duration predicates. | Same predicates and storage, including the existing literal `done`/`completed` interpretation of the active filter and the 15-minute filter fallback for an unset estimate. Hidden columns are separate from filters. |
-| Card/list detail, edit, and Delete; grouped Schedule / Timer. | Board and grouped titles open exact Task details; Outline owns its inline workspace. Keep the grouped Schedule / Timer handoff to the exact current task; see the remaining workflow difference below. |
+| Card/list detail, edit, and Delete; grouped Schedule / Timer. | Board and grouped titles open exact Task details; Outline owns its inline workspace. Grouped **Schedule session** opens a schedule-only draft; **Schedule in current task** is the exact legacy escape route. |
 | Create from full task form, parse syntax in title, optionally queue children. | Sends the original syntax to the existing service. Queued children follow the acknowledged parent identity, tags and category; an acknowledged parent/child is not repeated if a later write or display read fails. An unconfirmed write calls for checking saved state, not automatic retry. |
 | Current task form edits metadata, dates, recurrence presets, review requirement and color. | React edits those fields and keeps unchanged fields out of the PATCH-shaped PUT body. No recurrence evaluation in the browser; changing unrelated fields leaves the saved RRULE untouched. Outline reuses the same Task details workspace for property edits, subtasks, completion, task-bound scheduling, own-session history and review. Editing legacy history still links to the current exact task. |
 | Task status changes, including completion or leaving a scheduled trigger, can return a policy prompt. | Prompt uses only the daemon receipt, even if the board refresh fails. Keep sends no clear. Own selection and subtree consent are independent. Explicit plans and subtrees containing them cannot be cleared through this legacy endpoint; the UI labels and disables them. Own scope contains only selected exact IDs, including an empty subset with subtree-only consent. |
@@ -34,7 +34,7 @@ discarding; pending writes and open child, schedule or completion dialogs block 
 Both the exact current-task link and the current Tasks board fallback remain available. The board
 fallback preserves Outline/search but does not initialize a selected legacy inspector.
 
-### Grouped Schedule / Timer: remaining handoff
+### Grouped scheduling
 
 The current grouped button opens the shared **Schedule Session** modal with the row's exact task
 pre-attached and an editable current-time interval. The modal inherits task tags and pre-fills an
@@ -43,16 +43,19 @@ also explicitly detach, choose another task or create and then attach a new one.
 uses `schedule` intent: it creates a plan, not recorded work, and hides the legacy Start Now action.
 Timer management is a separate existing workspace, notwithstanding the button label.
 
-React Task details can create a plan for the exact task, but its task-bound planner cannot detach
-or replace that task, or create a new one from the schedule draft. Its estimate and tag defaults are
-not the legacy modal's. So the grouped action still links to **current exact Task details**, whose
-Schedule session button opens the same legacy editor for that task, with the detail page's interval
-defaults. Calendar's generic planner does not carry this whole initial attachment workflow, and its
-planning-card placement may separately change the task status or route an elapsed interval into
-reviewed recording; that is not the grouped action. A future parity step could extend one existing
-Calendar/Agenda plan editor to accept an explicit initial task and the existing
-attachment/create-task flow with the same write hold; then use an ordinary Tasks handoff with a
-return context. Navigation should not create a plan or start a timer.
+Grouped **Schedule session** seeds the existing React plan editor with that exact task, normalized
+row tag chips and the same wall-clock minute and duration defaults. **Use no task** retains times,
+tags and notes. Choosing another existing task takes its nonempty tag set and repairs an invalid end
+from its estimate; valid times are kept. **Create and attach task** opens the same Tasks editor over
+the draft. An acknowledged creation attaches only that exact UUID, leaving times, tags and notes
+unchanged. Canceling nested creation keeps the original draft; closing a plan after acknowledged task
+creation does not undo the task. An unconfirmed creation cannot silently change the attachment.
+
+Plan submit and recovery use the same same-tab hold as Agenda, including when reopening from a
+different grouped row. Recovery reads possible matches and never repeats the POST. No Start Now,
+recorded work or follow-up status mutation is added. The Grouped picker uses the board's task
+snapshot and the current Session title/description match, not Calendar's separate planning-card
+filter or mutation. Unconfigured Agenda and Calendar plan editors retain their existing behavior.
 
 ### Verification
 
@@ -64,7 +67,10 @@ through real API endpoints and deliberately fails one **post-acknowledgement rea
 boundary; successful reads/writes and exact task/session readback use the daemon. It covers no-match
 and populated states, hidden tasks, title parsing and parent identity/tags, advanced filters, grouped
 and outline context, completion Keep, independent subtree clear, plan and work preservation, and
-fallback hrefs. `tests/browser_react_outline_112.js` exercises the inline editor on both widths:
+fallback hrefs. `tests/browser_react_grouped_schedule_112.js` checks the four exact attachment
+outcomes, pristine and dirty cancel, lost nested task acknowledgement, and a delayed then lost plan
+acknowledgement followed by read-only recovery. Use distinct tokens for desktop and 390px.
+`tests/browser_react_outline_112.js` exercises the inline editor on both widths:
 exact selection, dirty cancel/discard, view and branch retention, explicit completion scope, and
 exact return/fallback context. The API regressions are in `tests/test_react_tasks_preview.py`. Physical devices,
 actual touch hardware, other engines and assistive-technology audits remain separate release checks.

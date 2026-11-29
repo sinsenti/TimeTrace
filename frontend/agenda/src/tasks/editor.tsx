@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useRead } from "../use-read";
+import { usePlanDepartureGuard } from "../plan-shared";
 import { createTask, deleteTask, obtainTask, uncertain, updateTask, writeError,
   type NewTask, type Policy, type TaskFields } from "./api";
 import { named, Options, SaveShortcut, TaskDialog } from "./dialog";
@@ -52,10 +53,13 @@ function dates(text: string, due = false) {
   return due ? date.toISOString() : value;
 }
 
-type Finish = (notice?: string, policy?: Policy | null) => void;
+type CreatedTask = { id: string; title: string };
+type Finish = (notice?: string, policy?: Policy | null, created?: CreatedTask) => void;
 
-export function TaskEditor({ id, statuses, finish }: { id?: string; statuses: Status[]; finish: Finish }) {
-  if (!id) return <TaskForm statuses={statuses} finish={finish} />;
+export function TaskEditor({ id, statuses, finish, forAttachment }: {
+  id?: string; statuses: Status[]; finish: Finish; forAttachment?: boolean;
+}) {
+  if (!id) return <TaskForm statuses={statuses} finish={finish} forAttachment={forAttachment} />;
   return <ExistingTaskEditor id={id} statuses={statuses} finish={finish} />;
 }
 
@@ -69,18 +73,23 @@ function ExistingTaskEditor({ id, statuses, finish }: { id: string; statuses: St
   </TaskDialog>;
 }
 
-function TaskForm({ task, statuses, finish }: { task?: TaskFields; statuses: Status[]; finish: Finish }) {
+function TaskForm({ task, statuses, finish, forAttachment }: {
+  task?: TaskFields; statuses: Status[]; finish: Finish; forAttachment?: boolean;
+}) {
   const [initial] = useState(() => initialFields(task));
   const [fields, setFields] = useState(initial);
   const [child, setChild] = useState("");
   const [queue, setQueue] = useState<{ title: string; id?: string }[]>([]);
-  const [savedParent, setSavedParent] = useState<{ id: string; tags: string; category: string; policy?: Policy | null }>();
+  const [savedParent, setSavedParent] = useState<CreatedTask & { tags: string; category: string; policy?: Policy | null }>();
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
   const form = useRef<HTMLFormElement>(null);
+  const unsavedChild = Boolean(child.trim() || queue.some(row => !row.id));
+  const unsavedTask = !savedParent && (Object.keys(initial) as (keyof typeof fields)[]).some(key => fields[key] !== initial[key]);
+  usePlanDepartureGuard(Boolean(forAttachment && (busy || unsavedTask || unsavedChild)));
 
   const change = <K extends keyof typeof fields>(key: K, value: (typeof fields)[K]) => setFields(prev => ({ ...prev, [key]: value }));
   const input = (key: "title" | "tags" | "estimate" | "assigned" | "due" | "attachments", label: string) =>
@@ -95,11 +104,16 @@ function TaskForm({ task, statuses, finish }: { task?: TaskFields; statuses: Sta
     setQueue(rows => [...rows, { title: child.trim() }]);
     setChild("");
   }
-  function close() {
+  async function close() {
     if (lock.current) return;
     if (deleting && !blocked) { setDeleting(false); return; }
+    if (forAttachment && savedParent && unsavedChild) {
+      const discard = await window.appDialogs?.confirm({ title: "Discard unsaved subtasks?",
+        message: "The parent and any saved subtasks will remain saved.", confirmLabel: "Discard changes", cancelLabel: "Cancel", danger: true });
+      if (!discard || lock.current) return;
+    }
     finish(savedParent ? "Task saved. Unsaved subtasks were not sent again." : blocked ? "Check saved tasks before trying again." : undefined,
-      savedParent?.policy);
+      savedParent?.policy, !task ? savedParent : undefined);
   }
 
   async function save(event: FormEvent) {
@@ -130,7 +144,7 @@ function TaskForm({ task, statuses, finish }: { task?: TaskFields; statuses: Sta
       if (!parent) {
         const updated = task ? await updateTask(task.id, { ...body, ...(fields.title !== initial.title ? { title } : {}) }) : null;
         const receipt = updated ?? await createTask({ ...body, title });
-        parent = { id: receipt.id, category: receipt.category, tags: receipt.tags, policy: updated?.completion_policy };
+        parent = { id: receipt.id, title: receipt.title, category: receipt.category, tags: receipt.tags, policy: updated?.completion_policy };
         setSavedParent(parent);
       }
       for (const [i, row] of children.entries()) {
@@ -139,7 +153,7 @@ function TaskForm({ task, statuses, finish }: { task?: TaskFields; statuses: Sta
         children[i] = { ...row, id: receipt.id };
         setQueue([...children]);
       }
-      finish("Task saved.", parent.policy);
+      finish("Task saved.", parent.policy, !task ? parent : undefined);
     } catch (e) {
       setBlocked(uncertain(e));
       const count = children.filter(row => row.id).length;
