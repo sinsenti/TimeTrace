@@ -18,6 +18,10 @@ leaving the Browser draft in its original tab. No Assistant or provider workflow
 | Reshuffle now | Shared reshuffle advances only the automatic color seed, independent of the form, without touching explicit colors or making a daemon write. |
 | Cancel and departure | Cancel/Escape from the form restores saved values; Ctrl+Enter in the form saves. Dirty same-tab departure offers a shared Cancel/Confirm decision; Cancel retains edits and focus. Reload/Back/unload use the browser's native guard subject to browser policy. Other preview destinations and the legacy AI/Providers links open new tabs without losing the original draft. |
 
+The Browser category keeps the current unboxed workspace and two-column field/checkbox layout,
+stacked into one column at narrow widths. AI and Providers remain explicitly marked new-tab
+links. Reshuffle and form actions stay visually separate because they have different save scopes.
+
 ## Verification
 
 With a built preview and isolated loopback daemon, use an isolated Orca browser profile with two
