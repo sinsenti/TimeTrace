@@ -1,0 +1,55 @@
+/* Match the current Settings dark palette tokens without changing other preview pages. */
+:root:has(.preferences-page)[data-theme="midnight"] {
+  --bg-main: #0b0c10; --panel: #12131d; --line: #1a1c26; --border: #262938; --text-main: #e2e8f0;
+}
+:root:has(.preferences-page)[data-theme="nord"] {
+  --bg-main: #2e3440; --panel: #242933; --line: #434c5e; --border: #4c566a; --text-main: #eceff4;
+}
+:root:has(.preferences-page)[data-theme="dracula"] {
+  --bg-main: #282a36; --panel: #21222c; --line: #44475a; --border: #6272a4; --text-main: #f8f8f2;
+}
+:root:has(.preferences-page)[data-theme="cyberpunk"] {
+  --bg-main: #0d0221; --panel: #150538; --line: #2b0b5c; --border: #ff0055; --text-main: #ffffff;
+}
+:root:has(.preferences-page)[data-theme="monokai"] {
+  --bg-main: #2d2a2e; --panel: #221f22; --line: #4a474f; --border: #5b5760; --text-main: #fcfcfa;
+}
+.preferences-page .preferences-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: .65rem 1rem;
+  margin-top: 1rem;
+}
+.preferences-grid label { display: grid; gap: .25rem; align-content: start; min-width: 0; }
+.preferences-grid select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: .4rem;
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: .45rem;
+}
+.preferences-grid .preferences-check {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+}
+.preferences-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: auto;
+  flex: none;
+  accent-color: var(--accent);
+}
+.preferences-page .preferences-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .9rem;
+  margin: .75rem 0;
+}
+.preferences-actions a { display: inline-flex; align-items: center; min-height: 44px; }

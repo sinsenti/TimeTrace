@@ -279,6 +279,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/idle/toggle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Toggle Idle Detection */
+        post: operations["toggle_idle_detection_idle_toggle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operations/{operation_id}": {
         parameters: {
             query?: never;
@@ -809,6 +826,23 @@ export interface paths {
         put?: never;
         /** Mutate Timer */
         post: operations["mutate_timer_timers__timer_id___action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/weekly-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weekly Review */
+        get: operations["weekly_review_weekly_review_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1614,6 +1648,11 @@ export interface components {
             target_value?: number | null;
             /** Unit */
             unit?: string | null;
+        };
+        /** IdleToggleRequest */
+        IdleToggleRequest: {
+            /** Enabled */
+            enabled?: boolean | null;
         };
         /**
          * LegacySessionRead
@@ -3435,6 +3474,39 @@ export interface operations {
             };
         };
     };
+    toggle_idle_detection_idle_toggle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdleToggleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_operation_operations__operation_id__get: {
         parameters: {
             query?: never;
@@ -4725,6 +4797,40 @@ export interface operations {
                 "application/json": components["schemas"]["TimerMutation"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    weekly_review_weekly_review_get: {
+        parameters: {
+            query?: {
+                week_start?: string | null;
+                timezone?: string | null;
+                first_day_of_week?: number | null;
+                context_revision?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
