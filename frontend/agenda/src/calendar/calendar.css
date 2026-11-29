@@ -47,18 +47,45 @@
   background: var(--bg-sidebar); padding: 8px 12px; margin: 0;
   border: 0; border-inline-end: 1px solid var(--line); border-radius: 0;
 }
-.calendar-planning > summary { cursor: pointer; align-content: center; min-height: 36px; font-size: .8125rem; font-weight: 700; }
+.calendar-planning > summary { cursor: pointer; align-content: center; min-height: 28px; font-size: .8125rem; font-weight: 700; }
 .calendar-planning .calendar-filters { font-size: .8125rem; }
 .calendar-planning .calendar-filters label, .calendar-planning .calendar-filters input { max-width: 100%; }
+.calendar-planning-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-block: 4px 8px; }
+.calendar-planning-tools :is(input, button) { min-width: 0; min-height: 32px; font-size: .75rem; padding: 4px 7px; }
+.calendar-status-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-block: 3px; }
+.calendar-status-tabs button {
+  min-height: 24px; padding: 1px 6px; font-size: .6875rem; border-color: var(--line); overflow-wrap: anywhere;
+}
+.calendar-status-tabs button[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); font-weight: 750; }
+.calendar-planning-options, .calendar-planning > p { font-size: .75rem; }
+.calendar-planning-options summary { cursor: pointer; min-height: 24px; align-content: center; }
+.calendar-planning-options > button { margin-block: 3px; }
+.calendar-planning > p { margin-block-start: 3px; }
 .calendar-task-cards {
-  list-style: none; margin-top: .5rem; padding: 4px; display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr);
-  max-height: 55vh; overflow-y: auto; font-size: .8125rem;
+  list-style: none; margin: .25rem -4px 0; padding: 4px;
+  display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr);
+  max-height: min(65vh, calc(100dvh - 12rem)); overflow-y: auto; font-size: .8125rem;
 }
 .calendar-task-cards li {
-  display: grid; align-content: start; gap: .25rem; min-width: 0; overflow-wrap: anywhere;
-  background: var(--panel); border: 1px solid var(--line); border-radius: .45rem; padding: .5rem;
+  display: flex; flex-direction: column; justify-content: space-between; gap: .375rem;
+  min-height: 96px; min-width: 0; overflow-wrap: anywhere;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
 }
-.calendar-task-cards a { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; min-height: 44px; }
+.calendar-task-cards .calendar-task-painted { border-color: transparent; box-shadow: 0 2px 5px rgb(0 0 0 / 20%); }
+.calendar-task-title, .calendar-task-footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.calendar-task-footer { align-items: center; flex-wrap: wrap; justify-content: flex-start; }
+.calendar-task-cards a { color: inherit; }
+.calendar-task-title a { line-height: 1.25; }
+.calendar-task-caption { display: block; font-size: .6875rem; margin-block-start: 2px; }
+.calendar-task-chip, .calendar-task-footer button { font-size: .625rem; font-weight: 700; border-radius: 5px; padding: 2px 4px; }
+.calendar-task-chip { text-transform: uppercase; }
+.calendar-task-footer button { min-height: 24px; margin-inline-start: auto; }
+.calendar-task-painted .calendar-task-chip, .calendar-task-painted .calendar-task-footer button {
+  background: rgb(0 0 0 / 60%); color: white; border-color: transparent;
+}
+.calendar-task-painted a:focus-visible { outline-color: currentColor !important; }
+.calendar-task-painted button:focus-visible { outline-color: #12131d !important; box-shadow: 0 0 0 2px #fff; }
+.calendar-task-painted button:disabled { opacity: .75; cursor: default; }
 .calendar-checked-tasks { max-height: 12rem; overflow: auto; }
 .calendar-planning .plan-dialog select { max-width: 100%; }
 .calendar-details { margin: .75rem 0; border-color: var(--accent); }
@@ -102,6 +129,7 @@
 .calendar-grid .fc-event-text { display: block; overflow: hidden; padding-inline: .15rem; }
 .calendar-grid .fc-daygrid-event .calendar-event-text { text-overflow: ellipsis; }
 .calendar-grid .fc-event:focus-visible { outline-offset: -2px; }
+.calendar-grid .fc-event-painted:focus-visible { outline: 2px solid #12131d !important; box-shadow: inset 0 0 0 4px #fff; }
 .calendar-list section + section { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .75rem; }
 .calendar-list li + li { margin-top: .35rem; }
 .calendar-list li a, .calendar-list summary { min-height: 44px; padding: .4rem .6rem; }
@@ -116,5 +144,9 @@
 }
 @media (max-width: 50rem), (pointer: coarse) {
   .calendar-controls :is(button, input):not(dialog *), .calendar-range-tools > button, .calendar-planning > summary,
-  .calendar-totals summary, .calendar-range-tools .calendar-filters :is(button, select) { min-height: 44px; }
+  .calendar-totals summary, .calendar-range-tools .calendar-filters :is(button, select),
+  .calendar-planning-tools :is(input, button), .calendar-status-tabs button, .calendar-planning-options summary,
+  .calendar-task-footer button, .calendar-task-cards a { min-height: 44px; }
+  .calendar-task-cards a { display: inline-flex; align-items: center; }
+  .calendar-task-footer button { padding-inline: 10px; font-size: .75rem; }
 }

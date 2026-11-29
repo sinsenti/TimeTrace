@@ -8,6 +8,7 @@ import { calendarHref, calendarScrollTime, type CalendarContext } from "./contex
 import { entryKind, entryTitle, type CalendarEntry, type CalendarTitles } from "./data";
 import { previewRoutes } from "../preview-routes";
 import type { LivePlacement } from "./live";
+import type { TaskPaint } from "./colors";
 
 const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -30,7 +31,9 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
   inspect(entry, launcher);
 }
 
-export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect }: ScheduleProps) {
+export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, taskPaints }: ScheduleProps & {
+  taskPaints: ReadonlyMap<string, TaskPaint>;
+}) {
   return <div className="calendar-grid" aria-label="Calendar grid">
     <FullCalendar key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
@@ -40,12 +43,17 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
       views={{ timeGrid: { dayHeaderFormat: { weekday: "short", month: "numeric", day: "numeric" } },
         timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, dateAlignment: "day" } }}
-      events={[...rows.map(row => ({
-        id: row.id, title: entryTitle(row, titles), start: row.start_time, end: row.end_time ?? undefined,
-        url: entryHref(context, row.id),
-        extendedProps: { label: entryKind(row) },
-        classNames: [`calendar-event-${row.is_virtual ? "projection" : row.kind}`],
-      })), ...live.map(row => ({ id: row.id, title: row.title, start: row.start, end: row.end,
+      events={[...rows.map(row => {
+        const paint = row.task_id ? taskPaints.get(row.task_id) : undefined;
+        const kind = `calendar-event-${row.is_virtual ? "projection" : row.kind}`;
+        return {
+          id: row.id, title: entryTitle(row, titles), start: row.start_time, end: row.end_time ?? undefined,
+          url: entryHref(context, row.id),
+          backgroundColor: paint?.background, textColor: paint?.ink,
+          extendedProps: { label: entryKind(row) },
+          classNames: paint ? [kind, "calendar-event-painted"] : [kind],
+        };
+      }), ...live.map(row => ({ id: row.id, title: row.title, start: row.start, end: row.end,
         url: row.href, extendedProps: { label: row.label, live: true }, classNames: ["calendar-event-live"] }))]}
       eventContent={({ event, timeText }) => <span className="calendar-event-text">
         {timeText && <span>{timeText} · </span>}<strong>{event.title}</strong><br />{event.extendedProps.label}

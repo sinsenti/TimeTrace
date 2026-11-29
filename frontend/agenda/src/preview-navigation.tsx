@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 import { previewRoutes, type PreviewLink, type PreviewPage } from "./preview-routes";
 import type { CalendarPreferences, CalendarTimePreferences } from "./calendar/context";
+import type { CalendarColorPreferences } from "./calendar/colors";
 import "./agenda-navigation.css";
 
 declare global {
-  function getUserSettings(): CalendarPreferences & CalendarTimePreferences & {
+  function getUserSettings(): CalendarPreferences & CalendarTimePreferences & CalendarColorPreferences & {
     appearance: "light" | "dark"; lightTheme: string; totalsVisible: boolean; calendarDensity: number;
   };
   function applyAppearance(): void;

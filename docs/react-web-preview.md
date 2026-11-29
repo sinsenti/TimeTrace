@@ -26,7 +26,8 @@ parallel browser model of domain rules. For bounded reads see `src/use-read.ts` 
 keyed range boundary; keep state owned by the route or the captured request. Timer controls must
 reuse the [Agenda timer workspace and operation recovery](react-agenda-preview.md#timer-write-boundary),
 not create a new writer or use navigation to start, resume or replay an operation. Calendar does not
-mount a timer workspace.
+mount the regular Calendar's shared timer strip: it has no equivalent read-only controls to place
+there. The preview only places live fragments and links out to the exact timer in current Agenda.
 
 ## Calendar read slice ([#110](https://github.com/sinsenti/TimeTrace/issues/110))
 
@@ -45,8 +46,11 @@ mount a timer workspace.
   stepping one day at a time. Week uses the
   configured week start, and Month shows the six-week grid including adjacent dates. The desktop
   grid offers an equivalent list layout; narrower screens use the list without horizontal panning.
-  Desktop places the existing planning disclosure in a left rail beside the grid, with the Calendar
-  views and date controls above the schedule. The grid uses the Browser preference for hour height.
+  Desktop opens the planning rail by default beside the grid, with the Calendar views and date
+  controls above the schedule. At stacked widths the planning disclosure starts closed unless a
+  link restores a planning scope. The grid uses the Browser preference for hour height. Planning
+  cards use the current task palette, and the grid uses the same hue for an exact task known to
+  the planning read; unknown/taskless entries keep their kind styling instead of guessing a hue.
   Dense overlapping entries remain reachable via the grid overflow or the list disclosures.
 - One typed `GET /agenda` per range/retry uses local midnight boundaries converted to UTC with
   `legacy_cohort=start&include_task_titles=true`. As in current Calendar, plans and live
@@ -84,8 +88,8 @@ It deliberately holds one real range response and substitutes one failing HTTP r
 browser fetch boundary. Physical devices, other engines, screen reader and release validation
 are separate from width emulation and the scoped tests. For shell and layout parity regressions,
 `tests/browser_react_visual_parity_122.js` checks the desktop grid and 390px list in Orca against an
-isolated `18249` daemon and a visible saved plan; it opens and cancels the inspector/export without
-mutating the fixture.
+isolated `18249` daemon and a visible task-linked saved plan. It checks the planning defaults and
+matching card/event paint, and opens and cancels the inspector/export without mutating the fixture.
 
 ## Editing Statistics and exporting Calendar Markdown ([#115](https://github.com/sinsenti/TimeTrace/issues/115))
 

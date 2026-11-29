@@ -9,12 +9,13 @@ async function probeCalendarPlanning(phase) {
     }
     throw Error(message + ': ' + (document.querySelector('dialog[open]')?.innerText || document.body.innerText).slice(0, 1200));
   };
+  const buttonLabel = b => b.getAttribute('aria-label') || b.textContent;
   const button = name => wait(() => [...(document.querySelector('dialog[open]') ?? document).querySelectorAll('button')]
-    .find(b => !b.disabled && (typeof name === 'string' ? b.textContent === name : name.test(b.textContent))), `Missing ${name}`);
+    .find(b => !b.disabled && (typeof name === 'string' ? buttonLabel(b) === name : name.test(buttonLabel(b)))), `Missing ${name}`);
   const click = async name => (await button(name)).click();
   const status = message => wait(() => document.body.textContent.includes(message), `Missing ${message}`);
   const set = (label, value) => {
-    const el = [...document.querySelectorAll('input, select, textarea')].find(x => [...x.labels].some(l =>
+    const el = [...document.querySelectorAll('input, select, textarea')].find(x => x.getAttribute('aria-label') === label || [...x.labels].some(l =>
       [...l.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim() === label)));
     check(el, `Missing ${label}`);
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value);
@@ -69,15 +70,15 @@ async function probeCalendarPlanning(phase) {
     const title = `Calendar parity ${ref}`;
     const ongoing = await request('/api/tasks', 'POST', {title:`Ongoing ${ref}`,status:'Ongoing'});
     const todo = await request('/api/tasks','POST',{title:`Pending ${ref}`,status:'To Do',tags:'#long',estimated_minutes:150});
-    await wait(() => [...panel.parentElement.querySelectorAll('option')].some(o => o.value === 'Ongoing'), 'Configured statuses not available');
-    set('Planning status','Ongoing');
+    await click('Ongoing');
+    document.querySelector('.calendar-planning-options').open = true;
     await click('Refresh tasks');
     await wait(() => panel.parentElement.textContent.includes(ongoing.title), 'Ongoing status not discovered');
     check(!panel.parentElement.textContent.includes(todo.title), 'Planning filter included another status');
     set('Find a planning task', ref);
     mode = 'list-failure'; await click('Refresh tasks'); await status('Previous results are shown without slot actions.');
-    check([...panel.parentElement.querySelectorAll('button')].some(b => b.textContent === `Choose slot for ${ongoing.title}` && b.disabled), 'Stale task was actionable');
-    await click('Retry planning tasks'); await button(`Choose slot for ${ongoing.title}`);
+    check([...panel.parentElement.querySelectorAll('button')].some(b => buttonLabel(b) === `Schedule ${ongoing.title}` && b.disabled), 'Stale task was actionable');
+    await click('Retry planning tasks'); await button(`Schedule ${ongoing.title}`);
     await click('+ Task');
     set('Task title', `${title} [25m] #calendarplanning`);
     await click('Cancel'); await click('Discard changes');
@@ -86,12 +87,12 @@ async function probeCalendarPlanning(phase) {
     set('Task title', `${title} [25m] #calendarplanning`);
     await click('Create task'); await status('Task created.'); await click('Done');
     check(!panel.parentElement.textContent.includes(title), 'Create reset selected status filter');
-    set('Planning status','To Do');
+    await click('To Do');
     await wait(() => panel.parentElement.textContent.includes(title), 'Created task missing after chosen filter');
     const parse = (await request('/api/tasks?status=To%20Do')).find(row => row.title === title);
     check(parse?.estimated_minutes === 25 && parse.tags.includes('#calendarplanning'), 'Server quick-add parser not preserved');
     const planFor = async (t, at) => {
-      await click(`Choose slot for ${t.title}`);
+      await click(`Schedule ${t.title}`);
       set('Slot start', at);
       await click(/^(Schedule task in this slot|Open recording draft)$/);
     };
@@ -118,10 +119,10 @@ async function probeCalendarPlanning(phase) {
     const [saved] = (await getRows()).filter(x => x.task_id === parse.id);
     check(saved.duration_seconds === 1500 && saved.tags === '#calendarplanning' && Date.parse(saved.start_time) === +new Date(future), 'Slot defaults or exact start not saved');
     check((await request(taskApi(parse.id))).status === 'Scheduled', 'Missing status write');
-    set('Planning status','Ongoing');
+    await click('Ongoing');
     await planFor(ongoing, future); await status('Ongoing status was kept.'); await click('Done');
     check((await request(taskApi(ongoing.id))).status === 'Ongoing', 'Ongoing was overwritten');
-    set('Planning status','To Do');
+    await click('To Do');
     mode = 'status-refusal';
     await planFor(todo, future); await status('Task status was not updated.'); await click('Done');
     check((await getRows()).filter(x => x.task_id === todo.id).length === 1, 'Failed status lost or repeated plan');

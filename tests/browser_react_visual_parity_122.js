@@ -67,3 +67,44 @@ async function probeReactCalendarVisualParity(planID, narrow, { checkFrameFocus 
   if (!narrow) query('.calendar-layout-toggle').click();
   return { checked: 'Shell, schedule layout, exact plan and export dialog focus', inspectorFocus: checkFrameFocus ? 'passed' : 'unrun (no frame)' };
 }
+
+// On a fresh Calendar load with no planning scope, verify default visibility and the exact-task hue.
+async function probeReactCalendarPlanningVisualParity(planID, taskID, narrow) {
+  const check = (ok, message) => { if (!ok) throw Error(message); };
+  check(location.origin === 'http://127.0.0.1:18249' && location.pathname === '/calendar-preview', 'Use isolated Calendar');
+  check(!new URLSearchParams(location.search).has('planning'), 'Use a fresh page without a planning scope');
+  check(narrow ? innerWidth === 390 : innerWidth === 1440, 'Incorrect viewport');
+  const wait = async (predicate, message) => {
+    const end = performance.now() + 5000;
+    let result;
+    while (!(result = predicate())) {
+      check(performance.now() < end, message);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    return result;
+  };
+  const panel = document.querySelector('.calendar-planning');
+  check(panel.open === !narrow, 'Wrong default planning visibility');
+  if (narrow) {
+    check(!panel.querySelector('.calendar-task-cards'), 'Closed mobile default mounted the task rail');
+    await wait(() => document.querySelector('.calendar-list'), 'Missing mobile list');
+    panel.querySelector('summary').click();
+  }
+  const card = await wait(() => [...panel.querySelectorAll('.calendar-task-cards li')].find(li => li.dataset.taskId === taskID), 'Exact planning card missing');
+  const schedule = card.querySelector('button');
+  check(!schedule.disabled && schedule.textContent === 'Schedule', 'Visible card lost its guided schedule action');
+  check(panel.querySelector('.calendar-status-tabs [aria-pressed=true]'), 'Planning status is not visible');
+  check(document.documentElement.scrollWidth === document.documentElement.clientWidth, 'Planning causes horizontal overflow');
+  if (narrow) {
+    check(schedule.offsetHeight >= 44, 'Narrow scheduling target is too short');
+    panel.querySelector('summary').click();
+    await wait(() => !panel.open, 'Planning did not collapse');
+    return '390px: collapsed default, reachable Schedule, no overflow';
+  }
+  const event = await wait(() => [...document.querySelectorAll('.fc-event.calendar-event-painted')]
+    .find(a => a.href && new URL(a.href).searchParams.get('entry') === planID), 'Matching event paint missing');
+  check(event.classList.contains('calendar-event-scheduled_session') && event.getAttribute('aria-label').includes('Scheduled session'), 'Color replaced the semantic plan kind');
+  check(getComputedStyle(card).backgroundColor === getComputedStyle(event).backgroundColor, 'Card and exact event hue differ');
+  check(getComputedStyle(card).height === '96px' || card.offsetHeight >= 96, 'Planning card lost its visual height');
+  return { rail: 'open', taskPaint: getComputedStyle(card).backgroundColor, cardHeight: card.offsetHeight, eventKind: 'Scheduled session' };
+}

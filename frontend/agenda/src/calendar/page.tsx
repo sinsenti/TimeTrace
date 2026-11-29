@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { dayWindow, localDay, parseLocalDay, shiftDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks, previewRoutes } from "../preview-routes";
@@ -14,6 +14,8 @@ import { agendaHandoff } from "./handoff";
 import { useCalendarActions, type CalendarChange } from "./actions";
 import { CalendarMarkdownExport } from "./markdown-export";
 import { CalendarPlanning } from "./planning";
+import type { PlanningTask } from "./planning-api";
+import { taskPaint, type TaskPaint } from "./colors";
 import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
@@ -98,10 +100,11 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   </section>;
 }
 
-function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls }: {
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls, taskPaints }: {
   range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
   update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
   narrow: boolean; listLayout: boolean; toggleLayout: () => void; readVersion: number;
+  taskPaints: ReadonlyMap<string, TaskPaint>;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
   const readKey = calendarReadKey(range, readVersion);
@@ -145,7 +148,7 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
       requestAnimationFrame(() => (launcher.current?.isConnected ? launcher.current : dateField.current)?.focus());
     }} />}
     {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
-    {hasEntries && (useList ? <CalendarList {...scheduleProps} /> : <CalendarGrid {...scheduleProps} />)}
+    {hasEntries && (useList ? <CalendarList {...scheduleProps} /> : <CalendarGrid {...scheduleProps} taskPaints={taskPaints} />)}
   </>;
 }
 
@@ -159,6 +162,22 @@ export default function CalendarPage() {
   const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 44rem)").matches);
   const [listLayout, setListLayout] = useState(false);
   const [readVersion, setReadVersion] = useState(0);
+  const [knownTaskColors, setKnownTaskColors] = useState(() => new Map<string, PlanningTask["color"]>());
+  const tasksRead = useCallback((status: string, rows: PlanningTask[]) => {
+    setKnownTaskColors(previous => {
+      const next = status === "all" ? new Map<string, PlanningTask["color"]>() : new Map(previous);
+      for (const row of rows) next.set(row.id, row.color);
+      return next;
+    });
+  }, []);
+  const taskPaints = useMemo(() => {
+    const result = new Map<string, TaskPaint>();
+    for (const [id, color] of knownTaskColors) {
+      const paint = taskPaint({ id, color }, settings);
+      if (paint) result.set(id, paint);
+    }
+    return result;
+  }, [knownTaskColors, settings]);
   const [notice, setNotice] = useState<Pick<CalendarChange, "message" | "saved">>();
   const actions = useCalendarActions(context, slotMinutes, committed, () => dateField.current?.focus({ preventScroll: true }));
 
@@ -223,7 +242,7 @@ export default function CalendarPage() {
     <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
       links={previewLinks("calendar", context.date)} />
     <div className="calendar-workspace">
-      <CalendarPlanning context={context} updateFilters={planning => {
+      <CalendarPlanning context={context} colors={settings} tasksRead={tasksRead} updateFilters={planning => {
         const next = { ...context, planning };
         history.replaceState(null, "", calendarHref(calendarPath, next));
         setContext(next);
@@ -257,7 +276,7 @@ export default function CalendarPage() {
             entry: notice.saved.id, filter: matchesCalendarFilter(notice.saved, context.filter) ? context.filter : null })}>Open saved entry on its start date</a>
         </>}</p>}
         {/* A→B→A uses a new read owner, even if the first A settled before leaving. */}
-        <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, readVersion }}
+        <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, readVersion, taskPaints }}
           entryControls={actions.entryControls} toggleLayout={() => setListLayout(value => !value)} />
       </section>
     </div>
