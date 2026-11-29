@@ -122,7 +122,7 @@ export function Properties({ task, statuses, blocked, submit, onDirty }: {
     setBaseline(next);
   }
 
-  return <section className="panel td-panel" aria-labelledby="task-properties">
+  return <section className="panel td-panel td-properties" aria-labelledby="task-properties">
     <h2 id="task-properties">Edit task properties</h2>
     <form onSubmit={save} onKeyDown={event => {
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.repeat && !event.nativeEvent.isComposing) {
@@ -133,10 +133,12 @@ export function Properties({ task, statuses, blocked, submit, onDirty }: {
         {text("title", "Task title (quick syntax supported)")}
         {text("tags", "Tags")}
         <label className="td-wide">Description<textarea rows={3} value={draft.description} onChange={e => change("description", e.target.value)} /></label>
-        {select("status", "Status", statuses.length ? statuses.map(item => item.name) : ["To Do", "Ongoing", "Scheduled", "Done", "Backlog"])}
-        {select("category", "Category", ["work", "family", "personal", "study"])}
-        {select("priority", "Priority", ["-", "low", "medium", "high"])}
-        {text("estimated_minutes", "Estimate (minutes, 2h, 1d or blank)")}
+        <div className="td-wide td-core-fields">
+          {select("status", "Status", statuses.length ? statuses.map(item => item.name) : ["To Do", "Ongoing", "Scheduled", "Done", "Backlog"])}
+          {select("category", "Category", ["work", "family", "personal", "study"])}
+          {select("priority", "Priority", ["-", "low", "medium", "high"])}
+          {text("estimated_minutes", "Estimate (minutes, 2h, 1d or blank)")}
+        </div>
         <DateField label="Target day" value={draft.assigned_date} change={v => change("assigned_date", v)} />
         <DateField label="Due day (local time)" value={draft.due_date} change={v => change("due_date", v)} />
         {text("attachments", "Attachments / links")}
@@ -151,8 +153,8 @@ export function Properties({ task, statuses, blocked, submit, onDirty }: {
         {draft.is_recurring && select("recurrence_rule", "Recurrence frequency", [...presets, ...(baseline.recurrence_rule === "custom" ? ["custom"] : [])])}
       </div>
       {task.is_recurring && <p className="td-note">Saved rule: {task.recurrence_rrule ?? "None"} · {task.recurrence_timezone ?? "No timezone"}{task.recurrence_duration_minutes != null && ` · ${task.recurrence_duration_minutes} min per occurrence`}</p>}
-      <div className="td-actions">
-        <button type="submit" disabled={blocked || !dirty}>Save task changes</button>
+      <div className="td-actions td-property-actions">
+        <button type="submit" className="td-primary" disabled={blocked || !dirty}>Save task changes</button>
         <button type="button" disabled={blocked || !dirty} onClick={() => { setDraft(baseline); setError(""); }}>Cancel property edits</button>
         <button type="button" disabled={!pins.readable} onClick={() => pins.change(task.id, !pinned)}>{pinned ? "Unpin task" : "Pin task"}</button>
       </div>

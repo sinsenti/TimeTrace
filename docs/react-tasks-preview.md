@@ -23,6 +23,11 @@ filter. No Python-only installation needs the React build; an unbuilt preview li
 | Clear Completed acts on the daemon's completed scope, not just the visible filter. | Explicit confirmation and the same endpoint; task deletion retains saved sessions, as in the current page. |
 | Other navigation, shared timer workspace and Assistant. | Preview destinations use the shared navigation. Timer management remains in Agenda/current surfaces; AI Quick Add/Assistant remains current-only. No changes to task/timer service, schema or deployment defaults. |
 
+The desktop board uses full-height status wells and compact cards; Grouped uses status sections with
+row actions. Outline keeps separate hierarchy and inspector rails on desktop. Narrow viewports keep
+columns and rails stacked, with explicit Move and disclosure buttons instead of requiring a drag or
+horizontal pan.
+
 ### Task details handoff
 
 [React Task details](react-task-detail-preview.md) opens by exact task UUID with the effective Tasks
