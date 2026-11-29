@@ -56,6 +56,11 @@ def get_task_detail_preview(request: Request, task: str = ""):
     return serve_preview(request, page="Task details", fallback=fallback)
 
 
+@router.get("/timer-settings-preview", include_in_schema=False)
+def get_timer_settings_preview(request: Request):
+    return serve_preview(request, page="Focus & goals", fallback="/timer-settings")
+
+
 @router.get("/timer-settings")
 def get_timer_settings_page(request: Request):
     return templates.TemplateResponse(

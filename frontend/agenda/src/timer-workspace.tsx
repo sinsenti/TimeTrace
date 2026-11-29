@@ -72,6 +72,7 @@ export type TimerController = {
     onAcknowledged?: (result: TimerResult) => void): Promise<boolean>;
   review(decisions: IdleDecision[]): Promise<{ acknowledged: string[]; remaining: string[] }>;
   initializeCorrections(): Promise<boolean>;
+  initializeFocus(): Promise<boolean>;
   previewCorrection(resource: `/recorded-work/${string}`, request: Schema["SavedPreviewRequest"]): Promise<Schema["SavedCorrectionEnvelope"]>;
   previewCorrection(resource: string, request: Schema["CorrectionPreviewRequest"]): Promise<Correction>;
   commitCorrection(resource: string, preview: Correction): Promise<boolean>;

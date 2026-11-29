@@ -11,6 +11,7 @@ const pages = {
   [previewRoutes.statistics.preview]: lazy(() => import("./statistics/page")),
   [previewRoutes.habits.preview]: lazy(() => import("./habits/page")),
   [previewRoutes.revision.preview]: lazy(() => import("./revision/page")),
+  [previewRoutes.focus.preview]: lazy(() => import("./focus-settings/page")),
   [previewRoutes.weekly.preview]: lazy(() => import("./weekly/page")),
   [previewRoutes.preferences.preview]: lazy(() => import("./preferences/page")),
 };

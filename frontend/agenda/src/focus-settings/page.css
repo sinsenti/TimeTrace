@@ -1,0 +1,13 @@
+.focus-settings-page [hidden] { display: none !important; }
+.focus-settings-page .panel { min-width: 0; overflow-wrap: anywhere; }
+.focus-settings-page .focus-settings-tabs { margin-block: 1rem; }
+.focus-settings-page .focus-settings-tabs [aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+.focus-settings-fields form, form.focus-settings-fields { display: grid; gap: .75rem; margin-block: .75rem; }
+.focus-settings-fields label { display: block; margin-block: .3rem; }
+.focus-settings-fields label :is(select, input:not([type="checkbox"])) { display: block; width: min(100%, 25rem); }
+.focus-settings-page select { min-width: 0; max-width: 100%; }
+.focus-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.focus-settings-cards { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.focus-settings-card { border: 1px solid var(--panel-border, currentColor); padding: .75rem; border-radius: .65rem; }
+.focus-settings-card progress { max-width: 100%; }
+.focus-settings-page details > summary { cursor: pointer; }

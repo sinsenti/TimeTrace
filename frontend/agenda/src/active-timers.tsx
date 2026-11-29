@@ -31,8 +31,9 @@ function TimerSummary({ timer, fresh }: { timer: ActiveTimer; fresh: boolean }) 
   </>;
 }
 
-export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged }: {
+export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, onSelectTimer }: {
   shortcuts: Ref<TimerShortcuts>; holdPlanActions: boolean; onTimerPlanChanged: () => void;
+  onSelectTimer?: (id: string) => void;
 }) {
   const { state, control, quick, noteView, adjust } = useTimerWorkspace();
   const [openingStop, setOpeningStop] = useState(false);
@@ -50,7 +51,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged }:
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending || openingStop;
   const loading = !state.fresh && !state.message && !state.receipt;
   const canRetry = state.receipt?.outcome === "uncertain" && state.receipt.url &&
-    /^(\/timers(?:\/correction-initialize)?|\/timers\/[^/]+\/(pause|resume|resolve|note|idle_preference|correction|focus-action))$/.test(state.receipt.url);
+    /^(\/timers(?:\/correction-initialize)?|\/timer-focus\/(defaults|initialize)|\/timers\/[^/]+\/(pause|resume|resolve|note|idle_preference|correction|focus-action|focus-settings))$/.test(state.receipt.url);
   const hasGap = current?.idle_gaps.some(gap => !gap.decision);
   const hasInterval = current?.state === "running" ? Boolean(current.running_start) :
     current?.segments?.some(segment => segment.id === current.manual_pause_note_segment_id && !segment.recorded_work_id);
@@ -58,7 +59,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged }:
 
   function selectTimer(id: string) {
     setStopNotice("");
-    control.select(id);
+    if (control.select(id)) onSelectTimer?.(id);
   }
   useImperativeHandle(shortcuts, () => ({
     select: index => {

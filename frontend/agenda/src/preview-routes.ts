@@ -7,7 +7,7 @@ export const previewRoutes = {
   habits: { label: "Habits", preview: "/habits-preview", current: "/habits-view" },
   revision: { label: "Revision", preview: "/revision-preview", current: "/revision" },
   weekly: { label: "Weekly review", preview: "/weekly-review-preview", current: "/weekly-review-view" },
-  focus: { label: "Focus & goals", current: "/timer-settings" },
+  focus: { label: "Focus & goals", preview: "/timer-settings-preview", current: "/timer-settings" },
   preferences: { label: "Preferences", preview: "/settings-preview", current: "/settings" },
 } as const;
 
@@ -22,7 +22,7 @@ export function pageHref(path: string, query: Record<string, string> = {}) {
 export function previewLinks(page: PreviewPage, day: string, overrides: Partial<Record<PreviewPage, string>> = {}): PreviewLink[] {
   const context: Partial<Record<PreviewPage, Record<string, string>>> = {
     agenda: { date: day }, calendar: { date: day, view: "timeGridDay" },
-    statistics: { date: day }, revision: { date: day }, weekly: { week_start: day },
+    statistics: { date: day }, revision: { date: day }, weekly: { week_start: day }, focus: { date: day },
   };
   return (Object.keys(previewRoutes) as PreviewPage[]).filter(key => key !== page && key !== "taskDetail").map(key => {
     const route = previewRoutes[key];
