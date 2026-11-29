@@ -15,6 +15,15 @@ export function widgetTitle(widget: Widget) {
 
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+// Presentation roles from the current canvas, not saved widget properties.
+const seededTiles: Record<string, { label: string; tone: string }> = {
+  total_time: { label: "Recorded", tone: "recorded" },
+  total_sessions: { label: "Sessions", tone: "sessions" },
+  total_tasks: { label: "Tasks", tone: "tasks" },
+  estimation_score: { label: "Accuracy", tone: "estimate" },
+  est_total_hours: { label: "Estimate", tone: "estimate" },
+};
+
 export function DashboardWidgets({ widgets, context, controls, inspection, day }: { widgets: Widget[]; context: ReturnType<typeof getContext>;
   controls: (widget: Widget, index: number, count: number) => ReactNode;
   inspection?: { widget: string | null; target: string | null }; day: string | null;
@@ -59,12 +68,23 @@ function WidgetCard({ widget, context, onSibling, subtitle, controls, target, da
     if (widget.seed_key === "total_time" || widget.seed_key === "est_total_hours") onSibling(widget.seed_key, total);
   }, [widget.seed_key, total, onSibling]);
   const error = read.status === "ready" ? read.data.error : read.status === "failed" ? "Could not load this widget." : null;
-  const span = widget.width === "full" ? 4 : widget.spec?.mode === "structured" && widget.spec.query.chart === "tile" ? 1 : 2;
+  const tile = spec?.mode === "structured" && spec.query.chart === "tile";
+  const span = widget.width === "full" ? 4 : tile ? 1 : 2;
   const title = widgetTitle(widget);
+  const tileResult = tile && result?.mode === "structured" ? result.data : undefined;
+  const tileUnit = tileResult && measureUnit(tileResult);
+  const tileRole = (widget.seed_key && seededTiles[widget.seed_key]) || { label: tileUnit ?? "Value", tone: "estimate" };
+  const heading = <h3 id={`report_${widget.id}`}>{title}</h3>;
   return <article ref={article} id={`widget_${widget.id}`} tabIndex={-1} aria-labelledby={`report_${widget.id}`}
     aria-busy={read.status === "loading"} className={`statistics-widget statistics-span-${span}`}>
-    <h3 id={`report_${widget.id}`}>{title}</h3>
-    {controls}
+    <div className={`statistics-widget-header${tile ? " statistics-tile-header" : ""}`}>
+      {!tile && heading}
+      {controls}
+    </div>
+    {tile && <div className="statistics-tile" data-tone={tileRole.tone}>
+      <span className="statistics-tile-label" aria-hidden="true">{tileRole.label}</span>
+      <div>{heading}{tileResult && <p className="statistics-value">{formatTileValue(tileResult.total, tileUnit)}</p>}</div>
+    </div>}
     {read.status === "loading" && <p role="status">Loading report…</p>}
     {error && <div><p role="alert">{error}</p><button aria-label={`Retry ${title}`} onClick={() => { article.current?.focus(); retry(); }}>Retry</button></div>}
     {result?.mode === "structured" && <StructuredReport widget={widget} result={result.data} subtitle={subtitle} title={title} day={day} />}
@@ -90,10 +110,10 @@ function StructuredReport({ widget, result, title, subtitle, day }: {
   const tileDelta = formatTileValue(summaryRow?.delta, unit, true);
   const tileChange = formatTileValue(summaryRow?.delta_pct, "percent", true);
   return <>
-    {tile ? <p className="statistics-value">{formatTileValue(result.total, unit)}</p> : <>
+    {!tile && <>
       {query.chart !== "table" && <ReportChart rows={result.rows} title={title} kind={query.chart}
         baseline={comparison?.label} twoDimensions={dimensions.length === 2} inspect={canInspect ? inspect : undefined} />}
-      {result.total != null && <p>Full-range total: <strong>{formatTileValue(result.total, unit)}</strong></p>}
+      {result.total != null && <p className="statistics-note">Full-range total: <strong>{formatTileValue(result.total, unit)}</strong></p>}
     </>}
     {subtitle && <p className="statistics-note">{subtitle}</p>}
     {comparison && <div className="statistics-comparison">
@@ -108,7 +128,7 @@ function StructuredReport({ widget, result, title, subtitle, day }: {
     <Warnings warnings={meta.warnings} truncated={meta.truncated} count={result.row_count} />
     {!tile && <ReportData title={title} headings={[...dimensions.map(column => column.label), result.columns.at(-1)?.label ?? "Value",
       ...(comparison ? [comparison.label, "Change", ...(hasPercentChange ? ["Change %"] : [])] : []),
-      ...(canInspect ? ["Inspect"] : [])]} expanded={query.chart === "table"}
+      ...(canInspect ? ["Inspect"] : [])]} expanded={query.chart === "table"} numericStart={dimensions.length} hasInspection={canInspect}
       rows={result.rows.map(row => [...row.labels, formatReportCell(row.value),
         ...(comparison ? [formatReportCell(row.comparison_value), formatReportCell(row.delta, "delta"),
           ...(hasPercentChange ? [formatReportCell(row.delta_pct, "percent")] : [])] : []),
@@ -171,11 +191,15 @@ function SqlReport({ widget, result, title }: { widget: Widget; result: SqlResul
   </>;
 }
 
-function ReportData({ title, headings, rows, expanded }: { title: string; headings: string[]; rows: ReactNode[][]; expanded: boolean }) {
+function ReportData({ title, headings, rows, expanded, numericStart, hasInspection }: {
+  title: string; headings: string[]; rows: ReactNode[][]; expanded: boolean; numericStart?: number; hasInspection?: boolean;
+}) {
+  const alignment = (i: number) => numericStart !== undefined && i >= numericStart && !(hasInspection && i === headings.length - 1)
+    ? "statistics-number" : undefined;
   const table = rows.length ? <div className="statistics-table" tabIndex={0} role="region" aria-label={`${title} values`}>
-    <table aria-label={`${title} data`}><thead><tr>{headings.map((label, i) => <th key={i} scope="col">{label}</th>)}</tr></thead>
-      <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody>
+    <table aria-label={`${title} data`}><thead><tr>{headings.map((label, i) => <th key={i} scope="col" className={alignment(i)}>{label}</th>)}</tr></thead>
+      <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className={alignment(j)}>{cell}</td>)}</tr>)}</tbody>
     </table>
   </div> : <p>No data</p>;
-  return expanded ? table : <details><summary>View data ({rows.length} rows)</summary>{table}</details>;
+  return expanded ? table : <details className="statistics-chart-data"><summary>View data ({rows.length} rows)</summary>{table}</details>;
 }

@@ -18,10 +18,12 @@ export function WidgetEditor(props: Props) {
   const { widget, onDirty } = props;
   useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
   return <ReportDialog title={widget ? "Edit widget" : "Add widget"} launcher={props.launcher} close={props.close} busy={props.busy} dirty={dirty}>
-    {cancel => <>
-      {read.status === "loading" && <p role="status">Loading widget capabilities…</p>}
-      {read.status === "failed" && <p role="alert">Could not load widget capabilities. <button onClick={retry}>Retry capabilities</button></p>}
-      {read.status !== "ready" ? <button onClick={cancel}>Cancel</button> : <Editor {...props} caps={read.data} cancel={cancel} setDirty={setDirty} />}
+    {cancel => read.status === "ready" ? <Editor {...props} caps={read.data} cancel={cancel} setDirty={setDirty} /> : <>
+      <div className="statistics-editor-body">
+        {read.status === "loading" && <p role="status">Loading widget capabilities…</p>}
+        {read.status === "failed" && <p role="alert">Could not load widget capabilities. <button onClick={retry}>Retry capabilities</button></p>}
+      </div>
+      <div className="report-actions statistics-editor-footer"><button onClick={cancel}>Cancel</button></div>
     </>}
   </ReportDialog>;
 }
@@ -99,47 +101,49 @@ function Editor({ widget, preset, context, caps, cancel, busy, blocked, status, 
       if (event.target === sqlInput.current) run(); else submit();
     }
   }}>
-    {unreadable && <p role="alert">This widget’s saved definition could not be read. It has not been changed.</p>}
-    {sqlOff && <p role="alert">This saved SQL widget is retained, but SQL widgets are disabled on this daemon.</p>}
-    <fieldset disabled={busy || locked}>
-      <legend>Widget definition</legend>
-      <div className="report-fields">
-        <label>Title<input ref={titleInput} value={form.title} maxLength={200} onChange={event => patch({ title: event.target.value })} /></label>
-        <Picker label="Card width" value={form.width} choices={options({ half: "Half", full: "Full" })} change={width => patch({ width })} />
-      </div>
-      {!locked && caps.sql_enabled && <div className="report-actions" aria-label="Definition mode" role="group">
-        <button type="button" aria-pressed={form.mode === "structured"} onClick={() => patch({ mode: "structured" })}>Builder</button>
-        <button type="button" aria-pressed={form.mode === "sql"} onClick={() => patch({ mode: "sql" })}>SQL</button>
-      </div>}
-      {!locked && form.mode === "structured" && <>
-        <StructuredFields draft={form.structured} change={structured => patch({ structured })} caps={caps} />
-        <p>Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Buckets use local session start dates; preview shows effective context.</p>
-        <button type="button" onClick={run}>Run query preview</button>
-      </>}
-      {!locked && form.mode === "sql" && <>
-        <label>SQL query<textarea ref={sqlInput} rows={7} spellCheck={false} value={form.sql.sql}
-          onChange={event => patch({ sql: { ...form.sql, sql: event.target.value } })} /></label>
-        <p>Read-only, single SELECT statement; no parameters. SQL owns date filters and bucketing; stored timestamps are UTC. Enter inserts a newline; Ctrl+Enter here runs preview, not Save. Server row, length and time limits still apply.</p>
+    <div className="statistics-editor-body">
+      {unreadable && <p role="alert">This widget’s saved definition could not be read. It has not been changed.</p>}
+      {sqlOff && <p role="alert">This saved SQL widget is retained, but SQL widgets are disabled on this daemon.</p>}
+      <fieldset disabled={busy || locked}>
+        <legend>Widget definition</legend>
         <div className="report-fields">
-          <label>SQL row limit<input inputMode="numeric" value={form.sqlLimit} onChange={event => patch({ sqlLimit: event.target.value })} /></label>
-          <Picker label="SQL chart" value={form.sql.chart} choices={options({ table: "Table", bar: "Bar", line: "Line", doughnut: "Doughnut" })}
-            change={chart => patch({ sql: { ...form.sql, chart } })} />
-          {form.sql.chart !== "table" && (sqlChoices.length > 1 || form.sql.label_column || form.sql.value_column) && <>
-            <Picker label="Label column" value={form.sql.label_column ?? ""} choices={sqlChoices} change={value => patch({ sql: { ...form.sql, label_column: value || null } })} />
-            <Picker label="Value column" value={form.sql.value_column ?? ""} choices={sqlChoices} change={value => patch({ sql: { ...form.sql, value_column: value || null } })} />
-          </>}
+          <label>Title<input ref={titleInput} value={form.title} maxLength={200} onChange={event => patch({ title: event.target.value })} /></label>
+          <Picker label="Card width" value={form.width} choices={options({ half: "Half", full: "Full" })} change={width => patch({ width })} />
         </div>
-        <button type="button" onClick={run}>Run SQL preview</button>
-        <SqlSchema />
-        <p><a href={previewRoutes.preferences.current} target="_blank" rel="noopener">Current Settings (new tab)</a></p>
-      </>}
-      {preview && <WidgetPreview key={preview.sequence} request={preview} onColumns={columns => setSqlColumns({ identity: preview.identity, columns })} />}
-      {error && <p role="alert">{error}</p>}
-    </fieldset>
-    {status}
-    <div className="report-actions">
+        {!locked && caps.sql_enabled && <div className="report-actions" aria-label="Definition mode" role="group">
+          <button type="button" aria-pressed={form.mode === "structured"} onClick={() => patch({ mode: "structured" })}>Builder</button>
+          <button type="button" aria-pressed={form.mode === "sql"} onClick={() => patch({ mode: "sql" })}>SQL</button>
+        </div>}
+        {!locked && form.mode === "structured" && <>
+          <StructuredFields draft={form.structured} change={structured => patch({ structured })} caps={caps} />
+          <p>Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Buckets use local session start dates; preview shows effective context.</p>
+          <button type="button" onClick={run}>Run query preview</button>
+        </>}
+        {!locked && form.mode === "sql" && <>
+          <label>SQL query<textarea ref={sqlInput} rows={7} spellCheck={false} value={form.sql.sql}
+            onChange={event => patch({ sql: { ...form.sql, sql: event.target.value } })} /></label>
+          <p>Read-only, single SELECT statement; no parameters. SQL owns date filters and bucketing; stored timestamps are UTC. Enter inserts a newline; Ctrl+Enter here runs preview, not Save. Server row, length and time limits still apply.</p>
+          <div className="report-fields">
+            <label>SQL row limit<input inputMode="numeric" value={form.sqlLimit} onChange={event => patch({ sqlLimit: event.target.value })} /></label>
+            <Picker label="SQL chart" value={form.sql.chart} choices={options({ table: "Table", bar: "Bar", line: "Line", doughnut: "Doughnut" })}
+              change={chart => patch({ sql: { ...form.sql, chart } })} />
+            {form.sql.chart !== "table" && (sqlChoices.length > 1 || form.sql.label_column || form.sql.value_column) && <>
+              <Picker label="Label column" value={form.sql.label_column ?? ""} choices={sqlChoices} change={value => patch({ sql: { ...form.sql, label_column: value || null } })} />
+              <Picker label="Value column" value={form.sql.value_column ?? ""} choices={sqlChoices} change={value => patch({ sql: { ...form.sql, value_column: value || null } })} />
+            </>}
+          </div>
+          <button type="button" onClick={run}>Run SQL preview</button>
+          <SqlSchema />
+          <p><a href={previewRoutes.preferences.current} target="_blank" rel="noopener">Current Settings (new tab)</a></p>
+        </>}
+        {preview && <WidgetPreview key={preview.sequence} request={preview} onColumns={columns => setSqlColumns({ identity: preview.identity, columns })} />}
+        {error && <p role="alert">{error}</p>}
+      </fieldset>
+      {status}
+    </div>
+    <div className="report-actions statistics-editor-footer">
       <button type="button" disabled={busy} onClick={cancel}>Cancel</button>
-      <button type="submit" disabled={busy || blocked || locked}>{widget ? "Save widget" : "Add widget"}</button>
+      <button type="submit" className="statistics-primary" disabled={busy || blocked || locked}>{widget ? "Save widget" : "Add widget"}</button>
     </div>
   </form>;
 }
