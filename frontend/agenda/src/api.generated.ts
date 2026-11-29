@@ -62,7 +62,8 @@ export interface paths {
         /** List Tasks */
         get: operations["list_tasks_api_tasks_get"];
         put?: never;
-        post?: never;
+        /** Create Task */
+        post: operations["create_task_api_tasks_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2414,6 +2415,78 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TaskCreate */
+        TaskCreate: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /**
+             * Attachments
+             * @default
+             */
+            attachments: string | null;
+            /**
+             * Category
+             * @default work
+             */
+            category: string;
+            /**
+             * Color
+             * @default auto
+             */
+            color: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Estimated Minutes
+             * @default 15
+             */
+            estimated_minutes: number | null;
+            /**
+             * Is Recurring
+             * @default false
+             */
+            is_recurring: boolean;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Priority
+             * @default -
+             */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /**
+             * Requires Session Review
+             * @default true
+             */
+            requires_session_review: boolean;
+            /**
+             * Status
+             * @default To Do
+             */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Title */
+            title: string;
+        };
         /** TaskLauncherRead */
         TaskLauncherRead: {
             /** Measurement At */
@@ -2910,6 +2983,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskReadResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_task_api_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
                 };
             };
             /** @description Validation Error */

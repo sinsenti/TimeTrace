@@ -65,7 +65,6 @@ def export():
         "/rating-entries": ("get", "post", "delete"),
         "/sessions": ("get",),
         "/sessions/{session_id}": ("get", "put", "delete"),
-        "/api/tasks": ("get",),
         "/api/tasks/{task_id}/stats": ("get",),
         "/api/task-reviews": ("post",),
     }

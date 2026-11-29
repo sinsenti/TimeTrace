@@ -29,7 +29,7 @@ export function taskDetailContext(href: string) {
   const url = new URL(href);
   const id = url.searchParams.getAll("task").at(-1) ?? null;
   const requested = url.searchParams.get("return");
-  let returnTo = taskBoard;
+  let returnTo: string = taskBoard;
   if (requested?.startsWith("/") && !requested.startsWith("//") && !requested.startsWith("/\\")) {
     const source = new URL(requested, url);
     if (source.origin === url.origin && sourcePaths.has(source.pathname)) {
