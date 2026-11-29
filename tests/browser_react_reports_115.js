@@ -12,7 +12,12 @@
         throw Error('Timed out waiting for public UI');
     };
     function assert(value, label) { if (!value) throw Error(label); }
-    const button = (name, within = document) => [...within.querySelectorAll('button')].find(b => b.textContent.trim() === name && b.getClientRects().length);
+    const button = (name, within = document) => {
+        const title = within.matches?.('article.statistics-widget') && within.querySelector('h3')?.textContent;
+        const widgetNames = title ? { Edit: `Edit ${title}`, Remove: `Remove ${title}`, 'Move earlier': `Move ${title} earlier` } : {};
+        return [...within.querySelectorAll('button')].find(b => b.getClientRects().length &&
+            (b.getAttribute('aria-label') || b.textContent.trim()) === (widgetNames[name] ?? name));
+    };
     const activeDialog = () => document.querySelector('dialog[open]');
     const open = async (name) => {
         (await until(() => { const control = button(name); return control && !control.disabled && control; })).click();
@@ -114,7 +119,9 @@
     assert(field('Title', dialog).value === 'Draft not saved', 'Rejected draft lost');
     press(field('Title', dialog), 'Escape');
     (await until(() => button('Keep editing', dialog))).click();
-    assert(field('Title', dialog).value === 'Draft not saved', 'Cancelled departure lost draft');
+    const retainedTitle = field('Title', dialog);
+    assert(retainedTitle.value === 'Draft not saved', 'Cancelled departure lost draft');
+    await until(() => document.activeElement === retainedTitle);
     (await until(() => button('Cancel', dialog))).click();
     (await until(() => button('Discard changes', dialog))).click();
     await until(() => !activeDialog() && document.activeElement === launcher);

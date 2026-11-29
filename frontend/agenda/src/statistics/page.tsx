@@ -117,11 +117,26 @@ export default function StatisticsPage() {
   return <>
     <PreviewNavigation page="statistics" fallback={fallback} links={previewLinks("statistics", day)} />
     <main className="statistics-preview">
-      <p>Saved reports, independent ranges and comparisons. <a href={fallback}>Open current Statistics</a>.</p>
-      {!intent && feedback}
+      <header className="statistics-dashboard-header" aria-label="Dashboard controls">
+        <div>
+          <p className="statistics-eyebrow">Statistics · Widget canvas</p>
+          <h2 id="statistics-dashboard-title" tabIndex={-1}>{board?.name ?? active?.name ?? "Saved dashboards"}</h2>
+          <p className="statistics-note">Saved queries, independent ranges and comparisons.</p>
+        </div>
+        {active && <div className="report-actions statistics-canvas-actions">
+          {board && <>
+            <button type="button" className="statistics-builder-action" disabled={blocked} onClick={start("create-widget", true)}>Performed time preset</button>
+            <button type="button" className="statistics-builder-action" aria-label="Add widget" disabled={blocked} onClick={start("create-widget")}><span aria-hidden="true">+ </span>Add widget</button>
+            <button type="button" aria-label="Rename dashboard" disabled={blocked} onClick={start("rename-board")}>Rename</button>
+            {board.is_seeded && <button type="button" disabled={blocked} onClick={start("reset-board")}>Reset Overview</button>}
+            <button type="button" className="statistics-danger" aria-label="Delete dashboard" disabled={blocked} onClick={start("remove-board")}>Delete</button>
+          </>}
+          <button type="button" className="statistics-primary" disabled={busy} onClick={() => { setContext(getContext()); void reload(); }}>Refresh</button>
+        </div>}
+      </header>
       {listFailed && <p role="alert">Could not load dashboards. <button disabled={busy} onClick={() => void reload()}>Retry dashboards</button></p>}
       {!listFailed && !list && <p role="status">Loading dashboards…</p>}
-      {list && <div className="report-actions">
+      {list && <div className="statistics-tab-strip">
         <nav className="statistics-tabs" aria-label="Saved dashboards">
           {list.map(row => <a key={row.id} href={dashboardHref(row.id)} aria-current={row.id === active?.id ? "page" : undefined}
             onClick={event => {
@@ -130,35 +145,23 @@ export default function StatisticsPage() {
               if (row.id !== active?.id) { forget(row.id); adopt(row.id); }
             }}>{row.name}</a>)}
         </nav>
-        <button type="button" id="statistics-new-dashboard" disabled={blocked} onClick={start("create-board")}>New dashboard</button>
+        <button type="button" id="statistics-new-dashboard" aria-label="New dashboard" disabled={blocked} onClick={start("create-board")}>+ Dashboard</button>
       </div>}
+      {!intent && feedback}
       {list && !active && <p role="status">
         {requested ? "That saved dashboard is no longer available. Choose another dashboard." : "No saved dashboards."}
         {" "}<button disabled={busy} onClick={() => void reload()}>Refresh dashboard list</button>
       </p>}
       {active && <section aria-labelledby="statistics-dashboard-title">
-        <header className="statistics-dashboard-header">
-          <h2 id="statistics-dashboard-title" tabIndex={-1}>{board?.name ?? active.name}</h2>
-          <div className="report-actions">
-            <button type="button" disabled={busy} onClick={() => { setContext(getContext()); void reload(); }}>Refresh</button>
-            {board && <>
-              <button type="button" disabled={blocked} onClick={start("rename-board")}>Rename dashboard</button>
-              <button type="button" disabled={blocked} onClick={start("remove-board")}>Delete dashboard</button>
-              {board.is_seeded && <button type="button" disabled={blocked} onClick={start("reset-board")}>Reset Overview</button>}
-              <button type="button" disabled={blocked} onClick={start("create-widget")}>Add widget</button>
-              <button type="button" disabled={blocked} onClick={start("create-widget", true)}>Performed time preset</button>
-            </>}
-          </div>
-        </header>
-        <p className="statistics-note">Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Session buckets use the local start day.</p>
+        <p className="statistics-note statistics-canvas-context">Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Session buckets use the local start day. <a href={fallback}>Open current Statistics</a>.</p>
         {!board && (detailFailed === active.id ? <p role="alert">Could not load this dashboard. <button disabled={busy} onClick={() => void reload()}>Retry dashboard</button></p> : <p role="status">Loading dashboard…</p>)}
         {board && <DashboardWidgets key={`${board.id}:${JSON.stringify(context)}`} widgets={board.widgets ?? []} context={context} day={dayParam}
           inspection={requested && board.id === requested ? inspection : inspection && { widget: null, target: null }}
-          controls={(widget, i, count) => <div className="report-actions" role="group" aria-label={`Manage ${widgetTitle(widget)}`}>
+          controls={(widget, i, count) => <div className="report-actions statistics-widget-actions" role="group" aria-label={`Manage ${widgetTitle(widget)}`}>
+            <button type="button" aria-disabled={blocked || i === 0} aria-label={`Move ${widgetTitle(widget)} earlier`} title="Move earlier" onClick={() => move(widget, -1)}><span aria-hidden="true">↑</span></button>
+            <button type="button" aria-disabled={blocked || i === count - 1} aria-label={`Move ${widgetTitle(widget)} later`} title="Move later" onClick={() => move(widget, 1)}><span aria-hidden="true">↓</span></button>
             <button type="button" disabled={blocked} aria-label={`Edit ${widgetTitle(widget)}`} onClick={event => openEditor(event.currentTarget, "update-widget", widget)}>Edit</button>
-            <button type="button" disabled={blocked} aria-label={`Remove ${widgetTitle(widget)}`} onClick={event => openEditor(event.currentTarget, "remove-widget", widget)}>Remove</button>
-            <button type="button" aria-disabled={blocked || i === 0} aria-label={`Move ${widgetTitle(widget)} earlier`} onClick={() => move(widget, -1)}>Move earlier</button>
-            <button type="button" aria-disabled={blocked || i === count - 1} aria-label={`Move ${widgetTitle(widget)} later`} onClick={() => move(widget, 1)}>Move later</button>
+            <button type="button" className="statistics-danger" disabled={blocked} aria-label={`Remove ${widgetTitle(widget)}`} title="Remove widget" onClick={event => openEditor(event.currentTarget, "remove-widget", widget)}><span aria-hidden="true">×</span></button>
           </div>} />}
       </section>}
     </main>
@@ -175,13 +178,15 @@ export default function StatisticsPage() {
         : <ReportDialog title={intent.kind === "reset-board" ? "Reset Overview?" : intent.kind === "remove-board" ? "Delete dashboard?" : "Remove widget?"}
           launcher={intent.launcher} close={close} busy={busy} dirty={false}>
           {cancel => <>
-            <p>{intent.kind === "reset-board" ? "Replace this dashboard’s widgets with the default Overview set?"
-              : intent.kind === "remove-widget" ? `Remove “${widgetTitle(intent.widget)}” from this dashboard?`
-                : `Delete “${intent.board?.name}” and all of its widgets?`}</p>
-            {editorStatus}
-            <div className="report-actions">
+            <div className="statistics-editor-body">
+              <p>{intent.kind === "reset-board" ? "Replace this dashboard’s widgets with the default Overview set?"
+                : intent.kind === "remove-widget" ? `Remove “${widgetTitle(intent.widget)}” from this dashboard?`
+                  : `Delete “${intent.board?.name}” and all of its widgets?`}</p>
+              {editorStatus}
+            </div>
+            <div className="report-actions statistics-editor-footer">
               <button type="button" data-initial-focus disabled={busy} onClick={cancel}>Cancel</button>
-              <button type="button" disabled={editorBlocked} onClick={() => {
+              <button type="button" className="statistics-danger" disabled={editorBlocked} onClick={() => {
                 if (!intent.board) return;
                 if (intent.kind === "remove-widget") void write({ kind: "remove-widget", board: intent.board.id, widget: intent.widget.id }, true);
                 else if (intent.kind === "remove-board" || intent.kind === "reset-board") void write({ kind: intent.kind, board: intent.board.id }, true);

@@ -51,9 +51,11 @@ export function ReportChart({ rows, title, kind, baseline, twoDimensions, inspec
     } else append(title, rows, 0);
 
     let chart: Chart<Kind, (number | null)[], string> | undefined;
+    const wideCanvas = window.matchMedia("(min-width: 60rem)");
+    const legendPosition = () => type === "doughnut" && wideCanvas.matches ? "right" : "top";
     const tones = () => {
       const style = getComputedStyle(element);
-      return { text: style.color, grid: style.getPropertyValue("--border-muted").trim() || "#949ba8" };
+      return { text: style.color, grid: style.getPropertyValue("--statistics-line").trim() || "#949ba8" };
     };
     const { text, grid } = tones();
     try {
@@ -61,7 +63,11 @@ export function ReportChart({ rows, title, kind, baseline, twoDimensions, inspec
         type, data: { labels, datasets },
         options: {
           responsive: true, maintainAspectRatio: false, animation: false,
-          plugins: { legend: { display: Boolean(type === "doughnut" || ghostLabel || stacked), labels: { color: text, boxWidth: 12 } } },
+          plugins: { legend: {
+            display: Boolean(type === "doughnut" || ghostLabel || stacked),
+            position: legendPosition(),
+            labels: { color: text, boxWidth: 12 },
+          } },
           scales: type === "doughnut" ? undefined : {
             x: { stacked, ticks: { color: text, maxRotation: 35 }, grid: { color: grid } },
             y: { stacked, ticks: { color: text }, grid: { color: grid }, beginAtZero: true },
@@ -89,9 +95,17 @@ export function ReportChart({ rows, title, kind, baseline, twoDimensions, inspec
       }
       chart.update("none");
     };
+    const syncLegend = () => {
+      const legend = chart?.options.plugins?.legend;
+      if (!legend || !chart) return;
+      legend.position = legendPosition();
+      chart.update("none");
+    };
+    if (type === "doughnut") wideCanvas.addEventListener("change", syncLegend);
     document.addEventListener("timetrace:appearance", syncAppearance);
     return () => {
       chart?.destroy();
+      wideCanvas.removeEventListener("change", syncLegend);
       document.removeEventListener("timetrace:appearance", syncAppearance);
     };
   }, [rows, title, kind, baseline, stacked, collision, inspect]);

@@ -164,10 +164,12 @@ export function BoardNameEditor({ intent, busy, blocked, close, status, onDirty,
   useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
   return <ReportDialog title={create ? "New dashboard" : "Rename dashboard"} launcher={intent.launcher} dirty={dirty} busy={busy} close={close}>
     {cancel => <form onSubmit={event => { event.preventDefault(); if (!blocked && name.trim() && name.trim() !== original) save(name.trim()); }}>
-      <label>Dashboard name<input value={name} maxLength={120} data-initial-focus disabled={busy} onChange={event => setName(event.target.value)} /></label>
-      {status}
-      <div className="report-actions"><button type="button" disabled={busy} onClick={cancel}>Cancel</button>
-        <button type="submit" disabled={blocked || !name.trim() || name.trim() === original}>{create ? "Create dashboard" : "Rename dashboard"}</button></div>
+      <div className="statistics-editor-body">
+        <label>Dashboard name<input value={name} maxLength={120} data-initial-focus disabled={busy} onChange={event => setName(event.target.value)} /></label>
+        {status}
+      </div>
+      <div className="report-actions statistics-editor-footer"><button type="button" disabled={busy} onClick={cancel}>Cancel</button>
+        <button type="submit" className="statistics-primary" disabled={blocked || !name.trim() || name.trim() === original}>{create ? "Create dashboard" : "Rename dashboard"}</button></div>
     </form>}
   </ReportDialog>;
 }
