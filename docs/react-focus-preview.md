@@ -17,6 +17,7 @@ link from Agenda retains the Agenda date and any entry ID for the return link.
 | Edit, close/reopen, reset and switch Focus drafts | Per-identity drafts retained while the page is open, including defaults; unavailable timer drafts can be discarded explicitly. Reset/refresh are reads. |
 | Initialize retained Focus state, respond to a due period, dismiss a notice, request browser permission | Shared initialization and Focus actions (Take break / Keep working / Resume work when offered by existing state), Agenda's notice presenter/delivery controller and capability diagnostics. Browser permission is an explicit gesture. |
 | Timer strip, independent timer actions and recovery | Reuse Agenda's launcher, active workspace, idle-gap review and existing receipt journal. Read-only operation lookup is distinct from explicit fixed-request retry. Starting, resuming and settling pending gaps are never navigation effects. |
+| Extend the selected timer's linked plan | Uses Agenda's separate plan hold and read-only recovery. The extension is blocked while the outcome is pending or unconfirmed, including after same-tab reload. A confirmed receipt refreshes the exact linked plan; the original interval and both timers remain unchanged. |
 | Read and edit personal goals | All activities or exact task (including descendants when specified); supported day/week/total cadence, optional total start date, saved/paused states, last-read warnings and server-calculated progress. Existing owner and cadence are fixed on edit, not silently recreated. |
 | Goal draft, cancel, stale context, uncertain save | Existing goal controller and session journal: cancel, read refresh, explicit revision rebase and confirmation of the original request. New typing remains separate from earlier submitted intent. |
 | Reporting preferences | Report week start, timezone display, historical context and explicit revision-safe save/cancel/rebase. The Weekly Review link carries the incoming day context; reporting context ownership is unchanged. |
@@ -34,6 +35,9 @@ both defaults and an identity explicitly selected among two active timers; read 
 settings back from the daemon. Confirm a lost settings acknowledgement by operation lookup without
 a second write. Check goal create/edit/cancel, exact retry after a lost response and reporting
 context readback, then reload and compare with the current page. Repeat key controls at 390 px.
+`tests/browser_react_focus_plan_recovery_119.js` drops one real extension response after commit,
+closes the editor, and checks the original receipt after same-tab reload. Run on desktop and at
+390 px with a selected running timer linked to a synthetic saved plan and a second running timer.
 
 Orca viewport emulation does not prove native Linux `gdbus` delivery with a closed browser,
 OS sound or DND, suspend/clock-discontinuity behavior on actual hardware, native mobile notification

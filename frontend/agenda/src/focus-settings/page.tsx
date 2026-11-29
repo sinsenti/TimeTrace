@@ -3,6 +3,7 @@ import { ActiveTimers } from "../active-timers";
 import { AgendaFocus } from "../agenda-focus";
 import { bindAgendaShortcuts, type LauncherShortcuts, type TimerShortcuts } from "../agenda-keyboard";
 import { localDay, parseLocalDay } from "../local-day";
+import { PlanRecovery, usePlanSafetyHold } from "../plan-confirmation";
 import { PreviewNavigation } from "../preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
 import { TaskToTime } from "../task-to-time";
@@ -15,6 +16,7 @@ type Tab = "focus" | "goals";
 
 function FocusPage() {
   const { control, state } = useTimerWorkspace();
+  const planHold = usePlanSafetyHold();
   const [query] = useState(() => new URLSearchParams(location.search));
   const [tab, setTab] = useState<Tab>(() => query.get("tab") === "focus" ? "focus" : "goals");
   const [target, setTarget] = useState<Target>(() => query.get("scope") === "timer" && query.get("timer") ?
@@ -69,7 +71,8 @@ function FocusPage() {
     </nav>
     <div hidden={tab !== "focus"}><FocusSettings target={target} changeTarget={next => change("focus", next)} /></div>
     <GoalSettingsPanels focusOpen={tab === "focus"} weekly={weekly} />
-    <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={false} onTimerPlanChanged={() => {}}
+    <PlanRecovery {...planHold} acknowledge={() => void control.refresh()} />
+    <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={Boolean(planHold.operation || planHold.error)} onTimerPlanChanged={() => {}}
       onSelectTimer={id => { if (target.scope === "timer" && target.id !== id) change(tab, { scope: "timer", id }); }} />
     <details className="panel" ref={launcherPanel}><summary>Start another timer</summary><TaskToTime shortcuts={launcherShortcuts} idleValue={idle} /></details>
   </main>;
