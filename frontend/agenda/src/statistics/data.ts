@@ -30,16 +30,14 @@ export async function readDashboard(dashboard_id: string, signal: AbortSignal) {
   return data;
 }
 
-// Use the same independent, read-only requests as current Statistics. One widget's SQL,
-// invalid saved definition, or slow result must not hide or re-run healthy siblings.
-export async function readWidget(widget: Widget, context: ReturnType<typeof getContext>, signal: AbortSignal): Promise<WidgetResult> {
-  if (!widget.spec) throw new Error("This widget's saved definition could not be read.");
-  if (widget.spec.mode === "sql") {
-    const { data, error } = await client.POST("/analytics/sql", { signal, body: widget.spec.sql });
+// Saved widgets and editor previews use the same independent query requests.
+export async function runReport(spec: NonNullable<Widget["spec"]>, context: ReturnType<typeof getContext>, signal: AbortSignal): Promise<WidgetResult> {
+  if (spec.mode === "sql") {
+    const { data, error } = await client.POST("/analytics/sql", { signal, body: spec.sql });
     if (!data) throw new Error(widgetError(error));
     return { mode: "sql", data };
   }
-  const { data, error } = await client.POST("/analytics/query", { signal, body: { ...context, query: widget.spec.query } });
+  const { data, error } = await client.POST("/analytics/query", { signal, body: { ...context, query: spec.query } });
   if (!data) throw new Error(widgetError(error));
   return { mode: "structured", data };
 }

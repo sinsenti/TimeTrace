@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 import { pageHref, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
 import { measureUnit, ReportChart } from "./chart";
-import { getContext, readWidget, type SqlResult, type StructuredResult, type Widget } from "./data";
+import { getContext, runReport, type SqlResult, type StructuredResult, type Widget } from "./data";
 import { formatReportCell, formatTileValue } from "./format";
 
-function displayTitle(widget: Widget) {
+export function widgetTitle(widget: Widget) {
   if (widget.seed_key === "total_time" && widget.title === "Total Time Logged") return "Recorded session time";
   if (widget.seed_key === "total_sessions" && widget.title === "Logged Sessions") return "Recorded sessions";
   return widget.title;
@@ -16,33 +16,37 @@ const sessionTile = { total_time: "sum_duration", total_sessions: "session_count
 const drilldowns = ["daily_trend", "tags_breakdown", "estimation_breakdown"];
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export function DashboardWidgets({ widgets, context }: { widgets: Widget[]; context: ReturnType<typeof getContext> }) {
+export function DashboardWidgets({ widgets, context, controls }: { widgets: Widget[]; context: ReturnType<typeof getContext>;
+  controls: (widget: Widget, index: number, count: number) => ReactNode;
+}) {
   const [siblings, setSiblings] = useState<Record<string, number | null>>({});
   const onSibling = useCallback((key: string, total: number | null) => {
     setSiblings(old => old[key] === total ? old : { ...old, [key]: total });
   }, []);
-  const tracked = siblings.total_time;
-  const estimated = siblings.est_total_hours;
+  const tracked = widgets.some(widget => widget.seed_key === "total_time") ? siblings.total_time : undefined;
+  const estimated = widgets.some(widget => widget.seed_key === "est_total_hours") ? siblings.est_total_hours : undefined;
   const subtitle = tracked != null || estimated != null ? `Tracked: ${formatTileValue(tracked, "hours")} / Est: ${formatTileValue(estimated, "hours")}` : null;
   if (!widgets.length) return <p>This dashboard has no saved widgets.</p>;
   return <div className="statistics-grid" aria-label="Dashboard widgets">
-    {widgets.map(widget => <WidgetCard key={widget.id} widget={widget} context={context}
-      onSibling={onSibling} subtitle={widget.seed_key === "estimation_score" ? subtitle : null} />)}
+    {widgets.map((widget, index) => <WidgetCard key={widget.id} widget={widget} context={context}
+      controls={controls(widget, index, widgets.length)} onSibling={onSibling} subtitle={widget.seed_key === "estimation_score" ? subtitle : null} />)}
   </div>;
 }
 
-function WidgetCard({ widget, context, onSibling, subtitle }: {
-  widget: Widget; context: ReturnType<typeof getContext>; onSibling: (key: string, total: number | null) => void; subtitle: string | null;
+function WidgetCard({ widget, context, onSibling, subtitle, controls }: {
+  widget: Widget; context: ReturnType<typeof getContext>; onSibling: (key: string, total: number | null) => void; subtitle: string | null; controls: ReactNode;
 }) {
   const article = useRef<HTMLElement>(null);
+  const { spec } = widget;
   const load = useCallback(async (_id: string, signal: AbortSignal) => {
+    if (!spec) return { error: "This widget's saved definition could not be read." };
     try {
-      return { result: await readWidget(widget, context, signal) };
+      return { result: await runReport(spec, context, signal) };
     } catch (error) {
       return { error: error instanceof Error ? error.message : "Could not load this widget." };
     }
-  }, [widget, context]);
-  const { read, retry } = useRead(load, widget.id);
+  }, [spec, context]);
+  const { read, retry } = useRead(load, JSON.stringify(spec ?? null));
   const result = read.status === "ready" ? read.data.result : undefined;
   const total = result?.mode === "structured" ? result.data.total : null;
   useEffect(() => {
@@ -50,10 +54,11 @@ function WidgetCard({ widget, context, onSibling, subtitle }: {
   }, [widget.seed_key, total, onSibling]);
   const error = read.status === "ready" ? read.data.error : read.status === "failed" ? "Could not load this widget." : null;
   const span = widget.width === "full" ? 4 : widget.spec?.mode === "structured" && widget.spec.query.chart === "tile" ? 1 : 2;
-  const title = displayTitle(widget);
+  const title = widgetTitle(widget);
   return <article ref={article} id={`widget_${widget.id}`} tabIndex={-1} aria-labelledby={`report_${widget.id}`}
     aria-busy={read.status === "loading"} className={`statistics-widget statistics-span-${span}`}>
     <h3 id={`report_${widget.id}`}>{title}</h3>
+    {controls}
     {read.status === "loading" && <p role="status">Loading report…</p>}
     {error && <div><p role="alert">{error}</p><button aria-label={`Retry ${title}`} onClick={() => { article.current?.focus(); retry(); }}>Retry</button></div>}
     {result?.mode === "structured" && <StructuredReport widget={widget} result={result.data} subtitle={subtitle} title={title} />}

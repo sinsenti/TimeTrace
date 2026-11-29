@@ -35,6 +35,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/analytics/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analytics Capabilities */
+        get: operations["get_analytics_capabilities_analytics_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/analytics/query": {
         parameters: {
             query?: never;
@@ -75,6 +92,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/analytics/sql/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analytics Sql Schema */
+        get: operations["get_analytics_sql_schema_analytics_sql_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agenda/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Agenda Briefing
+         * @description Exports structured, scannable Markdown briefing logs without decorative icons.
+         */
+        get: operations["export_agenda_briefing_api_agenda_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboards": {
         parameters: {
             query?: never;
@@ -85,7 +139,8 @@ export interface paths {
         /** List Dashboards */
         get: operations["list_dashboards_api_dashboards_get"];
         put?: never;
-        post?: never;
+        /** Create Dashboard */
+        post: operations["create_dashboard_api_dashboards_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -101,9 +156,80 @@ export interface paths {
         };
         /** Get Dashboard */
         get: operations["get_dashboard_api_dashboards__dashboard_id__get"];
-        put?: never;
+        /** Update Dashboard */
+        put: operations["update_dashboard_api_dashboards__dashboard_id__put"];
         post?: never;
+        /** Delete Dashboard */
+        delete: operations["delete_dashboard_api_dashboards__dashboard_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Dashboard */
+        post: operations["reset_dashboard_api_dashboards__dashboard_id__reset_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}/widgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Widget */
+        post: operations["create_widget_api_dashboards__dashboard_id__widgets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}/widgets/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reorder Widgets */
+        post: operations["reorder_widgets_api_dashboards__dashboard_id__widgets_reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}/widgets/{widget_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Widget */
+        put: operations["update_widget_api_dashboards__dashboard_id__widgets__widget_id__put"];
+        post?: never;
+        /** Delete Widget */
+        delete: operations["delete_widget_api_dashboards__dashboard_id__widgets__widget_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1373,6 +1499,31 @@ export interface components {
             /** Total */
             total: number | null;
         };
+        /** CapabilityDimension */
+        CapabilityDimension: {
+            /** Label */
+            label: string;
+            value: components["schemas"]["Dimension"];
+        };
+        /** CapabilityFilterField */
+        CapabilityFilterField: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** CapabilityMeasure */
+        CapabilityMeasure: {
+            /** Capabilities */
+            capabilities?: {
+                [key: string]: unknown;
+            } | null;
+            /** Label */
+            label: string;
+            /** Unit */
+            unit: string;
+            value: components["schemas"]["Measure"];
+        };
         /**
          * ChartType
          * @enum {string}
@@ -1653,6 +1804,11 @@ export interface components {
              */
             kind: "step_start";
         };
+        /** DashboardCreate */
+        DashboardCreate: {
+            /** Name */
+            name: string;
+        };
         /** DashboardDetailRead */
         DashboardDetailRead: {
             /**
@@ -1713,6 +1869,13 @@ export interface components {
              * @default 0
              */
             widget_count: number;
+        };
+        /** DashboardUpdate */
+        DashboardUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Position */
+            position?: number | null;
         };
         /** DateRange */
         DateRange: {
@@ -2148,6 +2311,16 @@ export interface components {
             consent_token: string;
             /** Operation Id */
             operation_id: string;
+        };
+        /** QueryCapabilitiesResponse */
+        QueryCapabilitiesResponse: {
+            /** Sources */
+            sources: components["schemas"]["SourceCapabilities"][];
+            /**
+             * Sql Enabled
+             * @default false
+             */
+            sql_enabled: boolean;
         };
         /** QueryFilter */
         QueryFilter: {
@@ -2730,6 +2903,16 @@ export interface components {
          * @enum {string}
          */
         SortKey: "value_desc" | "value_asc" | "dimension_asc" | "dimension_desc";
+        /** SourceCapabilities */
+        SourceCapabilities: {
+            /** Dimensions */
+            dimensions: components["schemas"]["CapabilityDimension"][];
+            /** Filter Fields */
+            filter_fields: components["schemas"]["CapabilityFilterField"][];
+            /** Measures */
+            measures: components["schemas"]["CapabilityMeasure"][];
+            source: components["schemas"]["QuerySource"];
+        };
         /** SqlQueryResponse */
         SqlQueryResponse: {
             /** Columns */
@@ -2747,6 +2930,25 @@ export interface components {
              * @default []
              */
             warnings: string[];
+        };
+        /** SqlSchemaColumn */
+        SqlSchemaColumn: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+        };
+        /** SqlSchemaResponse */
+        SqlSchemaResponse: {
+            /** Tables */
+            tables: components["schemas"]["SqlSchemaTable"][];
+        };
+        /** SqlSchemaTable */
+        SqlSchemaTable: {
+            /** Columns */
+            columns: components["schemas"]["SqlSchemaColumn"][];
+            /** Name */
+            name: string;
         };
         /**
          * SqlWidgetQuery
@@ -3376,6 +3578,19 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** WidgetCreate */
+        WidgetCreate: {
+            /** Spec */
+            spec: components["schemas"]["StructuredWidgetSpec"] | components["schemas"]["SqlWidgetSpec"];
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default half
+             * @enum {string}
+             */
+            width: "half" | "full";
+        };
         /** WidgetRead */
         WidgetRead: {
             /**
@@ -3405,6 +3620,20 @@ export interface components {
              * @enum {string}
              */
             width: "half" | "full";
+        };
+        /** WidgetReorderRequest */
+        WidgetReorderRequest: {
+            /** Widget Ids */
+            widget_ids: string[];
+        };
+        /** WidgetUpdate */
+        WidgetUpdate: {
+            /** Spec */
+            spec?: (components["schemas"]["StructuredWidgetSpec"] | components["schemas"]["SqlWidgetSpec"]) | null;
+            /** Title */
+            title?: string | null;
+            /** Width */
+            width?: ("half" | "full") | null;
         };
     };
     responses: never;
@@ -3480,6 +3709,26 @@ export interface operations {
             };
         };
     };
+    get_analytics_capabilities_analytics_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryCapabilitiesResponse"];
+                };
+            };
+        };
+    };
     run_analytics_query_analytics_query_post: {
         parameters: {
             query?: never;
@@ -3546,6 +3795,63 @@ export interface operations {
             };
         };
     };
+    get_analytics_sql_schema_analytics_sql_schema_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SqlSchemaResponse"];
+                };
+            };
+        };
+    };
+    export_agenda_briefing_api_agenda_export_get: {
+        parameters: {
+            query?: {
+                /** @description Export mode: 'sessions', 'tasks_short', 'tasks_full', 'habits', 'all', 'all_date_range' */
+                mode?: string;
+                /** @description Optional YYYY-MM-DD start filter */
+                start_date?: string | null;
+                /** @description Optional YYYY-MM-DD end filter */
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_dashboards_api_dashboards_get: {
         parameters: {
             query?: never;
@@ -3562,6 +3868,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardRead"][];
+                };
+            };
+        };
+    };
+    create_dashboard_api_dashboards_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3585,6 +3924,237 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DashboardDetailRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_dashboard_api_dashboards__dashboard_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_dashboard_api_dashboards__dashboard_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_dashboard_api_dashboards__dashboard_id__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_widget_api_dashboards__dashboard_id__widgets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_widgets_api_dashboards__dashboard_id__widgets_reorder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetReorderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_widget_api_dashboards__dashboard_id__widgets__widget_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+                widget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_widget_api_dashboards__dashboard_id__widgets__widget_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+                widget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

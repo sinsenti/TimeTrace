@@ -10,6 +10,7 @@ import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntr
 import { CalendarGrid, CalendarList } from "./schedule";
 import { agendaHandoff } from "./handoff";
 import { useCalendarActions, type CalendarChange } from "./actions";
+import { CalendarMarkdownExport } from "./markdown-export";
 import { CalendarPlanning } from "./planning";
 import "./calendar.css";
 
@@ -224,6 +225,7 @@ export default function CalendarPage() {
           <button type="button" onClick={() => showDate(localDay())}>Today</button>
           <button type="button" onClick={() => showDate(moveCalendarDate(context.date, context.view, 1, firstDay))}>Next</button>
         </div>
+        <CalendarMarkdownExport />
         <div className="day-buttons" role="group" aria-label="Calendar view">
           {(Object.entries(viewLabels) as [CalendarView, string][]).map(([view, label]) =>
             <button key={view} type="button" aria-pressed={context.view === view} onClick={() => showView(view)}>{label}</button>)}
