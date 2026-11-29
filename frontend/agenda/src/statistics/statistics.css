@@ -4,7 +4,7 @@
   --statistics-line: var(--border-color, var(--line));
   --statistics-control: var(--border-muted, var(--border));
   --statistics-muted: var(--text-muted, var(--muted));
-  --statistics-accent: var(--accent-primary, #7c3aed);
+  --statistics-primary-fill: var(--accent-primary, #7c3aed);
   --statistics-builder-ink: var(--text-main);
   --statistics-action: var(--bg-card, var(--panel));
   --statistics-damage: #a32e36;
@@ -17,6 +17,9 @@
   --statistics-builder-ink: #d8b4fe;
   --statistics-damage: #fca5a5;
   --statistics-caution: #fcd58a;
+}
+:root[data-appearance="dark"][data-theme="midnight"] :is(.statistics-preview, .statistics-editor) {
+  --statistics-primary-fill: #9333ea;
 }
 .statistics-preview { width: 100%; max-width: 1360px; padding: 24px 24px 48px; }
 .statistics-dashboard-header {
@@ -66,7 +69,7 @@
 .statistics-preview button.statistics-builder-action { color: var(--statistics-builder-ink); }
 :is(.statistics-preview, .statistics-editor) button.statistics-danger { color: var(--statistics-damage); }
 :is(.statistics-preview, .statistics-editor) button.statistics-primary {
-  background: var(--statistics-accent);
+  background: var(--statistics-primary-fill);
   color: #fff;
   border-color: transparent;
 }
