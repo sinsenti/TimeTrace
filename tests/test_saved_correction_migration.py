@@ -103,7 +103,9 @@ Path(os.environ['TIMETRACE_DB_FILE']+'.expected').write_text(json.dumps(expected
 """
 
 UPGRADE = """
-import json,os,sqlite3
+import asyncio,json,os,sqlite3
+from copy import deepcopy
+from datetime import UTC,datetime
 from pathlib import Path
 from fastapi.testclient import TestClient
 from sqlmodel import Session
@@ -111,35 +113,103 @@ from timetrace.main import create_daemon_app
 from timetrace.db.session import engine
 from timetrace.core.query_spec import AnalyticsQuery
 from timetrace.interfaces.api.schemas import QueryContextRequest
+from timetrace.services.focus_runtime import FocusRuntime
 from timetrace.services.query_service import QueryService
+from timetrace.services.timer_focus_service import FocusEvaluator
 expected=json.loads(Path(os.environ['TIMETRACE_DB_FILE']+'.expected').read_text())
-with TestClient(create_daemon_app()) as c:
-    assert c.get('/health').status_code==200
-    assert c.get('/operations/historical-correction').json()['status']=='finalized'
-    replay=c.post(expected['old_path']+'/correction',json=expected['old_request'])
+old_state=json.loads(expected['expected_old_after_state_json'])
+timer_file=Path(os.environ['TIMETRACE_TIMER_STATE_FILE'])
+focus_cutoff=datetime(2026,11,29,12,tzinfo=UTC)
+
+class OrderedFocusRuntime(FocusRuntime):
+    def __init__(self,engine,adapter):
+        super().__init__(engine,adapter,evaluator_factory=lambda db: FocusEvaluator(db,wall_clock=lambda:focus_cutoff))
+        self.release=asyncio.Event()
+        self.finished=asyncio.get_running_loop().create_future()
+
+    async def run(self):
+        # An unreleased gate is cancellable during lifespan shutdown, including on assertion failure.
+        await self.release.wait()
+        try:
+            await asyncio.to_thread(self.tick)
+        except Exception as exc:
+            self.finished.set_exception(exc)
+        else:
+            self.finished.set_result(None)
+
+    async def run_first_tick(self):
+        self.release.set()
+        await asyncio.wait_for(asyncio.shield(self.finished),timeout=10)
+
+runtime=None
+def focus_runtime_factory(engine,adapter):
+    global runtime
+    runtime=OrderedFocusRuntime(engine,adapter)
+    return runtime
+
+def assert_old_replay(client):
+    assert client.get('/operations/historical-correction').json()['status']=='finalized'
+    replay=client.post(expected['old_path']+'/correction',json=expected['old_request'])
     assert replay.status_code==200,replay.text
     assert replay.json()==expected['old_result']
+
+def historical_receipt(db):
+    return db.execute("SELECT * FROM mutation_operation WHERE id='historical-correction'").fetchone()
+
+def assert_preserved_tables(db):
+    assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+    assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
+    for table,rows in expected['tables'].items():
+        actual=sorted([[{'blob':v.hex()} if isinstance(v,bytes) else v for v in row]
+            for row in db.execute('SELECT * FROM "'+table+'"')],key=lambda row:json.dumps(row))
+        assert actual==rows,table
+
+with TestClient(create_daemon_app(focus_runtime_factory=focus_runtime_factory)) as c:
+    assert c.get('/health').status_code==200
+    assert_old_replay(c)
     with sqlite3.connect(os.environ['TIMETRACE_DB_FILE']) as db:
         assert db.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0020_personal_goals'
         stored=db.execute("SELECT payload_hash,after_state_json FROM mutation_operation "
             "WHERE id='historical-correction'").fetchone()
         assert stored==(expected['old_hash'],expected['expected_old_after_state_json'])
-        assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-        assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
-        for table,rows in expected['tables'].items():
-            actual=sorted([[{'blob':v.hex()} if isinstance(v,bytes) else v for v in row]
-                for row in db.execute('SELECT * FROM "'+table+'"')],key=lambda row:json.dumps(row))
-            assert actual==rows,table
+        old_receipt=historical_receipt(db)
+        assert_preserved_tables(db)
     with Session(engine) as db:
         result=QueryService(db).run(AnalyticsQuery.model_validate(expected['query']),QueryContextRequest(timezone='UTC')).model_dump(mode='json')
         result['meta'].pop('elapsed_ms',None)
         result['meta'].pop('measurement_at',None)
         assert result==expected['result']
-    state=json.loads(Path(os.environ['TIMETRACE_TIMER_STATE_FILE']).read_text())
-    assert state==json.loads(expected['expected_old_after_state_json'])
     assert c.get('/recorded-work/'+expected['manual_id']).json()['kind']=='recorded_work'
     assert c.get('/api/dashboards/'+expected['dashboard_id']).status_code==200
+    assert json.loads(timer_file.read_text())==old_state
+
+    if os.environ['VERIFY_FOCUS_TICK']=='1':
+        # Only after both startups have verified exact recovery/replay, run the real evaluator.
+        c.portal.call(runtime.run_first_tick)
+        evaluated=deepcopy(old_state)
+        evaluated['revision']+=1
+        running_id=expected['old_path'].removeprefix('/timers/')
+        disabled_policy={'revision':0,'enabled':False,'work_minutes':25,'break_minutes':5,
+            'behavior':'notify_only','sound_enabled':False}
+        evaluated['timers'][running_id].update(
+            identity_started_at=focus_cutoff.isoformat(),identity_started_at_provenance='prospective_unknown_history',
+            focus={'settings':disabled_policy,'period':disabled_policy,'generation':1,'phase':'disabled',
+                'active_seconds':0,'recording_anchor':None})
+        assert_old_replay(c)
+        after_tick=json.loads(timer_file.read_text())
+        stopped_id=expected['stopped_timer_id']
+        assert after_tick['timers'][stopped_id]==old_state['timers'][stopped_id]
+        assert after_tick==evaluated
+        with sqlite3.connect(os.environ['TIMETRACE_DB_FILE']) as db:
+            assert historical_receipt(db)==old_receipt
+            assert_preserved_tables(db)
 """
+
+
+def verify_two_startups(script, env):
+    # Preserve the recovered snapshot on the same copy across restarts before allowing live writes.
+    for verify_tick in ("0", "1"):
+        run(script, {**env, "VERIFY_FOCUS_TICK": verify_tick})
 
 
 @pytest.mark.parametrize("old_phase", ["pre_db", "post_db"])
@@ -152,9 +222,7 @@ def test_consistent_copied_old_db_timer_upgrade_and_repeated_full_startup(tmp_pa
     run(OLD_SETUP, env)
     target = tmp_path / "copy"
     shutil.copytree(source, target)  # All source writers have exited: DB and timer copy are consistent.
-    copied = environment(target)
-    for _ in range(2):
-        run(UPGRADE, copied)
+    verify_two_startups(UPGRADE, environment(target))
 
 
 def test_fresh_full_startup_and_append_only_history_and_receipt_downgrade_guard(tmp_path):
