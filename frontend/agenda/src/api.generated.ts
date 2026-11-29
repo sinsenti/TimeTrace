@@ -109,6 +109,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tasks */
+        get: operations["list_tasks_api_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/launcher": {
         parameters: {
             query?: never;
@@ -153,6 +170,59 @@ export interface paths {
         /** Get Task By Id */
         get: operations["get_task_by_id_api_tasks__task_id__get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goal-reporting-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reporting Context */
+        get: operations["reporting_context_goal_reporting_context_get"];
+        /** Change Reporting Context */
+        put: operations["change_reporting_context_goal_reporting_context_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Goals */
+        get: operations["read_goals_goals_get"];
+        put?: never;
+        /** Create Goal */
+        post: operations["create_goal_goals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goals/{goal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit Goal */
+        put: operations["edit_goal_goals__goal_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -400,6 +470,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timer-focus/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Focus Defaults */
+        get: operations["focus_defaults_timer_focus_defaults_get"];
+        put?: never;
+        /** Set Focus Defaults */
+        post: operations["set_focus_defaults_timer_focus_defaults_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timer-focus/initialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Focus Initialize */
+        post: operations["focus_initialize_timer_focus_initialize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timer-notifications/capability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notification Capability */
+        get: operations["notification_capability_timer_notifications_capability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timers": {
         parameters: {
             query?: never;
@@ -497,6 +619,23 @@ export interface paths {
         put?: never;
         /** Focus Action */
         post: operations["focus_action_timers__timer_id__focus_action_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/focus-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Focus Settings */
+        post: operations["focus_settings_timers__timer_id__focus_settings_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1325,6 +1464,105 @@ export interface components {
             /** Operation Id */
             operation_id: string;
         };
+        /** FocusDefaultsRequest */
+        FocusDefaultsRequest: {
+            /**
+             * Behavior
+             * @enum {string}
+             */
+            behavior: "notify_only" | "automatic_break";
+            /** Break Minutes */
+            break_minutes: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Sound Enabled */
+            sound_enabled: boolean;
+            /** Work Minutes */
+            work_minutes: number;
+        };
+        /** FocusInitializeRequest */
+        FocusInitializeRequest: {
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** FocusSettingsRequest */
+        FocusSettingsRequest: {
+            /**
+             * Behavior
+             * @enum {string}
+             */
+            behavior: "notify_only" | "automatic_break";
+            /** Break Minutes */
+            break_minutes: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Work Minutes */
+            work_minutes: number;
+        };
+        /** GoalCreate */
+        GoalCreate: {
+            /**
+             * Cadence
+             * @enum {string}
+             */
+            cadence: "day" | "week" | "total";
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** First Day Of Week */
+            first_day_of_week?: number | null;
+            /**
+             * Include Descendants
+             * @default false
+             */
+            include_descendants: boolean;
+            /** Operation Id */
+            operation_id: string;
+            /**
+             * Owner Kind
+             * @enum {string}
+             */
+            owner_kind: "global" | "task";
+            /** Start Date */
+            start_date?: string | null;
+            /** Target Seconds */
+            target_seconds: number;
+            /** Task Id */
+            task_id?: string | null;
+            /** Timezone */
+            timezone?: string | null;
+        };
+        /** GoalEdit */
+        GoalEdit: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Include Descendants
+             * @default false
+             */
+            include_descendants: boolean;
+            /** Operation Id */
+            operation_id: string;
+            /** Start Date */
+            start_date?: string | null;
+            /** Target Seconds */
+            target_seconds: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1603,6 +1841,15 @@ export interface components {
             overlap_seconds: number;
             /** Record Ids */
             record_ids: string[];
+        };
+        /** ReportingContextEdit */
+        ReportingContextEdit: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** First Day Of Week */
+            first_day_of_week: number;
+            /** Operation Id */
+            operation_id: string;
         };
         /** SavedCommitRequest */
         SavedCommitRequest: {
@@ -2011,6 +2258,66 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * TaskReadResponse
+         * @description Read shape for a task, including derived display-only values.
+         *
+         *     `next_occurrence_date` is computed from the RRULE for recurring tasks (owner decision Q1:
+         *     the Target Day badge follows the next projected occurrence). It is never stored, and
+         *     `assigned_date` now always reports the real DB column -- the old implementation overwrote
+         *     `assigned_date` in memory, so the API reported a value the database did not hold.
+         */
+        TaskReadResponse: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /** Attachments */
+            attachments?: string | null;
+            /** Category */
+            category: string;
+            /** Color */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Id */
+            id: string;
+            /** Is Recurring */
+            is_recurring: boolean;
+            /** Next Occurrence Date */
+            next_occurrence_date?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Priority */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /** Requires Session Review */
+            requires_session_review: boolean;
+            /** Status */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /** Tags */
+            tags: string;
+            /** Title */
+            title: string;
+        };
         /** TaskStatus */
         TaskStatus: {
             /**
@@ -2307,6 +2614,44 @@ export interface operations {
             };
         };
     };
+    list_tasks_api_tasks_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                category?: string | null;
+                assigned_date?: string | null;
+                due_before?: string | null;
+                sort?: string | null;
+                title_contains?: string | null;
+                tag_contains?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskReadResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     task_launcher_api_tasks_launcher_get: {
         parameters: {
             query?: {
@@ -2382,6 +2727,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reporting_context_goal_reporting_context_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    change_reporting_context_goal_reporting_context_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportingContextEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_goals_goals_get: {
+        parameters: {
+            query?: {
+                period_start?: string | null;
+                include_disabled?: boolean;
+                context_revision?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_goal_goals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_goal_goals__goal_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -2927,6 +3426,112 @@ export interface operations {
             };
         };
     };
+    focus_defaults_timer_focus_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    set_focus_defaults_timer_focus_defaults_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusDefaultsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    focus_initialize_timer_focus_initialize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusInitializeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notification_capability_timer_notifications_capability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     list_timers_timers_get: {
         parameters: {
             query?: never;
@@ -3130,6 +3735,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FocusActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    focus_settings_timers__timer_id__focus_settings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusSettingsRequest"];
             };
         };
         responses: {

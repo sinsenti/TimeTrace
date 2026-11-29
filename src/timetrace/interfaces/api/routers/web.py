@@ -44,6 +44,11 @@ def get_calendar_preview(request: Request):
     return serve_preview(request, page="Calendar", fallback="/dashboard")
 
 
+@router.get("/timer-settings-preview", include_in_schema=False)
+def get_timer_settings_preview(request: Request):
+    return serve_preview(request, page="Focus & goals", fallback="/timer-settings")
+
+
 @router.get("/timer-settings")
 def get_timer_settings_page(request: Request):
     return templates.TemplateResponse(

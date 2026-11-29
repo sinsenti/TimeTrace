@@ -7,6 +7,7 @@ const pages = {
   [previewRoutes.agenda.preview]: lazy(() => import("./agenda-page")),
   [previewRoutes.calendar.preview]: lazy(() => import("./calendar/page")),
   [previewRoutes.statistics.preview]: lazy(() => import("./statistics/page")),
+  [previewRoutes.focus.preview]: lazy(() => import("./focus-settings/page")),
   [previewRoutes.weekly.preview]: lazy(() => import("./weekly/page")),
   [previewRoutes.preferences.preview]: lazy(() => import("./preferences/page")),
 };
