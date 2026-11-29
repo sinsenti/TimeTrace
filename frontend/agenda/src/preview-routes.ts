@@ -7,7 +7,7 @@ export const previewRoutes = {
   revision: { label: "Revision", current: "/revision" },
   weekly: { label: "Weekly review", current: "/weekly-review-view" },
   focus: { label: "Focus & goals", current: "/timer-settings" },
-  preferences: { label: "Preferences", current: "/settings" },
+  preferences: { label: "Preferences", preview: "/settings-preview", current: "/settings" },
 } as const;
 
 export type PreviewPage = keyof typeof previewRoutes;
