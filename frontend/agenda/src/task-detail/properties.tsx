@@ -1,33 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useActivityPins } from "../activity-pins";
 import { usePlanDepartureGuard } from "../plan-shared";
+import { displayTaskDue, parseTaskDue } from "../task-due";
 import type { Status, Task, TaskUpdate } from "./data";
 
 const presets = ["daily", "weekdays", "weekly", "monthly"];
 const fields = (task: Task) => ({
   title: task.title, tags: task.tags, description: task.description ?? "", status: task.status,
   category: task.category, priority: task.priority, estimated_minutes: task.estimated_minutes?.toString() ?? "",
-  assigned_date: task.assigned_date ?? "", due_date: displayDue(task.due_date), attachments: task.attachments ?? "",
+  assigned_date: task.assigned_date ?? "", due_date: displayTaskDue(task.due_date), attachments: task.attachments ?? "",
   is_recurring: task.is_recurring, recurrence_rule: task.recurrence_rule ?? (task.recurrence_rrule ? "custom" : "daily"),
   color: task.color, requires_session_review: task.requires_session_review,
 });
 type Fields = ReturnType<typeof fields>;
 const keys = (value: Fields) => Object.keys(value) as (keyof Fields)[];
 
-function displayDue(value?: string | null) {
-  if (!value) return "";
-  // The current editor treats the daemon's UTC 23:59/00:00 as a date-only value.
-  return /T(?:23:59|00:00)(?::00(?:\.0+)?)?(?:Z|\+00:00)?$/.test(value) ? value.slice(0, 10)
-    : value.replace("T", " ").replace(/(?:Z|\+00:00)$/, "").slice(0, 16);
-}
-
-function parseDate(value: string, due: boolean) {
+function parseDate(value: string) {
   value = value.trim();
   if (!value) return null;
   const match = /^(\d{4}-\d{2}-\d{2})(?:[T ]((?:[01]\d|2[0-3]):[0-5]\d)(?::\d{2})?)?$/.exec(value);
   if (!match) {
     const date = new Date(value);
-    if (Number.isFinite(date.getTime())) return due ? date.toISOString() : value;
+    if (Number.isFinite(date.getTime())) return value;
     throw Error("Use YYYY-MM-DD or YYYY-MM-DD HH:MM for task dates.");
   }
   if (!Number.isFinite(Date.parse(`${match[1]}T12:00Z`)) ||
@@ -35,7 +29,7 @@ function parseDate(value: string, due: boolean) {
     throw Error("Use YYYY-MM-DD or YYYY-MM-DD HH:MM for task dates.");
   }
   const [, day, time] = match;
-  return due ? `${day}T${time ?? "23:59"}:00` : time ? `${day} ${time}` : day;
+  return time ? `${day} ${time}` : day;
 }
 
 export function parseDuration(value: string) {
@@ -59,8 +53,8 @@ function payload(draft: Fields, baseline: Fields): TaskUpdate {
   if (changed("title")) body.title = draft.title.trim();
   if (!draft.title.trim()) throw Error("Task title is required.");
   if (changed("estimated_minutes")) body.estimated_minutes = parseDuration(draft.estimated_minutes);
-  if (changed("assigned_date")) body.assigned_date = parseDate(draft.assigned_date, false);
-  if (changed("due_date")) body.due_date = parseDate(draft.due_date, true);
+  if (changed("assigned_date")) body.assigned_date = parseDate(draft.assigned_date);
+  if (changed("due_date")) body.due_date = parseTaskDue(draft.due_date);
   if (draft.is_recurring && presets.includes(draft.recurrence_rule) &&
     (changed("recurrence_rule") || changed("is_recurring"))) body.recurrence_rule = draft.recurrence_rule;
   return body;
@@ -144,7 +138,7 @@ export function Properties({ task, statuses, blocked, submit, onDirty }: {
         {select("priority", "Priority", ["-", "low", "medium", "high"])}
         {text("estimated_minutes", "Estimate (minutes, 2h, 1d or blank)")}
         <DateField label="Target day" value={draft.assigned_date} change={v => change("assigned_date", v)} />
-        <DateField label="Due day (UTC)" value={draft.due_date} change={v => change("due_date", v)} />
+        <DateField label="Due day (local time)" value={draft.due_date} change={v => change("due_date", v)} />
         {text("attachments", "Attachments / links")}
         {text("color", "Task color (auto or custom)")}
         <div className="td-date-fields">

@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { displayTaskDue, parseTaskDue } from "../task-due";
 import { useRead } from "../use-read";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { createTask, deleteTask, obtainTask, uncertain, updateTask, writeError,
@@ -12,22 +13,13 @@ const defaultFields = {
   assigned: "", due: "", attachments: "", recurring: false, preset: "daily", review: true, color: "auto",
 };
 
-function dueDisplay(value?: string | null) {
-  if (!value) return "";
-  if (/^\d{4}-\d{2}-\d{2}[T ](?:23:59|00:00)/.test(value)) return value.slice(0, 10);
-  const date = new Date(value);
-  if (!Number.isFinite(+date)) return value;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 function initialFields(task?: TaskFields): typeof defaultFields {
   if (!task) return defaultFields;
   const preset = task.recurrence_rule;
   const editablePreset = preset && presets.includes(preset);
   return { title: task.title, description: task.description ?? "", tags: task.tags ?? "", status: task.status ?? "",
     priority: task.priority ?? "-", category: task.category ?? "", estimate: duration(task.estimated_minutes),
-    assigned: task.assigned_date ?? "", due: dueDisplay(task.due_date), attachments: task.attachments ?? "",
+    assigned: task.assigned_date ?? "", due: displayTaskDue(task.due_date), attachments: task.attachments ?? "",
     recurring: task.is_recurring, preset: task.is_recurring ? editablePreset ? preset! : "custom" : "daily",
     review: task.requires_session_review, color: task.color ?? "auto" };
 }
@@ -40,17 +32,17 @@ function parseEstimate(text: string) {
   return Math.round(Number(match[1]) * (match[2]?.startsWith("d") ? 1440 : match[2]?.startsWith("h") ? 60 : 1));
 }
 
-function dates(text: string, due = false) {
+function dates(text: string) {
   const value = text.trim();
   if (!value) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return due ? `${value}T23:59:00` : value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const minute = value.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2})?$/);
   if (minute && Number.isFinite(+new Date(`${minute[1]}T${minute[2]}:00`))) {
-    return due ? `${minute[1]}T${minute[2]}:00` : `${minute[1]} ${minute[2]}`;
+    return `${minute[1]} ${minute[2]}`;
   }
   const date = new Date(value);
   if (!Number.isFinite(+date)) throw new Error("Enter a valid date (YYYY-MM-DD or YYYY-MM-DD HH:MM).");
-  return due ? date.toISOString() : value;
+  return value;
 }
 
 type CreatedTask = { id: string; title: string };
@@ -130,7 +122,7 @@ function TaskForm({ task, statuses, finish, forAttachment }: {
         }
         if (changed("estimate")) body.estimated_minutes = parseEstimate(fields.estimate);
         if (changed("assigned")) body.assigned_date = dates(fields.assigned);
-        if (changed("due")) body.due_date = dates(fields.due, true);
+        if (changed("due")) body.due_date = parseTaskDue(fields.due);
         if (changed("recurring")) body.is_recurring = fields.recurring;
         if (fields.recurring && fields.preset !== "custom" && (changed("recurring") || changed("preset"))) body.recurrence_rule = fields.preset;
         if (changed("review")) body.requires_session_review = fields.review;
@@ -185,7 +177,7 @@ function TaskForm({ task, statuses, finish, forAttachment }: {
           {choices("category", "Category", ["", ...categories])}
           {choices("priority", "Priority", priorities)}
           {input("estimate", "Estimated duration")}
-          {input("assigned", "Target day")}{input("due", "Due day")}
+          {input("assigned", "Target day")}{input("due", "Due day (local time)")}
           {input("attachments", "Attachments / links")}
           <label className="tasks-check"><input type="checkbox" checked={fields.recurring} onChange={event => change("recurring", event.target.checked)} /> Recurring task</label>
           {fields.recurring && choices("preset", "Recurrence frequency", initial.preset === "custom" ? [...presets, "custom"] : presets)}
