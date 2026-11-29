@@ -25,12 +25,23 @@ def get_agenda_page(request: Request):
     return templates.TemplateResponse(request=request, name="agenda.html", context={"active_page": "agenda"})
 
 
-@router.get("/agenda-preview", include_in_schema=False)
-def get_agenda_preview(request: Request):
+def serve_preview(request: Request, *, page: str, fallback: str):
     index = Path(STATIC_DIR) / "react-agenda" / "index.html"
     if index.is_file():
         return FileResponse(index, media_type="text/html", headers={"Cache-Control": "no-cache"})
-    return templates.TemplateResponse(request, "agenda_preview_unavailable.html", status_code=503)
+    return templates.TemplateResponse(
+        request, "preview_unavailable.html", context={"page": page, "fallback": fallback}, status_code=503
+    )
+
+
+@router.get("/agenda-preview", include_in_schema=False)
+def get_agenda_preview(request: Request):
+    return serve_preview(request, page="Agenda", fallback="/agenda-view")
+
+
+@router.get("/calendar-preview", include_in_schema=False)
+def get_calendar_preview(request: Request):
+    return serve_preview(request, page="Calendar", fallback="/dashboard")
 
 
 @router.get("/timer-settings")

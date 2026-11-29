@@ -1,7 +1,8 @@
 # React Agenda preview
 
 The **opt-in** preview at `/agenda-preview` shares the daemon and data with `/agenda-view`, which
-remains the default. It reads a local day ([#87](https://github.com/sinsenti/TimeTrace/issues/87)) and
+remains the default. Its Calendar link opens the [shared React web preview](react-web-preview.md)
+on the selected date, leaving the Agenda tab in place. It reads a local day ([#87](https://github.com/sinsenti/TimeTrace/issues/87)) and
 supports task timer Start, selection, Pause, Resume and ±5 adjustments ([#88](https://github.com/sinsenti/TimeTrace/issues/88)),
 [reviewed Stop](#reviewed-stop-89) ([#89](https://github.com/sinsenti/TimeTrace/issues/89)), [scheduled-session actions](#scheduled-sessions-90) ([#90](https://github.com/sinsenti/TimeTrace/issues/90)),
 and [manual recording and saved-work corrections](react-agenda-recorded-work.md)

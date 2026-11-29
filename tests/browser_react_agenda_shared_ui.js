@@ -7,7 +7,7 @@ async function probeReactAgendaSharedLinks() {
   const fallback = new URL(links['Back to current Agenda'].href);
   check(fallback.pathname === '/agenda-view' && fallback.searchParams.get('date') === day, 'fallback lost local day');
   for (const [label, path, params] of [
-    ['Calendar', '/dashboard', {date: day, view: 'timeGridDay'}], ['Tasks', '/tasks', {}],
+    ['Calendar', '/calendar-preview', {date: day, view: 'timeGridDay'}], ['Tasks', '/tasks', {}],
     ['Statistics', '/stats', {}], ['Habits', '/habits-view', {}], ['Revision', '/revision', {date: day}],
     ['Weekly review', '/weekly-review-view', {week_start: day}], ['Focus & goals', '/timer-settings', {}],
     ['Preferences', '/settings', {}],

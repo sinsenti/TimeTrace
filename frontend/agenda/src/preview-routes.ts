@@ -1,0 +1,30 @@
+export const previewRoutes = {
+  agenda: { label: "Agenda", preview: "/agenda-preview", current: "/agenda-view" },
+  calendar: { label: "Calendar", preview: "/calendar-preview", current: "/dashboard" },
+  tasks: { label: "Tasks", current: "/tasks" },
+  statistics: { label: "Statistics", current: "/stats" },
+  habits: { label: "Habits", current: "/habits-view" },
+  revision: { label: "Revision", current: "/revision" },
+  weekly: { label: "Weekly review", current: "/weekly-review-view" },
+  focus: { label: "Focus & goals", current: "/timer-settings" },
+  preferences: { label: "Preferences", current: "/settings" },
+} as const;
+
+export type PreviewPage = keyof typeof previewRoutes;
+export type PreviewLink = { label: string; href: string };
+
+export function pageHref(path: string, query: Record<string, string> = {}) {
+  const params = new URLSearchParams(query);
+  return params.size ? `${path}?${params}` : path;
+}
+
+export function previewLinks(page: PreviewPage, day: string, overrides: Partial<Record<PreviewPage, string>> = {}): PreviewLink[] {
+  const context: Partial<Record<PreviewPage, Record<string, string>>> = {
+    agenda: { date: day }, calendar: { date: day, view: "timeGridDay" },
+    revision: { date: day }, weekly: { week_start: day },
+  };
+  return (Object.keys(previewRoutes) as PreviewPage[]).filter(key => key !== page).map(key => {
+    const route = previewRoutes[key];
+    return { label: route.label, href: overrides[key] ?? pageHref("preview" in route ? route.preview : route.current, context[key]) };
+  });
+}

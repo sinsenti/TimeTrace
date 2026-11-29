@@ -4,6 +4,12 @@ export function localDay(date = new Date()) {
   return `${String(date.getFullYear()).padStart(4, "0")}-${month}-${day}`;
 }
 
+export function parseLocalDay(value: string | null) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T12:00:00`);
+  return Number.isFinite(+parsed) && localDay(parsed) === value ? value : null;
+}
+
 export function shiftDay(day: string, delta: number) {
   // Calendar arithmetic on the date label, not elapsed hours in the user's zone.
   const date = new Date(`${day}T00:00:00Z`);

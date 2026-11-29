@@ -1,0 +1,85 @@
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import type { MouseEvent } from "react";
+import type { EventClickArg } from "@fullcalendar/core";
+import { localDay, shiftDay } from "../local-day";
+import { calendarHref, type CalendarContext } from "./context";
+import { entryKind, entryTitle, type CalendarEntry, type CalendarTitles } from "./data";
+import { previewRoutes } from "../preview-routes";
+
+const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const plugins = [dayGridPlugin, timeGridPlugin];
+
+type Range = { start: string; end: string };
+type ScheduleProps = {
+  range: Range; context: CalendarContext; firstDay: number; rows: CalendarEntry[]; titles: CalendarTitles;
+  inspect: (entry: string, launcher: HTMLElement) => void;
+};
+
+function entryHref(context: CalendarContext, id: string) {
+  return calendarHref(previewRoutes.calendar.preview, { ...context, entry: id });
+}
+
+function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent"],
+  entry: string, launcher: HTMLElement, inspect: ScheduleProps["inspect"]) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  event.preventDefault();
+  inspect(entry, launcher);
+}
+
+export function CalendarGrid({ range, context, firstDay, rows, titles, inspect }: ScheduleProps) {
+  return <div className="calendar-grid" aria-label="Calendar grid">
+    <FullCalendar key={`${context.date}:${context.view}:${firstDay}`} plugins={plugins}
+      initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
+      height="min(68vh, 46rem)" allDaySlot={false} scrollTime="08:00:00" nowIndicator
+      eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={false}
+      dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
+      views={{ timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, visibleRange: range } }}
+      events={rows.map(row => ({
+        id: row.id, title: entryTitle(row, titles), start: row.start_time, end: row.end_time ?? undefined,
+        url: entryHref(context, row.id),
+        extendedProps: { label: entryKind(row) },
+        classNames: [`calendar-event-${row.is_virtual ? "projection" : row.kind}`],
+      }))}
+      eventContent={({ event, timeText }) => <span className="calendar-event-text">
+        {timeText && <span>{timeText} · </span>}<strong>{event.title}</strong><br />{event.extendedProps.label}
+      </span>}
+      eventDidMount={({ event, el, timeText }) => {
+        el.setAttribute("aria-label", [event.title, event.extendedProps.label, timeText].filter(Boolean).join(", "));
+      }}
+      eventClick={({ event, el, jsEvent }) => openEntry(jsEvent, event.id, el, inspect)} />
+  </div>;
+}
+
+export function CalendarList({ range, context, rows, titles, inspect }: ScheduleProps) {
+  const intervals = rows.map(row => ({ row, start: Date.parse(row.start_time), end: Date.parse(row.end_time ?? row.start_time) }));
+  const groups = [];
+  for (let day = range.start; day < range.end; day = shiftDay(day, 1)) {
+    const from = +new Date(`${day}T00:00:00`);
+    const before = +new Date(`${shiftDay(day, 1)}T00:00:00`);
+    const entries = intervals.filter(({ start, end }) => start < before && (start >= from || end > from));
+    if (entries.length) groups.push({ day, from, entries });
+  }
+  return <div className="calendar-list" aria-label="Calendar entries by day">
+    {groups.map(({ day, from, entries }) => {
+      const list = (items: typeof entries) => <ul>{items.map(({ row, start, end }) => <li key={row.id}>
+        <a href={entryHref(context, row.id)} aria-current={context.entry === row.id ? "true" : undefined}
+          onClick={event => openEntry(event, row.id, event.currentTarget, inspect)}>
+          <strong>{entryTitle(row, titles)}</strong>
+          <span className="muted">{entryKind(row)} · {start < from ? "Continues · " : ""}
+            {clock.format(start)}{row.end_time ? ` – ${clock.format(end)}` : " · End unknown"}</span>
+        </a>
+      </li>)}</ul>;
+      return <section key={day}>
+        <h3>{dayLabel.format(new Date(`${day}T12:00:00`))}</h3>
+        {list(entries.slice(0, 4))}
+        {entries.length > 4 && <details>
+          <summary>{entries.length - 4} more {entries.length === 5 ? "entry" : "entries"}</summary>
+          {list(entries.slice(4))}
+        </details>}
+      </section>;
+    })}
+  </div>;
+}
