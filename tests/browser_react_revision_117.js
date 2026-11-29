@@ -76,6 +76,12 @@ const revisionProbe = async (phase) => {
         assert(dayInput.value === new URL(location.href).searchParams.get('date'), 'Toolbar lost the exact selected date');
         dayInput.focus();
         assert(document.activeElement === dayInput && dayInput.getBoundingClientRect().height >= 44, 'Date field cannot take focus or is too small');
+        if (document.documentElement.dataset.appearance === 'dark' && document.documentElement.dataset.theme === 'midnight') {
+            const grade = main.querySelector('.revision-retrospective select[data-grade]');
+            const inks = ['rgb(248, 113, 113)', 'rgb(251, 146, 60)', 'rgb(251, 191, 36)', 'rgb(163, 230, 53)', 'rgb(52, 211, 153)'];
+            const style = getComputedStyle(grade);
+            assert(style.backgroundColor === 'rgb(11, 12, 16)' && style.color === inks[Number(grade.dataset.grade) - 1], 'Midnight grade should use graded ink on a dark field');
+        }
         const tasks = await click('Tasks', main);
         assert(tasks.getAttribute('aria-pressed') === 'true' && document.activeElement === tasks, 'Evidence group lost selection or focus');
         assert(!narrow || tasks.getBoundingClientRect().height >= 44, 'Evidence toggle is too small for touch');

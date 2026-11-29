@@ -15,8 +15,9 @@ Use `/revision-preview` from the shared [React web preview](react-web-preview.md
 | Mobile and accessibility | Plain links, labelled fields, native modal focus, explicit buttons and single-column flow at narrow widths. Physical iPhone/Android, assistive technology, and perf gates are separate. |
 
 The Day workspace toolbar keeps the exact selected date next to Today. On desktop, the
-retrospective and recorded evidence share a divided editor; on narrow screens they stack. The
-`layout` phase of the browser probe checks the toolbar, reflow and evidence control focus.
+retrospective and recorded evidence share a divided editor; on narrow screens they stack. Midnight
+uses a dark overall-rating field with graded text and the existing focus ring. The `layout` phase
+of the browser probe checks the toolbar, reflow, Midnight grade colors, and evidence control focus.
 
 ## Real-daemon check
 

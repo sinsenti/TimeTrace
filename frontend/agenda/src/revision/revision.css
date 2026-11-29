@@ -90,6 +90,16 @@
   background: var(--bg-main); color: inherit; border: 1px solid var(--border);
   border-radius: 7px; padding: .55rem .7rem; font: inherit; font-weight: 400;
 }
+/* Match the current Midnight day field: grade colors are ink, not a pastel fill. */
+:root[data-appearance="dark"][data-theme="midnight"] .revision-retrospective select[data-grade] {
+  background: #0b0c10;
+  color: var(--revision-grade-ink, var(--text-main));
+}
+.revision-retrospective select[data-grade='1'] { --revision-grade-ink: #f87171; }
+.revision-retrospective select[data-grade='2'] { --revision-grade-ink: #fb923c; }
+.revision-retrospective select[data-grade='3'] { --revision-grade-ink: #fbbf24; }
+.revision-retrospective select[data-grade='4'] { --revision-grade-ink: #a3e635; }
+.revision-retrospective select[data-grade='5'] { --revision-grade-ink: #34d399; }
 .revision-retrospective textarea { min-height: 76px; resize: vertical; }
 .revision-retrospective textarea::placeholder { color: var(--muted); }
 .revision-retrospective .revision-ratings { border: 1px solid var(--line); border-radius: 7px; margin: 0; }
@@ -118,6 +128,7 @@
 .revision-day-evidence .revision-session-duration { grid-area: 1 / 2 / 4 / 3; font-variant-numeric: tabular-nums; }
 @media (min-width: 901px) and (pointer: fine) {
   .revision-page .revision-tabs a { min-height: 28px; }
+  .revision-toolbar .revision-date label > span { white-space: nowrap; }
   .revision-page :where(.revision-day) :is(button, select), .revision-toolbar button { min-height: 36px; }
   .revision-page .revision-day-evidence .revision-breakdown { min-height: 48px; }
   .revision-page .revision-day-evidence .revision-session-row { min-height: 68px; }
