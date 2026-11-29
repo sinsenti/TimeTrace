@@ -27,6 +27,8 @@
 .statistics-preview :where(a, button, summary, [tabindex]):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .statistics-preview summary { cursor: pointer; padding-block: 0.5rem; }
 .statistics-preview a { text-underline-offset: 0.2em; }
+.statistics-inspection { border-block-start: 1px solid var(--border-muted); margin-block-start: 1rem; padding-block-start: .75rem; overflow-wrap: anywhere; }
+.statistics-inspection > a { display: inline-block; margin-inline-end: 1rem; min-height: 44px; padding-block: .5rem; }
 .statistics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; }
 .statistics-widget {
   min-width: 0;

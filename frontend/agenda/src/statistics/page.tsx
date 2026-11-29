@@ -20,6 +20,8 @@ export default function StatisticsPage() {
   const [dirty, setDirty] = useState(false);
   const params = new URLSearchParams(address);
   const requested = params.get("dashboard");
+  const inspection = params.has("widget") || params.has("inspect")
+    ? { widget: params.get("widget"), target: params.get("inspect") } : undefined;
   const dayParam = parseLocalDay(params.get("date"));
   const day = dayParam ?? localDay();
 
@@ -98,7 +100,9 @@ export default function StatisticsPage() {
     void write({ kind: "reorder", board: board.id, order: ids });
   }
   const fallbackId = active?.id ?? requested;
-  const fallback = pageHref(route.current, fallbackId ? { dashboard: fallbackId } : {});
+  const fallback = pageHref(route.current, { ...(dayParam && { date: day }), ...(fallbackId && { dashboard: fallbackId }),
+    ...(requested && active?.id === requested && inspection?.widget && inspection.target &&
+      board?.widgets?.some(row => row.id === inspection.widget) && { widget: inspection.widget, inspect: inspection.target }) });
   const feedback = <>
     {phase && <p role="status">{phase === "saving" ? "Saving report change…" : "Reading saved reports…"}</p>}
     {notice && <p role={["rejected", "uncertain", "read-failed"].includes(notice.kind) ? "alert" : "status"}>{notice.text}
@@ -148,7 +152,8 @@ export default function StatisticsPage() {
         </header>
         <p className="statistics-note">Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Session buckets use the local start day.</p>
         {!board && (detailFailed === active.id ? <p role="alert">Could not load this dashboard. <button disabled={busy} onClick={() => void reload()}>Retry dashboard</button></p> : <p role="status">Loading dashboard…</p>)}
-        {board && <DashboardWidgets key={`${board.id}:${JSON.stringify(context)}`} widgets={board.widgets ?? []} context={context}
+        {board && <DashboardWidgets key={`${board.id}:${JSON.stringify(context)}`} widgets={board.widgets ?? []} context={context} day={dayParam}
+          inspection={requested && board.id === requested ? inspection : inspection && { widget: null, target: null }}
           controls={(widget, i, count) => <div className="report-actions" role="group" aria-label={`Manage ${widgetTitle(widget)}`}>
             <button type="button" disabled={blocked} aria-label={`Edit ${widgetTitle(widget)}`} onClick={event => openEditor(event.currentTarget, "update-widget", widget)}>Edit</button>
             <button type="button" disabled={blocked} aria-label={`Remove ${widgetTitle(widget)}`} onClick={event => openEditor(event.currentTarget, "remove-widget", widget)}>Remove</button>

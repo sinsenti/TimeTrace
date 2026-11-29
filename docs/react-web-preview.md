@@ -29,13 +29,14 @@ mount a timer workspace.
 
 - URL context is `date` (browser local calendar date), `view` (`timeGridDay`, `timeGridThreeDay`,
   `timeGridWeek`, `dayGridMonth`), `tag` **or** `task` (including `__none__`), and optional exact
-  `entry` (UUID or `virt:` occurrence ID). Current `/dashboard` understands date, view and filter;
-  selecting an exact entry by URL is preview-only. Inspector links open the exact entry on its
+  `entry` (UUID or `virt:` occurrence ID). Current `/dashboard` understands date, view, filter and a
+  read-only inspector for an exact visible entry. Inspector links open the exact entry on its
   local start day in the other preview when that entry belongs to the destination's day cohort.
   For an imported zero-duration entry exactly at local midnight, Calendar offers an Agenda **day**
   link, not a broken exact link: Agenda uses overlap, and the legacy exact GET lacks a typed kind.
   The Agenda plan inspector also offers a labeled current Calendar link with the same day and task
-  filter. Browser settings supply starting/remembered view and Sunday or Monday week start.
+  filter. Browser settings supply starting/remembered view, week start, slot/default duration and
+  current-hour scrolling. Scrolling does not replace the selected date.
   Back/Forward restores the preview URL context.
 - Day is one local date. Like current Calendar, 3 Day shows the chosen date and the next two dates,
   stepping one day at a time. Week uses the
@@ -47,13 +48,15 @@ mount a timer workspace.
   projections overlap the range while recorded and uncertain legacy rows are selected by start.
   This differs intentionally from Agenda's overlap read and is not a totals or reporting cohort.
   Filtering uses exact entry tags (including the `#general` default) or task IDs from that bounded
-  snapshot. No unbounded task registry, per-row fetches, totals reconstruction or read-side
-  materialization. The inspector presents full saved intervals, not screen-clipped fragments.
+  snapshot. The inspector presents full saved intervals, not screen-clipped fragments. Calendar totals
+  separately use the same bounded `/sessions` compatibility rows as current Calendar, with the full
+  start-in-range durations and overlapping tag breakdowns. Typed schedule rows and unsaved timer
+  time never substitute for those rows. The actionable totals filter the schedule, not the total.
 - `src/calendar/context.ts` owns navigation and the bounded window; `data.ts` owns the read adapter;
   `schedule.tsx` owns the grid/list display; `page.tsx` owns filters and the inspector. See the
   [Calendar write workflow inventory](react-calendar-writes.md) for editing and recurrence scopes.
-  The legacy planning sidebar, timer overlays, report totals and other legacy workflows are not shown
-  as disabled placeholders; use the current Calendar for them. Uncertain history is never labeled
+  A read-only `/timers` observer places unfinished fragments and links to the exact timer in current
+  Agenda; it sends no timer operation and never bridges gaps. Uncertain history is never labeled
   recorded work, and a projection's original plan is provisional.
 
 ### Verification recipe
@@ -88,8 +91,9 @@ are separate from width emulation and the scoped tests.
   or live timers, and are labeled separately from explicit recorded-work metrics. Query preview reads the
   daemon with the displayed timezone/week start; no recomputation or client-side sandbox. SQL mode and
   schema reference appear only when the daemon advertises SQL enabled. A disabled or unreadable saved
-  SQL definition is retained rather than replaced. Matching chart drill-downs still use the labeled
-  exact-dashboard/widget/row link to the current owning Statistics inspector.
+  SQL definition is retained rather than replaced. Supported saved Overview charts open their exact
+  day/tag/estimate group in React. The inspection states the shipped detail cohort and retains the
+  labeled exact-group current Statistics fallback. Missing or removed groups are not retargeted.
 - A mutation is captured against its original dashboard; selection changes do not retarget a draft.
   Confirmed responses update the owning view. A rejected draft stays editable; an unacknowledged write
   holds further changes until a read-only refresh succeeds. Check saved state before starting another

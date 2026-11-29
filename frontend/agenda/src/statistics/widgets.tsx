@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { pageHref, previewRoutes } from "../preview-routes";
+import { previewRoutes } from "../preview-routes";
+import { canInspectGroup, inspectionHref, inspectionKind, ReportInspection, type ReportGroup } from "./inspection";
 import { useRead } from "../use-read";
 import { measureUnit, ReportChart } from "./chart";
 import { getContext, runReport, type SqlResult, type StructuredResult, type Widget } from "./data";
@@ -12,11 +13,11 @@ export function widgetTitle(widget: Widget) {
   return widget.title;
 }
 
-const drilldowns = ["daily_trend", "tags_breakdown", "estimation_breakdown"];
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export function DashboardWidgets({ widgets, context, controls }: { widgets: Widget[]; context: ReturnType<typeof getContext>;
+export function DashboardWidgets({ widgets, context, controls, inspection, day }: { widgets: Widget[]; context: ReturnType<typeof getContext>;
   controls: (widget: Widget, index: number, count: number) => ReactNode;
+  inspection?: { widget: string | null; target: string | null }; day: string | null;
 }) {
   const [siblings, setSiblings] = useState<Record<string, number | null>>({});
   const onSibling = useCallback((key: string, total: number | null) => {
@@ -25,15 +26,21 @@ export function DashboardWidgets({ widgets, context, controls }: { widgets: Widg
   const tracked = widgets.some(widget => widget.seed_key === "total_time") ? siblings.total_time : undefined;
   const estimated = widgets.some(widget => widget.seed_key === "est_total_hours") ? siblings.est_total_hours : undefined;
   const subtitle = tracked != null || estimated != null ? `Stored sessions: ${formatTileValue(tracked, "hours")} / Est: ${formatTileValue(estimated, "hours")}` : null;
-  if (!widgets.length) return <p>This dashboard has no saved widgets.</p>;
-  return <div className="statistics-grid" aria-label="Dashboard widgets">
-    {widgets.map((widget, index) => <WidgetCard key={widget.id} widget={widget} context={context}
+  const missing = inspection && (!inspection.target || !widgets.some(widget => widget.id === inspection.widget));
+  return <>
+    {missing && <p role="status">The exact report widget or group is no longer available for inspection.</p>}
+    {!widgets.length && <p>This dashboard has no saved widgets.</p>}
+    <div className="statistics-grid" aria-label="Dashboard widgets">
+    {widgets.map((widget, index) => <WidgetCard key={widget.id} widget={widget} context={context} day={day}
+      target={inspection?.widget === widget.id ? inspection.target : null}
       controls={controls(widget, index, widgets.length)} onSibling={onSibling} subtitle={widget.seed_key === "estimation_score" ? subtitle : null} />)}
-  </div>;
+    </div>
+  </>;
 }
 
-function WidgetCard({ widget, context, onSibling, subtitle, controls }: {
+function WidgetCard({ widget, context, onSibling, subtitle, controls, target, day }: {
   widget: Widget; context: ReturnType<typeof getContext>; onSibling: (key: string, total: number | null) => void; subtitle: string | null; controls: ReactNode;
+  target: string | null; day: string | null;
 }) {
   const article = useRef<HTMLElement>(null);
   const { spec } = widget;
@@ -60,25 +67,24 @@ function WidgetCard({ widget, context, onSibling, subtitle, controls }: {
     {controls}
     {read.status === "loading" && <p role="status">Loading report…</p>}
     {error && <div><p role="alert">{error}</p><button aria-label={`Retry ${title}`} onClick={() => { article.current?.focus(); retry(); }}>Retry</button></div>}
-    {result?.mode === "structured" && <StructuredReport widget={widget} result={result.data} subtitle={subtitle} title={title} />}
+    {result?.mode === "structured" && <StructuredReport widget={widget} result={result.data} subtitle={subtitle} title={title} day={day} />}
     {result?.mode === "sql" && <SqlReport widget={widget} result={result.data} title={title} />}
+    {target && read.status !== "loading" && <ReportInspection widget={widget} rows={result?.mode === "structured" ? result.data.rows : undefined} {...{ target, day }} />}
   </article>;
 }
 
-function StructuredReport({ widget, result, title, subtitle }: {
-  widget: Widget; result: StructuredResult; title: string; subtitle: string | null;
+function StructuredReport({ widget, result, title, subtitle, day }: {
+  widget: Widget; result: StructuredResult; title: string; subtitle: string | null; day: string | null;
 }) {
-  const inspectHref = useCallback((row: { keys: string[]; labels: string[] }) => pageHref(previewRoutes.statistics.current, {
-    dashboard: widget.dashboard_id, widget: widget.id, inspect: JSON.stringify([row.keys, row.labels]),
-  }), [widget.dashboard_id, widget.id]);
-  const inspect = useCallback((row: Parameters<typeof inspectHref>[0]) => location.assign(inspectHref(row)), [inspectHref]);
+  const inspectHref = useCallback((row: ReportGroup) => inspectionHref(previewRoutes.statistics.preview, widget, row, day), [widget, day]);
+  const inspect = useCallback((row: ReportGroup) => { if (canInspectGroup(widget, row)) location.assign(inspectHref(row)); }, [widget, inspectHref]);
   if (widget.spec?.mode !== "structured") return null;
   const query = widget.spec.query;
   const { meta, comparison } = result;
   const unit = measureUnit(result);
   const dimensions = result.columns.filter(column => column.kind === "dimension");
   const tile = query.chart === "tile";
-  const canInspect = !tile && query.chart !== "table" && drilldowns.includes(widget.seed_key ?? "");
+  const canInspect = Boolean(inspectionKind(widget));
   const hasPercentChange = result.rows.some(row => row.delta_pct != null);
   const summaryRow = result.rows[0]; // Tile comparisons use the server's scalar row, never a sum of groups.
   const tileDelta = formatTileValue(summaryRow?.delta, unit, true);
@@ -106,7 +112,7 @@ function StructuredReport({ widget, result, title, subtitle }: {
       rows={result.rows.map(row => [...row.labels, formatReportCell(row.value),
         ...(comparison ? [formatReportCell(row.comparison_value), formatReportCell(row.delta, "delta"),
           ...(hasPercentChange ? [formatReportCell(row.delta_pct, "percent")] : [])] : []),
-        ...(canInspect ? [<a href={inspectHref(row)}>Inspect {row.labels.join(" / ")} in current Statistics</a>] : [])])} />}
+        ...(canInspect ? [canInspectGroup(widget, row) ? <a href={inspectHref(row)}>Inspect {row.labels.join(" / ")}</a> : "Unavailable"] : [])])} />}
     <details>
       <summary>Saved query and context</summary>
       <dl className="statistics-definition">
