@@ -39,14 +39,18 @@ def test_board_task_update_receipt_returns_policy_without_clearing_sessions(clie
     assert result.status_code == 200, result.text
     receipt = result.json()
     assert (receipt["id"], receipt["status_id"], receipt["title"], receipt["estimated_minutes"]) == (
-        parent["id"], done["id"], "Field notes", 45
+        parent["id"],
+        done["id"],
+        "Field notes",
+        45,
     )
     assert receipt["priority"] == "high"
     assert receipt["tags"] == child["tags"] == "#field"
     policy = receipt["completion_policy"]
     assert (policy["task_id"], policy["reason"], policy["subtask_scheduled_count"]) == (parent["id"], "completed", 1)
     assert {(row["id"], row["kind"]) for row in policy["scheduled_sessions"]} == {
-        (legacy["id"], "legacy_uncertain"), (plan["id"], "scheduled_session")
+        (legacy["id"], "legacy_uncertain"),
+        (plan["id"], "scheduled_session"),
     }
     assert client.get(f"/sessions/{legacy['id']}").is_success
     assert client.get(f"/sessions/{child_session['id']}").is_success

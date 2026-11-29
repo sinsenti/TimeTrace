@@ -65,8 +65,6 @@ def export():
         "/rating-entries": ("get", "post", "delete"),
         "/sessions": ("get",),
         "/sessions/{session_id}": ("get", "put", "delete"),
-        "/api/tasks/{task_id}/stats": ("get",),
-        "/api/task-reviews": ("post",),
     }
     paths = {
         path: {method: schema["paths"][path][method] for method in methods} for path, methods in operations.items()
