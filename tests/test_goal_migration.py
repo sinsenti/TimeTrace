@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from process_test_support import environment, run
-from test_saved_correction_migration import OLD_SETUP, UPGRADE
+from test_saved_correction_migration import OLD_SETUP, UPGRADE, verify_two_startups
 
 
 def test_goal_history_context_and_receipts_are_append_only_in_a_real_migrated_database(tmp_path):
@@ -64,7 +64,6 @@ def test_copied_0019_db_stopped_timer_and_old_receipt_preserve_all_content_twice
     run(seed, env)
     target = tmp_path / "copy"
     shutil.copytree(source, target)  # Source process has exited before any file is copied.
-    copied = environment(target)
     verify = UPGRADE.replace(
         "    assert c.get('/health').status_code==200",
         """
@@ -72,5 +71,4 @@ def test_copied_0019_db_stopped_timer_and_old_receipt_preserve_all_content_twice
     assert c.get('/goals').json()=={'goals':[]}
     assert c.get('/goals?include_disabled=true').json()=={'goals':[]}""",
     )
-    for _ in range(2):
-        run(verify, copied)
+    verify_two_startups(verify, environment(target))
