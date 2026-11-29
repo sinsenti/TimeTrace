@@ -40,6 +40,8 @@ export const timerTransport = {
   },
   post(path: string, body: unknown) {
     if (path === "/timers") return unwrap(client.POST("/timers", { body: body as Schema["StartTimer"] }));
+    if (path === "/timer-focus/defaults") return unwrap(client.POST("/timer-focus/defaults", { body: body as Schema["FocusDefaultsRequest"] }));
+    if (path === "/timer-focus/initialize") return unwrap(client.POST("/timer-focus/initialize", { body: body as Schema["FocusInitializeRequest"] }));
     if (path === "/timers/correction-initialize") return unwrap(client.POST("/timers/correction-initialize", { body: body as Schema["CorrectionInitializeRequest"] }));
     const [resource, encodedId, action, extra] = path.slice(1).split("/");
     const id = decodeURIComponent(encodedId ?? "");
@@ -51,6 +53,7 @@ export const timerTransport = {
           params: { path: { timer_id: id, action: action satisfies TimerAction } }, body: body as Schema["TimerMutation"],
         }));
       }
+      if (action === "focus-settings") return unwrap(client.POST("/timers/{timer_id}/focus-settings", { params, body: body as Schema["FocusSettingsRequest"] }));
       if (action === "focus-action") return unwrap(client.POST("/timers/{timer_id}/focus-action", { params, body: body as Schema["FocusActionRequest"] }));
       if (action === "discard") return unwrap(client.POST("/timers/{timer_id}/discard", { params, body: body as Schema["DiscardTimerRequest"] }));
       if (action === "stop-review") return unwrap(client.POST("/timers/{timer_id}/stop-review", { params, body: body as Schema["StopReviewRequest"] }));
