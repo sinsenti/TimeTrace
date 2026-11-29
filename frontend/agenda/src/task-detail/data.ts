@@ -40,16 +40,21 @@ export async function readTask(id: string, signal: AbortSignal) {
   return task;
 }
 
+export async function readTaskStats(id: string, signal: AbortSignal) {
+  const stats = result(await client.GET("/api/tasks/{task_id}/stats", { params: path(id), ...read(signal) })) as Stats;
+  if (stats?.task?.id !== id || !Array.isArray(stats.sessions)) throw Error("Unexpected task stats response.");
+  return stats;
+}
+
 export async function readDetail(id: string, signal: AbortSignal) {
   const options = { params: path(id), ...read(signal) };
-  const [response, treeResponse, statuses] = await Promise.all([
-    client.GET("/api/tasks/{task_id}/stats", options),
+  const [stats, treeResponse, statuses] = await Promise.all([
+    readTaskStats(id, signal),
     client.GET("/api/tasks/{task_id}/tree", options),
     client.GET("/api/tasks/statuses", read(signal)),
   ]);
-  const stats = result(response) as Stats;
   const tree = result(treeResponse) as Node;
-  if (stats?.task?.id !== id || tree?.id !== id || !Array.isArray(tree.subtasks) || !Array.isArray(stats.sessions)) {
+  if (tree?.id !== id || !Array.isArray(tree.subtasks)) {
     throw Error("Unexpected task detail response.");
   }
   return { stats, tree, statuses: result(statuses) };
@@ -102,6 +107,7 @@ export async function readRatingDefinitions(_: string, signal: AbortSignal) {
 export async function saveReview(body: Review) {
   const saved = result(await client.POST("/api/task-reviews", { body }));
   if (saved.task_id !== body.task_id) throw Error("Unrecognized review response.");
+  return saved;
 }
 
 export async function saveRating(body: components["schemas"]["RatingEntryCreate"]) {
@@ -109,4 +115,5 @@ export async function saveRating(body: components["schemas"]["RatingEntryCreate"
   if (saved.target_id !== body.target_id || saved.rating_definition_id !== body.rating_definition_id) {
     throw Error("Unrecognized rating response.");
   }
+  return saved;
 }

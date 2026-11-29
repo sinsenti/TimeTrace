@@ -39,7 +39,10 @@ is added to the shared destinations list.
 Property/status/child/clear writes are not coupled to follow-up reads. Failed refresh keeps the last
 snapshot and newer draft fields; Retry refresh never resends an acknowledged write. The page does
 not claim transport idempotency, recover a missing policy by replaying a PUT, or infer whether
-an unconfirmed write reached the server.
+an unconfirmed property write reached the server. Task review refresh updates clean fields and
+retains dirty drafts; discard restores the latest published review and ratings. An exact readback
+after a missing acknowledgement can reconcile captured values without replay. Review saves check for
+observed changes first; the review endpoints do not provide atomic cross-tab conflict protection.
 
 ## Verification
 

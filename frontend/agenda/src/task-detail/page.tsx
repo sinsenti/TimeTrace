@@ -196,7 +196,7 @@ export function TaskWorkspace({ id, fallback, returnTo, inline }: {
             ? snapshot.statuses.find(row => !row.is_completed && !row.is_scheduled_trigger)?.name ?? "To Do"
             : snapshot.statuses.find(row => row.is_completed)?.name ?? "Done" }, launcher) }} />
         <History stats={ready} fallback={fallback} />
-        <Postmortem stats={ready} blocked={blocked} onActivity={inline ? setReview : undefined} />
+        <Postmortem stats={ready} blocked={blocked} onActivity={setReview} />
         <section className="panel td-panel" aria-label="Delete task"><button type="button" disabled={blocked} onClick={() => void remove(task)}>Delete task</button></section>
         {schedule && <Schedule task={task} launcher={schedule} close={() => setSchedule(undefined)} refresh={() => { void refresh(); inline?.changed(); }} />}
         {child && <ChildEditor intent={child} statuses={snapshot.statuses} pending={pending} blocked={pending || uncertain || readState !== "ready"} close={() => setChild(undefined)}
