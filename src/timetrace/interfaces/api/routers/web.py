@@ -99,6 +99,11 @@ def get_revision_dashboard(request: Request):
     return templates.TemplateResponse(request=request, name="revision.html", context={"active_page": "revision"})
 
 
+@router.get("/settings-preview", include_in_schema=False)
+def get_preferences_preview(request: Request):
+    return serve_preview(request, page="Preferences", fallback="/settings")
+
+
 @router.get("/settings")
 @router.get("/settings/ai")
 def get_ai_settings_page(request: Request):
