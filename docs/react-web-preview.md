@@ -83,7 +83,9 @@ are separate from width emulation and the scoped tests.
   the preview does not expose the API's internal dashboard position field. Reset/removal confirm the
   affected board or widget. Move earlier/later is the keyboard and touch alternative to legacy drag.
 - Structured editing uses live query capabilities, the existing performed-time preset, exact filter
-  inputs, widget-local date ranges/baselines, and recorded-work plan options. Query preview reads the
+  inputs, widget-local date ranges/baselines, and recorded-work plan options. Legacy-inclusive stored
+  session metrics include uncertain history (including in-scope future legacy rows), not typed plans
+  or live timers, and are labeled separately from explicit recorded-work metrics. Query preview reads the
   daemon with the displayed timezone/week start; no recomputation or client-side sandbox. SQL mode and
   schema reference appear only when the daemon advertises SQL enabled. A disabled or unreadable saved
   SQL definition is retained rather than replaced. Matching chart drill-downs still use the labeled

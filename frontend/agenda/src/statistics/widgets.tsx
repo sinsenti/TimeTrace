@@ -7,12 +7,11 @@ import { getContext, runReport, type SqlResult, type StructuredResult, type Widg
 import { formatReportCell, formatTileValue } from "./format";
 
 export function widgetTitle(widget: Widget) {
-  if (widget.seed_key === "total_time" && widget.title === "Total Time Logged") return "Recorded session time";
-  if (widget.seed_key === "total_sessions" && widget.title === "Logged Sessions") return "Recorded sessions";
+  if (widget.seed_key === "total_time" && ["Total Time Logged", "Recorded session time"].includes(widget.title)) return "Stored session duration";
+  if (widget.seed_key === "total_sessions" && ["Logged Sessions", "Recorded sessions"].includes(widget.title)) return "Stored sessions";
   return widget.title;
 }
 
-const sessionTile = { total_time: "sum_duration", total_sessions: "session_count" } as const;
 const drilldowns = ["daily_trend", "tags_breakdown", "estimation_breakdown"];
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -25,7 +24,7 @@ export function DashboardWidgets({ widgets, context, controls }: { widgets: Widg
   }, []);
   const tracked = widgets.some(widget => widget.seed_key === "total_time") ? siblings.total_time : undefined;
   const estimated = widgets.some(widget => widget.seed_key === "est_total_hours") ? siblings.est_total_hours : undefined;
-  const subtitle = tracked != null || estimated != null ? `Tracked: ${formatTileValue(tracked, "hours")} / Est: ${formatTileValue(estimated, "hours")}` : null;
+  const subtitle = tracked != null || estimated != null ? `Stored sessions: ${formatTileValue(tracked, "hours")} / Est: ${formatTileValue(estimated, "hours")}` : null;
   if (!widgets.length) return <p>This dashboard has no saved widgets.</p>;
   return <div className="statistics-grid" aria-label="Dashboard widgets">
     {widgets.map((widget, index) => <WidgetCard key={widget.id} widget={widget} context={context}
@@ -84,16 +83,12 @@ function StructuredReport({ widget, result, title, subtitle }: {
   const summaryRow = result.rows[0]; // Tile comparisons use the server's scalar row, never a sum of groups.
   const tileDelta = formatTileValue(summaryRow?.delta, unit, true);
   const tileChange = formatTileValue(summaryRow?.delta_pct, "percent", true);
-  const legacyCount = widget.seed_key === "total_time" || widget.seed_key === "total_sessions";
-  const recordedTile = tile && query.source === "sessions" && legacyCount && query.measure === sessionTile[widget.seed_key as keyof typeof sessionTile]
-    && !query.filters?.length && !query.group_by?.length && (query.date_range?.preset ?? "all_time") === "all_time";
   return <>
     {tile ? <p className="statistics-value">{formatTileValue(result.total, unit)}</p> : <>
       {query.chart !== "table" && <ReportChart rows={result.rows} title={title} kind={query.chart}
         baseline={comparison?.label} twoDimensions={dimensions.length === 2} inspect={canInspect ? inspect : undefined} />}
       {result.total != null && <p>Full-range total: <strong>{formatTileValue(result.total, unit)}</strong></p>}
     </>}
-    {recordedTile && <p className="statistics-note">Includes past and future recorded rows, not only performed work.</p>}
     {subtitle && <p className="statistics-note">{subtitle}</p>}
     {comparison && <div className="statistics-comparison">
       <strong>{comparison.label}</strong>
@@ -133,7 +128,7 @@ function windowRange(start: string | null, end: string | null) {
 }
 
 function AccountingNote({ result: { meta }, query }: { result: StructuredResult; query: Extract<Widget["spec"], { mode: "structured" }>["query"] }) {
-  if (!meta.basis) return query.source === "sessions" ? <p className="statistics-note">Legacy-inclusive session accounting; additive stored durations/counts, not explicit recorded-work unions.</p> : null;
+  if (!meta.basis) return query.source === "sessions" ? <p className="statistics-note">Legacy-inclusive stored sessions: explicit recorded intervals and uncertain legacy rows, potentially including future legacy rows if in scope. This is not a performed-work-only cohort.</p> : null;
   const unassigned = meta.basis === "unassigned_recorded_sum";
   const basis = unassigned ? "Unassigned recorded time sum (overlaps count in full)"
     : meta.basis === "original" ? "Original plan"
