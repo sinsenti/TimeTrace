@@ -2,7 +2,10 @@ import { pendingPlanOperation } from "./plan-operation";
 import type { Plan } from "./plan-api";
 import { useTimerWorkspace } from "./timer-workspace";
 
-export function StartWorking({ plan, blocked, refresh }: { plan: Plan; blocked: boolean; refresh: () => void }) {
+export function StartWorking({ plan, blocked, refresh, onAccepted, onUnconfirmed }: {
+  plan: Plan; blocked: boolean; refresh: () => void;
+  onAccepted?: () => void; onUnconfirmed?: () => void;
+}) {
   const { state, control, quick } = useTimerWorkspace();
   return <button type="button" disabled={!plan.task_id || blocked || quick.pending || !canStartTaskFromTimerState(state)}
     title={!plan.task_id ? "Assign a task before linking a plan timer. Unassigned timers are available above." : undefined}
@@ -16,6 +19,8 @@ export function StartWorking({ plan, blocked, refresh }: { plan: Plan; blocked: 
       }, null, { preservePage: true });
       // A definite rejection can mean a plan changed elsewhere. Refresh only;
       // another Start must be explicit. Receipt recovery stays in Active timers.
-      if (!accepted && !control.snapshot().receipt) refresh();
+      if (accepted) onAccepted?.();
+      else if (control.snapshot().receipt) onUnconfirmed?.();
+      else refresh();
     }}>Start working</button>;
 }

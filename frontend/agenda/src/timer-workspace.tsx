@@ -7,6 +7,7 @@ type Schema = components["schemas"];
 type ReadTimer = Schema["ActiveTimerRead"];
 type Measurements = Pick<ReadTimer, "elapsed_seconds" | "remaining_seconds">;
 type TimerDetails = Pick<ReadTimer, "id" | "revision" | "idle_gaps" | "scheduled_session_id" | "task_id" | "task_title" | "stop_review" | "pause_when_idle"> & {
+  notes?: string | null;
   running_start?: string | null;
   running_segment_id?: string | null;
   manual_pause_note_segment_id?: string | null;

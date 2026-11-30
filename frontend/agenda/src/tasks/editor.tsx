@@ -48,16 +48,21 @@ function dates(text: string) {
 type CreatedTask = { id: string; title: string };
 type Finish = (notice?: string, policy?: Policy | null, created?: CreatedTask) => void;
 
-export function TaskEditor({ id, statuses, finish, forAttachment }: {
-  id?: string; statuses: Status[]; finish: Finish; forAttachment?: boolean;
+type EditorStatuses = Pick<Status, "name">[];
+type CreateForEditor = (body: NewTask) => Promise<CreatedTask & { category: string; tags: string }>;
+export function TaskEditor({ id, statuses, finish, forAttachment, guardDraft, create = createTask }: {
+  id?: string; statuses: EditorStatuses; finish: Finish; forAttachment?: boolean; guardDraft?: boolean;
+  create?: CreateForEditor;
 }) {
-  if (!id) return <TaskForm statuses={statuses} finish={finish} forAttachment={forAttachment} />;
-  return <ExistingTaskEditor id={id} statuses={statuses} finish={finish} />;
+  if (!id) return <TaskForm statuses={statuses} finish={finish} forAttachment={forAttachment} guardDraft={guardDraft} create={create} />;
+  return <ExistingTaskEditor id={id} statuses={statuses} finish={finish} guardDraft={guardDraft} create={create} />;
 }
 
-function ExistingTaskEditor({ id, statuses, finish }: { id: string; statuses: Status[]; finish: Finish }) {
+function ExistingTaskEditor({ id, statuses, finish, guardDraft, create }: {
+  id: string; statuses: EditorStatuses; finish: Finish; guardDraft?: boolean; create: CreateForEditor;
+}) {
   const { read, retry } = useRead(obtainTask, id);
-  if (read.status === "ready") return <TaskForm task={read.data} statuses={statuses} finish={finish} />;
+  if (read.status === "ready") return <TaskForm task={read.data} statuses={statuses} finish={finish} guardDraft={guardDraft} create={create} />;
   return <TaskDialog title="Edit task" onClose={() => finish()}>
     <p role="status">{read.status === "failed" ? "Could not load the saved task." : "Loading task…"}</p>
     {read.status === "failed" && <button onClick={retry}>Retry task read</button>}
@@ -65,8 +70,9 @@ function ExistingTaskEditor({ id, statuses, finish }: { id: string; statuses: St
   </TaskDialog>;
 }
 
-function TaskForm({ task, statuses, finish, forAttachment }: {
-  task?: TaskFields; statuses: Status[]; finish: Finish; forAttachment?: boolean;
+function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create }: {
+  task?: TaskFields; statuses: EditorStatuses; finish: Finish; forAttachment?: boolean; guardDraft?: boolean;
+  create: CreateForEditor;
 }) {
   const [initial] = useState(() => initialFields(task));
   const [fields, setFields] = useState(initial);
@@ -81,7 +87,7 @@ function TaskForm({ task, statuses, finish, forAttachment }: {
   const form = useRef<HTMLFormElement>(null);
   const unsavedChild = Boolean(child.trim() || queue.some(row => !row.id));
   const unsavedTask = !savedParent && (Object.keys(initial) as (keyof typeof fields)[]).some(key => fields[key] !== initial[key]);
-  usePlanDepartureGuard(Boolean(forAttachment && (busy || unsavedTask || unsavedChild)));
+  usePlanDepartureGuard(Boolean((forAttachment || guardDraft) && (busy || unsavedTask || unsavedChild)));
 
   const change = <K extends keyof typeof fields>(key: K, value: (typeof fields)[K]) => setFields(prev => ({ ...prev, [key]: value }));
   const input = (key: "title" | "tags" | "estimate" | "assigned" | "due" | "attachments", label: string) =>
@@ -102,6 +108,11 @@ function TaskForm({ task, statuses, finish, forAttachment }: {
     if (forAttachment && savedParent && unsavedChild) {
       const discard = await window.appDialogs?.confirm({ title: "Discard unsaved subtasks?",
         message: "The parent and any saved subtasks will remain saved.", confirmLabel: "Discard changes", cancelLabel: "Cancel", danger: true });
+      if (!discard || lock.current) return;
+    }
+    if (guardDraft && !blocked && (unsavedTask || unsavedChild)) {
+      const discard = await window.appDialogs?.confirm({ title: "Discard unsaved task changes?",
+        message: "Only acknowledged task changes are kept.", confirmLabel: "Discard changes", cancelLabel: "Keep editing", danger: true });
       if (!discard || lock.current) return;
     }
     finish(savedParent ? "Task saved. Unsaved subtasks were not sent again." : blocked ? "Check saved tasks before trying again." : undefined,
@@ -135,13 +146,13 @@ function TaskForm({ task, statuses, finish, forAttachment }: {
     try {
       if (!parent) {
         const updated = task ? await updateTask(task.id, { ...body, ...(fields.title !== initial.title ? { title } : {}) }) : null;
-        const receipt = updated ?? await createTask({ ...body, title });
+        const receipt = updated ?? await create({ ...body, title });
         parent = { id: receipt.id, title: receipt.title, category: receipt.category, tags: receipt.tags, policy: updated?.completion_policy };
         setSavedParent(parent);
       }
       for (const [i, row] of children.entries()) {
         if (row.id) continue;
-        const receipt = await createTask({ title: row.title, parent_id: parent.id, category: parent.category, tags: parent.tags });
+        const receipt = await create({ title: row.title, parent_id: parent.id, category: parent.category, tags: parent.tags });
         children[i] = { ...row, id: receipt.id };
         setQueue([...children]);
       }

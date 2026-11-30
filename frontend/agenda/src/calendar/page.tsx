@@ -7,13 +7,18 @@ import { locationContext, taskDetailHref } from "../task-detail/context";
 import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, calendarTags, matchesCalendarFilter,
   moveCalendarDate, viewLabels, type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
 import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
-import { CalendarGrid, CalendarList } from "./schedule";
+import { CalendarGrid, CalendarList, type CalendarEventGestures } from "./schedule";
+import type { ProposedTime } from "./entry-gesture";
 import { CalendarTotals } from "./totals";
 import { useCalendarLive } from "./live";
 import { agendaHandoff } from "./handoff";
 import { useCalendarActions, type CalendarChange } from "./actions";
 import { CalendarMarkdownExport } from "./markdown-export";
-import { CalendarPlanning } from "./planning";
+import { CalendarTimers } from "./timers";
+import { TimerWorkspaceProvider } from "../timer-workspace";
+import { CalendarPlanning, type PlanningDrop } from "./planning";
+import { usePlanningResize } from "./planning-resize";
+import { useCalendarKeys, type Cursor } from "./keyboard";
 import type { PlanningTask } from "./planning-api";
 import { taskPaint, type TaskPaint } from "./colors";
 import { useGoogleEventInspector, useGoogleEvents } from "../google/details";
@@ -67,10 +72,23 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   row?: CalendarEntry; titles: CalendarTitles; close: () => void; heading: React.Ref<HTMLHeadingElement>;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const agenda = row && agendaHandoff(row);
-  return <section className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title">
+  useEffect(() => {
+    const node = dialog.current;
+    if (node && !node.open) node.showModal();
+    return () => { if (node?.open) node.close(); };
+  }, []);
+  return <dialog ref={dialog} className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title"
+    onCancel={event => { event.preventDefault(); close(); }}
+    onKeyDown={event => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) close();
+    }}>
     <div className="section-heading">
-      <h3 id="calendar-entry-title" ref={heading} tabIndex={-1}>Entry details</h3>
+      <h3 id="calendar-entry-title" ref={heading} tabIndex={-1} autoFocus>Entry details</h3>
       <button type="button" onClick={close}>Close details</button>
     </div>
     {!row ? <p role="status">This entry is not visible in the current range and filter.</p> : <>
@@ -100,16 +118,25 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
         </a>
       </>}
     </>}
-  </section>;
+  </dialog>;
 }
 
-function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls, taskPaints }: {
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture, scrollNow, totalsVisible, totalsChanged, keys }: {
   range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
   update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
-  narrow: boolean; listLayout: boolean; toggleLayout: () => void; readVersion: number;
-  taskPaints: ReadonlyMap<string, TaskPaint>;
+  listLayout: boolean; toggleLayout: () => void; readVersion: number;
+  taskPaints: ReadonlyMap<string, TaskPaint>; dropTask?: PlanningDrop;
+  selectRange?: (start: Date, end: Date) => void;
+  totalsVisible: boolean;
+  totalsChanged: (visible: boolean) => void;
+  scrollNow: number;
+  keys: Pick<Parameters<typeof useCalendarKeys>[0], "enabled" | "cursor" | "setCursor" | "newTask" | "today" | "goTo" | "changeView"> &
+    { edit: ReturnType<typeof useCalendarActions>["keyEdit"] };
+  canGesture: CalendarEventGestures["allows"];
+  editGesture: ReturnType<typeof useCalendarActions>["editGesture"];
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
+  const totalsResize = usePlanningResize("right");
   const readKey = calendarReadKey(range, readVersion);
   const { status, revision } = useGoogle();
   const { read, retry } = useRead(readCalendar, readKey, 0, status?.connected ? revision : 0);
@@ -125,7 +152,10 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   const rows = useMemo(() => entries?.filter(row => (status?.connected || !isProviderPlan(row)) && matchesCalendarFilter(row, context.filter)) ?? [], [entries, context.filter, status?.connected]);
   const titles = read.status === "ready" ? read.data.task_titles : undefined;
   const selected = rows.find(row => row.id === context.entry);
-  const useList = narrow || listLayout;
+  const useList = listLayout;
+  const selection = (row: CalendarEntry) => ({ row, title: entryTitle(row, titles), taskTitle: row.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task" });
+  useCalendarKeys({ ...keys, date: context.date, view: context.view, step: slotMinutes, rows, select: selectRange,
+    action: (row, mode) => keys.edit(selection(row), mode) });
 
   if (read.status === "loading") return <p role="status">Loading schedule…</p>;
   if (read.status === "failed") return <div className="read-error">
@@ -134,20 +164,33 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   </div>;
   const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, live, googleEvents, inspectGoogle, inspect(entry: string, from: HTMLElement) {
     launcher.current = from;
+    keys.setCursor(undefined);
     update({ ...context, entry });
     requestAnimationFrame(() => heading.current?.focus());
   } };
   const changeFilter = (filter: CalendarFilter | null) => update({ ...context, filter, entry: null });
   const hasEntries = rows.length > 0 || live.length > 0 || googleEvents.length > 0;
-  return <>
+  const gestures = {
+    allows: canGesture,
+    preview(row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime) {
+      editGesture(selection(row), launcher, proposal);
+    },
+  };
+  return <div className="calendar-results-layout" ref={totalsResize.workspace}
+    style={{ "--calendar-totals-width": `${totalsResize.width}px` } as CSSProperties}>
+    <CalendarTotals {...{ readKey, context, titles }} visible={totalsVisible} visibilityChanged={totalsChanged} change={changeFilter} />
+    {totalsResize.separator}
+    <div className="calendar-results-main">
     <div className="calendar-range-tools">
-      <CalendarTotals {...{ readKey, context, titles }} change={changeFilter} />
       <CalendarFilters rows={read.data.items} titles={titles} filter={context.filter} change={changeFilter} />
       <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
         ? "No TimeTrace entries match this filter." : googleEvents.length ? "No TimeTrace entries in this Calendar range." : "No entries in this Calendar range."}</p>
-      {!narrow && hasEntries && <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
+      {keys.enabled && keys.cursor && <span role="status" className="calendar-vim-mode">
+        {keys.cursor.anchor ? "Visual" : "Normal"} · {detailedTime.format(keys.cursor.at)}
+      </span>}
+      <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
         {listLayout ? "Show calendar grid" : "Show as list"}
-      </button>}
+      </button>
     </div>
     {imports.error && <p role="alert">Could not load Google Calendar events.</p>}
     {googleEvents.length > 0 && context.filter && <p className="muted">Read-only Google events are shown independently of TimeTrace filters.</p>}
@@ -158,11 +201,13 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
       requestAnimationFrame(() => (launcher.current?.isConnected ? launcher.current : dateField.current)?.focus());
     }} />}
     {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
-    {hasEntries && (useList ? <CalendarList {...scheduleProps} /> : <CalendarGrid {...scheduleProps} taskPaints={taskPaints} />)}
-  </>;
+    {useList ? (hasEntries && <CalendarList {...scheduleProps} />) :
+      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} gestures={gestures} scrollNow={scrollNow} cursor={keys.enabled ? keys.cursor : undefined} keyboard={keys.enabled} />}
+    </div>
+  </div>;
 }
 
-export default function CalendarPage() {
+function CalendarWorkspace() {
   const [settings, setSettings] = useState(getUserSettings);
   const firstDay = settings.firstDayOfWeek;
   const slotMinutes = calendarSlotMinutes(settings);
@@ -170,7 +215,14 @@ export default function CalendarPage() {
   const [context, setContext] = useState(() => calendarContext(location.search, getUserSettings()));
   const dateField = useRef<HTMLInputElement>(null);
   const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 44rem)").matches);
-  const [listLayout, setListLayout] = useState(false);
+  const [layout, setLayout] = useState<boolean>();
+  const listLayout = layout ?? narrow;
+  const [scrollNow, recenter] = useState(0);
+  const [cursor, setCursor] = useState<Cursor>();
+  const [newTaskRequest, requestTask] = useState(0);
+  const planningDrop = useRef<PlanningDrop | null>(null);
+  const planningResize = usePlanningResize();
+  const canDrop = !listLayout;
   const [readVersion, setReadVersion] = useState(0);
   const [knownTaskColors, setKnownTaskColors] = useState(() => new Map<string, PlanningTask["color"]>());
   const tasksRead = useCallback((status: string, rows: PlanningTask[]) => {
@@ -189,7 +241,9 @@ export default function CalendarPage() {
     return result;
   }, [knownTaskColors, settings]);
   const [notice, setNotice] = useState<Pick<CalendarChange, "message" | "saved">>();
-  const actions = useCalendarActions(context, slotMinutes, committed, () => dateField.current?.focus({ preventScroll: true }));
+  const [openTimers, revealTimers] = useState(0);
+  const actions = useCalendarActions(context, slotMinutes, committed, () => dateField.current?.focus({ preventScroll: true }),
+    () => revealTimers(value => value + 1));
 
   function committed({ message, saved, source, owner, clear, select }: CalendarChange) {
     // Apply a replacement only to the current context. The write still belongs to
@@ -232,12 +286,19 @@ export default function CalendarPage() {
       window.removeEventListener("storage", storage);
     };
   }, []);
+  useEffect(() => {
+    const refresh = () => setReadVersion(value => value + 1);
+    const events = ["focus", "timetrace:timer-mutated", "timetrace:history-mutated", "timetrace:work-mutated"];
+    events.forEach(event => window.addEventListener(event, refresh));
+    return () => events.forEach(event => window.removeEventListener(event, refresh));
+  }, []);
   function update(next: CalendarContext) {
     const href = calendarHref(calendarPath, next);
     if (`${location.pathname}${location.search}` !== href) history.pushState(null, "", href);
     setContext(next);
   }
-  function showDate(date: string) {
+  function showDate(date: string, resetCursor = true) {
+    if (resetCursor) setCursor(undefined);
     if (date !== context.date) update({ ...context, date, entry: null });
   }
   function showView(view: CalendarView) {
@@ -245,20 +306,24 @@ export default function CalendarPage() {
     try { saveUserSettings({ ...getUserSettings(), lastSelectedView: view }); } catch { /* The URL still owns the view. */ }
     update({ ...context, view });
   }
+  function today() { showDate(localDay()); recenter(value => value + 1); }
   const range = calendarRange(context.date, context.view, firstDay);
   const rangeLabel = context.view === "dayGridMonth" ? monthDate.format(noon(context.date)) :
     rangeDate.formatRange(noon(range.start), noon(shiftDay(range.end, -1)));
   return <main className="calendar-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
       links={previewLinks("calendar", context.date)} />
-    <div className="calendar-workspace">
-      <CalendarPlanning context={context} colors={settings} tasksRead={tasksRead} updateFilters={planning => {
+    <CalendarTimers holdPlanActions={actions.planBlocked} changed={() => committed({})} openRequest={openTimers} />
+    <div className="calendar-workspace" ref={planningResize.workspace}
+      style={{ "--planning-rail-width": `${planningResize.width}px` } as CSSProperties}>
+      <CalendarPlanning canDrop={canDrop} drop={planningDrop} taskVersion={actions.taskVersion} newTaskRequest={newTaskRequest} context={context} colors={settings} settings={settings} tasksRead={tasksRead} updateFilters={planning => {
         const next = { ...context, planning };
         history.replaceState(null, "", calendarHref(calendarPath, next));
         setContext(next);
       }} recordingBlocked={actions.recordingBlocked} record={actions.recordSlot}
         planSaved={(owner, saved) => committed({ owner, saved, source: null, message: "Scheduled session saved." })}
         tasksChanged={() => committed({})} />
+      {planningResize.separator}
       <section className="calendar-range" aria-labelledby="calendar-range">
         <div className="calendar-controls" role="group" aria-label="Calendar controls">
           <div className="calendar-view-switch" role="group" aria-label="Calendar view">
@@ -273,11 +338,14 @@ export default function CalendarPage() {
               if (day) showDate(day);
             }} />
           </div>
-          <button type="button" onClick={() => showDate(localDay())}>Today</button>
+          <button type="button" onClick={today}>Today</button>
           <h2 id="calendar-range" className={context.view === "timeGridDay" ? "preview-visually-hidden" : undefined}>{rangeLabel}</h2>
           <div className="calendar-primary-actions">
             {actions.createControls}
-            <CalendarMarkdownExport />
+            <details className="calendar-more">
+              <summary>More</summary>
+              <div className="calendar-more-actions"><CalendarMarkdownExport /></div>
+            </details>
           </div>
         </div>
         {actions.recoveries}
@@ -286,10 +354,21 @@ export default function CalendarPage() {
             entry: notice.saved.id, filter: matchesCalendarFilter(notice.saved, context.filter) ? context.filter : null })}>Open saved entry on its start date</a>
         </>}</p>}
         {/* A→B→A uses a new read owner, even if the first A settled before leaving. */}
-        <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, readVersion, taskPaints }}
-          entryControls={actions.entryControls} toggleLayout={() => setListLayout(value => !value)} />
+        <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, listLayout, readVersion, taskPaints }}
+          dropTask={canDrop ? (card, date) => planningDrop.current?.(card, date) : undefined}
+          selectRange={(start, end) => { actions.selectRange(start, end); setCursor(undefined); }}
+          keys={{ enabled: settings.enableVimMotions, cursor, setCursor, newTask: () => requestTask(value => value + 1),
+            today, goTo: date => showDate(date, false), changeView: showView, edit: actions.keyEdit }}
+          scrollNow={context.date === localDay() ? scrollNow : 0} totalsVisible={settings.totalsVisible}
+          totalsChanged={visible => setSettings(previous => ({ ...previous, totalsVisible: visible }))}
+          canGesture={actions.canGesture} editGesture={actions.editGesture}
+          entryControls={actions.entryControls} toggleLayout={() => setLayout(!listLayout)} />
       </section>
     </div>
     {actions.editor}
   </main>;
+}
+
+export default function CalendarPage() {
+  return <TimerWorkspaceProvider><CalendarWorkspace /></TimerWorkspaceProvider>;
 }

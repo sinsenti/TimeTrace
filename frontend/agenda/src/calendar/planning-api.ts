@@ -3,7 +3,8 @@ import { createPlan, PlanRequestError, type PlanDraft } from "../plan-api";
 import { client } from "../reads";
 
 export type PlanningTask = components["schemas"]["TaskReadResponse"];
-export type NewTask = components["schemas"]["TaskCreate"];
+type TaskCreate = components["schemas"]["TaskCreate"];
+export type NewTask = Partial<TaskCreate> & { title: string };
 type Hold = { title: string; token: string };
 const taskHoldKey = "timetrace_calendar_preview_task_create";
 
@@ -46,11 +47,11 @@ export async function createPlanningTask(body: NewTask) {
   if (readTaskHold()) throw Error("Check the unconfirmed task before creating another one.");
   const hold = { title: body.title, token: crypto.randomUUID() };
   sessionStorage.setItem(taskHoldKey, JSON.stringify(hold));
-  let acknowledgement: { id: string; title: string };
+  let acknowledgement: Pick<PlanningTask, "id" | "title" | "category" | "tags">;
   try {
-    const saved = requireData(await client.POST("/api/tasks", { body }));
+    const saved = requireData(await client.POST("/api/tasks", { body: body as TaskCreate }));
     if (typeof saved.id !== "string" || !saved.id || typeof saved.title !== "string") throw Error("Missing task acknowledgement.");
-    acknowledgement = { id: saved.id, title: saved.title };
+    acknowledgement = { id: saved.id, title: saved.title, category: saved.category, tags: saved.tags };
   } catch (failure) {
     if (failure instanceof PlanRequestError && [400, 404, 422].includes(failure.status)) clearTaskHold(hold);
     throw failure;

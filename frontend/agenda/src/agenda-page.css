@@ -46,9 +46,23 @@
 .agenda-preview-body .timer-summary { flex-basis: 100%; grid-template: auto auto / auto minmax(0, 1fr); gap: 0 1rem; align-items: baseline; }
 .agenda-preview-body .timer-summary strong { font: 1.45rem/1.25 Georgia, serif; }
 .agenda-preview-body .timer-summary > span:not(.elapsed) { color: var(--muted); font-size: .8125rem; }
-.agenda-preview-body .timer-summary .elapsed { grid-column: 1 / -1; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.2; }
+.agenda-preview-body .timer-summary .elapsed { grid-column: 1; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.2; }
+.agenda-preview-body .timer-summary:has(.timer-clock-adjustments) {
+  grid-template-columns: minmax(0, max-content) minmax(7rem, 1fr); min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agenda-preview-body .timer-summary:has(.timer-clock-adjustments) > strong {
+  grid-column: 1 / -1; overflow-wrap: anywhere;
+}
+.agenda-preview-body .timer-summary:has(.timer-clock-adjustments) > span:not(.elapsed) { grid-column: 1 / -1; }
+.timer-clock-adjustments { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: .25rem; }
+.agenda-preview-body .timer-clock-adjustments button {
+  min-width: 44px; min-height: 44px; border-radius: .45rem; white-space: nowrap;
+}
+@media (max-width: 24rem) {
+  .agenda-preview-body .timer-summary:has(.timer-clock-adjustments) { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+}
 .agenda-preview-body .timer-actions button { min-width: 44px; }
-.agenda-preview-body .timer-panel .timer-actions button[aria-label$="5 minutes"] { min-height: 44px; border-radius: 99px; }
 .agenda-preview-body .timer-idle-preference { display: flex; flex-wrap: wrap; align-items: center; font-size: .8125rem; }
 .agenda-preview-body .timer-idle-preference select { color: inherit; background: var(--panel); border: 1px solid var(--border); border-radius: 5px; }
 .agenda-preview-body :is(.timer-observed, .timer-fallback-row) { margin: 0; font-size: .75rem; }

@@ -2,6 +2,7 @@ import { shiftDay } from "../local-day";
 import { pageHref, previewDestination, type PreviewPage } from "../preview-routes";
 import { taskDetailHref } from "../task-detail/context";
 import type { WeeklyEvidence } from "./data";
+import { weeklyTimes } from "./times";
 
 const hours = (value: number | null | undefined) => `${(value ?? 0).toFixed(2)}h`;
 const duration = (seconds: number | null) => seconds === null ? "unavailable" :
@@ -19,15 +20,21 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
   report: WeeklyEvidence; focused: boolean; toOverview: () => void; returnTo: string;
 }) {
   const meta = d.summed_recorded_work.meta;
+  const times = weeklyTimes(d.reporting_context.timezone || meta.timezone);
+  const time = (value: string) => <time dateTime={value}>{times.format(value)}</time>;
   const daily = new Map(d.daily.rows.map(row => [row.keys[0], row.value]));
   const configured = Object.values(d.daily_goals).flat();
   const dailyTargets = configured.filter(g => g.owner_kind === "global" && g.summed_recorded_work_seconds !== null);
   return <>
     <section className="weekly-report-scope" aria-label="Reporting scope">
-      <p>{d.week_start} – {d.week_end} · epoch {d.context_revision} · {d.reporting_context.timezone || meta.timezone}
-        {` · week start ${meta.first_day_of_week} · measured ${d.measurement_at}`}</p>
-      <p className="weekly-notice">Summed recorded work counts each saved explicit interval in full, including same-task overlaps.
-        Live/paused buffers, plans and uncertain legacy evidence do not advance goals. Existing unions and estimates remain separate.</p>
+      <p className="weekly-date-range">{d.week_start} – {d.week_end}</p>
+      <details>
+        <summary>How this week is measured</summary>
+        <p>Epoch {d.context_revision} · {d.reporting_context.timezone || meta.timezone} · week start {meta.first_day_of_week}
+          {" · measured "}{time(d.measurement_at)}</p>
+        <p className="weekly-notice">Summed recorded work counts each saved explicit interval in full, including same-task overlaps.
+          Live/paused buffers, plans and uncertain legacy evidence do not advance goals. Existing unions and estimates remain separate.</p>
+      </details>
       {[...new Set([...d.warnings, ...meta.warnings])].map(warning => <p key={warning}>{warning}</p>)}
       {!d.available && <p role="status">The frozen reporting context is unavailable for this period on this daemon.
         No fallback totals or goal credit are shown. Choose a supported epoch or explicitly start a current/future epoch in Goal / weekly reporting context.</p>}
@@ -87,16 +94,16 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
         <p>{d.plan_cohort}</p>
         {!d.plans.length && <p>No original or current plans overlap this selected week.</p>}
         <ul className="weekly-rows">{d.plans.map(p => <li key={p.id}><strong>{p.task_title || p.task_id || "Plan"}</strong>
-          <p>Original: {p.original_start && p.original_end ? `${p.original_start} → ${p.original_end}` : "unarchived projection"}
+          <p><span className="weekly-time-kind">Original</span> {p.original_start && p.original_end ? <>{time(p.original_start)} – {time(p.original_end)}</> : "unarchived projection"}
             {` (${p.original_in_week ? "overlaps week" : "outside week / unarchived"})`}</p>
-          <p>Current: {p.start_time} → {p.end_time} ({p.current_in_week ? "overlaps week" : "outside week"})</p>
+          <p><span className="weekly-time-kind">Current</span> {time(p.start_time)} – {time(p.end_time)} ({p.current_in_week ? "overlaps week" : "outside week"})</p>
         </li>)}</ul>
       </section>
       <section className="panel weekly-evidence-panel" aria-labelledby="weekly-legacy">
         <h3 id="weekly-legacy">Uncertain legacy evidence · never goal credit</h3>
         {!d.uncertain_legacy.items.length && <p>No uncertain legacy rows start in this selected week.</p>}
         <ul className="weekly-rows">{d.uncertain_legacy.items.map(row => <li key={row.id}>
-          {row.task_id ? "Assigned legacy" : "Taskless legacy"} · {row.id} · {row.start_time} → {row.end_time || "unknown end"}
+          {row.task_id ? "Assigned legacy" : "Taskless legacy"} · {row.id} · {time(row.start_time)} – {row.end_time ? time(row.end_time) : "unknown end"}
           {row.notes && <p className="notes">{row.notes}</p>}
         </li>)}</ul>
         {d.uncertain_legacy.truncated && <p>Legacy display truncated; refine in Calendar or Revision. These rows never enter recorded-work totals.</p>}

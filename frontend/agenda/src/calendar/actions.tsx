@@ -2,10 +2,11 @@ import { useRef, useState } from "react";
 import type { components } from "../api.generated";
 import { localDay } from "../local-day";
 import { PlanRecovery, usePlanSafetyHold } from "../plan-confirmation";
-import { PlanCreate, planCreatePending } from "../plan-create";
+import { PlanCreate, planCreatePending, type CreateDraftTask } from "../plan-create";
 import { PlanExtension } from "../plan-extension";
 import type { PlanOperationResult } from "../plan-operation";
 import { PlanRemoval } from "../plan-removal";
+import { StartWorking } from "../plan-start";
 import { planInterval } from "../plan-times";
 import { workApi } from "../work-api";
 import { ManualRecording, ManualRecordingRecovery, type SlotRecordingSeed } from "../work-recording";
@@ -15,13 +16,21 @@ import { CalendarEntryEditor, LegacyRemoval, type WriteReview } from "./entry-ed
 import { GooglePlanControls } from "../google/plan-controls";
 import { useGoogle, usePublications } from "../google/state";
 import { entryIdentity, occurrenceIdentity, readLatest } from "./mutations";
+import { CalendarTaskCreator } from "./planning";
+import { planningStatuses } from "./planning-api";
+import { useRead } from "../use-read";
+import { calendarDraftForRange } from "./selection";
+import type { ProposedTime } from "./entry-gesture";
+import { needsGoogleEdit } from "./google-gesture";
 
 type Action = "edit" | "extend" | "remove" | "record";
 type Selection = { row: CalendarEntry; title: string; taskTitle: string };
 type NativeSelection = Selection & { row: Exclude<CalendarEntry, { provider_backed: true }> };
-type Intent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
-  { action: "create"; minutes: number } | { action: "record-new"; slot?: SlotRecordingSeed } | ({ action: Action } & NativeSelection)
+type ButtonIntent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
+  { action: "create"; minutes: number; interval?: { start: string; end: string } } | { action: "record-new"; slot?: SlotRecordingSeed } |
+  ({ action: Exclude<Action, "edit"> } & NativeSelection)
 );
+type Intent = ButtonIntent | ({ owner: CalendarContext; launcher: HTMLElement; action: "edit"; proposal?: ProposedTime } & NativeSelection);
 export type CalendarChange = {
   saved?: CalendarPosition;
   source?: string | null;
@@ -63,10 +72,15 @@ function ReviewAttempt({ review, reviewed }: {
   </section>;
 }
 
-export function useCalendarActions(context: CalendarContext, slotMinutes: number, change: (change: CalendarChange) => void, fallbackFocus: () => void) {
+export function useCalendarActions(context: CalendarContext, slotMinutes: number, change: (change: CalendarChange) => void, fallbackFocus: () => void, openTimers: () => void) {
   const { status: googleStatus } = useGoogle();
   const { data: googlePublications } = usePublications();
   const [intent, setIntent] = useState<Intent>();
+  const [taskVersion, tasksChanged] = useState(0);
+  const [nestedTask, setNestedTask] = useState<Parameters<CreateDraftTask>>();
+  const planButton = useRef<HTMLButtonElement>(null);
+  const statuses = useRead(planningStatuses, "calendar-draft");
+  const createDraftTask: CreateDraftTask = (launcher, attach) => setNestedTask([launcher, attach]);
   const [reviews, setReviews] = useState<WriteReview[]>([]);
   const [, journalChanged] = useState(0);
   const planHold = usePlanSafetyHold();
@@ -79,7 +93,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
     setIntent(undefined);
     requestAnimationFrame(() => {
       const heading = document.getElementById("calendar-entry-title");
-      if (launcher?.isConnected && !launcher.disabled) launcher.focus({ preventScroll: true });
+      if (launcher?.isConnected && !launcher.matches(":disabled")) launcher.focus({ preventScroll: true });
       else if (heading) heading.focus({ preventScroll: true });
       else fallbackFocus();
     });
@@ -87,7 +101,8 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
 
   function hold(review: WriteReview) {
     setReviews(current => [...current.filter(item => entryIdentity(item.row) !== entryIdentity(review.row)), review]);
-    change({});
+    // Leave unobstructed the recovery panel for the exact entry whose edit failed.
+    change({ source: review.row.id, clear: true });
   }
 
   function recordingSaved(row: Recording, current?: Intent) {
@@ -114,30 +129,39 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
 
   let editor;
   if (intent) {
-    const { owner, launcher, action } = intent;
-    const dialog = { launcher, close };
-    if (action === "create") editor = <PlanCreate {...dialog} day={owner.date} defaultMinutes={intent.minutes}
+    const { owner, action } = intent;
+    if (action === "create") editor = <PlanCreate launcher={intent.launcher} close={close} day={owner.date} defaultMinutes={intent.minutes}
+      interval={intent.interval} createDraftTask={createDraftTask}
       acknowledge={saved => change({ owner, source: saved ? null : undefined, saved, message: saved ? "Scheduled session saved." : undefined })} />;
     if (action === "record-new" || action === "record" && "row" in intent && intent.row.kind === "scheduled_session") {
       const plan = "row" in intent && intent.row.kind === "scheduled_session" ? intent.row : undefined;
       editor = <ManualRecording day={plan ? localDay(new Date(plan.start_time)) : owner.date} plan={plan}
         title={"title" in intent ? intent.title : undefined} slot={"slot" in intent ? intent.slot : undefined}
-        onClose={close} onSaved={row => recordingSaved(row, intent)}
+        createDraftTask={createDraftTask} onClose={close} onSaved={row => recordingSaved(row, intent)}
         journalChanged={() => journalChanged(n => n + 1)} />;
     }
     if ("row" in intent && intent.row.kind !== "recorded_work") {
       const { row, title, taskTitle } = intent;
       const source = row.id;
       const acknowledge = (result: PlanOperationResult) => planAccepted(result, source, owner);
-      if (action === "edit") editor = <CalendarEntryEditor {...dialog} {...{ row, title, taskTitle, hold }}
+      if (action === "edit") editor = <CalendarEntryEditor launcher={intent.launcher} close={close} {...{ row, title, taskTitle, hold }} proposal={intent.proposal}
         saved={saved => change({ owner, source, saved, message: row.kind === "scheduled_session" ? "Current schedule saved." : "Legacy entry saved." })} />;
-      if (action === "extend" && row.kind === "scheduled_session") editor = <PlanExtension {...dialog} plan={row} title={title}
+      if (action === "extend" && row.kind === "scheduled_session") editor = <PlanExtension launcher={intent.launcher} close={close} plan={row} title={title}
         acknowledge={acknowledge} refresh={() => change({})} />;
       if (action === "remove") editor = row.kind === "scheduled_session"
-        ? <PlanRemoval {...dialog} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} />
-        : <LegacyRemoval {...dialog} {...{ row, title, hold }} removed={scope => change({ owner, source,
+        ? <PlanRemoval launcher={intent.launcher} close={close} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} />
+        : <LegacyRemoval launcher={intent.launcher} close={close} {...{ row, title, hold }} removed={scope => change({ owner, source,
           clear: scope === "only_this", message: scope === "only_this" ? "Legacy entry deleted." : "Recurrence scope applied." })} />;
     }
+  }
+
+  function googleLinked(row: NativeSelection["row"]) {
+    return needsGoogleEdit(row, Boolean(googleStatus?.roles.plans), googlePublications?.publications);
+  }
+
+  function blockedEntry(row: NativeSelection["row"]) {
+    return row.kind === "recorded_work" || (row.kind === "scheduled_session" && planBlocked)
+      || reviews.some(review => entryIdentity(review.row) === entryIdentity(row));
   }
 
   function entryControls(selection: Selection) {
@@ -145,22 +169,28 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
     if (row.kind === "recorded_work") return <p>Recorded work is read-only in Calendar.</p>;
     if ("provider_backed" in row) return <GooglePlanControls row={row} changed={id => change({ source: row.id, select: id, message: id ? "Google occurrence captured." : undefined })} />;
     const nativeRow: NativeSelection["row"] = row;
-    const googleLinked = row.kind === "scheduled_session" && (Boolean(googleStatus?.roles.plans && !googlePublications)
-      || googlePublications?.publications.some(link => !["detached", "removed", "deleted"].includes(link.state)
-        && (link.plan_id === row.id || (row.is_virtual && link.series_task_id === row.series_task_id))));
+    const linked = googleLinked(row);
     const entryBlocked = reviews.some(review => entryIdentity(review.row) === entryIdentity(row));
-    const blocked = entryBlocked || (row.kind === "scheduled_session" && planBlocked);
+    const blocked = blockedEntry(row);
     function button(action: Action, label: string, disabled = blocked) {
       return <button type="button" disabled={disabled} onClick={event => {
         setIntent({ owner: context, launcher: event.currentTarget, action, ...selection, row: nativeRow });
       }}>{label}</button>;
     }
+    function revealTimerRecovery() {
+      change({ source: row.id, clear: true });
+      openTimers();
+    }
     return <>
       {row.kind === "scheduled_session" && <GooglePlanControls row={row} disabled={blocked} changed={() => change({})} />}
       <div className="plan-actions">
-        {!googleLinked && button("edit", row.kind === "scheduled_session" ? "Edit current schedule" : "Edit legacy entry")}
-        {row.kind === "scheduled_session" && !googleLinked && button("extend", "Extend current schedule")}
-        {row.kind === "scheduled_session" && row.task_id && button("record", "Record time from this plan", blocked || recordingBlocked)}
+        {!linked && button("edit", row.kind === "scheduled_session" ? "Edit current schedule" : "Edit legacy entry")}
+        {row.kind === "scheduled_session" && !linked && button("extend", "Extend current schedule")}
+        {row.kind === "scheduled_session" && row.task_id && <>
+          <StartWorking plan={row} blocked={blocked} refresh={() => change({})}
+            onAccepted={revealTimerRecovery} onUnconfirmed={revealTimerRecovery} />
+          {button("record", "Record time from this plan", blocked || recordingBlocked)}
+        </>}
         {button("remove", row.kind === "scheduled_session" ? "Remove, delete or fit schedule" : "Delete legacy entry…")}
       </div>
       {entryBlocked && <p>Review the earlier Calendar attempt before editing this entry again.</p>}
@@ -168,15 +198,47 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
   }
 
   const createControls = <div className="plan-actions">
-    <button type="button" onClick={event => {
+    <button ref={planButton} type="button" onClick={event => {
       if (!planCreatePending()) setIntent({ owner: context, launcher: event.currentTarget, action: "create", minutes: slotMinutes });
     }}>Plan session</button>
     <button type="button" disabled={recordingBlocked} onClick={event => setIntent({
       owner: context, launcher: event.currentTarget, action: "record-new",
     })}>Record actual work</button>
   </div>;
-  return { createControls, editor, recoveries, entryControls, recordingBlocked,
-    recordSlot(capture: Pick<Intent, "owner" | "launcher">, slot: SlotRecordingSeed) {
+  return { createControls, editor: <>
+    {editor}
+    {intent && nestedTask && <CalendarTaskCreator launcher={nestedTask[0]} close={() => setNestedTask(undefined)}
+      statuses={statuses.read.status === "ready" ? statuses.read.data : []} created={task => {
+        if (task) nestedTask[1](task);
+        tasksChanged(version => version + 1);
+      }} />}
+    </>, recoveries, entryControls, recordingBlocked, taskVersion, planBlocked,
+    canGesture(row: CalendarEntry) {
+      return !intent && !("provider_backed" in row) && !blockedEntry(row) && !googleLinked(row);
+    },
+    keyEdit({ row, ...selection }: Selection, action: "edit" | "remove") {
+      const launcher = planButton.current;
+      if (!launcher || intent || "provider_backed" in row || blockedEntry(row) || (action === "edit" && googleLinked(row))) return;
+      setIntent({ ...selection, row, owner: context, launcher, action });
+    },
+    editGesture({ row, ...selection }: Selection, launcher: HTMLElement, proposal: ProposedTime) {
+      if (intent || "provider_backed" in row || blockedEntry(row) || googleLinked(row)) return;
+      setIntent({ ...selection, row, owner: context, launcher, action: "edit", proposal });
+    },
+    selectRange(start: Date, end: Date) {
+      const launcher = planButton.current;
+      const draft = calendarDraftForRange(start, end, Date.now());
+      if (!launcher || intent || !draft || (draft.kind === "plan" && planCreatePending())) return;
+      // A grid selection has no button of its own. Give both dialogs a stable return point.
+      launcher.focus({ preventScroll: true });
+      if (draft.kind === "record") {
+        setIntent({ owner: context, launcher, action: "record-new",
+          slot: { ...draft.interval, task: { id: null, title: "Unassigned" }, tags: "" } });
+      } else {
+        setIntent({ owner: context, launcher, action: "create", minutes: slotMinutes, interval: draft.interval });
+      }
+    },
+    recordSlot(capture: Pick<ButtonIntent, "owner" | "launcher">, slot: SlotRecordingSeed) {
       if (!recordingBlocked) setIntent({ ...capture, action: "record-new", slot });
     } };
 }
