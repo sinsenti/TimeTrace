@@ -26,7 +26,14 @@ async function probeReactAI(phase) {
     return response.json();
   }
   const check = (condition, message) => { if (!condition) throw Error(message); };
-  if (phase === 'behavior') {
+  if (phase === 'launcher') {
+    const launcher = await wait(() => document.querySelector('.preview-app-bar .assistant-launcher'), 'Assistant launcher');
+    const appearance = document.querySelector('.preview-app-bar #appearance_toggle');
+    const height = launcher.getBoundingClientRect().height;
+    check(height === appearance.getBoundingClientRect().height, 'Assistant and appearance controls must use the same height');
+    check(!matchMedia('(max-width: 50rem), (pointer: coarse)').matches || height >= 44, 'Assistant needs a 44px touch target');
+    return { phase, width: innerWidth, height };
+  } else if (phase === 'behavior') {
     const instructions = await wait(() => field('Instructions for the Assistant'), 'instructions');
     const original = instructions.value;
     type(instructions, 'Discard this change');
