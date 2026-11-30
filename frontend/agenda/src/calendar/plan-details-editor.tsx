@@ -6,8 +6,8 @@ import { duration } from "../tasks/model";
 import { useRead } from "../use-read";
 import { CalendarTaskChoices } from "./task-picker";
 
-export function PlanDetailsEditor({ plan, taskTitle, blocked, busy, save, children }: {
-  plan: SavedPlan; taskTitle: string; blocked: boolean; busy: boolean;
+export function PlanDetailsEditor({ plan, taskTitle, taskLink, blocked, busy, save, children }: {
+  plan: SavedPlan; taskTitle: string; taskLink: ReactNode; blocked: boolean; busy: boolean;
   save: (patch: PlanMetadataPatch) => Promise<boolean>; children: ReactNode;
 }) {
   const description = plan.notes ?? "";
@@ -16,6 +16,7 @@ export function PlanDetailsEditor({ plan, taskTitle, blocked, busy, save, childr
   const [query, setQuery] = useState<string>();
   const [error, setError] = useState("");
   const taskHint = useId();
+  const taskInputId = useId();
   const taskField = useRef<HTMLInputElement>(null);
   const current = chosen ?? { id: plan.task_id ?? null, title: plan.task_id ? taskTitle : "" };
   const taskId = query?.trim() === "" ? null : current.id;
@@ -43,7 +44,8 @@ export function PlanDetailsEditor({ plan, taskTitle, blocked, busy, save, childr
   return <form className="calendar-plan-details-editor" aria-label="Session details" onSubmit={submit}>
     <fieldset disabled={blocked || busy}>
       <div className="calendar-task-picker">
-        <label>Task<input ref={taskField} type="text" autoComplete="off" placeholder="Find a task" aria-describedby={taskHint}
+        <div className="calendar-task-field-heading"><label htmlFor={taskInputId}>Task</label>{taskLink}</div>
+        <input id={taskInputId} ref={taskField} type="text" autoComplete="off" placeholder="Find a task" aria-describedby={taskHint}
           value={query ?? current.title} readOnly={Boolean(plan.series_task_id)} onChange={event => {
             const value = event.currentTarget.value;
             setQuery(value === current.title ? undefined : value);
@@ -52,7 +54,7 @@ export function PlanDetailsEditor({ plan, taskTitle, blocked, busy, save, childr
             if (event.key !== "ArrowDown" || !needsChoice) return;
             const first = event.currentTarget.closest(".calendar-task-picker")?.querySelector<HTMLButtonElement>("ul button");
             if (first) { event.preventDefault(); first.focus(); }
-          }} /></label>
+          }} />
         <small className="calendar-task-hint" id={taskHint}>{needsChoice ? "Choose a task from the results."
           : query !== undefined ? "This session will be unassigned."
           : tokens || (plan.series_task_id ? "Task belongs to this series." : "Type a name to find an existing task.")}</small>

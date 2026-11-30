@@ -118,6 +118,10 @@ async function probeCalendarWrites(phase) {
       const taskInput = () => document.querySelector('#calendar-entry[open] .calendar-task-picker input');
       const description = () => document.querySelector('#calendar-entry[open] textarea');
       await wait(() => taskInput()?.value === task.title && description(), 'Task and description should be editable on open');
+      const openTask = () => document.querySelector('#calendar-entry[open] .calendar-task-field-heading .calendar-open-task');
+      const linkedTask = () => openTask() && new URL(openTask().href).searchParams.get('task');
+      check(linkedTask() === task.id && openTask().target === '_blank' &&
+        document.querySelectorAll('#calendar-entry .calendar-open-task').length === 1, 'Expected one exact task link beside the field');
       await wait(() => text('45m · #writing · !high', document.querySelector('.calendar-task-hint')), 'Task details are missing');
       check(!taskInput().readOnly && document.querySelectorAll('#calendar-entry .calendar-plan-details-editor').length === 1,
         'Expected one editable detail form');
@@ -134,10 +138,12 @@ async function probeCalendarWrites(phase) {
       set('Task', next.title);
       await wait(() => document.querySelector('#calendar-entry button[type=submit]')?.disabled, 'Unselected name can be submitted');
       await click(`${next.title} · ${next.id.slice(-8)}`);
+      check(linkedTask() === task.id, 'Task link moved before assignment was saved');
       await click('Save details');
       await wait(() => text('Session details saved.', document.querySelector('.calendar-range')) &&
         taskInput()?.value === next.title && description()?.value === 'Precise session notes' && !button('Save details'),
         'Saved details did not refresh');
+      check(linkedTask() === next.id, 'Task link did not follow the saved assignment');
       check(!document.querySelector('dialog.plan-dialog[open]'), 'Session details opened a nested dialog');
       const edited = await point(plan.id);
       check(edited.task_id === next.id && edited.notes === 'Precise session notes' && edited.tags === plan.tags &&
@@ -294,7 +300,7 @@ async function probeCalendarWrites(phase) {
       await wait(() => !entry() && !document.querySelector('#calendar-entry[open]'), 'Enter did not dismiss Entry details');
       await go(saved.searchParams.get('date'), id);
       await wait(() => document.querySelector('#calendar-entry[open]'), 'Entry details did not reopen');
-      const taskLink = [...document.links].find(link => link.textContent.startsWith('Open exact Task details'))?.href;
+      const taskLink = document.querySelector('#calendar-entry .calendar-open-task')?.href;
       const fallback = new URL(new URL(taskLink).searchParams.get('return'), location.origin).href;
       const timerLink = [...document.links].find(link => link.textContent.startsWith('Start working on this plan'))?.href;
       check(new URL(fallback).searchParams.get('date') === '2000-01-04', 'Lost task-detail return date');

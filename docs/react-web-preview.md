@@ -84,8 +84,8 @@ snapshot.
   Saved local plans show the editable task name and session description immediately. The task
   field searches existing tasks and shows the selected task’s estimate, tags and priority.
   **Save details** saves the changed fields together. Reassignment is restricted to non-series
-  plans without linked work or unfinished timers. The Task details link, original plan, tags,
-  and less-used actions live under
+  plans without linked work or unfinished timers. **Open task** beside the Task label opens
+  the saved assignment in a new tab. The original plan, tags, and less-used actions live under
   **More details and actions**. Recorded work and live timers are
   not draggable. In Month, moving a timed entry preserves its local clock time; an empty day
   or task drop starts from a 09:00 draft, and a multi-day selection keeps the selected day boundaries.

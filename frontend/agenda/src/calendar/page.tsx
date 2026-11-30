@@ -75,14 +75,15 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const agenda = row && agendaHandoff(row);
-  const taskHref = row?.task_id && taskDetailHref(row.task_id, locationContext());
+  const taskLink = row?.task_id ? <a className="calendar-open-task" href={taskDetailHref(row.task_id, locationContext())}
+    target="_blank" rel="noopener" aria-label="Open task (saved assignment, new tab)">Open task <span aria-hidden="true">↗</span></a> : null;
   const title = row ? entryTitle(row, titles) : "";
   const taskTitle = row?.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task";
   const controls = row && entryControls({ row, title, taskTitle });
   const original = row?.kind === "scheduled_session" && !isProviderPlan(row) ? row : null;
   const extraNotes = !controls?.details && row?.notes;
   const hasMetadata = Boolean(original || row?.kind === "recorded_work" || row?.tags || extraNotes);
-  const hasMore = hasMetadata || Boolean(controls?.more || row?.task_id || agenda);
+  const hasMore = hasMetadata || Boolean(controls?.more || agenda);
   const timeRow = row && <div className="calendar-entry-time">
     <div>
       <span className="calendar-entry-time-label">{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</span>
@@ -112,14 +113,14 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
     </div>
     {!row ? <p role="status">This entry is not visible in the current range and filter.</p> : <>
       <p className="calendar-entry-title-line">
-        {controls?.details ? original?.title && original.title !== taskTitle && <strong>{original.title}</strong>
-          : taskHref && title === taskTitle ? <a href={taskHref} target="_blank" rel="noopener"><strong>{taskTitle}</strong></a> : <strong>{title}</strong>}
+        {controls?.details ? original?.title && original.title !== taskTitle && <strong>{original.title}</strong> : <strong>{title}</strong>}
         <span className="muted">{entryKind(row)}</span>
       </p>
-      {!controls?.details && taskHref && title !== taskTitle &&
-        <p className="calendar-entry-task-link">Task: <a href={taskHref} target="_blank" rel="noopener">{taskTitle}</a></p>}
+      {!controls?.details && taskLink && <p className="calendar-task-field-heading">
+        <span>{title === taskTitle ? "Task" : `Task: ${taskTitle}`}</span>{taskLink}
+      </p>}
       {controls?.details
-        ? <PlanDetailsEditor key={`edit-details:${row.id}`} {...controls.details}>{timeRow}</PlanDetailsEditor>
+        ? <PlanDetailsEditor key={`edit-details:${row.id}`} {...controls.details} taskLink={taskLink}>{timeRow}</PlanDetailsEditor>
         : timeRow}
       {row.kind === "legacy_uncertain" && <p>This entry is not confirmed recorded work.</p>}
       {controls?.primary}
@@ -139,7 +140,6 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
           {extraNotes && <><dt>Notes</dt><dd className="notes">{extraNotes}</dd></>}
         </dl>}
         {controls?.more}
-        {taskHref && <div><a href={taskHref} target="_blank" rel="noopener">Open exact Task details (new tab)</a></div>}
         {agenda && <>
           {!agenda.exact && <p>Agenda does not include this entry in its start-day view. The link opens the day without selecting it.</p>}
           <a href={agenda.href} target="_blank" rel="noopener">
