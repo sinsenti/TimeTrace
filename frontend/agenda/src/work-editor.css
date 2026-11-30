@@ -6,11 +6,11 @@
   overscroll-behavior: contain;
   margin: auto;
   padding: 1rem;
-  border: 1px solid #9299a5;
+  border: 1px solid var(--border);
   border-radius: 0.6rem;
-  color: inherit;
-  background: Canvas;
-  color-scheme: light dark;
+  color: var(--text-main);
+  background: var(--panel);
+  color-scheme: inherit;
   overflow-wrap: anywhere;
 }
 .work-editor::backdrop { background: rgb(0 0 0 / 52%); }

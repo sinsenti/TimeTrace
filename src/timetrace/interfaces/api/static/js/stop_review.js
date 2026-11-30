@@ -21,7 +21,7 @@ async function mountStopReview({document, control, id, launcher = document.activ
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
     dialog.addEventListener('close', () => close());
     dialog.addEventListener('keydown', event => event.stopPropagation());
-    const explanation = make('p', 'This timer is paused. Decision time is excluded. Cancel or Escape leaves it paused; nothing is discarded. Other timers are unchanged.');
+    const explanation = make('p', 'Timer paused. Cancel leaves it paused without saving.');
     dialog.append(heading);
     if (timerLabel) dialog.append(make('p', timerLabel));
     dialog.append(explanation, status, body, cancel);
@@ -38,37 +38,43 @@ async function mountStopReview({document, control, id, launcher = document.activ
         try {
             const approval = await control.previewStop(id, request);
             if (closed || version !== generation) return;
-            if (timer.stop_review.cutoff) body.append(make('p', `Stop cutoff: ${date(timer.stop_review.cutoff)}`));
-            body.append(make('h3', `${approval.actual_parts.length} actual work parts (pauses excluded)`));
-            if (approval.actual_parts.length > 1) body.append(make('p','Separated work parts: consider the explicit split option, not a continuous interval that counts pauses.'));
+            const count = approval.actual_parts.length;
+            body.append(make('h3', `${count} actual work ${count === 1 ? 'part' : 'parts'} (pauses excluded)`));
             for (const part of approval.actual_parts) body.append(make('p', interval(part)));
-            for (const segment of approval.unsaved_segments || []) body.append(make('p', `Unsaved actual segment: ${interval(segment)} · Entry note: ${segment.notes || 'None'} · Tags: ${segment.tags || 'None'}`));
+            const entries = make('details');
+            entries.append(make('summary', 'Entry details'));
+            if (timer.stop_review.cutoff) entries.append(make('p', `Stop cutoff: ${date(timer.stop_review.cutoff)}`));
+            for (const segment of approval.unsaved_segments || []) entries.append(make('p', `Unsaved actual segment: ${interval(segment)} · Entry note: ${segment.notes || 'None'} · Tags: ${segment.tags || 'None'}`));
+            if (timer.scheduled_session_id) entries.append(make('p', 'The existing linked plan is retained. This review cannot reassign it.'));
+            body.append(entries);
             for (const work of approval.manifest?.matching_work || []) body.append(make('p', `Already recorded / matching work ${work.id}: ${interval(work)}. Matching is not ownership.`));
-            body.append(make('p', 'Save actual time preserves each Entry note/tag and the existing association. It does not edit the schedule or recreate saved history.'));
-            const label = make('label', 'Optional schedule action — explicitly choose a plan');
+            const schedule = make('details');
+            schedule.append(make('summary', approval.candidates.length ? 'Schedule options' : 'Schedule options — no eligible plans'));
+            schedule.open = Boolean(approval.selected_plan_id);
+            const label = make('label', 'Choose a plan');
             const select = make('select'); select.setAttribute('aria-label', 'Plan for optional Stop action');
             const none = make('option', 'No schedule action'); none.value = ''; select.append(none);
             for (const plan of approval.candidates) {
                 const option = make('option', `${plan.id.slice(-8)} · ${interval(plan)}`); option.value = plan.id; select.append(option);
             }
-            select.value = approval.selected_plan_id || ''; label.append(select); body.append(label);
+            select.value = approval.selected_plan_id || ''; label.append(select); schedule.append(label);
             select.addEventListener('change', () => void preview(approval.candidates.find(p => p.id === select.value)));
-            if (!approval.candidates.length) body.append(make('p', 'No eligible same-task plan. Taskless work can still be saved; overlap never assigns a task or a link.'));
-            if (timer.scheduled_session_id) body.append(make('p', 'The existing linked plan is retained. This review cannot reassign it.'));
             const selected = approval.candidates.find(p => p.id === approval.selected_plan_id);
             if (selected) {
-                body.append(make('p', `Original plan: ${interval({start_time:selected.original_start,end_time:selected.original_end})}`),
+                schedule.append(make('p', `Original plan: ${interval({start_time:selected.original_start,end_time:selected.original_end})}`),
                     make('p', `Current schedule: ${interval(selected)}`),
                     make('p', `Fit/split changes the current schedule to the actual parts above. The source original remains unchanged; split parts have their own originals, not an additive group original.`),
                     make('p', `Record as scheduled replaces only the approved unsaved work with exact current endpoints: ${interval(approval.effects.scheduled.interval)}. It does not append work or change the schedule.`));
             }
             const actions = make('footer'); actions.className = 'app-dialog-actions';
+            const scheduleActions = make('div'); scheduleActions.className = 'app-dialog-actions';
             const buttons = [];
             for (const [policy, text] of [['actual','Save actual time'],['continue','Continue timing'],['fit','Save work and fit schedule'],['split','Save work and split schedule'],['scheduled','Record as scheduled']]) {
                 const reasons = approval.blocked[policy] || [];
                 const button = make('button', text); button.type = 'button'; button.disabled = reasons.length > 0;
                 if (policy === 'actual') button.className = 'app-dialog-primary';
-                if (reasons.length) body.append(make('p', `${text}: ${reasons.join(' ')}`));
+                const isPrimary = policy === 'actual' || policy === 'continue';
+                if (reasons.length) (isPrimary ? body : schedule).append(make('p', `${text}: ${reasons.join(' ')}`));
                 button.addEventListener('click', async () => {
                     if (pending || closed) return;
                     if (control.hasNoteDraft?.(id)) { status.textContent = 'Save or discard the Entry note draft before approving Stop.'; return; }
@@ -108,9 +114,11 @@ async function mountStopReview({document, control, id, launcher = document.activ
                         explanation.textContent = 'Approval was dispatched. Closing does not cancel or undo it. Keep the saved operation and inspect its outcome; do not repeat the write.';
                     }
                 });
-                buttons.push(button); actions.append(button);
+                buttons.push(button); (isPrimary ? actions : scheduleActions).append(button);
             }
-            body.append(actions); status.textContent = 'Review exact actual parts and optional effects before saving. Existing saved or matching work may block replacements; use correction tools instead.';
+            schedule.append(scheduleActions);
+            body.append(schedule, actions);
+            status.textContent = 'Save actual time keeps notes, tags and links. It does not change the schedule.';
         } catch (err) {
             if (closed || version !== generation) return;
             status.textContent = `Could not preview: ${err.message}. Timer remains paused. Refresh status, then reopen Stop.`;

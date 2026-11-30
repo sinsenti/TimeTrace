@@ -28,7 +28,9 @@ keyed range boundary; keep state owned by the route or the captured request. Tim
 reuse the [Agenda timer workspace and operation recovery](react-agenda-preview.md#timer-write-boundary),
 not create a new writer or use navigation to start, resume or replay an operation. Calendar's
 **Timers** disclosure uses the same workspace for Start, Pause/Resume, reviewed Stop, idle review
-and receipt recovery. Live fragments come from that workspace's authoritative snapshot.
+and receipt recovery. Stop keeps the actual intervals and primary actions visible; entry metadata
+and optional schedule actions are expandable. Live fragments come from the workspace's authoritative
+snapshot.
 
 ## Calendar read slice ([#110](https://github.com/sinsenti/TimeTrace/issues/110))
 

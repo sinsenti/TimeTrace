@@ -70,7 +70,10 @@ test('mounted Stop review requires an explicit plan and shows separated actual p
     assert.ok(nodes.some(n=>n.textContent==='Save actual time'));
     assert.equal(nodes.find(n=>n.tagName==='select').value,'');
     assert.ok(nodes.some(n=>n.textContent?.includes('2 actual work parts')));
-    assert.equal(nodes.find(n=>n.textContent==='Save work and split schedule').disabled,true);
+    const schedule=nodes.find(n=>n.tagName==='details'&&n.children[0].textContent==='Schedule options');
+    assert.equal(schedule.open,false);
+    assert.equal(descendants(schedule).find(n=>n.textContent==='Save work and split schedule').disabled,true);
+    assert.ok(!descendants(schedule).some(n=>n.textContent==='Save actual time'));
     dialog.listeners.cancel({preventDefault(){}});
     assert.deepEqual(calls.map(c=>c[0]),['preview']);
     assert.equal(doc.activeElement.tagName,'button');
@@ -109,7 +112,9 @@ async function stopPage({wasRunning=true,lostCommit=false}={}) {
 test('mounted Stop explicitly selects a plan and commits exact preview via shared journal without intermediate stop/discard/create',async()=>{
     const p=await stopPage();let nodes=descendants(p.dialog);const select=nodes.find(n=>n.tagName==='select');
     select.value='plan-uuid';select.listeners.change();await new Promise(setImmediate);
-    nodes=descendants(p.dialog);await nodes.find(n=>n.textContent==='Record as scheduled').listeners.click();
+    nodes=descendants(p.dialog);
+    assert.equal(nodes.find(n=>n.tagName==='details'&&n.children[0].textContent==='Schedule options').open,true);
+    await nodes.find(n=>n.textContent==='Record as scheduled').listeners.click();
     const mutations=p.calls.filter(c=>c[0]==='POST'&&!c[1].endsWith('/stop-preview'));
     assert.equal(mutations.length,1);assert.equal(mutations[0][1],'/timers/timer-uuid/stop-commit');
     assert.deepEqual(mutations[0][2],{review_id:'review-op',expected_revision:3,scheduled_session_id:'plan-uuid',expected_plan_revision:8,consent_token:'selected-exact',policy:'scheduled',operation_id:'commit-op'});
