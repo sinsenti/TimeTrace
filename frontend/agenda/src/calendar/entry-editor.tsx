@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
-import { findPlanTasks, PlanRequestError, unconfirmed } from "../plan-api";
+import { PlanRequestError, unconfirmed } from "../plan-api";
 import { PlanDialog, usePlanDepartureGuard } from "../plan-shared";
 import { CalendarTimeField } from "./time-field";
+import { CalendarTaskPicker } from "./task-picker";
 import { planEndpoint, planInputTime, planInterval } from "../plan-times";
 import { useRead } from "../use-read";
 import type { CalendarPosition } from "./data";
@@ -12,20 +13,6 @@ import { CalendarTagsField, CalendarTimeControls, submitCalendarDraft } from "./
 
 export type WriteReview = { row: EditableEntry; attempt: string; message: string };
 type Failed = (review: WriteReview) => void;
-
-function LegacyTaskPicker({ choose }: { choose: (id: string | null, title: string) => void }) {
-  const [query, setQuery] = useState("");
-  const { read, retry } = useRead(findPlanTasks, query.trim(), 200);
-  return <div>
-    <label>Find a task<input type="search" value={query} maxLength={200} onChange={event => setQuery(event.target.value)} /></label>
-    <button type="button" onClick={() => choose(null, "No task")}>Clear task association</button>
-    {read.status === "loading" && <p role="status">Loading tasks…</p>}
-    {read.status === "failed" && <p role="alert">Could not load tasks. <button type="button" onClick={retry}>Retry</button></p>}
-    {read.status === "ready" && <ul aria-label="Task choices">{read.data.suggestions.map(task => <li key={task.id}>
-      <button type="button" onClick={() => choose(task.id, task.title)}>{task.title}{task.parent_title && ` · ${task.parent_title}`} · {task.id.slice(-8)}</button>
-    </li>)}</ul>}
-  </div>;
-}
 
 function ScopeUnavailable({ failed, retry }: { failed: boolean; retry: () => void }) {
   return failed ? <p role="alert">Could not verify task recurrence. No change was sent.
@@ -111,19 +98,17 @@ export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, sa
   return <PlanDialog launcher={launcher} title={legacy ? "Edit uncertain legacy entry" : "Edit current schedule"} cancel={cancel}>
     <h3>{title}</h3>
     {proposal && <p>Review the new times. Nothing has changed yet.</p>}
-    {legacy ? <p>This edits uncertain legacy history. It does not confirm or create actual work.</p> : <>
-      <p>{row.is_virtual ? "Original plan (provisional)" : "Original plan"}: {planInterval(row.original_start, row.original_end)}.</p>
-      <p>Changing the current schedule does not change the original plan or recorded work.</p>
-    </>}
+    {legacy && <p>This edits uncertain legacy history. It does not confirm or create actual work.</p>}
     {discard ? <div className="plan-actions">
       <p>Discard unsaved changes?</p>
       <button type="button" autoFocus onClick={() => setDiscard(false)}>Keep editing</button>
       <button type="button" onClick={close}>Discard changes</button>
     </div> : <form onSubmit={submit} onKeyDown={submitCalendarDraft}>
       <fieldset disabled={pending}>
-        <div className="plan-times">
-          <CalendarTimeField label="Start" value={start} change={value => { setStart(value); setScope("only_this"); }} />
-          <CalendarTimeField label="End" required={!legacy || Boolean(row.end_time)} value={end}
+        <div className="calendar-edit-time-grid">
+          <div className="calendar-edit-time-columns" aria-hidden="true"><span /><span>Date</span><span>Time (24h)</span></div>
+          <CalendarTimeField compact label="Start" value={start} change={value => { setStart(value); setScope("only_this"); }} />
+          <CalendarTimeField compact label="End" required={!legacy || Boolean(row.end_time)} value={end}
             change={value => { setEnd(value); setScope("only_this"); }} />
         </div>
         <CalendarTimeControls start={start} end={end} update={(from, to) => { setStart(from); setEnd(to); setScope("only_this"); }} />
@@ -138,7 +123,7 @@ export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, sa
         {legacy && <>
           <p>Task: <strong>{task.title}</strong></p>
           <button type="button" aria-expanded={picker} onClick={() => setPicker(value => !value)}>Change task association</button>
-          {picker && <LegacyTaskPicker choose={(id, title) => { setTask({ id, title }); setScope("only_this"); }} />}
+          {picker && <CalendarTaskPicker choose={(id, title) => { setTask({ id, title }); setScope("only_this"); }} />}
           <CalendarTagsField value={tags} known={row.tags.split(/\s+/).filter(Boolean)}
             change={value => { setTags(value); setScope("only_this"); }} />
           <label>Notes<textarea value={notes} onChange={event => { setNotes(event.currentTarget.value); setScope("only_this"); }} /></label>

@@ -74,10 +74,13 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const agenda = row && agendaHandoff(row);
-  const controls = row && entryControls({ row, title: entryTitle(row, titles),
-    taskTitle: row.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task" });
+  const taskHref = row?.task_id && taskDetailHref(row.task_id, locationContext());
+  const title = row ? entryTitle(row, titles) : "";
+  const taskTitle = row?.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task";
+  const controls = row && entryControls({ row, title, taskTitle });
   const original = row?.kind === "scheduled_session" && !isProviderPlan(row) ? row : null;
-  const hasMetadata = Boolean(original || row?.kind === "recorded_work" || row?.tags || row?.notes);
+  const extraNotes = !controls?.details && row?.notes;
+  const hasMetadata = Boolean(original || row?.kind === "recorded_work" || row?.tags || extraNotes);
   const hasMore = hasMetadata || Boolean(controls?.more || row?.task_id || agenda);
   useEffect(() => {
     const node = dialog.current;
@@ -85,7 +88,7 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
     return () => { if (node?.open) node.close(); };
   }, []);
   return <dialog ref={dialog} className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title"
-    onCancel={event => { event.preventDefault(); close(); }}
+    onCancel={event => { event.preventDefault(); if (!controls?.detailsBusy) close(); }}
     onKeyDown={event => {
       const enterOnDetails = event.key === "Enter" &&
         (event.target === heading.current || event.target === event.currentTarget) &&
@@ -93,14 +96,18 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
       if ((!enterOnDetails && event.key !== "Escape") || event.defaultPrevented || event.nativeEvent.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) close();
+      if (!event.repeat && !controls?.detailsBusy) close();
     }}>
     <div className="section-heading">
       <h3 id="calendar-entry-title" ref={heading} tabIndex={-1} autoFocus>Entry details</h3>
-      <button type="button" onClick={close}>Close details</button>
+      <button type="button" disabled={controls?.detailsBusy} onClick={close}>Close details</button>
     </div>
     {!row ? <p role="status">This entry is not visible in the current range and filter.</p> : <>
-      <p><strong>{entryTitle(row, titles)}</strong> · {entryKind(row)}</p>
+      <p className="calendar-entry-title-line">
+        {taskHref && title === taskTitle ? <a href={taskHref} target="_blank" rel="noopener"><strong>{taskTitle}</strong></a> : <strong>{title}</strong>}
+        <span className="muted">{entryKind(row)}</span>
+      </p>
+      {taskHref && title !== taskTitle && <p className="calendar-entry-task-link">Task: <a href={taskHref} target="_blank" rel="noopener">{taskTitle}</a></p>}
       <div className="calendar-entry-time">
         <div>
           <span className="calendar-entry-time-label">{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</span>
@@ -108,6 +115,7 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
         </div>
         {controls?.editTime}
       </div>
+      {controls?.details}
       {row.kind === "legacy_uncertain" && <p>This entry is not confirmed recorded work.</p>}
       {controls?.primary}
       {hasMore && <details className="calendar-entry-info" key={row.id}>
@@ -123,10 +131,10 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
             <dt>Plan link</dt><dd>{row.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</dd>
           </>}
           {row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
-          {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
+          {extraNotes && <><dt>Notes</dt><dd className="notes">{extraNotes}</dd></>}
         </dl>}
         {controls?.more}
-        {row.task_id && <div><a href={taskDetailHref(row.task_id, locationContext())} target="_blank" rel="noopener">Open exact Task details (new tab)</a></div>}
+        {taskHref && <div><a href={taskHref} target="_blank" rel="noopener">Open exact Task details (new tab)</a></div>}
         {agenda && <>
           {!agenda.exact && <p>Agenda does not include this entry in its start-day view. The link opens the day without selecting it.</p>}
           <a href={agenda.href} target="_blank" rel="noopener">

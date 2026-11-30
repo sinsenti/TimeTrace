@@ -107,6 +107,45 @@ async function probeCalendarWrites(phase) {
   }
   const meta = 'tt-calendar-111-browser';
   try {
+    if (phase === 'entry-details-edit') {
+      const task = await api('/api/tasks', 'POST', {title: `Inspector task ${crypto.randomUUID().slice(0, 8)}`});
+      const next = await api('/api/tasks', 'POST', {title: `Replacement task ${crypto.randomUUID().slice(0, 8)}`});
+      const day = '2092-07-29';
+      const plan = await api('/scheduled-sessions', 'POST', {task_id: task.id, tags: '#inspection',
+        start_time: utc(`${day}T08:30`), end_time: utc(`${day}T09:00`)});
+      await go(day, plan.id);
+      const taskLink = await wait(() => document.querySelector('#calendar-entry[open] .calendar-entry-title-line a'), 'Missing task title link');
+      check(new URL(taskLink.href).searchParams.get('task') === task.id, 'Title link points to a different task');
+      await click('Add description');
+      await wait(() => document.querySelector('#calendar-entry textarea'), 'No inline description editor');
+      check(document.querySelectorAll('#calendar-entry .calendar-plan-details-editor').length === 1, 'Duplicate detail editor');
+      set('Session description', 'Precise session notes');
+      await click('Save description');
+      await wait(() => text('Precise session notes', document.querySelector('.calendar-plan-description')), 'Description did not refresh inside Entry details');
+      check(!document.querySelector('dialog.plan-dialog[open]'), 'Description opened a nested dialog');
+      await click('Change task');
+      await wait(() => document.querySelector('#calendar-entry .calendar-task-picker input'), 'No inline task picker');
+      set('Find a task', next.title);
+      await click(`${next.title} · ${next.id.slice(-8)}`);
+      await click('Save task');
+      await wait(() => text(next.title, document.querySelector('#calendar-entry .calendar-entry-title-line')), 'Task assignment did not refresh');
+      const edited = await point(plan.id);
+      check(edited.task_id === next.id && edited.notes === 'Precise session notes' && edited.tags === plan.tags &&
+        edited.start_time === plan.start_time && edited.end_time === plan.end_time && edited.original_end === plan.original_end,
+        'Metadata save changed something other than the session notes or task');
+      check(!(await api(`/api/tasks/${task.id}`)).description, 'Session description changed the task description');
+      await click('Edit time');
+      const time = await wait(() => activeDialog()?.querySelector('.calendar-edit-time-grid'), 'No compact time editor');
+      const rows = time.querySelectorAll('.calendar-endpoint-compact');
+      check(rows.length === 2 && activeDialog().scrollWidth <= activeDialog().clientWidth, 'Compact Start/End rows are missing or overflow');
+      rows[0].querySelector('button').click();
+      await click(':45');
+      check(rows[0].querySelector('[aria-label="Start time"]').value === '08:45', 'Compact picker lost the draft hour');
+      await click('Cancel');
+      await click('Discard changes');
+      check(writes.length === 2 && writes.every(write => write.startsWith(`PUT /scheduled-sessions/${plan.id}`)), 'Expected only two metadata writes');
+      return {writes, width: innerWidth};
+    }
     if (phase === 'duration-edit') {
       const task = await api('/api/tasks', 'POST', {title: `Direct duration ${crypto.randomUUID().slice(0, 8)}`});
       const day = '2092-07-24';
@@ -312,6 +351,13 @@ async function probeCalendarWrites(phase) {
       const manifest = await api(`/scheduled-sessions/${id}/removal-preview`);
       check(manifest.manifest.work.length === 1 && manifest.manifest.work[0].id !== unlinked.id, 'Manifest inferred ownership');
       const linked = manifest.manifest.work[0].id;
+      await click('Change task');
+      await click('Clear task association');
+      await click('Save task');
+      await wait(() => text('Resolve associated work/timers before task assignment.'), 'Reassignment bypassed linked-work protection');
+      check((await point(id)).task_id === task.id && (await api(`/recorded-work/${linked}`)).scheduled_session_id === id,
+        'Rejected task change detached linked work');
+      await click('Cancel details edit');
       await click('Remove, delete or fit schedule');
       await wait(() => text('Whole explicitly linked recorded entries (1)'), 'Missing exact removal preview');
       await click('Cancel');
