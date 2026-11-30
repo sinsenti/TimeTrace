@@ -447,6 +447,7 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
       const due = planningDateCue(task.due_date, task.next_occurrence_date || task.assigned_date, localDay());
       return <li key={task.id} data-task-id={task.id} className={paint ? "calendar-task-painted" : undefined}
         style={paint && { backgroundColor: paint.background, color: paint.ink }}>
+        {canDrop && fresh && <span className="calendar-task-drag-surface" data-calendar-drag aria-hidden="true" />}
         <div>
           <div className="calendar-task-title">
             <a href={taskDetailHref(task.id, returnTo)} draggable={false}

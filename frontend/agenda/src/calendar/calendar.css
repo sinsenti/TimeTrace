@@ -95,7 +95,7 @@
 }
 .calendar-task-cards li {
   display: flex; flex-direction: column; justify-content: space-between; gap: .375rem;
-  min-height: 96px; min-width: 0; overflow-wrap: anywhere;
+  position: relative; isolation: isolate; min-height: 96px; min-width: 0; overflow-wrap: anywhere;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
 }
 .calendar-task-cards .calendar-task-painted { border-color: transparent; box-shadow: 0 2px 5px rgb(0 0 0 / 20%); }
@@ -112,8 +112,11 @@
 .calendar-task-painted .calendar-task-chip, .calendar-task-painted .calendar-task-footer button {
   background: rgb(0 0 0 / 60%); color: white; border-color: transparent;
 }
-.calendar-task-drag-title { cursor: grab; user-select: none; }
-.calendar-task-drag-title:active { cursor: grabbing; }
+/* The drag surface covers unused space without stealing the card's links or buttons. */
+.calendar-task-drag-surface { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.calendar-task-cards li :is(a, button) { position: relative; z-index: 2; }
+.calendar-task-drag-surface, .calendar-task-drag-title { cursor: grab; user-select: none; }
+:is(.calendar-task-drag-surface, .calendar-task-drag-title):active { cursor: grabbing; }
 .calendar-task-painted a:focus-visible { outline-color: currentColor !important; }
 .calendar-task-painted button:focus-visible { outline-color: #12131d !important; box-shadow: 0 0 0 2px #fff; }
 .calendar-task-painted button:disabled { opacity: .75; cursor: default; }
