@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import type { components } from "./api.generated";
 import { localDay } from "./local-day";
+import type { CreateDraftTask } from "./plan-create";
 import { planEndpoint, planInputTime } from "./plan-times";
 import { legacyUiEnabled } from "./preview-routes";
 import { useRead } from "./use-read";
@@ -8,7 +9,7 @@ import type { TimerResult } from "./timer-workspace";
 import { type PlanRow, type RecordingDraft, type RecordingPreview, type WorkRow, WorkHttpError, workApi } from "./work-api";
 import { WorkDialog, WorkInterval, localWorkInput, workError } from "./work-fields";
 
-export type SlotRecordingSeed = { task: { id: string; title: string }; start: string; end: string; tags: string };
+export type SlotRecordingSeed = { task: { id: string | null; title: string }; start: string; end: string; tags: string };
 type Capture = { day: string; plan?: PlanRow; title?: string; slot?: SlotRecordingSeed };
 type RecordingAck = WorkRow & Partial<Pick<components["schemas"]["RecordedWorkCreated"], "warnings">>;
 type OnSaved = (row: RecordingAck) => void;
@@ -127,8 +128,8 @@ function instant(value: string) {
   return date.toISOString();
 }
 
-export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged }: Capture & {
-  onClose: () => void; onSaved: OnSaved; journalChanged: () => void;
+export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged, createDraftTask }: Capture & {
+  onClose: () => void; onSaved: OnSaved; journalChanged: () => void; createDraftTask?: CreateDraftTask;
 }) {
   const [context, setContext] = useState(plan);
   const [task, setTask] = useState<{ id: string | null; title: string }>(slot?.task ??
@@ -229,6 +230,9 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
         <p>Task: <strong>{task.title}</strong></p>
         {slot && <p>No scheduled session will be linked.</p>}
         <TaskPicker choose={(choice) => { setTask(choice); setAttach(false); invalidate(); }} />
+        {createDraftTask && !context && <button type="button" onClick={event => createDraftTask(event.currentTarget, choice => {
+          setTask(choice); setAttach(false); invalidate();
+        })}>Create and attach task</button>}
         {context && <div className="work-preview">
           <p>Selected plan: {title ?? context.id} · <WorkInterval start={context.start_time} end={context.end_time} /></p>
           <label className="work-check"><input type="checkbox" checked={attach}

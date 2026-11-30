@@ -100,11 +100,12 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   </section>;
 }
 
-function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask }: {
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange }: {
   range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
   update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
   narrow: boolean; listLayout: boolean; toggleLayout: () => void; readVersion: number;
   taskPaints: ReadonlyMap<string, TaskPaint>; dropTask?: PlanningDrop;
+  selectRange?: (start: Date, end: Date) => void;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
   const readKey = calendarReadKey(range, readVersion);
@@ -149,7 +150,7 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     }} />}
     {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
     {useList ? (hasEntries && <CalendarList {...scheduleProps} />) :
-      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} />}
+      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} />}
   </>;
 }
 
@@ -245,7 +246,7 @@ export default function CalendarPage() {
     <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
       links={previewLinks("calendar", context.date)} />
     <div className="calendar-workspace">
-      <CalendarPlanning canDrop={canDrop} drop={planningDrop} context={context} colors={settings} tasksRead={tasksRead} updateFilters={planning => {
+      <CalendarPlanning canDrop={canDrop} drop={planningDrop} taskVersion={actions.taskVersion} context={context} colors={settings} tasksRead={tasksRead} updateFilters={planning => {
         const next = { ...context, planning };
         history.replaceState(null, "", calendarHref(calendarPath, next));
         setContext(next);
@@ -281,6 +282,7 @@ export default function CalendarPage() {
         {/* A→B→A uses a new read owner, even if the first A settled before leaving. */}
         <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, readVersion, taskPaints }}
           dropTask={canDrop ? (card, date) => planningDrop.current?.(card, date) : undefined}
+          selectRange={context.view !== "dayGridMonth" ? actions.selectRange : undefined}
           entryControls={actions.entryControls} toggleLayout={() => setListLayout(value => !value)} />
       </section>
     </div>

@@ -55,7 +55,10 @@ there. The preview only places live fragments and links out to the exact timer i
   Dense overlapping entries remain reachable via the grid overflow or the list disclosures.
   Drag a fresh task by its title or grip to a timed slot to open the same confirmation as **Schedule**, with the
   dropped start filled in. A drop never writes on its own. **Schedule** remains available in the
-  month, keyboard and touch/list flows.
+  month, keyboard and touch/list flows. Click an empty time slot or drag across slots in a timed
+  grid to prefill a draft. An elapsed range opens **Record actual work**; other ranges open **Plan
+  session**. Either draft can create and attach a task without saving any time. Use the toolbar
+  buttons to enter times without the grid.
 - One typed `GET /agenda` per range/retry uses local midnight boundaries converted to UTC with
   `legacy_cohort=start&include_task_titles=true`. As in current Calendar, plans and live
   projections overlap the range while recorded and uncertain legacy rows are selected by start.

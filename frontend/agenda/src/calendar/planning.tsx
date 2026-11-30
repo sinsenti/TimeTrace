@@ -136,7 +136,9 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
   </PlanDialog>;
 }
 
-function TaskCreator({ launcher, close, statuses, created, returnTo }: Dialog & { statuses: string[]; created: () => void; returnTo: string }) {
+export function CalendarTaskCreator({ launcher, close, statuses, created, returnTo }: Dialog & {
+  statuses: string[]; created: (task?: { id: string; title: string }) => void; returnTo?: string;
+}) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState("");
@@ -174,7 +176,7 @@ function TaskCreator({ launcher, close, statuses, created, returnTo }: Dialog & 
         estimated_minutes: estimate === "" ? null : Number(estimate), attachments: "", color: "auto", is_recurring: false,
         requires_session_review: true });
       setSaved(task);
-      created();
+      created(task);
     } catch (failure) { setError((failure as Error).message); }
     finally { lock.current = false; setPending(false); }
   }
@@ -190,7 +192,8 @@ function TaskCreator({ launcher, close, statuses, created, returnTo }: Dialog & 
   }
   return <PlanDialog launcher={launcher} title="Create planning task" cancel={cancel}>
     {saved ? <>
-      <p role="status">Task created. <a href={taskDetailHref(saved.id, returnTo)}>{saved.title}</a></p>
+      <p role="status">{returnTo ? <>Task created. <a href={taskDetailHref(saved.id, returnTo)}>{saved.title}</a></>
+        : <>Task created and attached to the draft. The time is not saved yet.</>}</p>
       <button type="button" onClick={close}>Done</button>
     </> : broken ? <>
       <p role="alert">Task safety storage is unavailable or unreadable. No new task can be sent.</p>
@@ -203,7 +206,8 @@ function TaskCreator({ launcher, close, statuses, created, returnTo }: Dialog & 
         <label>Search checked tasks<input type="search" value={query} onChange={event => setQuery(event.currentTarget.value)} /></label>
         <ul className="calendar-checked-tasks">{[...results].sort((a,b) => b.created_at.localeCompare(a.created_at))
           .filter(task => task.title.toLowerCase().includes(query.trim().toLowerCase())).map(task => <li key={task.id}>
-            <a href={taskDetailHref(task.id, returnTo)}>{task.title} · {task.id.slice(-8)}</a>
+            {returnTo ? <a href={taskDetailHref(task.id, returnTo)}>{task.title} · {task.id.slice(-8)}</a>
+              : <>{task.title} · {task.id.slice(-8)}</>}
           </li>)}</ul>
         <button type="button" disabled={pending} onClick={() => {
           if (!hold) return;
@@ -219,6 +223,7 @@ function TaskCreator({ launcher, close, statuses, created, returnTo }: Dialog & 
     </div> : <form onSubmit={submit}>
       <fieldset disabled={pending}>
         <label>Task title<input required value={title} onChange={event => setTitle(event.currentTarget.value)} /></label>
+        {!returnTo && <p>This saves a task, not time. The task remains saved if you cancel the time draft.</p>}
         <p>Title syntax such as [25m], #tag or an hourly quick-add keeps its normal meaning.</p>
         <label>Description<textarea value={description} onChange={event => setDescription(event.currentTarget.value)} /></label>
         <label>Default tags<input value={tags} onChange={event => setTags(event.currentTarget.value)} /></label>
@@ -245,12 +250,12 @@ function TaskCreator({ launcher, close, statuses, created, returnTo }: Dialog & 
   </PlanDialog>;
 }
 
-export function CalendarPlanning({ context, colors, tasksRead, updateFilters, recordingBlocked, record, planSaved, tasksChanged, canDrop, drop }: {
+export function CalendarPlanning({ context, colors, tasksRead, updateFilters, recordingBlocked, record, planSaved, tasksChanged, canDrop, drop, taskVersion }: {
   colors: CalendarColorPreferences; tasksRead: (status: string, rows: PlanningTask[]) => void;
   context: CalendarContext; updateFilters: (value: string) => void; recordingBlocked: boolean;
   record: (capture: Captured, seed: SlotRecordingSeed) => void;
   planSaved: (owner: CalendarContext, plan: SavedPlan) => void; tasksChanged: () => void;
-  canDrop: boolean; drop: RefObject<PlanningDrop | null>;
+  canDrop: boolean; drop: RefObject<PlanningDrop | null>; taskVersion: number;
 }) {
   const [stacked, setStacked] = useState(() => matchMedia(stackedPlanning).matches);
   const [choice, setChoice] = useState<boolean>();
@@ -286,7 +291,7 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
     if (event.currentTarget.open !== open) setChoice(event.currentTarget.open);
   }}>
     <summary ref={summary}>Planning tasks</summary>
-    {(open || started) && <PlanningCards {...{ filter, version, returnTo, colors, tasksRead, canDrop, drop }} refresh={() => setVersion(n => n + 1)} change={next => {
+    {(open || started) && <PlanningCards {...{ filter, returnTo, colors, tasksRead, canDrop, drop }} version={version + taskVersion} refresh={() => setVersion(n => n + 1)} change={next => {
       updateFilters(JSON.stringify(next));
       if (next.status !== filter.status) {
         try { localStorage.setItem(statusKey, next.status); } catch { /* URL still owns the scoped filter. */ }
@@ -295,7 +300,7 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
       choose={(task, launcher, date) => {
         if (!intent) setIntent({ launcher, owner: context, mode: "slot", task, droppedStart: date?.toISOString() });
       }}
-      dialog={statuses => intent?.mode === "task" ? <TaskCreator launcher={intent.launcher} close={close} statuses={statuses} returnTo={returnTo}
+      dialog={statuses => intent?.mode === "task" ? <CalendarTaskCreator launcher={intent.launcher} close={close} statuses={statuses} returnTo={returnTo}
         created={() => { setVersion(n => n + 1); tasksChanged(); }} /> : intent?.mode === "slot" ? <SlotOwner {...intent} close={close}
         recordingBlocked={recordingBlocked} saved={plan => planSaved(intent.owner, plan)} statusRead={() => setVersion(n => n + 1)}
         record={seed => { setIntent(undefined); record(intent, seed); }} /> : null} />}

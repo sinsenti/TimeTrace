@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { components } from "../api.generated";
 import { localDay } from "../local-day";
 import { PlanRecovery, usePlanSafetyHold } from "../plan-confirmation";
-import { PlanCreate, planCreatePending } from "../plan-create";
+import { PlanCreate, planCreatePending, type CreateDraftTask } from "../plan-create";
 import { PlanExtension } from "../plan-extension";
 import type { PlanOperationResult } from "../plan-operation";
 import { PlanRemoval } from "../plan-removal";
@@ -13,11 +13,15 @@ import type { CalendarContext } from "./context";
 import type { CalendarEntry, CalendarPosition } from "./data";
 import { CalendarEntryEditor, LegacyRemoval, type WriteReview } from "./entry-editor";
 import { entryIdentity, occurrenceIdentity, readLatest } from "./mutations";
+import { CalendarTaskCreator } from "./planning";
+import { planningStatuses } from "./planning-api";
+import { useRead } from "../use-read";
+import { calendarDraftForRange } from "./selection";
 
 type Action = "edit" | "extend" | "remove" | "record";
 type Selection = { row: CalendarEntry; title: string; taskTitle: string };
 type Intent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
-  { action: "create"; minutes: number } | { action: "record-new"; slot?: SlotRecordingSeed } | ({ action: Action } & Selection)
+  { action: "create"; minutes: number; interval?: { start: string; end: string } } | { action: "record-new"; slot?: SlotRecordingSeed } | ({ action: Action } & Selection)
 );
 export type CalendarChange = {
   saved?: CalendarPosition;
@@ -62,6 +66,11 @@ function ReviewAttempt({ review, reviewed }: {
 
 export function useCalendarActions(context: CalendarContext, slotMinutes: number, change: (change: CalendarChange) => void, fallbackFocus: () => void) {
   const [intent, setIntent] = useState<Intent>();
+  const [taskVersion, tasksChanged] = useState(0);
+  const [nestedTask, setNestedTask] = useState<Parameters<CreateDraftTask>>();
+  const planButton = useRef<HTMLButtonElement>(null);
+  const statuses = useRead(planningStatuses, "calendar-draft");
+  const createDraftTask: CreateDraftTask = (launcher, attach) => setNestedTask([launcher, attach]);
   const [reviews, setReviews] = useState<WriteReview[]>([]);
   const [, journalChanged] = useState(0);
   const planHold = usePlanSafetyHold();
@@ -112,12 +121,13 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
     const { owner, launcher, action } = intent;
     const dialog = { launcher, close };
     if (action === "create") editor = <PlanCreate {...dialog} day={owner.date} defaultMinutes={intent.minutes}
+      interval={intent.interval} createDraftTask={createDraftTask}
       acknowledge={saved => change({ owner, source: saved ? null : undefined, saved, message: saved ? "Scheduled session saved." : undefined })} />;
     if (action === "record-new" || action === "record" && "row" in intent && intent.row.kind === "scheduled_session") {
       const plan = "row" in intent && intent.row.kind === "scheduled_session" ? intent.row : undefined;
       editor = <ManualRecording day={plan ? localDay(new Date(plan.start_time)) : owner.date} plan={plan}
         title={"title" in intent ? intent.title : undefined} slot={"slot" in intent ? intent.slot : undefined}
-        onClose={close} onSaved={row => recordingSaved(row, intent)}
+        createDraftTask={createDraftTask} onClose={close} onSaved={row => recordingSaved(row, intent)}
         journalChanged={() => journalChanged(n => n + 1)} />;
     }
     if ("row" in intent && intent.row.kind !== "recorded_work") {
@@ -157,14 +167,34 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
   }
 
   const createControls = <div className="plan-actions">
-    <button type="button" onClick={event => {
+    <button ref={planButton} type="button" onClick={event => {
       if (!planCreatePending()) setIntent({ owner: context, launcher: event.currentTarget, action: "create", minutes: slotMinutes });
     }}>Plan session</button>
     <button type="button" disabled={recordingBlocked} onClick={event => setIntent({
       owner: context, launcher: event.currentTarget, action: "record-new",
     })}>Record actual work</button>
   </div>;
-  return { createControls, editor, recoveries, entryControls, recordingBlocked,
+  return { createControls, editor: <>
+    {editor}
+    {intent && nestedTask && <CalendarTaskCreator launcher={nestedTask[0]} close={() => setNestedTask(undefined)}
+      statuses={statuses.read.status === "ready" ? statuses.read.data : []} created={task => {
+        if (task) nestedTask[1](task);
+        tasksChanged(version => version + 1);
+      }} />}
+    </>, recoveries, entryControls, recordingBlocked, taskVersion,
+    selectRange(start: Date, end: Date) {
+      const launcher = planButton.current;
+      const draft = calendarDraftForRange(start, end, Date.now());
+      if (!launcher || intent || !draft || (draft.kind === "plan" && planCreatePending())) return;
+      // A grid selection has no button of its own. Give both dialogs a stable return point.
+      launcher.focus({ preventScroll: true });
+      if (draft.kind === "record") {
+        setIntent({ owner: context, launcher, action: "record-new",
+          slot: { ...draft.interval, task: { id: null, title: "Unassigned" }, tags: "" } });
+      } else {
+        setIntent({ owner: context, launcher, action: "create", minutes: slotMinutes, interval: draft.interval });
+      }
+    },
     recordSlot(capture: Pick<Intent, "owner" | "launcher">, slot: SlotRecordingSeed) {
       if (!recordingBlocked) setIntent({ ...capture, action: "record-new", slot });
     } };

@@ -32,9 +32,10 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
   inspect(entry, launcher);
 }
 
-export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, taskPaints, dropTask }: ScheduleProps & {
+export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, taskPaints, dropTask, selectRange }: ScheduleProps & {
   taskPaints: ReadonlyMap<string, TaskPaint>;
   dropTask?: (card: HTMLElement, date: Date) => void;
+  selectRange?: (start: Date, end: Date) => void;
 }) {
   return <div className="calendar-grid" aria-label="Calendar grid">
     <FullCalendar key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
@@ -43,7 +44,12 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       slotDuration={{ minutes: slotMinutes }} defaultTimedEventDuration={{ minutes: slotMinutes }} nowIndicator
       droppable={Boolean(dropTask)} dropAccept="[data-calendar-drag]"
       drop={({ draggedEl, date, allDay }) => { if (!allDay) dropTask?.(draggedEl, date); }}
-      eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={false}
+      eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={Boolean(selectRange)} selectMirror
+      selectAllow={({ allDay }) => !allDay}
+      select={({ start, end, view }) => {
+        view.calendar.unselect();
+        selectRange?.(start, end);
+      }}
       dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
       views={{ timeGrid: { dayHeaderFormat: { weekday: "short", month: "numeric", day: "numeric" } },
         timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, dateAlignment: "day" } }}

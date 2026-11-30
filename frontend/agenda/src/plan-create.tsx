@@ -48,6 +48,7 @@ function TaskPicker({ select }: { select: (task: { id: string; title: string }) 
 }
 
 type PlanTask = { id: string; title: string };
+export type CreateDraftTask = (launcher: HTMLButtonElement, attach: (task: PlanTask) => void) => void;
 export type PlanAttachment = {
   task?: PlanTask;
   start: string;
@@ -61,13 +62,15 @@ type CreateOptions = {
   attachment: (draft: PlanAttachment) => ReactNode;
 };
 
-export function PlanCreate({ day, launcher, close, acknowledge, options, defaultMinutes }: {
+export function PlanCreate({ day, launcher, close, acknowledge, options, defaultMinutes, interval, createDraftTask }: {
   day: string; launcher: HTMLButtonElement; close: () => void; acknowledge: (saved?: SavedPlan) => void;
   options?: CreateOptions;
   defaultMinutes?: number;
+  interval?: { start: string; end: string };
+  createDraftTask?: CreateDraftTask;
 }) {
-  const initialStart = options?.seed.start ?? `${day}T09:00`;
-  const initialEnd = options?.seed.end ?? (defaultMinutes === undefined ? `${day}T10:00`
+  const initialStart = options?.seed.start ?? (interval ? planInputTime(interval.start) : `${day}T09:00`);
+  const initialEnd = options?.seed.end ?? (interval ? planInputTime(interval.end) : defaultMinutes === undefined ? `${day}T10:00`
     : planInputTime(new Date(+new Date(initialStart) + defaultMinutes * 60_000).toISOString()).slice(0, 16));
   const initialTags = options?.seed.tags ?? "";
   const initialTask = options?.seed.task;
@@ -109,7 +112,7 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
     if (lock.current || planCreatePending() || hold || saved || confirmDiscard || initialHold.broken) return;
     let draft: PlanDraft;
     try {
-      draft = { start_time: planEndpoint(start), end_time: planEndpoint(end), task_id: task?.id ?? null, notes, tags };
+      draft = { start_time: planEndpoint(start, interval?.start), end_time: planEndpoint(end, interval?.end), task_id: task?.id ?? null, notes, tags };
       if (Date.parse(draft.end_time) <= Date.parse(draft.start_time)) throw Error("End must be after Start.");
     } catch (failure) {
       setError((failure as Error).message || "Could not prepare the plan.");
@@ -204,6 +207,9 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
             <span>Task: {task?.title ?? "No task"}</span>
             <button type="button" ref={taskToggle} aria-expanded={chooseTask} onClick={() => setChooseTask(value => !value)}>{chooseTask ? "Hide task search" : "Choose a task"}</button>
             {task && <button type="button" onClick={() => setTask(undefined)}>Use no task</button>}
+            {createDraftTask && <button type="button" onClick={event => createDraftTask(event.currentTarget, value => {
+              setTask(value); setChooseTask(false);
+            })}>Create and attach task</button>}
           </div>
           {chooseTask && <TaskPicker select={value => {
             setTask(value); setChooseTask(false); taskToggle.current?.focus();
