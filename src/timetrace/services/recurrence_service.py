@@ -344,7 +344,15 @@ class RecurrenceService:
 
     # --- projection ------------------------------------------------------------------
 
-    def project_range(self, start: datetime, end: datetime, *, overlap: bool = False) -> list[ProjectedOccurrence]:
+    def project_range(
+        self,
+        start: datetime,
+        end: datetime,
+        *,
+        overlap: bool = False,
+        task_ids: set[str] | None = None,
+        live_after: datetime | None = None,
+    ) -> list[ProjectedOccurrence]:
         """Live projections in a bounded window. Legacy Calendar selects by start; planning by overlap."""
         lower_req, upper = _naive_utc(start), _naive_utc(end)
         if (upper - lower_req) > timedelta(days=MAX_WINDOW_DAYS):
@@ -355,11 +363,15 @@ class RecurrenceService:
 
         candidates = []
         for task in self.list_recurring_tasks():
+            if task_ids is not None and task.id not in task_ids:
+                continue
             spec = self.spec_for_task(task)
             if not spec:
                 continue
             if overlap:
-                occurrences = expand_overlapping(spec, lower_req, upper, task.id, live_after=now)
+                occurrences = expand_overlapping(
+                    spec, lower_req, upper, task.id, live_after=now if live_after is None else live_after
+                )
             else:
                 lower = max(lower_req, now - timedelta(minutes=spec.duration_minutes))
                 cutoff = max(now, lower_req)
@@ -446,6 +458,11 @@ class RecurrenceService:
             task.recurrence_dtstart.isoformat(),
             task.recurrence_timezone,
         )
+        from timetrace.services.google_plan_scope_service import overlays
+
+        policies = overlays(self.db, task_id=task.id)
+        if policies:
+            basis += ([(p.id, p.changes_json, p.reset) for p in policies],)
         return ProjectedOccurrence(
             occurrence_id=occurrence_id,
             task_id=task.id,
@@ -571,7 +588,11 @@ class RecurrenceService:
         end = occurrence.end_utc
         if planning:
             cutoff = accepted_at.astimezone(UTC).replace(tzinfo=None) if accepted_at is not None else _now_naive()
-            if end <= cutoff or (task.status or "").strip().lower() in self._completed_status_names():
+            from timetrace.services.google_plan_scope_service import native_fields
+
+            effective, _ = native_fields(self.db, task.id, occurrence_start, end)
+            effective_end = datetime.fromisoformat(effective["time"][1]).replace(tzinfo=None)
+            if effective_end <= cutoff or (task.status or "").strip().lower() in self._completed_status_names():
                 raise EntityNotFoundError("Occurrence", occurrence_id)
             intervals = self._real_session_intervals([task.id], occurrence_start, end)
             if self._occurrence_covered(intervals.get(task.id, ()), occurrence_start, end):

@@ -5,6 +5,7 @@ from timetrace.interfaces.api.routers.analytics import router as analytics_route
 from timetrace.interfaces.api.routers.dashboards import router as dashboards_router
 from timetrace.interfaces.api.routers.goals import router as goals_router
 from timetrace.interfaces.api.routers.goals import weekly_router
+from timetrace.interfaces.api.routers.google_calendar import router as google_calendar_router
 from timetrace.interfaces.api.routers.habits import router as habits_router
 from timetrace.interfaces.api.routers.ratings import router as ratings_router
 from timetrace.interfaces.api.routers.revision import router as revision_router
@@ -32,3 +33,4 @@ api_router.include_router(weekly_router)
 api_router.include_router(analytics_router)
 api_router.include_router(dashboards_router)
 api_router.include_router(ai_router)
+api_router.include_router(google_calendar_router)

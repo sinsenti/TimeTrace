@@ -62,6 +62,8 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
           <p><strong>Fit schedule to recorded work</strong> changes only the current schedule to the outer bounds of linked entries, including any gaps. Original plan and work stay unchanged.</p>
           <p>Same-task overlap alone does not link or remove work.</p>
         </>}
+        {read.data.google_effect && <p><strong>Google Plans · {read.data.google_effect.calendar_name}:</strong> {read.data.google_effect.action === "remove_linked_plans_copy"
+          ? "Removing the schedule also queues removal of the linked Google copy." : "The Google copy is kept."}</p>}
         <h3 className="plan-manifest-title">Whole explicitly linked recorded entries ({manifest.work.length})</h3>
         {!!manifest.work.length && <ul className="plan-manifest-work">{manifest.work.map(work => <li key={work.id}>
           <strong>{work.id}</strong><br />

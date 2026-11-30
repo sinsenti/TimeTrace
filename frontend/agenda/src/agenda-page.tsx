@@ -23,6 +23,11 @@ import { AgendaFocus } from "./agenda-focus";
 import { AgendaAssignment } from "./agenda-assignment";
 import { pageHref, previewRoutes } from "./preview-routes";
 import "./agenda-page.css";
+import { useGoogle } from "./google/state";
+import { GoogleDayEvents } from "./google/details";
+import { isProviderPlan } from "./google/plan-types";
+import { GoogleWorkControls } from "./google/work-controls";
+import { GooglePlanControls } from "./google/plan-controls";
 
 function Retry({ noun, action }: { noun: string; action: () => void }) {
   return <div className="read-error">
@@ -31,11 +36,13 @@ function Retry({ noun, action }: { noun: string; action: () => void }) {
   </div>;
 }
 
-function Inspector({ row, title, taskAvailable, returnTo, goBack, onRecordPlan, onWorkIntent, holdPlanActions, refresh }: {
+function Inspector({ row, title, taskAvailable, returnTo, goBack, onRecordPlan, onWorkIntent, onWorkChanged, holdPlanActions, refresh, selectCaptured }: {
   row: AgendaItem; title: string; taskAvailable: boolean; returnTo: string; goBack: () => void;
   holdPlanActions: boolean; refresh: () => void;
   onRecordPlan?: (plan: PlanRow, title: string) => void;
   onWorkIntent: (intent: WorkIntent) => void;
+  onWorkChanged: (message: string, id: string | null) => void;
+  selectCaptured: (id: string) => void;
 }) {
   return <>
     <p className="agenda-classification">{kindLabel(row)}</p>
@@ -43,7 +50,7 @@ function Inspector({ row, title, taskAvailable, returnTo, goBack, onRecordPlan, 
     <dl>
       <dt>{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</dt>
       <dd>{interval(row.start_time, row.end_time)}</dd>
-      {row.kind === "scheduled_session" && <>
+      {row.kind === "scheduled_session" && !isProviderPlan(row) && <>
         <dt>{row.is_virtual ? "Original schedule (provisional)" : "Original schedule"}</dt><dd>{interval(row.original_start, row.original_end)}</dd>
       </>}
       {row.kind !== "recorded_work" && row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
@@ -53,12 +60,14 @@ function Inspector({ row, title, taskAvailable, returnTo, goBack, onRecordPlan, 
       </>}
       {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
     </dl>
-    {row.kind === "scheduled_session" && <div className="plan-actions">
+    {row.kind === "scheduled_session" && <GooglePlanControls row={row} disabled={holdPlanActions} changed={id => { if (id) selectCaptured(id); refresh(); }} />}
+    {row.kind === "scheduled_session" && !isProviderPlan(row) && <div className="plan-actions">
       <StartWorking plan={row} blocked={holdPlanActions} refresh={refresh} />
       <button type="button" disabled={!onRecordPlan}
         onClick={() => onRecordPlan?.(row, title)}>Record work from this plan</button>
     </div>}
-    {row.kind === "recorded_work" && <WorkInspectorActions row={row} title={title} onIntent={onWorkIntent} />}
+    {row.kind === "recorded_work" && <><WorkInspectorActions row={row} title={title} onIntent={onWorkIntent} />
+      <GoogleWorkControls row={row} title={title} changed={onWorkChanged} /></>}
     {row.kind === "legacy_uncertain" && <p className="muted">This entry is not confirmed recorded work.</p>}
     <LedgerActions row={row} taskAvailable={taskAvailable} returnTo={returnTo} />
     <button type="button" onClick={goBack}>Back to selected entry</button>
@@ -150,8 +159,8 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
       {read.status === "ready" && selected ?
         <Inspector row={selected} title={rowTitle(selected, read.data.task_titles)}
           returnTo={pageHref(previewRoutes.agenda.preview, { date: day, entry: selected.id })}
-          taskAvailable={Boolean(selected.task_id && Object.hasOwn(read.data.task_titles ?? {}, selected.task_id))}
-          onRecordPlan={onRecordPlan} onWorkIntent={setWorkIntent} holdPlanActions={holdPlanActions} refresh={retry}
+          taskAvailable={Boolean("task_id" in selected && selected.task_id && Object.hasOwn(read.data.task_titles ?? {}, selected.task_id))}
+          onRecordPlan={onRecordPlan} onWorkIntent={setWorkIntent} onWorkChanged={onWorkChanged} holdPlanActions={holdPlanActions} refresh={retry} selectCaptured={setSelection}
           goBack={() => {
             const button = selectedButton.current;
             const group = button?.closest("details");
@@ -161,7 +170,7 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
         <p className="muted">{selection ? (read.status === "ready" ? "This entry is not available in the selected Agenda day."
           : read.status === "loading" ? "Looking for this entry in the selected day…" : "Could not check this entry. Retry the day read.")
           : "Select an entry to inspect it."}</p>}
-      <PlanInspectorActions plan={selected?.kind === "scheduled_session" ? selected : undefined}
+      <PlanInspectorActions plan={selected?.kind === "scheduled_session" && !("provider_backed" in selected) ? selected : undefined}
         title={read.status === "ready" && selected ? rowTitle(selected, read.data.task_titles) : ""}
         blocked={holdPlanActions} acknowledge={refreshPlans} />
     </aside>
@@ -174,7 +183,8 @@ function App() {
   const [entry] = useState(() => agendaEntry(location.search));
   const [day, setDay] = useState(entry.day);
   const [selection, setSelection] = useState(entry.entry);
-  const dayRead = useRead(readDay, day);
+  const { status: googleStatus, revision } = useGoogle();
+  const dayRead = useRead(readDay, day, 0, googleStatus?.connected ? revision : 0);
   const { read } = dayRead;
   const help = useRef<HTMLDialogElement>(null);
   function showDay(date: string) {
@@ -249,6 +259,7 @@ function App() {
         <p>In Task to time, use ↑/↓ to choose and Enter to start. Tab only moves focus. Close matches need an explicit choice.</p>
         <form method="dialog" className="app-dialog-actions"><button type="submit">Close</button></form>
       </dialog>
+      <GoogleDayEvents day={day} />
       <History key={day} day={day} dayRead={dayRead} planUpdate={planUpdate} holdPlanActions={holdPlanActions}
         selection={selection} setSelection={setSelection}
         workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan}

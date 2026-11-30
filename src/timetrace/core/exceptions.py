@@ -38,3 +38,7 @@ class ConflictError(TimeTraceError):
     """Raised when a confirmation would overwrite a newer user edit."""
 
     pass
+
+
+class GoogleCalendarError(TimeTraceError):
+    """A safe Google diagnostic, never a provider response or credential."""

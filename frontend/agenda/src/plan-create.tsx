@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPlan, findPlanTasks, PlanRequestError, type PlanDraft, type SavedPlan } from "./plan-api";
+import { PlanPublicationNotice } from "./google/plan-notice";
 import { PlanDialog, PlanSaved, PlanTimeField, usePlanDepartureGuard } from "./plan-shared";
 import { planEndpoint, planInputTime, planInterval } from "./plan-times";
 import { localDay } from "./local-day";
@@ -211,6 +212,7 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
         </>}
         <label>Tags<input value={tags} onChange={e => setTags(e.target.value)} /></label>
         <label>Plan notes<textarea value={notes} onChange={e => setNotes(e.target.value)} /></label>
+        <PlanPublicationNotice />
         <div className="plan-actions">
           <button type="submit">Add to schedule</button>
           <button type="button" onClick={cancel}>Cancel</button>

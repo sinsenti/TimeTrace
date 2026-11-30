@@ -26,11 +26,13 @@ export async function readCalendar(key: string, signal: AbortSignal) {
 }
 
 export function entryTitle(row: CalendarEntry, titles: CalendarTitles) {
+  if (row.kind === "scheduled_session" && row.title) return row.title;
   return (row.task_id && titles && Object.hasOwn(titles, row.task_id) ? titles[row.task_id] : null)
     || row.tags || row.notes || "Session";
 }
 
 export function entryKind(row: CalendarEntry) {
+  if ("provider_backed" in row) return `Google Plans · Recurring${row.stale ? " · Stale" : ""}`;
   if (row.kind === "scheduled_session") return row.is_virtual ? "Projected occurrence" : "Scheduled session";
   return row.kind === "recorded_work" ? "Recorded interval" : "Uncertain legacy";
 }

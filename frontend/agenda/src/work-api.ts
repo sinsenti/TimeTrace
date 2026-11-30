@@ -10,7 +10,7 @@ export type ApprovedRecording = RecordingDraft & {
   operation_id: string; consent_token: string; acknowledge_existing_work: boolean;
 };
 
-type Journal = { payload: RecordingDraft & { operation_id?: string } };
+type Journal = { payload: RecordingDraft & { operation_id?: string; publication_destination_id?: string } };
 type WorkStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 // Same per-tab journal as the current Agenda and Calendar, including recovery after navigation.
 const recordingKey = "timetrace_manual_work_attempt";
@@ -75,7 +75,7 @@ export function createWorkApi(baseUrl: string, fetcher: typeof fetch, storage: (
         params: { path: { plan_id: planId } }, cache: "no-store",
       });
       if (!response.ok) throw new WorkHttpError(response, error);
-      if (!data || data.id !== planId) throw new Error("Plan identity changed.");
+      if (!data || data.id !== planId || "provider_backed" in data) throw new Error("Plan identity changed or must be captured first.");
       return data;
     },
     async readWork(id: string) {
@@ -101,22 +101,28 @@ export function createWorkApi(baseUrl: string, fetcher: typeof fetch, storage: (
       if (!response.ok) throw new WorkHttpError(response, error);
       if (response.status !== 204) throw new Error("Missing deletion acknowledgement.");
     },
-    async record(body: ApprovedRecording) {
+    async record(body: ApprovedRecording, publication?: { destinationId: string; title?: string }) {
       if (recordingPending || recordingAttempt()) throw new Error("A previous recording is still pending or unconfirmed.");
-      const raw = JSON.stringify({ payload: body });
+      const payload = publication ? { ...body, publication_destination_id: publication.destinationId,
+        publication_consent: true as const, publication_title: publication.title } : body;
+      const raw = JSON.stringify({ payload });
       storage().setItem(recordingKey, raw);
       recordingPending = true;
       try {
-        const { data, error, response } = await client.POST("/recorded-work", { body });
+        const { data, error, response } = publication && "publication_destination_id" in payload
+          ? await client.POST("/google-calendar/record-and-publish", { body: payload })
+          : await client.POST("/recorded-work", { body });
         if (!response.ok) {
           const refusal = new WorkHttpError(response, error);
           if ([400, 404, 409, 422].includes(refusal.status) &&
               !["operation_payload_mismatch", "reconciliation_required"].includes(refusal.code ?? "")) clearIfOwned(raw);
           throw refusal;
         }
-        if (!isWork(data)) throw new Error("Missing recorded work acknowledgement.");
+        const envelope = publication ? object(data) : null;
+        const row = publication ? envelope?.work : data;
+        if (!isWork(row)) throw new Error("Missing recorded work acknowledgement.");
         clearIfOwned(raw);
-        return data;
+        return { ...row, ...(publication ? { publicationMessage: envelope?.publication ? "Google upload queued." : "No Google upload was queued." } : {}) };
       } finally { recordingPending = false; }
     },
     async recoverRecording() {

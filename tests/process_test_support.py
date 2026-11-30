@@ -19,9 +19,11 @@ def environment(tmp_path: Path) -> dict[str, str]:
     }
 
 
-def run(script: str, env: dict[str, str], expected: int = 0) -> str:
+def run(script: str, env: dict[str, str], expected: int = 0, *, timeout: float = 45) -> str:
     """Run one fresh interpreter; startup, migration, and recovery belong to the script."""
-    process = subprocess.run([sys.executable, "-P", "-c", script], env=env, capture_output=True, text=True, timeout=45)
+    process = subprocess.run(
+        [sys.executable, "-P", "-c", script], env=env, capture_output=True, text=True, timeout=timeout
+    )
     assert process.returncode == expected, (
         f"Child exit {process.returncode}, expected {expected}\nstdout:\n{process.stdout}\nstderr:\n{process.stderr}"
     )

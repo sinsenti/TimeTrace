@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import os
+from contextlib import contextmanager
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -52,6 +53,15 @@ class MultipleTimerService:
         self.store = TimerStore(
             Path(os.environ.get("TIMETRACE_TIMER_STATE_FILE", settings.db_file.parent / "active_timer.json"))
         )
+
+    @contextmanager
+    def recording_review_state(self):
+        """Serialize an external recording review before its SQLite writer reservation.
+
+        Inspect only: never resolve timers or commit a pending operation for the reviewer.
+        """
+        with _writes, self.store.locked():
+            yield self.store.inspect()
 
     def focus_defaults(self):
         with _writes, self.store.locked():
@@ -1171,14 +1181,17 @@ class MultipleTimerService:
                 raise ConflictError("Projection changed.", code="projection_stale")
             if task_id is None or task_id != occurrence.task_id:
                 raise ConflictError("Association requires equal non-null tasks.", code="association_task_conflict")
+            current = SessionService(self.db)._read_projected_plan(occurrence)
             plan_id = str(uuid7())
             capture = {
                 "id": plan_id,
                 "task_id": task_id,
                 "original_start": occurrence.start_utc.isoformat(),
                 "original_end": occurrence.end_utc.isoformat(),
-                "start_time": occurrence.start_utc.isoformat(),
-                "end_time": occurrence.end_utc.isoformat(),
+                "start_time": current.start_time.replace(tzinfo=None).isoformat(),
+                "end_time": current.end_time.replace(tzinfo=None).isoformat(),
+                "title": current.title,
+                "notes": current.notes,
                 "tags": occurrence.tags,
                 "projection_id": payload["scheduled_session_id"],
                 "projection_revision": occurrence.projection_revision,
@@ -1350,7 +1363,7 @@ class MultipleTimerService:
                     task is None
                     or task.model_dump(mode="json") != dependencies["task"]
                     or selected_plan is None
-                    or selected_plan.model_dump(mode="json") != dependencies["plan"]
+                    or not selected_plan.matches_snapshot(dependencies["plan"])
                     or [r.model_dump(mode="json") for r in anchors] != dependencies["recurrence"]
                 ):
                     raise ConflictError("Accepted Stop dependencies changed.", code="reconciliation_required")

@@ -16,6 +16,9 @@ import { CalendarMarkdownExport } from "./markdown-export";
 import { CalendarPlanning } from "./planning";
 import type { PlanningTask } from "./planning-api";
 import { taskPaint, type TaskPaint } from "./colors";
+import { useGoogleEventInspector, useGoogleEvents } from "../google/details";
+import { useGoogle } from "../google/state";
+import { isProviderPlan } from "../google/plan-types";
 import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
@@ -75,7 +78,7 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
       <dl>
         <dt>{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</dt>
         <dd>{interval(row.start_time, row.end_time)}</dd>
-        {row.kind === "scheduled_session" && <>
+        {row.kind === "scheduled_session" && !isProviderPlan(row) && <>
           <dt>{row.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt>
           <dd>{interval(row.original_start, row.original_end)}</dd>
         </>}
@@ -108,14 +111,18 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
   const readKey = calendarReadKey(range, readVersion);
-  const { read, retry } = useRead(readCalendar, readKey);
+  const { status, revision } = useGoogle();
+  const { read, retry } = useRead(readCalendar, readKey, 0, status?.connected ? revision : 0);
+  const imports = useGoogleEvents(range.start, range.end);
+  const googleEvents = imports.data?.events ?? [];
+  const { dialog, inspectGoogle } = useGoogleEventInspector(googleEvents);
   const { placements, unavailable: liveUnavailable } = useCalendarLive();
   const rangeStart = dayWindow(range.start).start, rangeEnd = dayWindow(range.end).start;
   const live = placements.filter(row => Date.parse(row.start) < Date.parse(rangeEnd) && Date.parse(row.end) > Date.parse(rangeStart));
   const heading = useRef<HTMLHeadingElement>(null);
   const launcher = useRef<HTMLElement | null>(null);
   const entries = read.status === "ready" ? read.data.items : null;
-  const rows = useMemo(() => entries?.filter(row => matchesCalendarFilter(row, context.filter)) ?? [], [entries, context.filter]);
+  const rows = useMemo(() => entries?.filter(row => (status?.connected || !isProviderPlan(row)) && matchesCalendarFilter(row, context.filter)) ?? [], [entries, context.filter, status?.connected]);
   const titles = read.status === "ready" ? read.data.task_titles : undefined;
   const selected = rows.find(row => row.id === context.entry);
   const useList = narrow || listLayout;
@@ -125,23 +132,26 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     <p role="alert">Could not load the Calendar range.</p>
     <button type="button" aria-label="Retry Calendar range" onClick={() => { dateField.current?.focus(); retry(); }}>Retry</button>
   </div>;
-  const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect(entry: string, from: HTMLElement) {
+  const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, live, googleEvents, inspectGoogle, inspect(entry: string, from: HTMLElement) {
     launcher.current = from;
     update({ ...context, entry });
     requestAnimationFrame(() => heading.current?.focus());
   } };
   const changeFilter = (filter: CalendarFilter | null) => update({ ...context, filter, entry: null });
-  const hasEntries = rows.length > 0 || live.length > 0;
+  const hasEntries = rows.length > 0 || live.length > 0 || googleEvents.length > 0;
   return <>
     <div className="calendar-range-tools">
       <CalendarTotals {...{ readKey, context, titles }} change={changeFilter} />
       <CalendarFilters rows={read.data.items} titles={titles} filter={context.filter} change={changeFilter} />
       <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
-        ? "No entries match this filter." : "No entries in this Calendar range."}</p>
+        ? "No TimeTrace entries match this filter." : googleEvents.length ? "No TimeTrace entries in this Calendar range." : "No entries in this Calendar range."}</p>
       {!narrow && hasEntries && <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
         {listLayout ? "Show calendar grid" : "Show as list"}
       </button>}
     </div>
+    {imports.error && <p role="alert">Could not load Google Calendar events.</p>}
+    {googleEvents.length > 0 && context.filter && <p className="muted">Read-only Google events are shown independently of TimeTrace filters.</p>}
+    {dialog}
     {liveUnavailable && <p role="status">Live timer placement unavailable. Saved schedule and totals are separate.</p>}
     {context.entry && <EntryDetails row={selected} titles={titles} heading={heading} entryControls={entryControls} close={() => {
       update({ ...context, entry: null });

@@ -6,11 +6,12 @@ import { legacyUiEnabled } from "./preview-routes";
 import { useRead } from "./use-read";
 import type { TimerResult } from "./timer-workspace";
 import { type PlanRow, type RecordingDraft, type RecordingPreview, type WorkRow, WorkHttpError, workApi } from "./work-api";
+import { useDestinations, useGoogle } from "./google/state";
 import { WorkDialog, WorkInterval, localWorkInput, workError } from "./work-fields";
 
 export type SlotRecordingSeed = { task: { id: string; title: string }; start: string; end: string; tags: string };
 type Capture = { day: string; plan?: PlanRow; title?: string; slot?: SlotRecordingSeed };
-type RecordingAck = WorkRow & Partial<Pick<components["schemas"]["RecordedWorkCreated"], "warnings">>;
+type RecordingAck = WorkRow & Partial<Pick<components["schemas"]["RecordedWorkCreated"], "warnings">> & { publicationMessage?: string };
 type OnSaved = (row: RecordingAck) => void;
 export type WorkUpdate = { message: string; id: string | null; focus?: boolean };
 
@@ -49,7 +50,7 @@ export function useAgendaWork(day: string) {
       const ids = entry.record_ids.map((id) => id.slice(-8)).join(", ");
       return ` Same-task overlap: ${entry.overlap_seconds} seconds with ${ids}. Both raw entries retained.`;
     }).join("") ?? "";
-    changed(`Recorded work saved. Start date: ${startDay}.${warnings}`, row.id);
+    changed(`Recorded work saved. Start date: ${startDay}.${warnings}${row.publicationMessage ? ` ${row.publicationMessage}` : ""}`, row.id);
   }
   return {
     update, changed, recording, recordingSaved, recordingBlocked,
@@ -91,7 +92,9 @@ export function ManualRecordingRecovery({ changed, onSaved }: { changed: () => v
       const saved = await workApi.recoverRecording();
       if (!saved) setStatus("No finalized receipt. Keep this operation and check again; do not record it again.");
       else {
-        setStatus("Recording confirmed from its saved receipt.");
+        setStatus(payload.publication_destination_id
+          ? "Local recording confirmed. Check its Google sync status separately; recovery did not replay the upload."
+          : "Recording confirmed from its saved receipt.");
         changed();
         onSaved(saved);
       }
@@ -131,6 +134,10 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
   onClose: () => void; onSaved: OnSaved; journalChanged: () => void;
 }) {
   const [context, setContext] = useState(plan);
+  const { status: googleStatus, refresh: refreshGoogle } = useGoogle();
+  const { data: googleRoles } = useDestinations();
+  const destination = googleStatus?.roles.recorded_work && !googleStatus.paused
+    ? googleRoles?.destinations.find(row => row.role === "recorded_work" && !row.destination.stale) : undefined;
   const [task, setTask] = useState<{ id: string | null; title: string }>(slot?.task ??
     { id: plan?.task_id ?? null, title: plan?.task_id ? title ?? "Selected plan task" : "Unassigned" });
   const [attach, setAttach] = useState(false);
@@ -192,15 +199,17 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
     finally { setBusy(undefined); }
   }
 
-  async function save() {
-    if (busy || blocked || !approved || (approved.preview.duplicate_warning && !consent)) return;
+  async function save(publish = false) {
+    if (busy || blocked || !approved || (publish && !destination) || (approved.preview.duplicate_warning && !consent)) return;
     setBusy("save");
     setError("");
     setStatus("Saving recorded work…");
     const { draft, preview } = approved;
     try {
       const saved = await workApi.record({ ...draft, operation_id: crypto.randomUUID(),
-        consent_token: preview.consent_token, acknowledge_existing_work: consent });
+        consent_token: preview.consent_token, acknowledge_existing_work: consent },
+        publish && destination ? { destinationId: destination.id } : undefined);
+      if (publish) refreshGoogle();
       onSaved(saved);
       onClose();
     } catch (reason) {
@@ -266,7 +275,13 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
     </section>}
     <div className="work-editor-actions">
       <button type="button" disabled={busy === "save"} onClick={onClose}>{blocked ? "Close to check recording" : "Discard draft"}</button>
-      {approved && <button type="button" onClick={save} disabled={Boolean(busy) || blocked || (approved.preview.duplicate_warning && !consent)}>
+      {approved && destination && <>
+        <p>Record and publish saves locally first, then queues the displayed title, interval and entry note to {destination.destination.name}.</p>
+        <p>Google title: {approved.preview.plan?.title || (task.id ? task.title : "Recorded work")}</p>
+        {approved.draft.notes && <p className="notes">{approved.draft.notes}</p>}
+        <button type="button" onClick={() => void save(true)} disabled={Boolean(busy) || blocked || (approved.preview.duplicate_warning && !consent)}>Record and publish</button>
+      </>}
+      {approved && <button type="button" onClick={() => void save()} disabled={Boolean(busy) || blocked || (approved.preview.duplicate_warning && !consent)}>
         {approved.preview.plan ? "Save linked recorded work" : "Save recorded work"}
       </button>}
     </div>

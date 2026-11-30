@@ -71,6 +71,7 @@ def export():
         "/recorded-work-progress": ("get",),
         "/recorded-work": ("post",),
         "/recorded-work/preview": ("post",),
+        "/google-calendar/record-and-publish": ("post",),
         "/recorded-work/{work_id}": ("get", "delete"),
         "/recorded-work/{work_id}/note": ("patch",),
         "/recorded-work/{work_id}/correction-preview": ("post",),

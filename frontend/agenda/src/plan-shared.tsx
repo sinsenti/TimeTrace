@@ -4,7 +4,7 @@ import type { SavedPlan } from "./plan-api";
 import "./plan.css";
 
 export function PlanDialog({ title, launcher, cancel, children }: {
-  title: string; launcher: HTMLButtonElement; cancel: () => void; children: ReactNode;
+  title: string; launcher: HTMLElement; cancel: () => void; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -14,8 +14,8 @@ export function PlanDialog({ title, launcher, cancel, children }: {
     heading.current?.focus();
     return () => {
       requestAnimationFrame(() => {
-        if (launcher.isConnected && !launcher.disabled) launcher.focus();
-        else document.getElementById("details-title")?.focus();
+        if (launcher.isConnected && !launcher.matches(":disabled")) launcher.focus();
+        else (document.getElementById("details-title") ?? document.getElementById("calendar-entry-title"))?.focus();
       });
     };
   }, [launcher]);
@@ -32,7 +32,7 @@ export function PlanDialog({ title, launcher, cancel, children }: {
     if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
     const node = event.currentTarget;
     const active = document.activeElement;
-    const controls = [...node.querySelectorAll<HTMLElement>("button, input:not([type=hidden]), textarea, summary")]
+    const controls = [...node.querySelectorAll<HTMLElement>("button, input:not([type=hidden]), textarea, select, summary, a[href]")]
       .filter(control => !control.matches(":disabled") && control.tabIndex >= 0 &&
         control.getClientRects().length && getComputedStyle(control).visibility === "visible");
     const first = controls[0];

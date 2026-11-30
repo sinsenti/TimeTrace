@@ -5,6 +5,7 @@ import { legacyUiEnabled, previewLinks, previewRoutes } from "../preview-routes"
 import { checkFields, readSettings, selectFields } from "./fields";
 import { usePreferences } from "./use-preferences";
 import "./preferences.css";
+import { GoogleSettings } from "../google/settings";
 
 export default function PreferencesPage() {
   const { draft, edited, dirty, saving, status, setStatus, change, cancel, save } = usePreferences();
@@ -29,7 +30,7 @@ export default function PreferencesPage() {
     function guardDeparture(event: MouseEvent) {
       if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-      if (!link || link.target === "_blank") return;
+      if (!link || link.target === "_blank" || link.getAttribute("href")?.startsWith("#")) return;
       event.preventDefault();
       const source = window.location.href;
       const destination = link.href;
@@ -72,6 +73,7 @@ export default function PreferencesPage() {
     <div className="preferences-workspace">
       <nav className="preferences-categories" aria-label="Settings categories">
         <span aria-current="page">Browser preferences</span>
+        <a href="#google-calendar">Google Calendar</a>
         {legacyUiEnabled() && <>
           <a href="/settings/ai" target="_blank" rel="noopener">AI behavior (current, new tab)</a>
           <a href="/settings?category=providers" target="_blank" rel="noopener">Providers (current, new tab)</a>
@@ -123,6 +125,7 @@ export default function PreferencesPage() {
           <button type="button" onClick={cancel}>Retry browser storage</button>
         </>}
         <p role="status">{status}</p>
+        <GoogleSettings />
       </section>
     </div>
   </main>;

@@ -11,9 +11,17 @@ from sqlmodel import Session
 
 from timetrace import __version__
 from timetrace.config import settings
-from timetrace.core.exceptions import AIProviderError, ConflictError, EntityNotFoundError, TimerError, ValidationError
+from timetrace.core.exceptions import (
+    AIProviderError,
+    ConflictError,
+    EntityNotFoundError,
+    GoogleCalendarError,
+    TimerError,
+    ValidationError,
+)
 from timetrace.core.idle_detector import get_idle_seconds
 from timetrace.db.session import engine, init_db
+from timetrace.interfaces.api.google_oauth import GoogleOAuthPrivacy
 from timetrace.interfaces.api.routers import api_router
 from timetrace.interfaces.api.routers.web import router as web_router
 from timetrace.interfaces.api.routers.web import web_page_redirect
@@ -69,19 +77,23 @@ async def lifespan(app: FastAPI):
     runtime = app.state.focus_runtime_factory(engine, app.state.notification_adapter)
     idle_task = asyncio.create_task(idle_checker_loop())
     focus_task = asyncio.create_task(runtime.run())
+    google_task = asyncio.create_task(app.state.google_calendar_runtime.run(app, engine))
     try:
         yield
     finally:
         idle_task.cancel()
         focus_task.cancel()
-        await asyncio.gather(idle_task, focus_task, return_exceptions=True)
+        app.state.google_calendar_runtime.stopping.set()
+        await asyncio.gather(idle_task, focus_task, google_task, return_exceptions=True)
 
 
 def create_daemon_app(*, notification_adapter=None, focus_runtime_factory=None) -> FastAPI:
     from timetrace.services.focus_runtime import FocusRuntime
+    from timetrace.services.google_calendar_runtime import GoogleCalendarRuntime
     from timetrace.services.notification_delivery import LinuxNotifications
 
     app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
+    app.state.google_calendar_runtime = GoogleCalendarRuntime()
     app.state.notification_adapter = notification_adapter or LinuxNotifications(
         enabled=settings.native_notifications_enabled
     )
@@ -106,6 +118,8 @@ def create_daemon_app(*, notification_adapter=None, focus_runtime_factory=None) 
         allow_headers=["*"],
     )
 
+    app.add_middleware(GoogleOAuthPrivacy)
+
     @app.exception_handler(EntityNotFoundError)
     async def entity_not_found_handler(request: Request, exc: EntityNotFoundError):
         return JSONResponse(status_code=404, content={"detail": str(exc)})
@@ -124,6 +138,10 @@ def create_daemon_app(*, notification_adapter=None, focus_runtime_factory=None) 
     @app.exception_handler(AIProviderError)
     async def ai_provider_error_handler(request: Request, exc: AIProviderError):
         return JSONResponse(status_code=502, content={"detail": str(exc)})
+
+    @app.exception_handler(GoogleCalendarError)
+    async def google_calendar_error_handler(request: Request, exc: GoogleCalendarError):
+        return JSONResponse(status_code=502, content={"detail": str(exc), "code": exc.code})
 
     @app.exception_handler(ConflictError)
     async def conflict_error_handler(request: Request, exc: ConflictError):
@@ -152,7 +170,11 @@ def create_daemon_app(*, notification_adapter=None, focus_runtime_factory=None) 
         errors = exc.errors()
         path = request.url.path
         goal_write = request.method in {"POST", "PUT"} and (path == "/goals" or path.startswith("/goals/"))
-        if goal_write or path.endswith(("/correction", "/correction-preview", "/correction-initialize")):
+        if (
+            goal_write
+            or path.startswith("/google-calendar/")
+            or path.endswith(("/correction", "/correction-preview", "/correction-initialize"))
+        ):
             # Parsers can produce Infinity/NaN. Keep diagnostics without echoing raw
             # input or exception context into a strict JSON response.
             errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in errors]

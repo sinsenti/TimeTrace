@@ -10,6 +10,7 @@ export const removalActions = ["remove_schedule", "delete_everything", "squeeze"
 
 type ManifestInterval = { id: string; start_time: string; end_time: string | null; notes?: string | null };
 type RemovalPreview = {
+  google_effect?: { action: "preserve_google_copy" | "remove_linked_plans_copy"; calendar_name: string; enabled: boolean };
   consent_token: string;
   blocked: Record<PlanRemovalAction, string[]>;
   manifest: {
@@ -75,7 +76,7 @@ export async function readPlan(plan: Plan) {
     : unwrap(await client.GET("/scheduled-sessions/{plan_id}", {
       cache: "no-store", params: { path: { plan_id: plan.id } },
     }));
-  if (row.kind !== "scheduled_session") throw Error("This occurrence is no longer a scheduled plan.");
+  if (row.kind !== "scheduled_session" || "provider_backed" in row) throw Error("This occurrence is no longer a scheduled plan.");
   return row;
 }
 
