@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { PlanCreate, type PlanAttachment } from "../plan-create";
 import { planInputTime } from "../plan-times";
 import { TaskEditor } from "./editor";
+import { taskTagCatalog } from "./tag-completion";
 import type { Status, Task } from "./model";
 
 // The current grouped launcher uses the browser's wall minute. Its usual duration falls
@@ -73,7 +74,7 @@ export function GroupedSchedule({ task, openedAt, launcher, tasks, statuses, clo
       title: "Schedule session", seed,
       attachment: draft => <GroupedAttachment draft={draft} tasks={tasks} notice={notice} create={attach => setNested(() => attach)} />,
     }} />
-    {nested && <TaskEditor forAttachment statuses={statuses} finish={(message, _policy, created) => {
+    {nested && <TaskEditor forAttachment statuses={statuses} knownTags={taskTagCatalog(tasks)} finish={(message, _policy, created) => {
       // Acknowledged task creation changes only the attachment. The suspended times,
       // tags and notes stay untouched, including after cancel or a missing receipt.
       if (created) nested(created);

@@ -12,6 +12,8 @@
 .timer-summary, .timers.timer-choices button { display: grid; text-align: left; }
 .timer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .timer-actions button { min-width: 44px; }
+.timer-current-actions { flex-basis: 100%; }
+.timer-current > .timer-idle-preference { flex-basis: 100%; }
 .timer-plan-context { overflow-wrap: anywhere; }
 .timer-plan-context a { display: inline-flex; align-items: center; min-height: 44px; }
 .timer-idle-preference {
