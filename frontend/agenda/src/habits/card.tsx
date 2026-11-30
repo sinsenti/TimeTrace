@@ -106,7 +106,8 @@ export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
   return <article className="habit-preview-card" aria-label={name}>
     <header className="habit-preview-row"><h3><span className="habit-preview-color" style={{ backgroundColor: habit.color }} />{name}</h3>
       <button className="habit-quiet" type="button" onClick={edit}>Edit</button></header>
-    <p className="habit-card-meta">{numeric && <>Target {habit.target_value} {habit.unit} · </>}{habit.frequency}</p>
+    <p className="habit-card-meta"><span>{habit.frequency}</span>
+      {numeric && <span>Target {habit.target_value} {habit.unit}</span>}</p>
     <div className="habit-week-nav" role="group" aria-label="Week navigation">
       <button type="button" aria-label="Previous week" title="Previous week" onClick={() => move(shiftDay(end, -7))}>‹</button>
       <button className="habit-today" type="button" onClick={() => move(localDay())}>Today</button>
@@ -117,7 +118,7 @@ export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
         const dayLog = logFor(day);
         const weekday = new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" });
         return <button type="button" aria-pressed={day === date} aria-current={day === date ? "date" : undefined}
-          data-unknown={!dayLog && !covered(day) || undefined}
+          data-unknown={!dayLog && !covered(day) || undefined} data-result={dayLog?.status}
           aria-label={`${weekday} ${day}: ${result(dayLog, day)}`} key={day} onClick={() => select(day)}>
           <small>{weekday}</small><strong>{Number(day.slice(-2))}</strong>
           <small aria-hidden="true">{dayLog ? ({ completed: "Done", failed: "Fail", skipped: "Skip", pending: "Pending", in_progress: "Active" }[dayLog.status] ?? "Log") : covered(day) ? "—" : "?"}</small>

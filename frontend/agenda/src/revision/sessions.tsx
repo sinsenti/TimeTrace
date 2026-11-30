@@ -151,9 +151,11 @@ export function Sessions({ version, open }: { version: number; open: (row: Sessi
     <p role="status">{state.read.status === "loading" ? "Loading sessions…" : state.read.status === "failed" ? "Could not load sessions. Refresh to retry."
       : stale ? "Review metadata unavailable; last-known states are retained where available." : `${rows.length} sessions`} {message}</p>
     <p>Review state here is for each saved identity. Open a corrected fragment to see whether ratings belong to its original.</p>
-    <div className="revision-list">{rows.map(({ row, exempt, reviewed, missed }) => <article key={row.id} className="revision-list-row">
-      <SessionRow row={row} open={open} /><div className="revision-line">
-        {reviewed && <span>Reviewed</span>}{exempt && <span>Exempt</span>}{missed && <span>No rating on this identity</span>}
+    <div className="revision-list">{rows.map(({ row, exempt, reviewed, missed }) => <article key={row.id} className="revision-list-row revision-session-card">
+      <SessionRow row={row} open={open} compact /><div className="revision-session-state">
+        {reviewed && <span className="revision-session-badge" data-review="done">Reviewed</span>}
+        {exempt && <span className="revision-session-badge">Exempt</span>}
+        {missed && <span className="revision-session-badge" title="No rating on this saved identity">Needs review</span>}
         {missed && <button type="button" disabled={stale || waiting.includes(row.id)} onClick={async () => {
           if (quick.current.has(row.id)) return;
           quick.current.add(row.id); setWaiting([...quick.current]);

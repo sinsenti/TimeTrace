@@ -384,7 +384,9 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
           <div className="calendar-task-title">
             {canDrop && fresh && <span className="calendar-task-grip" data-calendar-drag aria-hidden="true"
               title="Drag to a time slot">⋮⋮</span>}
-            <a href={taskDetailHref(task.id, returnTo)}><strong>{task.title}</strong></a>
+            <a href={taskDetailHref(task.id, returnTo)} draggable={false}
+              data-calendar-drag={canDrop && !!fresh || undefined}
+              className={canDrop && fresh ? "calendar-task-drag-title" : undefined}><strong>{task.title}</strong></a>
             {task.status.toLowerCase() !== "ongoing" && <span className="calendar-task-chip">{task.estimated_minutes || 15}m</span>}
           </div>
           {task.description && <span className="calendar-task-caption">{task.description}</span>}

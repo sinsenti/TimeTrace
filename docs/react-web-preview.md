@@ -53,7 +53,7 @@ there. The preview only places live fragments and links out to the exact timer i
   cards use the current task palette, and the grid uses the same hue for an exact task known to
   the planning read; unknown/taskless entries keep their kind styling instead of guessing a hue.
   Dense overlapping entries remain reachable via the grid overflow or the list disclosures.
-  Drag a fresh task's grip to a timed slot to open the same confirmation as **Schedule**, with the
+  Drag a fresh task by its title or grip to a timed slot to open the same confirmation as **Schedule**, with the
   dropped start filled in. A drop never writes on its own. **Schedule** remains available in the
   month, keyboard and touch/list flows.
 - One typed `GET /agenda` per range/retry uses local midnight boundaries converted to UTC with

@@ -42,6 +42,29 @@
 .revision-list-row, .revision-callout { padding: .65rem; border: 1px solid var(--border-color, #64748b); border-radius: .5rem; }
 .revision-list-row { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .revision-list-row .revision-session-row { flex: 1 1 16rem; min-width: 0; }
+.revision-list-row.revision-session-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(7rem, auto); align-items: start;
+  gap: .25rem .9rem; background: var(--panel); border-color: var(--line); border-radius: 9px;
+  padding: .55rem .75rem;
+}
+.revision-session-card .revision-session-row {
+  grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; padding: .45rem .55rem;
+  border-color: transparent; background: transparent; overflow-wrap: anywhere;
+}
+.revision-session-card .revision-session-row:hover { background: var(--selected); }
+.revision-session-card .revision-session-row > :not(.revision-session-duration) { grid-column: 1; }
+.revision-session-card .revision-session-row > :is(time, span) { color: var(--muted); font-size: .8rem; }
+.revision-session-card .revision-session-duration { color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.revision-session-state { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.revision-session-badge {
+  border: 1px solid var(--line); color: var(--muted); background: var(--bg-main);
+  font-size: .75rem; font-weight: 650; border-radius: 5px; padding: .2rem .4rem;
+}
+.revision-session-badge[data-review="done"] { color: var(--accent); background: var(--selected); }
+@media (max-width: 38rem) {
+  .revision-list-row.revision-session-card { grid-template-columns: minmax(0, 1fr); }
+  .revision-session-state { justify-content: flex-start; padding-inline: .55rem; }
+}
 .revision-dialog { width: min(calc(100% - 1.5rem), 42rem); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1rem; }
 .revision-dialog .revision-task-link { display: inline-flex; align-items: center; min-height: 44px; }
 .revision-dialog::backdrop { background: rgb(15 23 42 / .65); }
