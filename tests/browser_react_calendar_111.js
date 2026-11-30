@@ -121,6 +121,13 @@ async function probeCalendarWrites(phase) {
       check((await point(id)).end_time === newer.end_time, 'Stale edit overwrote competing schedule');
 
       await click('Record actual work');
+      const workDialog = document.querySelector('dialog.work-editor[open]');
+      const taskControl = workDialog.querySelector('.calendar-recording-task');
+      const workTimes = workDialog.querySelector('.calendar-recording-times');
+      check(taskControl.compareDocumentPosition(workTimes) & Node.DOCUMENT_POSITION_FOLLOWING, 'Task selector should precede times');
+      const actions = workDialog.querySelector('.calendar-recording-actions');
+      check(actions.querySelector('.calendar-recording-save')?.form === workDialog.querySelector('form')
+        && [...actions.querySelectorAll('button')].some(b => b.textContent.trim() === 'Discard draft'), 'Save and Discard should share a footer');
       document.querySelectorAll('dialog[open] .work-editor details, dialog.work-editor[open] details')
         .forEach(section => { section.open = true; });
       set('Find a task for this entry', task.title);

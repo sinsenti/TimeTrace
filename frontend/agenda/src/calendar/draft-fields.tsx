@@ -16,7 +16,8 @@ export function CalendarTagsField({ value, change, known = [] }: { value: string
 export function submitCalendarDraft(event: KeyboardEvent<HTMLFormElement>) {
   if (!event.ctrlKey || event.key !== "Enter" || event.repeat || event.nativeEvent.isComposing) return;
   event.preventDefault();
-  const submitter = event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]');
+  const submitter = [...event.currentTarget.elements].find((control): control is HTMLButtonElement =>
+    control instanceof HTMLButtonElement && control.type === "submit" && !control.hasAttribute("data-review-publication"));
   if (submitter && !submitter.matches(":disabled")) event.currentTarget.requestSubmit(submitter);
 }
 

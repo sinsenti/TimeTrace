@@ -68,7 +68,8 @@ snapshot.
   grid to prefill a draft. An elapsed range opens **Record actual work**; other ranges open **Plan
   session**. Either draft can create and attach a task without saving any time. Use the toolbar
   buttons to enter times without the grid. Calendar's **Save work** requests a signed preview
-  before saving; a clean local draft needs no second click. Existing work, an explicit plan
+  before saving; a clean local draft needs no second click. The task is shown above the interval,
+  with Save and Discard together below it. Existing work, an explicit plan
   attachment, and Google publication still require review in the same dialog.
   In dated time grids, drag a scheduled or uncertain
   legacy session to move it, or drag its bottom edge to resize its known end. The gesture opens

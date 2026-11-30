@@ -157,6 +157,8 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
   const [loadingTags, setLoadingTags] = useState(false);
   const [showTaskChoices, setShowTaskChoices] = useState(suggestTasksOnOpen);
   const requirements = useId();
+  const draftForm = useId();
+  const taskSummary = useRef<HTMLElement>(null);
   const lock = useRef(false);
   const compact = Boolean(createDraftTask);
   let blocked = false;
@@ -263,6 +265,10 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
             } catch (failure) { setError((failure as Error).message); }
             finally { setLoadingTags(false); }
           }
+          if (compact) {
+            setShowTaskChoices(false);
+            requestAnimationFrame(() => taskSummary.current?.focus({ preventScroll: true }));
+          }
         }} />
         {createDraftTask && !context && <button type="button" onClick={event => createDraftTask(event.currentTarget, choice => {
           setTask(choice); setAttach(false); invalidate();
@@ -278,9 +284,13 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
     protectDraft={dirty} confirmDraftOnEscape initialFocus={suggestTasksOnOpen ? "[data-draft-task-search]:not(:disabled)" : undefined}
     onClose={() => { if (!compact || !lock.current) onClose(); }}>
     <p id={requirements}>{compact ? "Save time you already worked." : "Record past work, with or without a task. Scheduling and task status are separate."}</p>
-    <form onSubmit={preview} onKeyDown={createDraftTask ? submitCalendarDraft : undefined}>
+    <form id={draftForm} className={compact ? "calendar-recording-form" : undefined} onSubmit={preview}
+      onKeyDown={createDraftTask ? submitCalendarDraft : undefined}>
       <fieldset disabled={Boolean(busy) || loadingTags || blocked} aria-describedby={requirements}>
-        {!compact && <><p>Task: <strong>{task.title}</strong></p>{slot && <p>No scheduled session will be linked.</p>}{taskChoices}</>}
+        {compact ? <details className="calendar-recording-task" open={showTaskChoices}
+          onToggle={event => setShowTaskChoices(event.currentTarget.open)}>
+          <summary ref={taskSummary}><span>Task</span><strong>{task.title}</strong></summary>{taskChoices}
+        </details> : <><p>Task: <strong>{task.title}</strong></p>{slot && <p>No scheduled session will be linked.</p>}{taskChoices}</>}
         {context && <div className="work-preview">
           <p>Selected plan: {title ?? context.id} · <WorkInterval start={context.start_time} end={context.end_time} /></p>
           <label className="work-check"><input type="checkbox" checked={attach}
@@ -289,17 +299,13 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
           <p>Attachment is optional and requires the same assigned task. Time outside the schedule is included in the link.</p>
           {refreshPlan && <button type="button" onClick={reviewPlan}>Review latest plan</button>}
         </div>}
-        {([['start', 'Recorded start'], ['end', 'Recorded end']] as const).map(([key, label]) =>
-          <label key={key}>{label}<input type="datetime-local" value={fields[key]} step="1" required
-            onChange={(event) => { setFields({ ...fields, [key]: event.target.value }); invalidate(); }} /></label>)}
-        {compact ? <>
-          <details open={showTaskChoices} onToggle={event => setShowTaskChoices(event.currentTarget.open)}>
-            <summary>Task: <strong>{task.title}</strong></summary>{taskChoices}
-          </details>
-          <details><summary>Tags and entry note</summary>{metadata}</details>
-        </> : metadata}
-        <button type="submit" disabled={(attach && refreshPlan) || Boolean(compact && approved)}>{compact ? "Save work" : "Preview recording"}</button>
-        {compact && destination && !approved && <button type="submit" data-review-publication disabled={attach && refreshPlan}>Review Google publishing</button>}
+        <div className={compact ? "calendar-recording-times" : undefined}>
+          {([['start', 'Recorded start'], ['end', 'Recorded end']] as const).map(([key, label]) =>
+            <label key={key}>{label}<input type="datetime-local" value={fields[key]} step="1" required
+              onChange={(event) => { setFields({ ...fields, [key]: event.target.value }); invalidate(); }} /></label>)}
+        </div>
+        {compact ? <details className="calendar-recording-metadata"><summary>Tags and entry note</summary>{metadata}</details> : metadata}
+        {!compact && <button type="submit" disabled={attach && refreshPlan}>Preview recording</button>}
       </fieldset>
     </form>
     {loadingTags && <p role="status">Reading task defaults…</p>}
@@ -322,17 +328,25 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
         disabled={Boolean(busy)} onChange={(event) => setConsent(event.target.checked)} />
         I reviewed the existing work and want to add this interval.</label>}
     </section>}
-    <div className="work-editor-actions">
-      <button type="button" disabled={busy === "save" || (compact && busy === "preview")} onClick={onClose}>{blocked ? "Close to check recording" : "Discard draft"}</button>
-      {approved && destination && <>
-        <p>Record and publish saves locally first, then queues the displayed title, interval and entry note to {destination.destination.name}.</p>
-        <p>Google title: {approved.preview.plan?.title || (task.id ? task.title : "Recorded work")}</p>
-        {approved.draft.notes && <p className="notes">{approved.draft.notes}</p>}
-        <button type="button" onClick={() => void save(true)} disabled={Boolean(busy) || blocked || (approved.preview.duplicate_warning && !consent)}>Record and publish</button>
-      </>}
-      {approved && <button type="button" onClick={() => void save()} disabled={Boolean(busy) || blocked || (approved.preview.duplicate_warning && !consent)}>
+    {approved && destination && <>
+      <p>Record and publish saves locally first, then queues the displayed title, interval and entry note to {destination.destination.name}.</p>
+      <p>Google title: {approved.preview.plan?.title || (task.id ? task.title : "Recorded work")}</p>
+      {approved.draft.notes && <p className="notes">{approved.draft.notes}</p>}
+    </>}
+    <div className={compact ? "work-editor-actions calendar-recording-actions" : "work-editor-actions"}>
+      {compact && !approved && <button type="submit" form={draftForm} className="calendar-recording-save"
+        disabled={Boolean(busy) || loadingTags || blocked || (attach && refreshPlan)}>Save work</button>}
+      {approved && <button type="button" className={compact ? "calendar-recording-save" : undefined} onClick={() => void save()}
+        disabled={Boolean(busy) || loadingTags || blocked || (approved.preview.duplicate_warning && !consent)}>
         {approved.preview.plan ? "Save linked recorded work" : "Save recorded work"}
       </button>}
+      <button type="button" disabled={busy === "save" || (compact && busy === "preview")} onClick={onClose}>
+        {blocked ? "Close to check recording" : "Discard draft"}
+      </button>
+      {compact && destination && !approved && <button type="submit" form={draftForm} data-review-publication
+        disabled={Boolean(busy) || loadingTags || blocked || (attach && refreshPlan)}>Review Google publishing</button>}
+      {approved && destination && <button type="button" onClick={() => void save(true)}
+        disabled={Boolean(busy) || loadingTags || blocked || (approved.preview.duplicate_warning && !consent)}>Record and publish</button>}
     </div>
   </WorkDialog>;
 }

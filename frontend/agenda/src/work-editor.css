@@ -24,6 +24,26 @@
   font: inherit;
 }
 .work-editor textarea { min-block-size: 6rem; resize: vertical; }
+.calendar-recording-task {
+  border: 1px solid var(--border); border-radius: .55rem; background: var(--selected); padding: .2rem .65rem;
+}
+.calendar-recording-task > summary, .calendar-recording-metadata > summary {
+  min-block-size: 44px; align-content: center; cursor: pointer;
+}
+.calendar-recording-task > summary span {
+  color: var(--muted); font-size: .75rem; text-transform: uppercase; font-weight: 700; margin-inline: .3rem .55rem;
+}
+.calendar-recording-task > summary strong { font-size: 1.05rem; }
+.calendar-recording-task[open] { padding-block-end: .6rem; }
+.calendar-recording-task ul { max-block-size: 9rem; overflow: auto; margin-block: .35rem; }
+.calendar-recording-times {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 .65rem;
+}
+.calendar-recording-form .calendar-recording-times label { font-size: .8125rem; margin-block: .3rem; }
+.calendar-recording-metadata { color: var(--muted); font-size: .875rem; }
+.calendar-recording-actions .calendar-recording-save {
+  background: var(--selected); border-color: var(--accent); color: var(--text-main); font-weight: 700;
+}
 .work-check { display: flex; align-items: center; gap: 0.5rem; min-block-size: 2.75rem; }
 .work-editor-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-block: 0.75rem 0; }
 .work-editor-actions button { min-block-size: 2.75rem; }
