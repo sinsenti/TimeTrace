@@ -59,8 +59,10 @@ snapshot.
   cards use the current task palette, and the grid uses the same hue for an exact task known to
   the planning read; unknown/taskless entries keep their kind styling instead of guessing a hue.
   Dense overlapping entries remain reachable via the grid overflow or the list disclosures.
-  Drag a fresh task by its title or the open space on its card to a timed slot. This opens the same confirmation as **Schedule**, with the
-  dropped start filled in. A drop never writes on its own. **Schedule** remains available in the
+  Drag a fresh task by its title or the open space on its card to schedule it at that time.
+  A local drop that has not elapsed saves without a dialog; an elapsed slot opens a recording
+  draft. If Google Plans is enabled or its status is unknown, the slot is shown for review
+  before saving. **Schedule** opens the manual slot form and remains available in the
   month, keyboard and touch/list flows. Click an empty time slot or drag across slots in a timed
   grid to prefill a draft. An elapsed range opens **Record actual work**; other ranges open **Plan
   session**. Either draft can create and attach a task without saving any time. Use the toolbar

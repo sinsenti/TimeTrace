@@ -1,6 +1,8 @@
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Draggable } from "@fullcalendar/interaction";
 import { PlanPublicationNotice } from "../google/plan-notice";
+import { useGoogle } from "../google/state";
+import { calendarTaskDrop, planningEstimateMinutes } from "./task-drop";
 import { PlanDialog, PlanTimeField, usePlanDepartureGuard } from "../plan-shared";
 import { planEndpoint, planInputTime, planInterval } from "../plan-times";
 import type { SavedPlan } from "../plan-api";
@@ -77,7 +79,7 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
   const [accepted, setAccepted] = useState<SavedPlan>();
   const lock = useRef(false);
   const estimate = task.estimated_minutes || 15;
-  const minutes = estimate > 120 ? 30 : estimate;
+  const minutes = planningEstimateMinutes(estimate);
   let interval: { start_time: string; end_time: string } | undefined;
   try {
     const start_time = planEndpoint(start, droppedStart);
@@ -281,6 +283,44 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
   const [intent, setIntent] = useState<Intent>();
   const [policy, setPolicy] = useState<Policy>();
   const [notice, setNotice] = useState("");
+  const [dropError, setDropError] = useState("");
+  const [dropPending, setDropPending] = useState(false);
+  const dropLock = useRef(false);
+  const { status: google } = useGoogle();
+  usePlanDepartureGuard(dropPending);
+
+  async function choose(task: PlanningTask, launcher: HTMLButtonElement, date?: Date) {
+    if (intent || dropLock.current) return;
+    setDropError("");
+    const owner = context;
+    if (!date) { setIntent({ launcher, owner, mode: "slot", task }); return; }
+    const publication = !google || (google.connected && google.roles.plans) ? "review" : "local";
+    const slot = calendarTaskDrop(date, task.estimated_minutes, Date.now(), publication);
+    if (!slot) { setDropError("Choose a valid time slot. Nothing was saved."); return; }
+    const tags = task.tags || "";
+    if (slot.action === "record") {
+      if (recordingBlocked) { setDropError("Check the earlier recording before opening a new draft."); return; }
+      record({ launcher, owner }, { start: slot.start, end: slot.end, tags, task });
+      return;
+    }
+    if (slot.action === "review") {
+      setIntent({ launcher, owner, mode: "slot", task, droppedStart: slot.start });
+      return;
+    }
+    if (planningPlanHeld()) { setDropError("Check the earlier plan save using Plan session. Nothing was sent."); return; }
+    dropLock.current = true;
+    setDropPending(true);
+    try {
+      const plan = await saveSlotPlan({ start_time: slot.start, end_time: slot.end, task_id: task.id, tags, notes: "" });
+      const outcome = await markScheduled(task).catch(() => "Task status update was not confirmed. The plan remains saved.");
+      planSaved(owner, plan, outcome);
+      setVersion(n => n + 1);
+    } catch (reason) {
+      setDropError(planningPlanHeld()
+        ? "Plan save not confirmed. Use Plan session to check the saved day. Task status was not changed."
+        : (reason as Error).message);
+    } finally { dropLock.current = false; setDropPending(false); }
+  }
   function taskChanged(message?: string, completion?: Policy | null) {
     setPolicy(completion ?? undefined);
     if (message) {
@@ -328,6 +368,8 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
   }}>
     <summary ref={summary}>Planning tasks</summary>
     {notice && <p role="status">{notice}</p>}
+    {dropPending && <p role="status">Saving dropped task…</p>}
+    {dropError && <p role="alert">{dropError}</p>}
     {(open || started) && <PlanningCards {...{ filter, returnTo, colors, tasksRead, canDrop, drop }} version={version + taskVersion} newTaskRequest={newTaskRequest} refresh={() => setVersion(n => n + 1)} change={next => {
       updateFilters(JSON.stringify(next));
       try {
@@ -336,9 +378,7 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
       } catch { /* URL still owns the scoped filter. */ }
     }} create={create}
       editTask={(taskId, launcher) => setIntent({ launcher, owner: context, mode: "task", taskId })}
-      choose={(task, launcher, date) => {
-        if (!intent) setIntent({ launcher, owner: context, mode: "slot", task, droppedStart: date?.toISOString() });
-      }}
+      choose={choose}
       dialog={statuses => intent?.mode === "task" ? intent.recover
         ? <CalendarTaskCreator launcher={intent.launcher} close={close} statuses={statuses} returnTo={returnTo}
             created={() => { setVersion(n => n + 1); tasksChanged(); }} />
