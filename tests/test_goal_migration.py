@@ -40,6 +40,65 @@ with sqlite3.connect(os.environ['TIMETRACE_DB_FILE']) as db:
     run(script, env)
 
 
+def test_copied_pre_direction_goals_keep_history_and_receipts_after_upgrade_and_restart(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    run(
+        """
+import json, os, sqlite3
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from timetrace.main import create_daemon_app
+
+command.upgrade(Config('alembic.ini'), '0032_google_calendar_actions')
+c = TestClient(create_daemon_app())
+task = c.post('/api/tasks', json={'title': 'Migrated task'}).json()['id']
+create = dict(operation_id='old-create', owner_kind='task', task_id=task, cadence='day', enabled=True,
+              target_seconds=600.0, include_descendants=False, start_date=None, timezone=None, first_day_of_week=None)
+edit = dict(goal_id='old-goal', operation_id='old-edit', expected_revision=1, target_seconds=1200.0)
+with sqlite3.connect(os.environ['TIMETRACE_DB_FILE']) as db:
+    db.execute("INSERT INTO goal_definition VALUES ('old-goal', ?, 'day', 2)", (task,))
+    db.execute("INSERT INTO goal_reporting_context VALUES "
+               "('context', 1, 'UTC', 1, '2000-01-03T00:00:00+00:00', '2000-01-03', '2000-01-03')")
+    for id_, revision, day, target in [('old-v1', 1, '2000-01-03', 600), ('old-v2', 2, '2000-01-04', 1200)]:
+        db.execute("INSERT INTO goal_settings_version VALUES (?, 'old-goal', ?, ?, 1, ?, 1, 0, 'UTC', 1, NULL)",
+                   (id_, revision, day, target))
+    db.executemany('INSERT INTO goal_settings_receipt VALUES (?, ?, ?)', [
+        ('old-create', json.dumps(create, separators=(',', ':')), '{"id":"old-goal","revision":1,"warnings":[]}'),
+        ('old-edit', json.dumps(edit, sort_keys=True), '{"id":"old-goal","revision":2}'),
+    ])
+""",
+        environment(source),
+    )
+    target = tmp_path / "copy"
+    shutil.copytree(source, target)
+    script = """
+import os
+from fastapi.testclient import TestClient
+from timetrace.main import create_daemon_app
+with TestClient(create_daemon_app()) as c:
+    for date, target, version in [('2000-01-03', 600, 1), ('2000-01-04', 1200, 2)]:
+        historical = c.get('/goals', params={'period_start': date}).json()['goals'][0]
+        assert (historical['id'], historical['direction'], historical['target_seconds'],
+                historical['settings_revision'], historical['context_revision']) == (
+            'old-goal', 'at_least', target, version, 1)
+    assert c.post('/goals', json={'operation_id': 'old-create', 'owner_kind': 'task', 'task_id': historical['task_id'],
+                                 'cadence': 'day', 'target_seconds': 600}).json() == {
+        'id': 'old-goal', 'revision': 1, 'warnings': []}
+    assert c.put('/goals/old-goal', json={'operation_id': 'old-edit', 'expected_revision': 1,
+                                         'target_seconds': 1200}).json() == {'id': 'old-goal', 'revision': 2}
+    if os.environ.get('EDIT_DIRECTION'):
+        response = c.put('/goals/old-goal', json={'operation_id': 'new-edit', 'expected_revision': 2,
+                                                 'direction': 'at_most', 'target_seconds': 0})
+        assert response.status_code == 200, response.text
+    current = c.get('/goals').json()['goals'][0]
+    assert (current['direction'], current['target_seconds'], current['revision']) == ('at_most', 0, 3)
+"""
+    run(script, {**environment(target), "EDIT_DIRECTION": "1"})
+    run(script, environment(target))
+
+
 @pytest.mark.parametrize("old_phase", ["pre_db", "post_db"])
 def test_copied_0019_db_stopped_timer_and_old_receipt_preserve_all_content_twice(tmp_path, old_phase):
     source = tmp_path / "source"

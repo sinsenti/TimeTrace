@@ -24,6 +24,57 @@ from timetrace.interfaces.api.schemas import QueryContextRequest
 from timetrace.services.query_service import QueryService, _resolve_timezone, _week_start
 
 
+def _validate_direction(direction: str, target: float, owner_key: str, cadence: str) -> None:
+    if direction == "at_most" and (owner_key == "global" or cadence == "total"):
+        raise ValidationError("At-most goals require a daily or weekly task goal")
+    if direction == "at_least" and target == 0:
+        raise ValidationError("At-least goals require a positive target")
+
+
+def _cap_duration(seconds: Decimal) -> str:
+    if 0 < seconds < 1:
+        return "<1s"
+    minutes, seconds_part = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours}h {minutes:02}m"
+    if minutes:
+        return f"{minutes}m {seconds_part:02}s" if seconds_part else f"{minutes}m"
+    return f"{seconds_part}s"
+
+
+def _goal_progress(version: GoalSettingsVersion, seconds: float, *, available: bool, closed: bool) -> dict:
+    progress = {"percentage": None, "percentage_display": "unavailable", "cap_progress": None}
+    if version.direction == "at_most":
+        progress.update(percentage_display=None, cap_display="Unavailable")
+    if not available:
+        return progress
+    actual, target = Decimal(str(seconds)), Decimal(str(version.target_seconds))
+    if version.direction == "at_most":
+        difference = target - actual
+        amount = _cap_duration(abs(difference))
+        if closed:
+            display = "Met" if difference >= 0 else f"Not met · {amount} over"
+        else:
+            display = f"{amount} {'over' if difference < 0 else 'left'}"
+        progress.update(
+            cap_display=display,
+            cap_progress={
+                "remaining_seconds": float(max(0, difference)),
+                "over_seconds": float(max(0, -difference)),
+                "met": difference >= 0 if closed else None,
+            },
+        )
+    else:
+        ratio = actual / target * 100
+        percentage = float(ratio)
+        if math.isfinite(percentage):
+            progress.update(percentage=percentage, percentage_display=f"{percentage:.1f}%")
+        else:
+            progress["percentage_display"] = f"{ratio}%"
+    return progress
+
+
 class GoalService:
     def __init__(self, db: Session):
         self.db = db
@@ -122,7 +173,9 @@ class GoalService:
 
     def create(self, request):
         lock_sqlite_writer(self.db)
-        payload = request.model_dump_json()
+        # An omitted direction must serialize exactly like a pre-upgrade request.
+        exclude = set() if "direction" in request.model_fields_set else {"direction"}
+        payload = request.model_dump_json(exclude=exclude)
         receipt = self.db.get(GoalSettingsReceipt, request.operation_id)
         if receipt:
             if receipt.payload != payload:
@@ -147,6 +200,7 @@ class GoalService:
             raise ValidationError("Only total goals support a start date")
         period = _week_start(today, first) if request.cadence == "week" else today
         owner_key = request.task_id or "global"
+        _validate_direction(request.direction, request.target_seconds, owner_key, request.cadence)
         if self.db.exec(
             select(GoalDefinition).where(
                 GoalDefinition.owner_key == owner_key, GoalDefinition.cadence == request.cadence
@@ -175,6 +229,7 @@ class GoalService:
             revision=1,
             effective_period_start=period.isoformat(),
             target_seconds=request.target_seconds,
+            direction=request.direction,
             timezone=timezone,
             start_date=request.start_date.isoformat() if request.start_date else None,
             include_descendants=request.include_descendants,
@@ -217,6 +272,8 @@ class GoalService:
             .where(GoalSettingsVersion.goal_id == goal_id)
             .order_by(GoalSettingsVersion.revision.desc())
         ).first()
+        direction = request.direction if "direction" in request.model_fields_set else previous.direction
+        _validate_direction(direction, request.target_seconds, goal.owner_key, goal.cadence)
         tz, effective_timezone = _resolve_timezone(previous.timezone, [])
         if effective_timezone != previous.timezone:
             raise ConflictError(
@@ -231,6 +288,7 @@ class GoalService:
                 "revision": goal.revision,
                 "effective_period_start": start.isoformat(),
                 "target_seconds": request.target_seconds,
+                "direction": direction,
                 "enabled": request.enabled if "enabled" in request.model_fields_set else previous.enabled,
                 "include_descendants": request.include_descendants
                 if "include_descendants" in request.model_fields_set
@@ -411,6 +469,7 @@ class GoalService:
         self, period_start=None, include_disabled=False, *, measurement_at=None, context_revision=None, cadences=None
     ):
         cutoff = measurement_at or datetime.now(UTC).replace(tzinfo=None)
+        instant = cutoff if cutoff.tzinfo else cutoff.replace(tzinfo=UTC)
         with sqlite_read_snapshot(self.db) as reader:
             goals = []
             definitions = select(GoalDefinition)
@@ -473,16 +532,19 @@ class GoalService:
                         "Frozen goal context cannot be reliably queried by this daemon; progress is unavailable, "
                         "not rebucketed. Explicitly start a new reporting epoch for current/future periods."
                     )
-                ratio = Decimal(str(seconds)) / Decimal(str(version.target_seconds)) * 100
-                percentage = float(ratio)
-                display_percentage = f"{percentage:.1f}%" if math.isfinite(percentage) else f"{ratio}%"
-                if not math.isfinite(percentage):
-                    percentage = None
+                available = version.enabled and context["reliable"]
+                # QueryService's cutoff is an instant; the last day is inclusive in the effective local zone.
+                closed = (
+                    available
+                    and version.direction == "at_most"
+                    and instant.astimezone(ZoneInfo(version.timezone)).date() > end
+                )
                 goals.append(
                     {
                         "id": goal.id,
                         "revision": goal.revision,
                         "target_seconds": version.target_seconds,
+                        "direction": version.direction,
                         "owner_kind": "global" if goal.owner_key == "global" else "task",
                         "task_id": None if goal.owner_key == "global" else goal.owner_key,
                         "task_title": owner_task.title if owner_task else None,
@@ -494,11 +556,8 @@ class GoalService:
                         "context_revision": version.context_revision,
                         "period_start": version.start_date if goal.cadence == "total" else start.isoformat(),
                         "period_end": None if goal.cadence == "total" else end.isoformat(),
-                        "summed_recorded_work_seconds": seconds if version.enabled and context["reliable"] else None,
-                        "percentage": percentage if version.enabled and context["reliable"] else None,
-                        "percentage_display": display_percentage
-                        if version.enabled and context["reliable"]
-                        else "unavailable",
+                        "summed_recorded_work_seconds": seconds if available else None,
+                        **_goal_progress(version, seconds, available=available, closed=closed),
                         "basis": "summed_recorded_work",
                         "context": context,
                     }

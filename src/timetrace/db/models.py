@@ -64,7 +64,12 @@ class GoalSettingsVersion(SQLModel, table=True):
     __tablename__ = "goal_settings_version"
     __table_args__ = (
         UniqueConstraint("goal_id", "revision"),
-        CheckConstraint("target_seconds > 0 AND target_seconds <= 1.7976931348623157e308", name="ck_goal_target"),
+        CheckConstraint("direction IN ('at_least', 'at_most')", name="ck_goal_direction"),
+        CheckConstraint(
+            "target_seconds >= 0 AND target_seconds <= 1.7976931348623157e308 "
+            "AND (direction = 'at_most' OR target_seconds > 0)",
+            name="ck_goal_target",
+        ),
     )
     id: str = Field(default_factory=generate_uuid7, primary_key=True)
     goal_id: str = Field(index=True)
@@ -72,6 +77,7 @@ class GoalSettingsVersion(SQLModel, table=True):
     effective_period_start: str
     context_revision: int = 1
     target_seconds: float
+    direction: str = "at_least"
     enabled: bool = True
     include_descendants: bool = False
     timezone: str

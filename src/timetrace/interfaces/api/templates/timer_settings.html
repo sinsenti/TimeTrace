@@ -25,6 +25,7 @@
                 <h3 data-goal-editor-title>New goal</h3>
                 <label>Activity or task group<select name="owner" required><option value="">Choose an activity…</option><option value="global">All activities</option></select></label>
                 <div class="settings-fields"><label><span data-goal-target-unit>Target hours</span><input name="hours" type="number" min="0" step="any" required></label><label>Repeat<select name="cadence"><option value="day">Per day</option><option value="week">Per week</option><option value="total">Total target</option></select></label></div>
+                <label data-goal-direction hidden>Direction<select name="direction"><option value="at_least">At least</option><option value="at_most">At most</option></select></label>
                 <label><input name="descendants" type="checkbox"> Include child activities</label>
                 <label><input name="enabled" type="checkbox"> Goal enabled</label>
                 <label data-goal-start hidden>Count from (optional)<input name="start_date" type="date"></label>
@@ -61,7 +62,7 @@
     {% include "components/ai_drawer.html" %}
     <script src="/static/js/api_client.js?v=stop67-2"></script><script src="/static/js/task_knowledge.js"></script><script src="/static/js/utils.js?v=stop67-1"></script>
     <script src="/static/js/settings.js?v=ui72-rc1"></script><script defer src="/static/js/timer_control.js?v=stop67-1"></script>
-    <script defer src="/static/js/timer_settings.js?v=focus-target92"></script>
+    <script defer src="/static/js/timer_settings.js?v=goal-direction130-r2"></script>
     <script src="/static/js/ai_assistant.js?v=ui72-rc1"></script><script src="/static/js/ai_insights.js"></script><script src="/static/js/ai_drafts.js?v=ui72-rc1"></script>
 </body>
 </html>

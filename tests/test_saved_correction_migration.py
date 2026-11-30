@@ -175,7 +175,7 @@ with TestClient(create_daemon_app(focus_runtime_factory=focus_runtime_factory)) 
     assert c.get('/health').status_code==200
     assert_old_replay(c)
     with sqlite3.connect(os.environ['TIMETRACE_DB_FILE']) as db:
-        assert db.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0032_google_calendar_actions'
+        assert db.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0033_goal_direction'
         stored=db.execute("SELECT payload_hash,after_state_json FROM mutation_operation "
             "WHERE id='historical-correction'").fetchone()
         assert stored==(expected['old_hash'],expected['expected_old_after_state_json'])

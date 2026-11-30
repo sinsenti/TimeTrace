@@ -9,7 +9,7 @@ type Goal = {
   id: string; owner_kind: "global" | "task"; task_id: string | null; task_title: string | null;
   cadence: "day" | "week" | "total"; include_descendants: boolean; period_start: string | null;
   period_end: string | null; start_date: string | null; summed_recorded_work_seconds: number | null;
-  target_seconds: number; percentage_display: string;
+  target_seconds: number; percentage_display: string | null; direction?: "at_least" | "at_most"; cap_display?: string;
 };
 type Estimate = { logged_hours: number; estimated_hours: number; progress_pct: number | null };
 

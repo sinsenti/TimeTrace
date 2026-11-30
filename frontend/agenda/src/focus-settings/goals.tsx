@@ -3,14 +3,15 @@ import { useRead } from "../use-read";
 import { goalTransport, readActivities } from "./transport";
 
 type Cadence = "day" | "week" | "total";
+type Direction = "at_least" | "at_most";
 type GoalSettings = {
   owner_kind: "global" | "task"; task_id: string | null; cadence: Cadence; target_seconds: number | null;
-  include_descendants: boolean; enabled: boolean; start_date: string | null;
+  include_descendants: boolean; enabled: boolean; start_date: string | null; direction?: Direction;
   first_day_of_week?: number; timezone?: string;
 };
 type Goal = GoalSettings & {
   id: string; revision: number; task_title: string | null; target_seconds: number;
-  summed_recorded_work_seconds: number | null; percentage_display: string | null; context?: { warnings?: string[] };
+  summed_recorded_work_seconds: number | null; percentage_display: string | null; cap_display?: string; context?: { warnings?: string[] };
 };
 type GoalDraft = Omit<GoalSettings, "owner_kind" | "task_id" | "cadence"> &
   Partial<Pick<GoalSettings, "owner_kind" | "task_id" | "cadence">> & { id: string | null; expected_revision?: number };
@@ -39,7 +40,7 @@ let controllers: Promise<void> | undefined;
 function loadControllers() {
   controllers ??= new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "/static/js/personal_goals.js?v=polish59-rc2";
+    script.src = "/static/js/personal_goals.js?v=goal-direction130";
     script.onload = () => resolve();
     script.onerror = () => { script.remove(); controllers = undefined; reject(Error("Could not load goal editors.")); };
     document.head.append(script);
@@ -110,8 +111,9 @@ function GoalSettingsEditors({ focusOpen, weekly }: { focusOpen: boolean; weekly
       {activities.read.status === "failed" && <p role="alert">Activity names unavailable. Retained selection and draft. <button type="button" onClick={activities.retry}>Retry activity read</button></p>}
       {!state.goals.length && <p>{state.fresh ? "No goals yet. Add a target when you want one." : "No current goal read available."}</p>}
       <div className="focus-settings-cards">{state.goals.map(goal => {
+        const cap = goal.direction === "at_most";
         const hours = goal.target_seconds / 3600;
-        const target = hours < 0.001 ? `${goal.target_seconds.toExponential(3)} seconds` : `${hours.toLocaleString(undefined, { maximumFractionDigits: 3 })} ${hours === 1 ? "hour" : "hours"}`;
+        const target = goal.target_seconds > 0 && hours < 0.001 ? `${goal.target_seconds.toExponential(3)} seconds` : `${hours.toLocaleString(undefined, { maximumFractionDigits: 3 })} ${hours === 1 ? "hour" : "hours"}`;
         const total = goal.summed_recorded_work_seconds;
         const minutes = total == null ? null : Math.round(total / 60);
         return <article className="focus-settings-card" key={goal.id} aria-label={`${title(goal)} goal · ${goal.cadence}`}>
@@ -120,9 +122,9 @@ function GoalSettingsEditors({ focusOpen, weekly }: { focusOpen: boolean; weekly
             <button type="button" aria-label={`Edit ${title(goal)} goal · ${goal.cadence}`}
               disabled={state.blocked || state.pending || uncertain || Boolean(draft && goal.id !== draft.id)} onClick={() => goals.edit(goal.id)}>Edit</button>
           </header>
-          <p className="focus-goal-target">{target} {goal.cadence === "day" ? "per day" : goal.cadence === "week" ? "per week" : "in total"}</p>
-          {total != null && <progress max={goal.target_seconds} value={Math.min(goal.target_seconds, total)} aria-label={`${title(goal)} summed recorded-work progress`} />}
-          <p>{minutes == null ? "Progress unavailable" : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m recorded`} · {goal.percentage_display ?? "unavailable"} · {goal.enabled ? "Enabled" : "Paused"}</p>
+          <p className="focus-goal-target">{cap ? "At most " : ""}{target} {goal.cadence === "day" ? "per day" : goal.cadence === "week" ? "per week" : "in total"}</p>
+          {!cap && total != null && <progress max={goal.target_seconds} value={Math.min(goal.target_seconds, total)} aria-label={`${title(goal)} summed recorded-work progress`} />}
+          <p>{minutes == null ? "Progress unavailable" : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m recorded`} · {(cap ? goal.cap_display : goal.percentage_display) ?? "Unavailable"} · {goal.enabled ? "Enabled" : "Paused"}</p>
           {!state.fresh && <p>Last-read goal settings and progress; authoritative refresh needed.</p>}
           {goal.context?.warnings?.length ? <p>{goal.context.warnings.join(" ")}</p> : null}
         </article>;
@@ -131,7 +133,7 @@ function GoalSettingsEditors({ focusOpen, weekly }: { focusOpen: boolean; weekly
       <details className="focus-settings-disclosure"><summary>How goals are counted</summary><p>Goals add saved work durations, including overlaps. Live timers count after recording. Goals are separate from estimates and elapsed-time totals. A task group includes its selected task and, optionally, child activities—not a tag or category filter.</p></details>
       <p><a href={weekly} target="_blank" rel="noopener">Weekly overview / review</a></p>
       <details className="focus-settings-disclosure" open={uncertain || undefined}><summary>Retained request and recovery</summary>
-        <p>{state.journal ? `Retained ${state.journal.outcome} request: ${state.journal.payload.target_seconds} seconds; enabled: ${state.journal.payload.enabled}; include children: ${state.journal.payload.include_descendants}. Exact retry confirms only this request.` : "No retained request."}</p>
+        <p>{state.journal ? `Retained ${state.journal.outcome} request: ${state.journal.payload.target_seconds} seconds; direction: ${state.journal.payload.direction === "at_most" ? "At most" : state.journal.payload.direction === "at_least" ? "At least" : "Unspecified"}; enabled: ${state.journal.payload.enabled}; include children: ${state.journal.payload.include_descendants}. Exact retry confirms only this request.` : "No retained request."}</p>
         <div className="focus-settings-actions"><button type="button" onClick={() => { activities.retry(); void goals.refresh(); }}>Refresh latest goal settings</button>
           <button type="button" disabled={state.pending || uncertain || !draft} onClick={() => void goals.rebase()}>Keep draft with latest revision</button></div>
       </details>
@@ -148,6 +150,8 @@ function GoalForm({ draft, saved, state, uncertain, goals, taskRows, title }: {
   const owner = baseline.owner_kind === "global" ? "global" : baseline.task_id ?? "";
   const cadence = baseline.cadence ?? "day";
   const global = owner === "global";
+  const canCap = Boolean(owner) && !global && cadence !== "total";
+  const cap = canCap && baseline.direction === "at_most";
   const [scale] = useState(() => draft.target_seconds && draft.target_seconds / 3600 === 0 ? 1 : 3600);
   const [target, setTarget] = useState(() => draft.target_seconds == null ? "" : String(draft.target_seconds / scale));
   const [validation, setValidation] = useState("");
@@ -155,8 +159,10 @@ function GoalForm({ draft, saved, state, uncertain, goals, taskRows, title }: {
   const blocked = state.pending || state.blocked;
   return <form className="focus-settings-editor" noValidate onSubmit={event => {
     event.preventDefault();
-    if (!uncertain && (!event.currentTarget.reportValidity() || !Number.isFinite(draft.target_seconds) || !(draft.target_seconds! > 0))) {
-      setValidation("Enter a positive finite target and select an activity."); return;
+    const seconds = draft.target_seconds;
+    if (!uncertain && (!event.currentTarget.reportValidity() || seconds == null || !Number.isFinite(seconds) ||
+      seconds < 0 || (!cap && seconds === 0))) {
+      setValidation(cap ? "Enter a finite cap of zero or more." : "Enter a positive finite target and select an activity."); return;
     }
     setValidation("");
     void goals.save();
@@ -165,7 +171,8 @@ function GoalForm({ draft, saved, state, uncertain, goals, taskRows, title }: {
     <label>Activity or task group<select value={owner} disabled={Boolean(draft.id)} required onChange={event => {
       const value = event.target.value;
       goals.edit(draft.id, value === "global" ? { owner_kind: "global", task_id: null, cadence: cadence === "total" ? "day" : cadence,
-        include_descendants: false, start_date: null } : { owner_kind: "task", task_id: value || null });
+        include_descendants: false, start_date: null, direction: "at_least" } :
+        { owner_kind: "task", task_id: value || null, ...(!value ? { direction: "at_least" } as const : {}) });
     }}><option value="">Choose an activity…</option><option value="global">All activities</option>
       {owner && !global && !ownerFound && <option value={owner}>{title(baseline)} · {owner.slice(-8)}</option>}
       {taskRows.map(task => <option key={task.id} value={task.id}>{task.title} · {task.id.slice(-8)}</option>)}</select></label>
@@ -178,9 +185,13 @@ function GoalForm({ draft, saved, state, uncertain, goals, taskRows, title }: {
       }} /></label>
       <label>Repeat<select value={cadence} disabled={Boolean(draft.id)} onChange={event => {
         const next = event.target.value as Cadence;
-        goals.edit(draft.id, { cadence: next, ...(next !== "total" ? { start_date: null } : {}) });
+        goals.edit(draft.id, { cadence: next, ...(next === "total" ? { direction: "at_least" } as const : { start_date: null }) });
       }}><option value="day">Per day</option><option value="week">Per week</option><option value="total" disabled={global}>Total target</option></select></label>
     </div>
+    {canCap && <label>Direction<select value={cap ? "at_most" : "at_least"} onChange={event => {
+      setValidation("");
+      goals.edit(draft.id, { direction: event.target.value as Direction });
+    }}><option value="at_least">At least</option><option value="at_most">At most</option></select></label>}
     <label><input type="checkbox" disabled={global} checked={draft.include_descendants && !global} onChange={event => goals.edit(draft.id, { include_descendants: event.target.checked })} /> Include child activities</label>
     <label><input type="checkbox" checked={draft.enabled} onChange={event => goals.edit(draft.id, { enabled: event.target.checked })} /> Goal enabled</label>
     {cadence === "total" && <label>Count from (optional)<input type="date" value={draft.start_date ?? ""} onChange={event => goals.edit(draft.id, { start_date: event.target.value || null })} /></label>}

@@ -4,7 +4,7 @@ from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 from sqlmodel import Session
 
 from timetrace.db.session import get_session
@@ -13,6 +13,7 @@ from timetrace.services.goal_service import GoalService
 
 router = APIRouter(prefix="/goals", tags=["goals"])
 weekly_router = APIRouter(tags=["goals"])
+GoalDirection = Literal["at_least", "at_most"]
 
 
 @weekly_router.get("/goal-reporting-context")
@@ -55,11 +56,19 @@ class GoalCreate(BaseModel):
     task_id: str | None = None
     cadence: Literal["day", "week", "total"]
     enabled: bool = True
-    target_seconds: float = Field(gt=0, strict=True)
+    direction: GoalDirection = "at_least"
+    target_seconds: float = Field(ge=0, strict=True)
     include_descendants: bool = False
     start_date: date | None = None
     timezone: str | None = None
     first_day_of_week: int | None = Field(default=None, ge=0, le=6)
+
+    @field_validator("target_seconds")
+    @classmethod
+    def positive_minimum(cls, value: float, info: ValidationInfo) -> float:
+        if value == 0 and info.data.get("direction") == "at_least":
+            raise ValueError("At-least goals require a positive target")
+        return value
 
 
 @router.post("", status_code=201)
@@ -72,7 +81,8 @@ class GoalEdit(BaseModel):
 
     operation_id: str = Field(min_length=1, max_length=128)
     expected_revision: int = Field(ge=1)
-    target_seconds: float = Field(gt=0, strict=True)
+    target_seconds: float = Field(ge=0, strict=True)
+    direction: GoalDirection = "at_least"
     enabled: bool = True
     include_descendants: bool = False
     start_date: date | None = None

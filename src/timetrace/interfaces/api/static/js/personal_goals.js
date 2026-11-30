@@ -16,7 +16,7 @@ function createGoalController({api,storage,onState,operationId=()=>crypto.random
   const goal=goals.find(g=>g.id===id),checkpoint=checkpoints[id];
   const known=checkpoint&&checkpoint.revision>=(goal?.revision||0)?checkpoint.settings:goal;
   if(!draft){draft={id,expected_revision:checkpoint&&checkpoint.revision>=(goal?.revision||0)?checkpoint.revision:goal?.revision,
-   target_seconds:known?.target_seconds,enabled:known?.enabled??true,include_descendants:known?.include_descendants??false,start_date:known?.start_date??null,...settings};}
+   target_seconds:known?.target_seconds,direction:known?.direction??goal?.direction,enabled:known?.enabled??true,include_descendants:known?.include_descendants??false,start_date:known?.start_date??null,...settings};}
   else draft={...draft,...settings};persist();publish();return true;
  }
  async function send(){const sending=journal;pending=true;fresh=false;++readGeneration;publish();try{
@@ -37,7 +37,7 @@ function createGoalController({api,storage,onState,operationId=()=>crypto.random
  finally{pending=false;publish();}}
  async function save(){if(pending||blocked||!draft)return false;if(journal?.outcome==='uncertain')return send();
   const {id,expected_revision,...settings}=draft;
-  const payload=id?{operation_id:operationId(),expected_revision,target_seconds:settings.target_seconds,enabled:settings.enabled??true,include_descendants:settings.include_descendants??false,start_date:settings.start_date??null}:{operation_id:operationId(),...settings};
+  const payload=id?{operation_id:operationId(),expected_revision,target_seconds:settings.target_seconds,direction:settings.direction,enabled:settings.enabled??true,include_descendants:settings.include_descendants??false,start_date:settings.start_date??null}:{operation_id:operationId(),...settings};
   journal={method:id?'put':'post',url:id?`/goals/${encodeURIComponent(id)}`:'/goals',goal_id:id,payload:JSON.parse(JSON.stringify(payload)),submitted_draft:JSON.parse(JSON.stringify(draft)),outcome:'uncertain'};
   if(!persist()){publish();return false;}return send();}
  return {snapshot,refresh,edit,save,

@@ -59,6 +59,144 @@ def goal(client, owner="global", task_id=None, cadence="day", **settings):
     return response.json()
 
 
+def test_task_cap_reports_remaining_and_over_before_period_closes(client, clock):
+    task = client.post("/api/tasks", json={"title": "Distractions"}).json()["id"]
+    goal(client, "task", task, direction="at_most", target_seconds=3600)
+    goal(client, "task", task, "week", direction="at_least")
+
+    def read():
+        rows = client.get("/goals?period_start=2000-01-04").json()["goals"]
+        cap = next(row for row in rows if row["cadence"] == "day")
+        assert cap["direction"] == "at_most"
+        assert cap["percentage"] is None
+        assert next(row for row in rows if row["cadence"] == "week")["direction"] == "at_least"
+        return cap["cap_progress"]
+
+    assert read() == {"remaining_seconds": 3600, "over_seconds": 0, "met": None}
+    save(client, "2000-01-04T10:00:00Z", "2000-01-04T11:00:00Z", task)
+    assert read() == {"remaining_seconds": 0, "over_seconds": 0, "met": None}
+    save(client, "2000-01-04T11:00:00Z", "2000-01-04T11:15:00Z", task)
+    assert read() == {"remaining_seconds": 0, "over_seconds": 900, "met": None}
+    clock.current = datetime(2000, 1, 5, tzinfo=UTC)
+    assert read()["met"] is False
+    assert (
+        client.get("/weekly-review?week_start=2000-01-03").json()["daily_goals"]["2000-01-04"][0]["cap_progress"]
+        == read()
+    )
+
+
+def test_exact_cap_is_met_but_one_microsecond_more_is_not(client, clock):
+    task = client.post("/api/tasks", json={"title": "Exact cap"}).json()["id"]
+    goal(client, "task", task, direction="at_most", target_seconds=3600)
+    save(client, "2000-01-04T10:00:00Z", "2000-01-04T11:00:00Z", task)
+
+    def read():
+        return client.get("/goals?period_start=2000-01-04").json()["goals"][0]["cap_progress"]
+
+    clock.current = datetime(2000, 1, 5, tzinfo=UTC)
+    assert read() == {"remaining_seconds": 0, "over_seconds": 0, "met": True}
+    save(client, "2000-01-04T11:00:00Z", "2000-01-04T11:00:00.000001Z", task)
+    assert read() == {"remaining_seconds": 0, "over_seconds": 0.000001, "met": False}
+    review = client.get("/weekly-review?week_start=2000-01-03").json()
+    assert review["daily_goals"]["2000-01-04"][0]["cap_progress"] == read()
+
+
+def test_weekly_zero_cap_keeps_prior_direction_and_uses_effective_local_week(client, clock, monkeypatch):
+    from timetrace.core import timezones
+
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    timezones._reset_caches()
+    task = client.post("/api/tasks", json={"title": "Cap group"}).json()["id"]
+    child = client.post("/api/tasks", json={"title": "Subtask", "parent_id": task}).json()["id"]
+    original = goal(client, "task", task, "week", first_day_of_week=0)
+    url = f"/goals/{original['id']}"
+    clock.current = datetime(2000, 1, 14, 12, tzinfo=UTC)
+    edit = {"operation_id": str(uuid4()), "expected_revision": 1, "direction": "at_most", "target_seconds": 0}
+    response = client.put(url, json=edit)
+    assert response.status_code == 200 and client.put(url, json=edit).json() == response.json()
+
+    def review(day):
+        return client.get(f"/weekly-review?week_start={day}").json()["goals"][0]
+
+    prior = review("2000-01-02")
+    assert (prior["direction"], prior["target_seconds"], prior["percentage"]) == ("at_least", 3600, 0)
+    save(client, "2000-01-14T10:00:00Z", "2000-01-14T10:01:00Z", child)
+    current = review("2000-01-09")
+    assert (current["direction"], current["target_seconds"], current["cap_display"]) == ("at_most", 0, "0s left")
+    assert (
+        client.put(
+            url, json={**edit, "operation_id": str(uuid4()), "expected_revision": 2, "direction": "at_least"}
+        ).status_code
+        == 400
+    )
+    clock.current = datetime(2000, 1, 16, 4, 59, tzinfo=UTC)
+    assert review("2000-01-09")["cap_progress"]["met"] is None
+    clock.current = datetime(2000, 1, 16, 5, tzinfo=UTC)
+    assert review("2000-01-09")["cap_progress"]["met"] is True
+    clock.current = datetime(2000, 1, 14, 12, tzinfo=UTC)
+    edit.pop("direction")
+    response = client.put(
+        url, json={**edit, "operation_id": str(uuid4()), "expected_revision": 2, "include_descendants": True}
+    )
+    assert response.status_code == 200, response.text
+    assert review("2000-01-09")["cap_progress"] == {"remaining_seconds": 0, "over_seconds": 60, "met": None}
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    timezones._reset_caches()
+    unavailable = client.get("/goals?period_start=2000-01-09").json()["goals"][0]
+    assert unavailable["cap_progress"] is None and unavailable["cap_display"] == "Unavailable"
+
+
+@pytest.mark.parametrize(
+    ("seconds", "remaining", "over", "met"), [(1800, 1800, 0, True), (3600, 0, 0, True), (4500, 0, 900, False)]
+)
+def test_weekly_cap_outcome_agrees_between_goals_and_weekly_review(client, clock, seconds, remaining, over, met):
+    task = client.post("/api/tasks", json={"title": "Weekly cap"}).json()["id"]
+    goal(client, "task", task, "week", direction="at_most")
+    start = datetime(2000, 1, 4, 10, tzinfo=UTC)
+    save(client, start.isoformat(), (start + timedelta(seconds=seconds)).isoformat(), task)
+
+    def assert_progress(expected_met):
+        expected = {"remaining_seconds": remaining, "over_seconds": over, "met": expected_met}
+        assert client.get("/goals?period_start=2000-01-03").json()["goals"][0]["cap_progress"] == expected
+        assert client.get("/weekly-review?week_start=2000-01-03").json()["goals"][0]["cap_progress"] == expected
+
+    assert_progress(None)
+    clock.current = datetime(2000, 1, 10, tzinfo=UTC)
+    assert_progress(met)
+
+
+def test_cap_create_rejects_unsupported_scope_and_existing_task_cadence(client, clock):
+    task = client.post("/api/tasks", json={"title": "Only one daily goal"}).json()["id"]
+    for scope in (
+        {"owner_kind": "global", "cadence": "day"},
+        {"owner_kind": "task", "task_id": task, "cadence": "total"},
+    ):
+        goal_id = goal(client, cadence=scope["cadence"], owner=scope["owner_kind"], task_id=scope.get("task_id"))["id"]
+        payload = {"direction": "at_most", "target_seconds": 0}
+        assert client.post("/goals", json={"operation_id": str(uuid4()), **scope, **payload}).status_code == 400
+        assert (
+            client.put(
+                f"/goals/{goal_id}", json={"operation_id": str(uuid4()), "expected_revision": 1, **payload}
+            ).status_code
+            == 400
+        )
+    goal(client, "task", task)
+    duplicate = client.post(
+        "/goals",
+        json={
+            "operation_id": str(uuid4()),
+            "owner_kind": "task",
+            "task_id": task,
+            "cadence": "day",
+            "direction": "at_most",
+            "target_seconds": 0,
+        },
+    )
+    assert duplicate.status_code == 409, duplicate.text
+
+
 def test_same_task_overlap_all_three_goals_sum_full_rows_without_changing_unions_or_estimates(client, clock):
     task = client.post("/api/tasks", json={"title": "Overlap budget", "estimated_minutes": 60}).json()["id"]
     save(client, "2000-01-04T10:00:00Z", "2000-01-04T11:00:00Z", task)

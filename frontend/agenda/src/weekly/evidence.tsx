@@ -8,6 +8,14 @@ const hours = (value: number | null | undefined) => `${(value ?? 0).toFixed(2)}h
 const duration = (seconds: number | null) => seconds === null ? "unavailable" :
   seconds > 0 && seconds < 1 ? `${seconds.toExponential(3)}s` : hours(seconds / 3600);
 
+function goalProgress(goal: WeeklyEvidence["goals"][number]) {
+  const recorded = duration(goal.summed_recorded_work_seconds);
+  const target = duration(goal.target_seconds);
+  return goal.direction === "at_most"
+    ? `${recorded} recorded · At most ${target} · ${goal.cap_display ?? "Unavailable"}`
+    : `${recorded} / ${target} · ${goal.percentage_display}`;
+}
+
 function destination(page: PreviewPage, query?: Record<string, string>) {
   return pageHref(previewDestination(page), query);
 }
@@ -54,8 +62,8 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
             never add goal rows to obtain global work. Estimates keep their existing own-task accounting basis.</p>}
         <ul className="weekly-rows">{d.goals.map(g => {
           const estimate = g.task_id ? d.estimate_accounting[g.task_id] : undefined;
-          return <li key={g.id}>{g.task_title || g.owner_kind} {g.cadence}: {duration(g.summed_recorded_work_seconds)} / {duration(g.target_seconds)}
-            {` · ${g.percentage_display} · ${g.cadence === "total" ? `current all-time evidence since ${g.start_date || "the beginning"}` :
+          return <li key={g.id}>{g.task_title || g.owner_kind} {g.cadence}: {goalProgress(g)}
+            {` · ${g.cadence === "total" ? `current all-time evidence since ${g.start_date || "the beginning"}` :
               `${g.period_start} – ${g.period_end}`} · ${g.include_descendants ? "all nested subtasks" : "own work only"}`}
             {g.task_id && <> · <TaskDetails id={g.task_id} returnTo={returnTo} /></>}
             {estimate && <p>Existing own-task estimate: {hours(estimate.logged_hours)} logged / {hours(estimate.estimated_hours)} estimated
@@ -76,8 +84,8 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
               <span aria-hidden="true" className="weekly-track"><span style={{ width: `${100 * planned / chartMax}%` }} /></span><strong>{hours(planned)}</strong></div>}
             <div className="weekly-comparison-series" data-kind="recorded"><span>Recorded</span>
               <span aria-hidden="true" className="weekly-track"><span style={{ width: `${100 * recorded / chartMax}%` }} /></span><strong>{hours(recorded)}</strong></div>
-            {(d.daily_goals[day] ?? []).map(g => <p key={g.id}>{g.task_title || "Global"} daily goal: {duration(g.summed_recorded_work_seconds)} / {duration(g.target_seconds)}
-              {` · ${g.percentage_display} · ${g.include_descendants ? "all nested subtasks" : "own work only"}`}
+            {(d.daily_goals[day] ?? []).map(g => <p key={g.id}>{g.task_title || "Global"} daily goal: {goalProgress(g)}
+              {` · ${g.include_descendants ? "all nested subtasks" : "own work only"}`}
               {g.task_id && <> · <TaskDetails id={g.task_id} returnTo={returnTo} /></>}</p>)}
           </li>;
         })}</ul>

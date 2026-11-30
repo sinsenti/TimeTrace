@@ -44,6 +44,35 @@ cancel a pending target refresh without abandoning an uncertain write; a late re
 promoted batch. Recurrence series changes protect an accepted assignment's destination task snapshot
 under the SQLite writer reservation, without taking the timer lock.
 
+## At-most task goals (#130)
+
+In **Focus & goals**, pick a task and a daily or weekly cadence, then choose **At most** for a cap.
+Use **At least** for a minimum. A task has one goal per cadence, and its daily and weekly directions
+can differ. A cap can be zero. **Include child activities** uses the existing descendant scope.
+Global and total goals still use positive minimum targets.
+
+An open cap shows time left or time over; a closed period is **Met** at or below the cap and
+**Not met** above it. The comparison uses the unrounded saved recorded-work total; plans and running
+timers do not count. Unavailable evidence is not treated as zero. Check the same effective direction
+in Weekly Review, including the daily breakdown. Direction edits apply to the current and future
+periods; earlier periods keep their effective settings even if recorded-work corrections change totals.
+
+The Goals and Weekly Review reads return `direction`. At-most rows expose `cap_progress` with
+`remaining_seconds`, `over_seconds`, and `met` (`null` until the local period closes), plus `cap_display`
+for the user-facing result. `cap_progress` is `null` when disabled or unavailable.
+At-least rows retain the existing percentage fields. Older creates without direction still use
+`at_least`; older edits that omit direction do not change it.
+
+Startup migration `0033_goal_direction` preserves existing settings history and operation receipts,
+interpreting old versions as **At least**. It refuses to downgrade once any at-most settings history
+exists, because the old schema cannot represent it. For rollback after using caps, restore a consistent
+pre-upgrade backup rather than stripping the new settings.
+
+For browser verification, use a synthetic daemon: create and edit a cap in the React goal editor,
+then compare its open and closed period labels with Weekly Review. The
+[legacy draft reload probe](../tests/browser_goal_cap_restore_130.js) verifies that a restored edit
+recovers its task and saves a changed threshold without switching direction.
+
 ## Acceptance evidence
 
 The [#59 final repair ledger](timer-workspace-final-repair-59.md) records the later five repairs and

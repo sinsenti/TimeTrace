@@ -11,7 +11,7 @@ from sqlmodel import Session, create_engine, text
 from timetrace.config import settings
 
 # The models depend on this schema even if an incomplete installation reports an older head.
-MINIMUM_SCHEMA_REVISION = "0032_google_calendar_actions"
+MINIMUM_SCHEMA_REVISION = "0033_goal_direction"
 
 settings.db_file.parent.mkdir(parents=True, exist_ok=True)
 

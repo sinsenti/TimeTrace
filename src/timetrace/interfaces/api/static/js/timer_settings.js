@@ -38,24 +38,33 @@ function mountReportingSettings(root,api,storage) {
 }
 function mountGoalSettings(root,api,storage,contextController) {
     const get=name=>root.querySelector(`[data-goal-${name}]`),form=get('form');
-    const fields=Object.fromEntries(['owner','hours','cadence','descendants','enabled','start_date'].map(name=>[name,form.elements.namedItem(name)]));
+    const fields=Object.fromEntries(['owner','hours','cadence','direction','descendants','enabled','start_date'].map(name=>[name,form.elements.namedItem(name)]));
     let controller,tasks=[],tasksReady=false,formKey=null,summaryKey=null,taskRead=0,taskMessage='';
     form.noValidate=true;let targetScale=3600,targetText='',targetBaseline=null;
     const targetSeconds=()=>fields.hours.value===targetText?targetBaseline:fields.hours.value===''?null:Number(fields.hours.value)*targetScale;
     const title=goal=>goal.owner_kind==='global'?'All activities':goal.task_title||tasks.find(t=>t.id===goal.task_id)?.title||'Unavailable activity';
-    function loadFields(draft,goal) {
-        const settings={...goal,...draft};fields.owner.value=settings.owner_kind==='global'?'global':settings.task_id||'';
+    function loadIdentity(settings) {
+        fields.owner.value=settings.owner_kind==='global'?'global':settings.task_id||'';
         if(fields.owner.value===''&&settings.task_id){const option=settingsNode('option',settings.task_title||'Activity name awaiting refresh');option.value=settings.task_id;fields.owner.append(option);fields.owner.value=settings.task_id;}
-        fields.owner.disabled=Boolean(draft.id);fields.cadence.value=settings.cadence||'day';fields.cadence.disabled=Boolean(draft.id);
+        fields.cadence.value=settings.cadence||'day';
+    }
+    function loadFields(draft,goal) {
+        loadIdentity(goal||draft);
+        fields.owner.disabled=Boolean(draft.id);fields.cadence.disabled=Boolean(draft.id);
         targetBaseline=draft.target_seconds??null;targetScale=targetBaseline>0&&targetBaseline/3600===0?1:3600;
         fields.hours.value=targetBaseline==null?'':targetBaseline/targetScale;targetText=fields.hours.value;get('target-unit').textContent=targetScale===1?'Target seconds':'Target hours';
         fields.enabled.checked=draft.enabled??true;fields.descendants.checked=Boolean(draft.include_descendants);fields.start_date.value=draft.start_date||'';
     }
+    const canCap=()=>Boolean(fields.owner.value)&&fields.owner.value!=='global'&&fields.cadence.value!=='total';
+    const isCap=()=>canCap()&&fields.direction.value==='at_most';
+    const savedGoal=state=>state.goals.find(goal=>goal.id===state.draft?.id);
     function render(state) {
         const uncertain=state.journal?.outcome==='uncertain';
         const message=state.pending?'Saving…':state.message.startsWith('Goal settings revision ')?(state.draft?'Submitted settings saved. Your current draft is still unsaved.':state.fresh?'Goal saved.':'Goal saved. Refreshing progress…'):state.message;
         get('message').textContent=[message,taskMessage].filter(Boolean).join(' ');
-        get('request').textContent=state.journal?`Retained ${state.journal.outcome} settings request. Target: ${state.journal.payload.target_seconds} seconds; enabled: ${state.journal.payload.enabled}; include children: ${state.journal.payload.include_descendants}. Exact retry confirms this request only, not newer typing.`:'No retained request.';
+        const retained=state.journal?.payload;
+        const retainedDirection={at_least:'At least',at_most:'At most'}[retained?.direction]||'Unspecified';
+        get('request').textContent=state.journal?`Retained ${state.journal.outcome} settings request. Target: ${retained.target_seconds} seconds; direction: ${retainedDirection}; enabled: ${retained.enabled}; include children: ${retained.include_descendants}. Exact retry confirms this request only, not newer typing.`:'No retained request.';
         get('rebase').disabled=state.pending||uncertain||!state.draft;
         get('add').disabled=state.pending||state.blocked||Boolean(state.draft)||uncertain;
         if(uncertain)get('recovery').open=true;
@@ -67,29 +76,38 @@ function mountGoalSettings(root,api,storage,contextController) {
                 const heading=settingsNode('header'),label=settingsNode('div');label.append(settingsNode('h3',title(goal)),settingsNode('small',goal.owner_kind==='global'?'All recorded activities':goal.include_descendants?'Includes child activities':'Selected activity only'));
                 const edit=settingsNode('button','Edit');edit.type='button';edit.setAttribute('aria-label',`Edit ${title(goal)} goal`);edit.addEventListener('click',()=>controller.edit(goal.id));heading.append(label,edit);
                 const hours=goal.target_seconds/3600;const target=goal.target_seconds>0&&hours<0.001?`${goal.target_seconds.toExponential(3)} seconds`:`${hours.toLocaleString(undefined,{maximumFractionDigits:3})} ${hours===1?'hour':'hours'}`;
-                card.append(heading,settingsNode('p',`${target} ${goal.cadence==='day'?'per day':goal.cadence==='week'?'per week':'in total'}`,'goal-target'));
-                const progress=settingsNode('progress');progress.max=goal.target_seconds;progress.value=Math.min(goal.target_seconds,goal.summed_recorded_work_seconds||0);progress.setAttribute('aria-label',`${title(goal)} summed recorded-work progress`);card.append(progress);
-                card.append(settingsNode('p',`${settingsDuration(goal.summed_recorded_work_seconds)} recorded · ${goal.percentage_display||'unavailable'} · ${goal.enabled?'Enabled':'Paused'}`));
+                const cap=goal.direction==='at_most';
+                card.append(heading,settingsNode('p',`${cap?'At most ':''}${target} ${goal.cadence==='day'?'per day':goal.cadence==='week'?'per week':'in total'}`,'goal-target'));
+                if(!cap){const progress=settingsNode('progress');progress.max=goal.target_seconds;progress.value=Math.min(goal.target_seconds,goal.summed_recorded_work_seconds||0);progress.setAttribute('aria-label',`${title(goal)} summed recorded-work progress`);card.append(progress);}
+                card.append(settingsNode('p',`${settingsDuration(goal.summed_recorded_work_seconds)} recorded · ${(cap?goal.cap_display:goal.percentage_display)||'Unavailable'} · ${goal.enabled?'Enabled':'Paused'}`));
                 if(!state.fresh)card.append(settingsNode('small','Last-read progress; authoritative refresh pending.'));
                 if(goal.context?.warnings?.length)card.append(settingsNode('p',goal.context.warnings.join(' '),'settings-warning'));
                 list.append(card);
             }
         }
         form.hidden=!state.draft;if(!state.draft){formKey=null;return;}
-        const goal=state.goals.find(g=>g.id===state.draft.id),key=state.draft.id||'new';
+        const goal=savedGoal(state),key=state.draft.id||'new';
         if(formKey!==key){formKey=key;loadFields(state.draft,goal);}
+        // A restored edit may mount before its identity arrives. Read only the locked fields again.
+        else if(goal)loadIdentity(goal);
+        fields.direction.value=state.draft.direction??goal?.direction??'at_least';
         get('editor-title').textContent=state.draft.id?`Edit ${title({...goal,...state.draft})} goal`:'New goal';
         const global=fields.owner.value==='global';fields.descendants.disabled=global;
         fields.cadence.querySelector('[value="total"]').disabled=global;
         get('start').hidden=fields.cadence.value!=='total';
+        get('direction').hidden=!canCap();
         get('help').textContent=state.draft.id?'Adjust the target directly. The saved activity and repeat period stay the same.':'Choose an activity or All activities. Include child activities to set a task-group target.';
-        const save=form.querySelector('button[type="submit"]');save.textContent=uncertain?'Confirm earlier save':'Save goal';save.disabled=state.pending||state.blocked||(!uncertain&&!state.draft.id&&state.draft.owner_kind==='task'&&(!tasksReady||!tasks.some(t=>t.id===state.draft.task_id)));
+        const awaitingOwner=state.draft.id?!goal:state.draft.owner_kind==='task'&&(!tasksReady||!tasks.some(t=>t.id===state.draft.task_id));
+        const save=form.querySelector('button[type="submit"]');save.textContent=uncertain?'Confirm earlier save':'Save goal';save.disabled=state.pending||state.blocked||(!uncertain&&awaitingOwner);
         get('cancel').disabled=state.pending||uncertain;
     }
     controller=createGoalController({api,storage,onState:render});window.personalGoals=controller;
-    function input(){const current=controller.snapshot().draft;if(!current)return;
+    function input(){const state=controller.snapshot(),current=state.draft;if(!current)return;
         const global=fields.owner.value==='global';if(global&&fields.cadence.value==='total')fields.cadence.value='day';if(global)fields.descendants.checked=false;
-        const values={target_seconds:targetSeconds(),enabled:fields.enabled.checked,include_descendants:!global&&fields.descendants.checked,start_date:fields.cadence.value==='total'?(fields.start_date.value||null):null};
+        const values={target_seconds:targetSeconds(),enabled:fields.enabled.checked,include_descendants:!global&&fields.descendants.checked};
+        if(!current.id||savedGoal(state))values.start_date=fields.cadence.value==='total'?(fields.start_date.value||null):null;
+        if(canCap())values.direction=fields.direction.value;
+        else if(!current.id)values.direction='at_least';
         if(!current.id)Object.assign(values,{owner_kind:global?'global':'task',task_id:global?null:fields.owner.value||(!tasksReady?current.task_id:null)||null,cadence:fields.cadence.value});
         controller.edit(current.id,values);
     }
@@ -97,7 +115,7 @@ function mountGoalSettings(root,api,storage,contextController) {
     get('add').addEventListener('click',()=>{const context=contextController.snapshot().context;controller.edit(null,{owner_kind:'task',task_id:null,cadence:'day',target_seconds:null,enabled:true,include_descendants:false,first_day_of_week:context?.first_day_of_week,timezone:context?.timezone});});
     get('cancel').addEventListener('click',()=>controller.cancel());get('refresh').addEventListener('click',()=>{void readTasks();void controller.refresh();});
     get('rebase').addEventListener('click',()=>controller.rebase());
-    form.addEventListener('submit',async event=>{event.preventDefault();if(controller.snapshot().journal?.outcome==='uncertain'){await controller.save();return;}if(!form.reportValidity())return;const seconds=targetSeconds();if(!Number.isFinite(seconds)||seconds<=0){fields.hours.setCustomValidity('Enter a positive finite target.');form.reportValidity();fields.hours.setCustomValidity('');return;}input();await controller.save();});
+    form.addEventListener('submit',async event=>{event.preventDefault();const state=controller.snapshot();if(state.journal?.outcome==='uncertain'){await controller.save();return;}if((state.draft?.id&&!savedGoal(state))||!form.reportValidity())return;const seconds=targetSeconds();if(!Number.isFinite(seconds)||seconds<0||(!isCap()&&seconds===0)){fields.hours.setCustomValidity(isCap()?'Enter a finite cap of zero or more.':'Enter a positive finite target.');form.reportValidity();fields.hours.setCustomValidity('');return;}input();await controller.save();});
     window.addEventListener('beforeunload',event=>{const state=controller.snapshot();if(state.draft||state.journal?.outcome==='uncertain'){event.preventDefault();event.returnValue='';}});
     for(const event of ['timetrace:timer-mutated','timetrace:goals-mutated','timetrace:tasks-mutated','timetrace:work-mutated','timetrace:history-mutated'])window.addEventListener(event,()=>controller.refresh(true));
     async function readTasks(){const generation=++taskRead;tasksReady=false;render(controller.snapshot());

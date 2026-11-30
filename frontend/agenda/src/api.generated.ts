@@ -2193,6 +2193,12 @@ export interface components {
              */
             cadence: "day" | "week" | "total";
             /**
+             * Direction
+             * @default at_least
+             * @enum {string}
+             */
+            direction: "at_least" | "at_most";
+            /**
              * Enabled
              * @default true
              */
@@ -2222,6 +2228,12 @@ export interface components {
         };
         /** GoalEdit */
         GoalEdit: {
+            /**
+             * Direction
+             * @default at_least
+             * @enum {string}
+             */
+            direction: "at_least" | "at_most";
             /**
              * Enabled
              * @default true
