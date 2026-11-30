@@ -211,7 +211,7 @@ function App() {
   return <main className="agenda-page">
     <AgendaNavigation day={day} entry={selection} requestedTimer={entry.timer} />
     <div className="agenda-preview-body">
-      <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={holdPlanActions}
+      <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={holdPlanActions} adjustmentsByClock
         onTimerPlanChanged={() => setPlanUpdate({ day, change: {} })} />
       <AgendaFocus />
       <AgendaAssignment />

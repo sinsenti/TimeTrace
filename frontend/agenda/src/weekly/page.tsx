@@ -95,7 +95,7 @@ function WeeklyReview() {
         <div className="weekly-controls">
           <button type="button" onClick={() => navigate({ ...scope, day: shiftDay(scope.day, -7) })}>Previous week</button>
           <button type="button" onClick={() => navigate({ ...scope, day: shiftDay(scope.day, 7) })}>Next week</button>
-          <button type="button" ref={topToggle} onClick={toggleView}>{selection.focused ? "Back to overview" : "Review this week"}</button>
+          <button type="button" className="weekly-review-action" ref={topToggle} onClick={toggleView}>{selection.focused ? "Back to overview" : "Review this week"}</button>
           <button type="button" onClick={retry}>Refresh weekly evidence</button>
         </div>
         <div className="weekly-scope-controls">

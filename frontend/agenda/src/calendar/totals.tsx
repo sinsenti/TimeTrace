@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { readSessionRows } from "../legacy-session-rows";
 import { dayWindow } from "../local-day";
 import { useRead } from "../use-read";
@@ -22,10 +23,13 @@ async function readTotals(key: string, signal: AbortSignal) {
 }
 const hours = (seconds: number) => `${(seconds / 3600).toFixed(1)}h`;
 
-export function CalendarTotals({ readKey, context, titles, change }: {
-  readKey: string; context: CalendarContext; titles: CalendarTitles; change: (filter: CalendarFilter | null) => void;
+export function CalendarTotals({ readKey, context, titles, change, visible, visibilityChanged }: {
+  visibilityChanged: (visible: boolean) => void;
+  visible: boolean; readKey: string; context: CalendarContext; titles: CalendarTitles; change: (filter: CalendarFilter | null) => void;
 }) {
   const { read, retry } = useRead(readTotals, readKey);
+  const [open, setOpen] = useState(visible);
+  useEffect(() => setOpen(visible), [visible]);
   const label = `${viewLabels[context.view]} total`;
   if (read.status === "loading") return <p role="status">Loading {label.toLowerCase()}…</p>;
   if (read.status === "failed") return <p role="alert">{label} unavailable. <button type="button" onClick={retry}>Retry totals</button></p>;
@@ -40,7 +44,16 @@ export function CalendarTotals({ readKey, context, titles, change }: {
       </button></li>;
     })
   }</ul>;
-  return <details className="calendar-totals" open={getUserSettings().totalsVisible || undefined}>
+  return <details id="calendar-totals" className="calendar-totals" open={open} onToggle={event => {
+    const next = event.currentTarget.open;
+    if (next === open) return;
+    setOpen(next);
+    visibilityChanged(next);
+    const current = getUserSettings();
+    try {
+      saveUserSettings({ ...current, totalsVisible: next, hideRightSidebar: "auto", lastHideRightSidebar: !next });
+    } catch { /* Visibility still changes for this tab. */ }
+  }}>
     <summary>{label}: <strong>{hours(total)}</strong></summary>
     <p>Current Calendar accounting · full durations of compatibility rows that start in this range, including uncertain legacy rows and projected occurrences returned by this read. Not performed-work-only. The schedule filter does not change totals. Typed schedules and unsaved live time are not added to this total.</p>
     <div className="calendar-totals-columns">

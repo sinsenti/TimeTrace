@@ -4,8 +4,8 @@ The [React web UI](https://github.com/sinsenti/TimeTrace/issues/109) uses one Fa
 one database and one timer authority. It is the default, with Calendar at `/calendar-preview`
 and Agenda at `/agenda-preview`. Old URLs such as `/dashboard` and `/agenda-view` redirect to
 React with their query context. The internal `-preview` suffix and asset directory names did
-not change at cutover. Links between pages open ordinary tabs so the originating page's
-selection or unsaved inputs stay where they are.
+not change at cutover. The TimeTrace navigation uses the current tab. Contextual evidence links
+may still open a separate tab so the editor you're working in stays open.
 
 Build the frontend before running the web UI. Without the bundle, React routes return a build
 instruction page rather than falling back to the old UI. See [React default and rollback](react-ui-cutover.md)
@@ -26,16 +26,17 @@ The generated same-origin client is in `src/reads.ts`; build on root-daemon resp
 parallel browser model of domain rules. For bounded reads see `src/use-read.ts` and Calendar's
 keyed range boundary; keep state owned by the route or the captured request. Timer controls must
 reuse the [Agenda timer workspace and operation recovery](react-agenda-preview.md#timer-write-boundary),
-not create a new writer or use navigation to start, resume or replay an operation. Calendar does not
-mount the regular Calendar's shared timer strip: it has no equivalent read-only controls to place
-there. The preview only places live fragments and links out to the exact timer in current Agenda.
+not create a new writer or use navigation to start, resume or replay an operation. Calendar's
+**Timers** disclosure uses the same workspace for Start, Pause/Resume, reviewed Stop, idle review
+and receipt recovery. Live fragments come from that workspace's authoritative snapshot.
 
 ## Calendar read slice ([#110](https://github.com/sinsenti/TimeTrace/issues/110))
 
 - URL context is `date` (browser local calendar date), `view` (`timeGridDay`, `timeGridThreeDay`,
   `timeGridWeek`, `dayGridMonth`), `tag` **or** `task` (including `__none__`), and optional exact
   `entry` (UUID or `virt:` occurrence ID). Current `/dashboard` understands date, view, filter and a
-  read-only inspector for an exact visible entry. Inspector links open the exact entry on its
+  read-only inspector for an exact visible entry. In React, entry details open in a dialog; Escape
+  or **Close details** dismisses it. Inspector links open the exact entry on its
   local start day in the other preview when that entry belongs to the destination's day cohort.
   For an imported zero-duration entry exactly at local midnight, Calendar offers an Agenda **day**
   link, not a broken exact link: Agenda uses overlap, and the legacy exact GET lacks a typed kind.
@@ -46,13 +47,36 @@ there. The preview only places live fragments and links out to the exact timer i
 - Day is one local date. Like current Calendar, 3 Day shows the chosen date and the next two dates,
   stepping one day at a time. Week uses the
   configured week start, and Month shows the six-week grid including adjacent dates. The desktop
-  grid offers an equivalent list layout; narrower screens use the list without horizontal panning.
-  Desktop opens the planning rail by default beside the grid, with the Calendar views and date
-  controls above the schedule. At stacked widths the planning disclosure starts closed unless a
-  link restores a planning scope. The grid uses the Browser preference for hour height. Planning
+  grid offers an equivalent list layout; narrower screens default to the list and can switch to
+  **Show calendar grid**. Desktop shows the Planning rail beside the grid and expanded Totals on
+  the right at wide widths. Drag either divider or focus it and use the arrow keys. The browser
+  remembers widths, disclosure visibility and planning filters. Use **More → Export Markdown**
+  to export. A scoped planning deep link opens the rail; the Browser Tasks sidebar preference
+  controls other visits. Planning cards show due/target dates and attachments, and **Customize tabs**
+  sets the status tabs to show and their order. The grid uses the Browser preference for hour height. Planning
   cards use the current task palette, and the grid uses the same hue for an exact task known to
   the planning read; unknown/taskless entries keep their kind styling instead of guessing a hue.
   Dense overlapping entries remain reachable via the grid overflow or the list disclosures.
+  Drag a fresh task by its title to a timed slot to open the same confirmation as **Schedule**, with the
+  dropped start filled in. A drop never writes on its own. **Schedule** remains available in the
+  month, keyboard and touch/list flows. Click an empty time slot or drag across slots in a timed
+  grid to prefill a draft. An elapsed range opens **Record actual work**; other ranges open **Plan
+  session**. Either draft can create and attach a task without saving any time. Use the toolbar
+  buttons to enter times without the grid. In dated time grids, drag a scheduled or uncertain
+  legacy session to move it, or drag its bottom edge to resize its known end. The gesture opens
+  the existing edit dialog with the proposed times and any recurrence-scope choices. The grid
+  keeps showing saved times until the write is acknowledged. Recorded work and live timers are
+  not draggable. In Month, moving a timed entry preserves its local clock time; an empty day
+  or task drop starts from a 09:00 draft, and a multi-day selection keeps the selected day boundaries.
+  The inspector remains the non-drag alternative. Imported Google events are read-only, and
+  Google-backed or published plans use the Google-aware inspector rather than native gestures.
+  **Today** re-centers the timed grid.
+- If Vim shortcuts are enabled in Browser Preferences, focus the grid (not a form control) for
+  **h/j/k/l** cursor movement, **v** visual select, **i/s/Enter** draft, **o/O** adjacent draft,
+  **e/c** edit, **x** removal review, **a** task, **t** today, **d/w/m** view, **gt/gT** navigation.
+  Calendar plan and edit forms support quick time adjustments, tag suggestions and **Ctrl+Enter**.
+  For recorded work the shortcut requests a preview and does not skip approval. Selecting an
+  existing task fills its default tags only while the tag field is blank.
 - One typed `GET /agenda` per range/retry uses local midnight boundaries converted to UTC with
   `legacy_cohort=start&include_task_titles=true`. As in current Calendar, plans and live
   projections overlap the range while recorded and uncertain legacy rows are selected by start.
@@ -65,9 +89,9 @@ there. The preview only places live fragments and links out to the exact timer i
 - `src/calendar/context.ts` owns navigation and the bounded window; `data.ts` owns the read adapter;
   `schedule.tsx` owns the grid/list display; `page.tsx` owns filters and the inspector. See the
   [Calendar write workflow inventory](react-calendar-writes.md) for editing and recurrence scopes.
-  A read-only `/timers` observer places unfinished fragments and links to the exact timer in current
-  Agenda; it sends no timer operation and never bridges gaps. Uncertain history is never labeled
-  recorded work, and a projection's original plan is provisional.
+  Calendar refreshes its saved range after timer/work acknowledgements and on window focus.
+  Unfinished placement never bridges gaps, uncertain history is never labeled recorded work, and a
+  projection's original plan is provisional.
 
 ### Verification recipe
 

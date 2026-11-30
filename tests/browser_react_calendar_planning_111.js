@@ -85,7 +85,7 @@ async function probeCalendarPlanning(phase) {
     check(!writes.length, 'Cancel wrote');
     await click('+ Task');
     set('Task title', `${title} [25m] #calendarplanning`);
-    await click('Create task'); await status('Task created.'); await click('Done');
+    await click('Save task'); await status('Task saved.');
     check(!panel.parentElement.textContent.includes(title), 'Create reset selected status filter');
     await click('To Do');
     await wait(() => panel.parentElement.textContent.includes(title), 'Created task missing after chosen filter');
@@ -143,15 +143,15 @@ async function probeCalendarPlanning(phase) {
     check((await request(taskApi(unconfirmed.id))).status === 'To Do', 'Unconfirmed plan changed task status');
     check([ongoing, racing, unconfirmed].every(task => !writes.includes(`PUT ${taskApi(task.id)}`)), 'Ongoing or unconfirmed plan attempted status');
     mode = 'task-loss';
-    await click('+ Task'); set('Task title', `Unconfirmed ${ref}`); await click('Create task'); await status('Task creation was not confirmed.');
+    await click('+ Task'); set('Task title', `Unconfirmed ${ref}`); await click('Save task'); await status('The write was not confirmed.');
     await click('Close'); await click('+ Task'); await click('Check task list (read only)');
     await status(`Unconfirmed ${ref}`); await click('Reviewed — allow a new task');
     const tasks = await request('/api/tasks?status=all');
     check(tasks.filter(t => t.title === `Unconfirmed ${ref}`).length === 1, 'Task recovery repeated creation');
     const timed = `Timed ${ref}`, start = new Date().toISOString(), end = new Date(Date.now()+86400000).toISOString();
     const beforeQuickAdd = writes.length;
-    await click('+ Task'); set('Task title', `${timed} t:2h [35m] #calendarplanning`); await click('Create task');
-    await status('Task created.'); await click('Done');
+    await click('+ Task'); set('Task title', `${timed} t:2h [35m] #calendarplanning`); await click('Save task');
+    await status('Task saved.');
     const timedTask = (await request('/api/tasks?status=all')).find(t => t.title === timed);
     const timedRows = (await request(`/agenda?${new URLSearchParams({start,end})}`)).items.filter(x => x.task_id === timedTask?.id);
     check(timedRows.length === 1 && timedRows[0].kind === 'scheduled_session' && timedRows[0].duration_seconds === 2100,

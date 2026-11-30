@@ -23,18 +23,20 @@ function label(timer: ActiveTimer) {
   return timer.task_title ?? (timer.task_id ? `Task unavailable · ${timer.task_id.slice(-8)}` : "Unassigned");
 }
 
-function TimerSummary({ timer, fresh }: { timer: ActiveTimer; fresh: boolean }) {
+function TimerSummary({ timer, fresh, besideClock }: { timer: ActiveTimer; fresh: boolean; besideClock?: React.ReactNode }) {
   const needsIdleReview = timer.state !== "frozen" && timer.idle_gaps.some(gap => !gap.decision);
   return <>
     <strong>{label(timer)}</strong>
     <span>{stateLabels[timer.state]}{needsIdleReview && " · idle review needed"}</span>
     <span className="elapsed">{formatTimerElapsed(timer.elapsed_seconds, fresh)}</span>
+    {besideClock}
   </>;
 }
 
-export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, onSelectTimer }: {
+export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, onSelectTimer, adjustmentsByClock }: {
   shortcuts: Ref<TimerShortcuts>; holdPlanActions: boolean; onTimerPlanChanged: () => void;
   onSelectTimer?: (id: string) => void;
+  adjustmentsByClock?: boolean;
 }) {
   const { state, control, quick, noteView, adjust } = useTimerWorkspace();
   const [openingStop, setOpeningStop] = useState(false);
@@ -145,6 +147,12 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
     finishOpening();
   }
 
+  const adjustments = current && <>
+    <button type="button" aria-label="Remove 5 minutes" disabled={blocked || !hasInterval || hasGap}
+      onClick={() => void adjust(current, -300)}>−5 min</button>
+    <button type="button" aria-label="Add 5 minutes" disabled={blocked || !hasInterval || hasGap}
+      onClick={() => void adjust(current, 300)}>+5 min</button>
+  </>;
   return <section className="panel timer-panel" aria-labelledby="timers-title"
     data-empty={state.fresh && state.timers.length === 0} data-has-timer={Boolean(current)} onKeyDown={event => {
     if (event.target instanceof Element && event.target.closest("button")) preventRepeatedButtonActivation(event.nativeEvent);
@@ -156,17 +164,15 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
     {loading && <p role="status">Loading active timers…</p>}
     {state.fresh && state.timers.length === 0 && <p className="timer-empty" role="status">No active timers.</p>}
     {current && <div className="timer-current" role="group" aria-label="Selected timer">
-      <div className="timer-summary"><TimerSummary timer={current} fresh={state.fresh} /></div>
+      <div className="timer-summary"><TimerSummary timer={current} fresh={state.fresh} besideClock={adjustmentsByClock &&
+        <div className="timer-clock-adjustments" role="group" aria-label="Quick time adjustments">{adjustments}</div>} /></div>
       <div className="timer-actions">
         <button type="button" ref={toggleButton} aria-keyshortcuts="Alt+Shift+P"
           disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
           onClick={() => void control.act(current.id, pauseOrResume, { expected_revision: current.revision })}>
           {pauseOrResume === "pause" ? "Pause" : "Resume"}
         </button>
-        <button type="button" aria-label="Remove 5 minutes" disabled={blocked || !hasInterval || hasGap}
-          onClick={() => void adjust(current, -300)}>−5 min</button>
-        <button type="button" aria-label="Add 5 minutes" disabled={blocked || !hasInterval || hasGap}
-          onClick={() => void adjust(current, 300)}>+5 min</button>
+        {!adjustmentsByClock && adjustments}
         <button type="button" disabled={blocked}
           onClick={() => void control.discardSelected({ id: current.id, revision: current.revision })}>Discard timer</button>
         <button type="button" ref={stopButton} aria-keyshortcuts="Alt+Shift+S"

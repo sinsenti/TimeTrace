@@ -1,6 +1,8 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import type { components } from "./api.generated";
 import { localDay } from "./local-day";
+import type { CreateDraftTask } from "./plan-create";
+import { CalendarTagsField, readCalendarTaskTags, submitCalendarDraft } from "./calendar/draft-fields";
 import { planEndpoint, planInputTime } from "./plan-times";
 import { legacyUiEnabled } from "./preview-routes";
 import { useRead } from "./use-read";
@@ -9,7 +11,7 @@ import { type PlanRow, type RecordingDraft, type RecordingPreview, type WorkRow,
 import { useDestinations, useGoogle } from "./google/state";
 import { WorkDialog, WorkInterval, localWorkInput, workError } from "./work-fields";
 
-export type SlotRecordingSeed = { task: { id: string; title: string }; start: string; end: string; tags: string };
+export type SlotRecordingSeed = { task: { id: string | null; title: string }; start: string; end: string; tags: string };
 type Capture = { day: string; plan?: PlanRow; title?: string; slot?: SlotRecordingSeed };
 type RecordingAck = WorkRow & Partial<Pick<components["schemas"]["RecordedWorkCreated"], "warnings">> & { publicationMessage?: string };
 type OnSaved = (row: RecordingAck) => void;
@@ -130,8 +132,8 @@ function instant(value: string) {
   return date.toISOString();
 }
 
-export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged }: Capture & {
-  onClose: () => void; onSaved: OnSaved; journalChanged: () => void;
+export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged, createDraftTask }: Capture & {
+  onClose: () => void; onSaved: OnSaved; journalChanged: () => void; createDraftTask?: CreateDraftTask;
 }) {
   const [context, setContext] = useState(plan);
   const { status: googleStatus, refresh: refreshGoogle } = useGoogle();
@@ -150,6 +152,7 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [refreshPlan, setRefreshPlan] = useState(false);
+  const [loadingTags, setLoadingTags] = useState(false);
   const requirements = useId();
   let blocked = false;
   try { blocked = Boolean(workApi.recordingAttempt()); } catch { blocked = true; }
@@ -163,7 +166,7 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
 
   async function preview(event: FormEvent) {
     event.preventDefault();
-    if (busy || blocked || (attach && refreshPlan)) return;
+    if (busy || loadingTags || blocked || (attach && refreshPlan)) return;
     invalidate();
     setBusy("preview");
     try {
@@ -200,7 +203,7 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
   }
 
   async function save(publish = false) {
-    if (busy || blocked || !approved || (publish && !destination) || (approved.preview.duplicate_warning && !consent)) return;
+    if (busy || loadingTags || blocked || !approved || (publish && !destination) || (approved.preview.duplicate_warning && !consent)) return;
     setBusy("save");
     setError("");
     setStatus("Saving recorded work…");
@@ -233,11 +236,25 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
   });
   return <WorkDialog title="Record actual work" blocking={busy === "save"} protectDraft={dirty} confirmDraftOnEscape onClose={onClose}>
     <p id={requirements}>Record past work, with or without a task. Scheduling and task status are separate.</p>
-    <form onSubmit={preview}>
-      <fieldset disabled={Boolean(busy) || blocked} aria-describedby={requirements}>
+    <form onSubmit={preview} onKeyDown={createDraftTask ? submitCalendarDraft : undefined}>
+      <fieldset disabled={Boolean(busy) || loadingTags || blocked} aria-describedby={requirements}>
         <p>Task: <strong>{task.title}</strong></p>
         {slot && <p>No scheduled session will be linked.</p>}
-        <TaskPicker choose={(choice) => { setTask(choice); setAttach(false); invalidate(); }} />
+        <TaskPicker choose={async choice => {
+          if (loadingTags) return;
+          setTask(choice); setAttach(false); invalidate();
+          if (createDraftTask && choice.id && !fields.tags.trim()) {
+            setLoadingTags(true);
+            try {
+              const defaults = await readCalendarTaskTags(choice.id);
+              setFields(current => current.tags.trim() ? current : { ...current, tags: defaults });
+            } catch (failure) { setError((failure as Error).message); }
+            finally { setLoadingTags(false); }
+          }
+        }} />
+        {createDraftTask && !context && <button type="button" onClick={event => createDraftTask(event.currentTarget, choice => {
+          setTask(choice); setAttach(false); invalidate();
+        })}>Create and attach task</button>}
         {context && <div className="work-preview">
           <p>Selected plan: {title ?? context.id} · <WorkInterval start={context.start_time} end={context.end_time} /></p>
           <label className="work-check"><input type="checkbox" checked={attach}
@@ -249,11 +266,14 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
         {([['start', 'Recorded start'], ['end', 'Recorded end']] as const).map(([key, label]) =>
           <label key={key}>{label}<input type="datetime-local" value={fields[key]} step="1" required
             onChange={(event) => { setFields({ ...fields, [key]: event.target.value }); invalidate(); }} /></label>)}
-        <label>Tags<input value={fields.tags} onChange={(event) => { setFields({ ...fields, tags: event.target.value }); invalidate(); }} /></label>
+        {createDraftTask ? <CalendarTagsField value={fields.tags} known={initial.tags.split(/\s+/).filter(Boolean)}
+          change={tags => { setFields({ ...fields, tags }); invalidate(); }} />
+          : <label>Tags<input value={fields.tags} onChange={(event) => { setFields({ ...fields, tags: event.target.value }); invalidate(); }} /></label>}
         <label>Entry note<textarea value={fields.notes} onChange={(event) => { setFields({ ...fields, notes: event.target.value }); invalidate(); }} /></label>
         <button type="submit" disabled={attach && refreshPlan}>Preview recording</button>
       </fieldset>
     </form>
+    {loadingTags && <p role="status">Reading task defaults…</p>}
     {status && <p role="status">{status}</p>}
     {error && <p role="alert">{error}</p>}
     {approved && <section className="work-preview" aria-label="Recording preview">

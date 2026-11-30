@@ -6,6 +6,7 @@ import { planEndpoint, planInputTime, planInterval } from "./plan-times";
 import { localDay } from "./local-day";
 import { readDay } from "./reads";
 import { useRead } from "./use-read";
+import { CalendarTagsField, CalendarTimeControls, readCalendarTaskTags, submitCalendarDraft } from "./calendar/draft-fields";
 
 type CreateAttempt = {
   raw: string;
@@ -49,6 +50,7 @@ function TaskPicker({ select }: { select: (task: { id: string; title: string }) 
 }
 
 type PlanTask = { id: string; title: string };
+export type CreateDraftTask = (launcher: HTMLButtonElement, attach: (task: PlanTask) => void) => void;
 export type PlanAttachment = {
   task?: PlanTask;
   start: string;
@@ -62,13 +64,15 @@ type CreateOptions = {
   attachment: (draft: PlanAttachment) => ReactNode;
 };
 
-export function PlanCreate({ day, launcher, close, acknowledge, options, defaultMinutes }: {
+export function PlanCreate({ day, launcher, close, acknowledge, options, defaultMinutes, interval, createDraftTask }: {
   day: string; launcher: HTMLButtonElement; close: () => void; acknowledge: (saved?: SavedPlan) => void;
   options?: CreateOptions;
   defaultMinutes?: number;
+  interval?: { start: string; end: string };
+  createDraftTask?: CreateDraftTask;
 }) {
-  const initialStart = options?.seed.start ?? `${day}T09:00`;
-  const initialEnd = options?.seed.end ?? (defaultMinutes === undefined ? `${day}T10:00`
+  const initialStart = options?.seed.start ?? (interval ? planInputTime(interval.start) : `${day}T09:00`);
+  const initialEnd = options?.seed.end ?? (interval ? planInputTime(interval.end) : defaultMinutes === undefined ? `${day}T10:00`
     : planInputTime(new Date(+new Date(initialStart) + defaultMinutes * 60_000).toISOString()).slice(0, 16));
   const initialTags = options?.seed.tags ?? "";
   const initialTask = options?.seed.task;
@@ -78,6 +82,7 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
   const [tags, setTags] = useState(initialTags);
   const [task, setTask] = useState(initialTask);
   const [chooseTask, setChooseTask] = useState(false);
+  const [loadingTags, setLoadingTags] = useState(false);
   const taskToggle = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<SavedPlan>();
@@ -107,10 +112,10 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (lock.current || planCreatePending() || hold || saved || confirmDiscard || initialHold.broken) return;
+    if (lock.current || loadingTags || planCreatePending() || hold || saved || confirmDiscard || initialHold.broken) return;
     let draft: PlanDraft;
     try {
-      draft = { start_time: planEndpoint(start), end_time: planEndpoint(end), task_id: task?.id ?? null, notes, tags };
+      draft = { start_time: planEndpoint(start, interval?.start), end_time: planEndpoint(end, interval?.end), task_id: task?.id ?? null, notes, tags };
       if (Date.parse(draft.end_time) <= Date.parse(draft.start_time)) throw Error("End must be after Start.");
     } catch (failure) {
       setError((failure as Error).message || "Could not prepare the plan.");
@@ -193,24 +198,39 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
         <button type="button" autoFocus onClick={() => setConfirmDiscard(false)}>Keep editing</button>
         <button type="button" onClick={close}>Discard changes</button>
       </div>
-    </> : <form onSubmit={save}>
+    </> : <form onSubmit={save} onKeyDown={createDraftTask ? submitCalendarDraft : undefined}>
       <p>Scheduling time does not record work.</p>
-      <fieldset disabled={pending}>
+      <fieldset disabled={pending || loadingTags}>
         <div className="plan-times">
           <PlanTimeField label="Start" value={start} change={setStart} />
           <PlanTimeField label="End" value={end} change={setEnd} />
         </div>
+        {createDraftTask && <CalendarTimeControls start={start} end={end} update={(from, to) => { setStart(from); setEnd(to); }} />}
         {options ? options.attachment({ task, start, end, attach }) : <>
           <div className="plan-actions">
             <span>Task: {task?.title ?? "No task"}</span>
             <button type="button" ref={taskToggle} aria-expanded={chooseTask} onClick={() => setChooseTask(value => !value)}>{chooseTask ? "Hide task search" : "Choose a task"}</button>
             {task && <button type="button" onClick={() => setTask(undefined)}>Use no task</button>}
+            {createDraftTask && <button type="button" onClick={event => createDraftTask(event.currentTarget, value => {
+              setTask(value); setChooseTask(false);
+            })}>Create and attach task</button>}
           </div>
-          {chooseTask && <TaskPicker select={value => {
-            setTask(value); setChooseTask(false); taskToggle.current?.focus();
+          {chooseTask && <TaskPicker select={async value => {
+            if (loadingTags) return;
+            if (createDraftTask && !tags.trim()) {
+              setLoadingTags(true);
+              try {
+                const defaults = await readCalendarTaskTags(value.id);
+                setTags(current => current.trim() ? current : defaults);
+              } catch (failure) { setError((failure as Error).message); }
+              finally { setLoadingTags(false); }
+            }
+            setTask(value); setChooseTask(false);
+            requestAnimationFrame(() => taskToggle.current?.focus());
           }} />}
         </>}
-        <label>Tags<input value={tags} onChange={e => setTags(e.target.value)} /></label>
+        {createDraftTask ? <CalendarTagsField value={tags} change={setTags} known={initialTags.split(/\s+/).filter(Boolean)} />
+          : <label>Tags<input value={tags} onChange={e => setTags(e.target.value)} /></label>}
         <label>Plan notes<textarea value={notes} onChange={e => setNotes(e.target.value)} /></label>
         <PlanPublicationNotice />
         <div className="plan-actions">
@@ -219,6 +239,7 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
         </div>
       </fieldset>
     </form>}
+    {loadingTags && <p role="status">Reading task defaults…</p>}
     {pending && <p role="status">{hold ? "Checking the scheduled day…" : "Saving schedule…"}</p>}
     {error && <p role="alert">{error}</p>}
   </PlanDialog>;
