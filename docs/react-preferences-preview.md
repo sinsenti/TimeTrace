@@ -14,7 +14,9 @@ on the daemon.
   actions are explicit and use the selected saved configuration or an unsaved form.
 - Open **Assistant** or press **Ctrl+Shift+A**. Open state and the conversation ID carry across
   React pages in the same tab; no message text is stored in browser storage. The drawer uses
-  saved chat history, streaming, and the local weekly insights read. Proposal and instruction
+  saved chat history, streaming, and the local weekly insights read. **History** opens a list of
+  conversations; rename, archive, and delete sit in the current conversation’s actions menu.
+  The transcript scrolls independently of the composer. Proposal and instruction
   review actions and the Calendar overlay are not yet in React. Standalone AI Quick Add remains out.
 - Verify with `tests/browser_react_ai_preferences.js` on a disposable daemon with fake provider
   tests and chat agent; exercise Behavior, Providers, chat, and same-tab navigation at phone width.

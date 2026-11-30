@@ -9,11 +9,12 @@ async function probeReactAI(phase) {
     throw Error(`Missing ${label}`);
   };
   const button = (text, within = document) => [...within.querySelectorAll('button')].find(el =>
-    el.textContent.trim() === text && !el.matches(':disabled') && el.getClientRects().length);
+    (el.getAttribute('aria-label') ?? el.textContent).trim() === text && !el.matches(':disabled') && el.getClientRects().length);
   const click = async (text, within) => (await wait(() => button(text, within), text)).click();
   const visible = (text, within = document.body) => wait(() => within.innerText.includes(text), text);
   const field = (text, within = document) => [...within.querySelectorAll('label')].find(el =>
-    [...el.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim() === text)?.control;
+    el.textContent.trim() === text || [...el.childNodes].filter(node => node.nodeType === Node.TEXT_NODE)
+      .map(node => node.textContent).join('').trim() === text)?.control;
   function type(el, text) {
     const ctor = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
     Object.getOwnPropertyDescriptor(ctor.prototype, 'value').set.call(el, text);
@@ -63,21 +64,24 @@ async function probeReactAI(phase) {
     if (document.querySelector('#assistant-drawer:not([hidden])')) await click('Close Assistant');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'A', ctrlKey: true, shiftKey: true, cancelable: true }));
     const drawer = await wait(() => document.querySelector('#assistant-drawer:not([hidden])'), 'drawer');
-    const previous = field('Conversation', drawer)?.value;
-    await click('New conversation', drawer);
-    const composer = await wait(() => {
-      const current = field('Conversation', drawer)?.value;
-      return current && current !== previous && field('Message', drawer);
-    }, 'new conversation composer');
+    const conversation = () => drawer.querySelector('[data-conversation]')?.dataset.conversation;
+    const previous = conversation();
+    await click('New chat', drawer);
+    const composer = await wait(() => conversation() && conversation() !== previous && field('Message', drawer), 'new conversation composer');
     type(composer, 'Hello from the isolated browser');
     await click('Send', drawer);
     await visible('Hello from the fake Assistant.', drawer);
     await wait(() => !button('Stop response', drawer), 'saved turn');
-    const persisted = await get(`/api/ai/conversations/${field('Conversation', drawer).value}`);
+    const persisted = await get(`/api/ai/conversations/${conversation()}`);
     check(persisted.messages.some(row => row.role === 'assistant' && row.content === 'Hello from the fake Assistant.'), 'History was not saved');
     await click('Insights', drawer);
     await visible('Future scheduled time', drawer);
-    await click('Conversations', drawer);
+    await click('Insights', drawer);
+    await click('History', drawer);
+    const current = await wait(() => drawer.querySelector('.assistant-history button[aria-current]'), 'current conversation in History');
+    current.click();
+    await visible('Hello from the fake Assistant.', drawer);
+    check(!drawer.querySelector('.assistant-history'), 'Reopening selected history should return to chat');
   } else if (phase === 'continued') {
     const drawer = await wait(() => document.querySelector('#assistant-drawer:not([hidden])'), 'same-tab drawer');
     await visible('Hello from the fake Assistant.', drawer);

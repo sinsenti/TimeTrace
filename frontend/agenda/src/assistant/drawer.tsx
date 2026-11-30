@@ -85,8 +85,13 @@ export function AssistantDrawer() {
           }
         }
       }}>
-      <header><h2 id="assistant-title" ref={heading} tabIndex={-1}>AI Assistant</h2>
-        <button type="button" onClick={toggle}>Close Assistant</button></header>
+      <header className="assistant-header">
+        <div className="assistant-identity"><span className="assistant-mark" aria-hidden="true"><AssistantIcon /></span>
+          <h2 id="assistant-title" ref={heading} tabIndex={-1}>AI Assistant</h2></div>
+        <button type="button" className="assistant-icon-button" aria-label="Close Assistant" title="Close Assistant" onClick={toggle}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+      </header>
       <AssistantWorkspace selected={selected} select={setSelected} />
     </aside>, document.body)}
   </>;
@@ -95,7 +100,7 @@ export function AssistantDrawer() {
 function AssistantWorkspace({ selected, select }: { selected: string; select: (id: string) => void }) {
   const { read, retry } = useRead(catalog, "conversations");
   const status = useRead(statusRead, "status");
-  const [insights, setInsights] = useState(false);
+  const [view, setView] = useState<"chat" | "history" | "insights">("chat");
   const [archive, setArchive] = useState(false);
   const [conversation, setConversation] = useState<Conversation>();
   const [loadError, setLoadError] = useState(false);
@@ -126,8 +131,10 @@ function AssistantWorkspace({ selected, select }: { selected: string; select: (i
   }, [streamText, owned?.messages?.length]);
 
   function choose(id: string) {
+    setView("chat");
+    if (id === selected) return;
     setFeedback(""); setRename(undefined); setStreamText(""); setConversation(undefined);
-    setInsights(false); select(id);
+    select(id);
   }
   async function manage(operation: () => Promise<void>) {
     if (action.current) return;
@@ -170,35 +177,46 @@ function AssistantWorkspace({ selected, select }: { selected: string; select: (i
     setFeedback(notice); turn.current = null; action.current = false; setPending(false); retry(); status.retry();
   }
 
+  const refresh = () => { retry(); status.retry(); setReadRevision(n => n + 1); };
+  const start = () => void manage(async () => {
+    const created = await aiData(client.POST("/api/ai/conversations", { body: {} })); choose(created.id);
+  });
+  const messages = (owned?.messages ?? []).filter(message => message.role === "user" || message.role === "assistant");
+  const activeProvider = status.read.status === "ready" && status.read.data.configured;
+  const recent = read.status === "ready" ? read.data.filter(row => archive || !row.is_archived || row.id === selected) : [];
   return <div className="assistant-workspace">
-    <div className="assistant-actions">
-      <button type="button" disabled={pending} onClick={() => setInsights(false)} aria-pressed={!insights}>Conversations</button>
-      <button type="button" disabled={pending} onClick={() => setInsights(true)} aria-pressed={insights}>Insights</button>
-      <a href="/settings-preview?category=providers">Providers</a>
-    </div>
-    {insights ? <AssistantInsights /> : <>
-      <div className="assistant-actions">
-        <button type="button" disabled={pending || read.status !== "ready"} onClick={() => void manage(async () => {
-          const created = await aiData(client.POST("/api/ai/conversations", { body: {} })); choose(created.id);
-        })}>New conversation</button>
-        <label><input type="checkbox" checked={archive} disabled={pending} onChange={event => setArchive(event.currentTarget.checked)} /> Show archived</label>
-        <button type="button" disabled={pending} onClick={() => { retry(); status.retry(); setReadRevision(n => n + 1); }}>Refresh conversations</button>
-      </div>
-      {read.status === "ready" ? <label className="assistant-field">Conversation<select value={selected} disabled={pending}
-        onChange={event => choose(event.currentTarget.value)}>
-        <option value="">Choose a conversation</option>
-        {read.data.filter(row => archive || !row.is_archived || row.id === selected).map(row =>
-          <option value={row.id} key={row.id}>{row.title}{row.is_archived ? " (archived)" : ""}</option>)}
-      </select></label> : <p role="status">{read.status === "failed" ? "Could not load conversations." : "Loading conversations…"}</p>}
-      {status.read.status === "ready" && !status.read.data.configured && <p>No active AI provider. <a href="/settings-preview?category=providers">Configure a provider</a> to send messages.</p>}
-      {owned && <>
-        <div className="assistant-actions">
-          {rename === undefined ? <button type="button" disabled={pending} onClick={() => setRename(owned.title)}>Rename</button> :
-            <form className="assistant-actions" onSubmit={event => { event.preventDefault(); void manage(async () => {
-              const row = await aiData(client.PATCH("/api/ai/conversations/{conversation_id}", { params: params(owned.id), body: { title: rename.trim() } }));
-              setConversation({ ...owned, ...row }); setRename(undefined);
-            }); }}><label>New title <input value={rename} disabled={pending} maxLength={200} required onChange={event => setRename(event.currentTarget.value)} /></label>
-              <button disabled={pending || !rename.trim()}>Save title</button><button type="button" disabled={pending} onClick={() => setRename(undefined)}>Cancel rename</button></form>}
+    <nav className="assistant-toolbar" aria-label="Assistant views">
+      <button className="assistant-new" type="button" disabled={pending || read.status !== "ready"} onClick={start}>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+        New chat
+      </button>
+      <button type="button" disabled={pending} onClick={() => setView(view === "history" ? "chat" : "history")} aria-pressed={view === "history"}>History</button>
+      <button type="button" disabled={pending} onClick={() => setView(view === "insights" ? "chat" : "insights")} aria-pressed={view === "insights"}>Insights</button>
+    </nav>
+    {view === "insights" ? <div className="assistant-content"><AssistantInsights /></div> : view === "history" ?
+      <section className="assistant-content assistant-history" aria-labelledby="assistant-history-title">
+        <div className="assistant-section-heading"><h3 id="assistant-history-title">Conversations</h3>
+          <button type="button" onClick={() => setView("chat")}>Back to chat</button></div>
+        {read.status !== "ready" ? <p role="status">{read.status === "failed" ? "Could not load conversations." : "Loading conversations…"}</p> :
+          recent.length ? <ul>{recent.map(row => <li key={row.id}>
+            <button type="button" disabled={pending} aria-current={row.id === selected ? "true" : undefined} onClick={() => choose(row.id)}>
+              <span>{row.title}</span>{row.is_archived && <small>Archived</small>}
+            </button></li>)}</ul> : <p>No conversations yet.</p>}
+        <div className="assistant-actions assistant-history-options">
+          <label><input type="checkbox" checked={archive} onChange={event => setArchive(event.currentTarget.checked)} /> Show archived</label>
+          <button type="button" disabled={pending} onClick={refresh}>Refresh conversations</button>
+          <a href="/settings-preview?category=providers">Providers</a>
+        </div>
+      </section> : <>
+      {owned && <div className="assistant-thread" data-conversation={owned.id}>
+        <div className="assistant-thread-heading">
+          <h3 title={owned.title}>{owned.title}{owned.is_archived && <small>Archived</small>}</h3>
+          {rename === undefined && <details className="assistant-thread-menu"><summary aria-label="Conversation actions" title="Conversation actions">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="9" r="1.2"/><circle cx="9" cy="9" r="1.2"/><circle cx="14" cy="9" r="1.2"/></svg>
+          </summary><div className="assistant-thread-menu-items" onClick={event => {
+            if (event.target instanceof Element && event.target.closest("button")) event.currentTarget.closest("details")!.open = false;
+          }}>
+          <button type="button" disabled={pending} onClick={() => setRename(owned.title)}>Rename</button>
           <button type="button" disabled={pending} onClick={() => void manage(async () => {
             const row = await aiData(client.PATCH("/api/ai/conversations/{conversation_id}", { params: params(owned.id), body: { is_archived: !owned.is_archived } }));
             setConversation({ ...owned, ...row });
@@ -210,28 +228,53 @@ function AssistantWorkspace({ selected, select }: { selected: string; select: (i
             if (!response.ok) throw Error();
             setDrafts(previous => ({ ...previous, [owned.id]: "" })); choose("");
           })}>Delete</button>
+          </div></details>}
         </div>
-        <div className="assistant-messages" ref={bottom} tabIndex={0} aria-label="Saved messages">
-          {(owned.messages ?? []).filter(message => message.role === "user" || message.role === "assistant").map(message =>
-            <section key={message.id}><strong>{message.role === "user" ? "You" : "Assistant"}</strong>
-              <p>{message.content}</p>{message.draft_batch_id && <p className="muted">This message has a saved proposal.</p>}
-            </section>)}
-          {streamText && <section><strong>Assistant</strong><p>{streamText}</p></section>}
-          {!owned.messages?.length && !streamText && <p>No messages in this conversation yet.</p>}
-        </div>
-        {!owned.is_archived && <form onSubmit={event => { event.preventDefault(); void send(); }}>
-          <label className="assistant-field">Message<textarea rows={3} value={drafts[selected] ?? ""}
+        {rename !== undefined && (
+            <form className="assistant-actions" onSubmit={event => { event.preventDefault(); void manage(async () => {
+              const row = await aiData(client.PATCH("/api/ai/conversations/{conversation_id}", { params: params(owned.id), body: { title: rename.trim() } }));
+              setConversation({ ...owned, ...row }); setRename(undefined);
+            }); }}><label>New title <input value={rename} disabled={pending} maxLength={200} required onChange={event => setRename(event.currentTarget.value)} /></label>
+              <button disabled={pending || !rename.trim()}>Save title</button><button type="button" disabled={pending} onClick={() => setRename(undefined)}>Cancel rename</button></form>)}
+      </div>}
+      <div className="assistant-content assistant-messages" ref={bottom} tabIndex={0} aria-label="Saved messages">
+        {messages.map(message => <section key={message.id} className={`assistant-message assistant-message-${message.role}`}>
+          <strong>{message.role === "user" ? "You" : "Assistant"}</strong>
+          <p>{message.content}</p>{message.draft_batch_id && <p className="muted">This message has a saved proposal.</p>}
+        </section>)}
+        {streamText && <section className="assistant-message assistant-message-assistant"><strong>Assistant</strong><p>{streamText}</p></section>}
+        {!messages.length && !streamText && <div className="assistant-empty">
+          <span className="assistant-mark" aria-hidden="true"><AssistantIcon /></span>
+          {selected && !owned ? <p role="status">{loadError ? "Could not load this conversation." : "Loading conversation…"}</p> : <>
+            <h3>{owned?.is_archived ? "No saved messages" : "What are you working on?"}</h3>
+            {!owned?.is_archived && <p>Ask about your schedule or get help planning your next steps.</p>}
+          </>}
+          {!selected && read.status === "ready" && recent.length > 0 && <button type="button" onClick={() => setView("history")}>Browse conversations</button>}
+        </div>}
+      </div>
+      <div className="assistant-footer">
+        {loadError && <p role="alert">Could not load saved messages. <button type="button" disabled={pending} onClick={refresh}>Refresh conversation</button></p>}
+        <p className="assistant-feedback" role="status">{feedback}</p>
+        {status.read.status === "ready" && !activeProvider && <p className="assistant-provider-note">
+          <a href="/settings-preview?category=providers">Configure a provider</a> to send messages.</p>}
+        {status.read.status === "failed" && <p className="assistant-provider-note">Could not check the provider. <button type="button" onClick={status.retry}>Retry</button></p>}
+        {owned && !owned.is_archived && <form className="assistant-composer" onSubmit={event => { event.preventDefault(); void send(); }}>
+          <label className="assistant-field"><span className="preview-visually-hidden">Message</span><textarea rows={2} placeholder="Message the Assistant…" value={drafts[selected] ?? ""}
             onChange={event => { const text = event.currentTarget.value; setDrafts(previous => ({ ...previous, [selected]: text })); }} /></label>
-          <div className="assistant-actions">
-            <button disabled={pending || loadError || !drafts[selected]?.trim() || (status.read.status !== "ready" || !status.read.data.configured)}>Send</button>
-            {turn.current && <button type="button" onClick={() => turn.current?.abort()}>Stop response</button>}
+          <div className="assistant-composer-actions">
+            {turn.current ? <button type="button" className="assistant-send" onClick={() => turn.current?.abort()}>Stop response</button> :
+              <button className="assistant-send" disabled={pending || loadError || !drafts[selected]?.trim() || !activeProvider}>Send</button>}
           </div>
         </form>}
-      </>}
-      {loadError && <p role="alert">Could not load saved messages. Refresh conversations to retry.</p>}
-      <p role="status">{feedback}</p>
+      </div>
     </>}
   </div>;
+}
+
+function AssistantIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+    <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-5l1-2a7.5 7.5 0 1 1 16-2.5Z"/><path d="M8 11.5h8M8 15h5"/>
+  </svg>;
 }
 
 const getConversation = (id: string, signal?: AbortSignal) => aiData(client.GET("/api/ai/conversations/{conversation_id}", {
