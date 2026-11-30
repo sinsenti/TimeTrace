@@ -16,7 +16,9 @@ on the daemon.
   React pages in the same tab; no message text is stored in browser storage. The drawer uses
   saved chat history, streaming, and the local weekly insights read. **History** opens a list of
   conversations; rename, archive, and delete sit in the current conversation’s actions menu.
-  The transcript scrolls independently of the composer.
+  The transcript scrolls independently of the single composer. Proposal cards can be reviewed and
+  acted on without leaving the conversation; the newest proposal opens in place. An
+  `assistant_chat=<conversation-id>` link parameter opens that saved conversation in the drawer.
 - **Review** opens recent task, session, and day-review proposal batches. Inspect changes and
   explicitly approve, reject, undo, or reapply an item or the eligible items in a batch.
   The server owns staleness and mutation eligibility. Recheck an unconfirmed decision with a read;

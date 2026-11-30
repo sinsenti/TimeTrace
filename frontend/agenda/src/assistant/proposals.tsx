@@ -20,7 +20,7 @@ const requiredState = { approve: "pending", reject: "pending", undo: "applied", 
 const acceptedState = { approve: "applied", reject: "rejected", undo: "undone", reapply: "applied" };
 const names = { approve: "Approve", reject: "Reject", undo: "Undo", reapply: "Reapply" };
 const entity = (row: Item) => row.entity_type === "day_review" ? "day review" : row.entity_type;
-const statusLabel = (label: string) => label.replaceAll("_", " ");
+const statusLabel = (label: string) => label === "applied" ? "Approved" : label === "partially_applied" ? "Partly approved" : label.replaceAll("_", " ");
 
 function eligible(item: Item, decision: Decision) {
   return item.status === requiredState[decision] && ((decision !== "approve" && decision !== "reapply") || !item.is_stale);
@@ -54,8 +54,28 @@ export function ProposalWorkspace({ target, choose, onBusy }: {
   </section>;
 }
 
-function BatchReview({ target, onBack, onBusy, revision }: {
-  target: ReviewTarget; onBack: () => void; onBusy: (busy: boolean) => void; revision: number;
+export function InlineProposal({ batch, initiallyOpen, locked, onBusy }: {
+  batch: string; initiallyOpen: boolean; locked: boolean; onBusy: (busy: boolean) => void;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
+  const [visited, setVisited] = useState(initiallyOpen);
+  return <details className="assistant-inline-proposal" open={open} onToggle={event => {
+    const next = event.currentTarget.open;
+    setOpen(next);
+    if (next) setVisited(true);
+  }}>
+    <summary onClick={event => { if (locked) event.preventDefault(); }}>Proposed changes</summary>
+    {visited && <InlineBatch batch={batch} locked={locked} onBusy={onBusy} />}
+  </details>;
+}
+
+function InlineBatch({ batch, locked, onBusy }: { batch: string; locked: boolean; onBusy: (busy: boolean) => void }) {
+  const revision = useAIRevision(aiProposalChanged);
+  return <BatchReview target={{ batch }} onBusy={onBusy} revision={revision} locked={locked} />;
+}
+
+function BatchReview({ target, onBack, onBusy, revision, locked = false }: {
+  target: ReviewTarget; onBack?: () => void; onBusy: (busy: boolean) => void; revision: number; locked?: boolean;
 }) {
   const { read, retry } = useRead(load, target.batch, 0, revision);
   const [busy, setBusy] = useState(false);
@@ -70,7 +90,7 @@ function BatchReview({ target, onBack, onBusy, revision }: {
   }, [target.item, read.status]);
 
   async function decide(batch: Batch, command: Decision, selected: Item[]) {
-    if (lock.current || held || !selected.length) return;
+    if (lock.current || locked || held || !selected.length) return;
     lock.current = true; setBusy(true); onBusy(true); setNotice(""); setErrors([]);
     let nextPolicies: typeof policies = [];
     let sent = false;
@@ -101,11 +121,12 @@ function BatchReview({ target, onBack, onBusy, revision }: {
       }
     } finally { lock.current = false; setBusy(false); if (!nextPolicies.length) onBusy(false); }
   }
-  const disabled = busy || held || policies.length > 0;
+  const disabled = locked || busy || held || policies.length > 0;
   return <section className="assistant-review" aria-label="Review changes">
-    <div className="assistant-section-heading"><h3>Review changes</h3><button type="button" disabled={busy || policies.length > 0} onClick={onBack}>All proposals</button></div>
+    {onBack && <div className="assistant-section-heading"><h3>Review changes</h3>
+      <button type="button" disabled={busy || policies.length > 0} onClick={onBack}>All proposals</button></div>}
     {notice && <p role="status" className="assistant-review-notice">{notice}</p>}
-    {held && <button type="button" disabled={busy} onClick={async () => {
+    {held && <button type="button" disabled={locked || busy} onClick={async () => {
       if (lock.current) return;
       lock.current = true; setBusy(true); onBusy(true);
       try {
@@ -120,10 +141,10 @@ function BatchReview({ target, onBack, onBusy, revision }: {
       {(read.data.items ?? []).map(item => <article key={item.id} tabIndex={item.id === target.item ? -1 : undefined}
         ref={item.id === target.item ? focusItem : undefined} className="assistant-proposal-card" data-ai-proposal-item={item.id}>
         <div className="assistant-proposal-heading"><strong>{item.display_title || `${item.op} ${entity(item)}`}</strong>
-          <small>{statusLabel(item.status)}{item.is_stale && " · Saved data changed"}</small></div>
+          <small className="assistant-proposal-status" data-status={item.status}>{statusLabel(item.status)}{item.is_stale && " · Saved data changed"}</small></div>
         <p>{item.op === "delete" ? "Remove" : item.op === "update" ? "Update" : "Create"} {entity(item)}</p>
         {item.rationale && <p className="muted">{item.rationale}</p>}
-        <Changes item={item} />
+        {onBack ? <Changes item={item} /> : <InlineChanges item={item} />}
         {(errors.find(result => result.item_id === item.id)?.error || item.error) &&
           <p role="status">{errors.find(result => result.item_id === item.id)?.error || item.error}</p>}
         <div className="assistant-actions">
@@ -148,6 +169,24 @@ function BatchReview({ target, onBack, onBusy, revision }: {
 const fields: Record<string, string> = { title: "Title", task_id: "Assigned task ID", notes: "Notes", tags: "Tags", description: "Description",
   start_time: "Start", end_time: "End", estimated_minutes: "Estimate (minutes)", priority: "Priority", category: "Category", status: "Status",
   assigned_date: "Target day", due_date: "Due day", date_str: "Day", overall_rating: "Rating", highlights: "Highlights", friction: "Friction" };
+const proposalTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+function InlineChanges({ item }: { item: Item }) {
+  const proposed = item.proposed ?? {};
+  const baseline = item.baseline ?? {};
+  const value = (key: string) => item.op === "delete" ? baseline[key] : proposed[key] ?? baseline[key];
+  const format = (raw: unknown) => {
+    if (typeof raw !== "string") return;
+    const date = new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(raw) ? raw : `${raw}Z`);
+    return Number.isFinite(+date) ? proposalTime.format(date) : undefined;
+  };
+  const start = format(value("start_time")), end = format(value("end_time"));
+  return <>
+    {start && end && <p className="assistant-proposal-interval">{start} – {end}</p>}
+    <details className="assistant-proposal-details"><summary>Change details</summary><Changes item={item} /></details>
+  </>;
+}
+
 function Changes({ item }: { item: Item }) {
   const proposed = item.proposed ?? {};
   const previous = item.baseline ?? {};

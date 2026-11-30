@@ -43,6 +43,10 @@ async function probeReactAIReview() {
   await click('Close Assistant', drawer());
   ghost.click();
   await wait(() => drawer()?.querySelector('[data-ai-proposal-item]')?.textContent.includes(applyNote), 'exact review target');
+  await click('Review', drawer()); // Approval is available directly in the transcript too.
+  const inline = await wait(() => drawer()?.querySelector('.assistant-inline-proposal[open] [data-ai-proposal-item]'), 'inline proposal');
+  check(inline.textContent.includes(applyNote) && inline.querySelector('.assistant-proposal-interval')?.textContent,
+    'The chat card must show the exact same proposal and time range');
   const decisions = () => drawer()?.querySelector('.assistant-proposal-card');
   async function confirmAction(label) {
     await click(label, decisions());
@@ -77,7 +81,6 @@ async function probeReactAIReview() {
   await visible('1 of 1 changes applied.', drawer());
   check((await saved(applyNote)).length === 1, 'Reapply must create one replacement');
 
-  await click('Review', drawer());
   await send('Propose a synthetic block for rejection');
   await wait(() => block(rejectNote), 'second draft preview');
   await click('Close Assistant', drawer());

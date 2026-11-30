@@ -6,7 +6,7 @@ import { useRead } from "../use-read";
 import { aiData, type AI } from "./api";
 import { AssistantInsights } from "./insights";
 import { InstructionCard } from "./instructions";
-import { ProposalWorkspace } from "./proposals";
+import { InlineProposal, ProposalWorkspace } from "./proposals";
 import { aiReviewRequested, announceAIProposalChange, type ReviewTarget } from "./review-events";
 import { readAIEvents } from "./stream";
 import "./drawer.css";
@@ -20,6 +20,8 @@ const statusRead = (_: string, signal: AbortSignal) => aiData(client.GET("/api/a
 
 type Conversation = AI["AIConversationDetailResponse"];
 function sessionState(): { open?: boolean; selected?: string } {
+  const direct = new URLSearchParams(location.search).get("assistant_chat");
+  if (direct && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(direct)) return { open: true, selected: direct };
   try { return JSON.parse(sessionStorage.getItem(sessionKey) ?? "{}") ?? {}; } catch { return {}; }
 }
 
@@ -203,6 +205,7 @@ function AssistantWorkspace({ selected, select, reviewRequest }: { selected: str
     const created = await aiData(client.POST("/api/ai/conversations", { body: {} })); choose(created.id);
   });
   const messages = (owned?.messages ?? []).filter(message => message.role === "user" || message.role === "assistant");
+  const latestProposalMessage = messages.filter(message => message.draft_batch_id).at(-1)?.id;
   const activeProvider = status.read.status === "ready" && status.read.data.configured;
   const recent = read.status === "ready" ? read.data.filter(row => archive || !row.is_archived || row.id === selected) : [];
   return <div className="assistant-workspace">
@@ -263,9 +266,8 @@ function AssistantWorkspace({ selected, select, reviewRequest }: { selected: str
       <div className="assistant-content assistant-messages" ref={bottom} tabIndex={0} aria-label="Saved messages">
         {messages.map(message => <section key={message.id} className={`assistant-message assistant-message-${message.role}`}>
           <strong>{message.role === "user" ? "You" : "Assistant"}</strong>
-          <p>{message.content}</p>{message.draft_batch_id && <button type="button" disabled={locked} onClick={() => {
-            setReviewTarget({ batch: message.draft_batch_id! }); setView("review");
-          }}>Review proposal</button>}
+          <p>{message.content}</p>{message.draft_batch_id && <InlineProposal batch={message.draft_batch_id}
+            initiallyOpen={message.id === latestProposalMessage} locked={locked} onBusy={setReviewBusy} />}
         </section>)}
         {streamText && <section className="assistant-message assistant-message-assistant"><strong>Assistant</strong><p>{streamText}</p></section>}
         {(owned?.instruction_proposals ?? []).map(proposal => <InstructionCard key={proposal.id} proposal={proposal} disabled={locked}
@@ -290,10 +292,12 @@ function AssistantWorkspace({ selected, select, reviewRequest }: { selected: str
         {owned && !owned.is_archived && <form className="assistant-composer" onSubmit={event => { event.preventDefault(); void send(); }}>
           <label className="assistant-field"><span className="preview-visually-hidden">Message</span><textarea rows={2} placeholder="Message the Assistant…" value={drafts[selected] ?? ""}
             onChange={event => { const text = event.currentTarget.value; setDrafts(previous => ({ ...previous, [selected]: text })); }} /></label>
-          <div className="assistant-composer-actions">
-            {turn.current ? <button type="button" className="assistant-send" onClick={() => turn.current?.abort()}>Stop response</button> :
-              <button className="assistant-send" disabled={locked || loadError || !drafts[selected]?.trim() || !activeProvider}>Send</button>}
-          </div>
+          {turn.current ? <button type="button" className="assistant-send" aria-label="Stop response" title="Stop response" onClick={() => turn.current?.abort()}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+          </button> : <button type="submit" className="assistant-send" aria-label="Send" title="Send message"
+            disabled={locked || loadError || !drafts[selected]?.trim() || !activeProvider}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg>
+          </button>}
         </form>}
       </div>
     </>}
