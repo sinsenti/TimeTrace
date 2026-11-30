@@ -10,8 +10,8 @@ async function probeCalendarPlanning(phase) {
     throw Error(message + ': ' + (document.querySelector('dialog[open]')?.innerText || document.body.innerText).slice(0, 1200));
   };
   const buttonLabel = b => b.getAttribute('aria-label') || b.textContent;
-  const button = name => wait(() => [...(document.querySelector('dialog[open]') ?? document).querySelectorAll('button')]
-    .find(b => !b.disabled && (typeof name === 'string' ? buttonLabel(b) === name : name.test(buttonLabel(b)))), `Missing ${name}`);
+  const button = name => wait(() => [...([...document.querySelectorAll('dialog[open]')].at(-1) ?? document).querySelectorAll('button')]
+    .find(b => !b.matches(':disabled') && (typeof name === 'string' ? buttonLabel(b) === name : name.test(buttonLabel(b)))), `Missing ${name}`);
   const click = async name => (await button(name)).click();
   const status = message => wait(() => document.body.textContent.includes(message), `Missing ${message}`);
   const savedStatus = message => wait(() => !document.querySelector('dialog[open]') &&

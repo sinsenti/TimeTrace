@@ -79,7 +79,13 @@ export function planningPlanHeld() {
   catch { return true; }
 }
 
-export async function saveSlotPlan(draft: PlanDraft) {
+export async function schedulePlanningTask(task: PlanningTask, interval: Pick<PlanDraft, "start_time" | "end_time">) {
+  const plan = await saveSlotPlan({ ...interval, task_id: task.id, tags: task.tags || "", notes: "" });
+  const outcome = await markScheduled(task).catch(() => "Task status update was not confirmed. The plan remains saved.");
+  return { plan, outcome };
+}
+
+async function saveSlotPlan(draft: PlanDraft) {
   const attempt = planCreateSafety.begin(draft);
   let saved;
   try {
@@ -97,7 +103,7 @@ export async function saveSlotPlan(draft: PlanDraft) {
 
 // The API has no conditional status-write contract. Re-read the exact task and
 // do not overwrite visible intervening changes; this remains best effort.
-export async function markScheduled(task: PlanningTask) {
+async function markScheduled(task: PlanningTask) {
   if (task.status.toLowerCase() === "ongoing") return "Ongoing status was kept.";
   const path = { task_id: task.id };
   let latest;

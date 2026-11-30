@@ -2,21 +2,22 @@
 async function probeCalendarWrites(phase) {
   const check = (condition, message) => { if (!condition) throw Error(message); };
   check(location.origin === 'http://127.0.0.1:18231' && location.pathname === '/calendar-preview', 'Wrong origin');
+  const activeDialog = () => [...document.querySelectorAll('dialog[open]')].at(-1);
   const wait = async (predicate, message) => {
     const deadline = performance.now() + 10000;
     while (!predicate()) {
-      check(performance.now() < deadline, `${message}: ${document.querySelector('dialog[open]')?.innerText ?? document.querySelector('.calendar-page')?.innerText.slice(0, 700)}`);
+      check(performance.now() < deadline, `${message}: ${activeDialog()?.innerText ?? document.querySelector('.calendar-page')?.innerText.slice(0, 700)}`);
       await new Promise(resolve => setTimeout(resolve, 25));
     }
     return predicate();
   };
-  const button = (label, root = document.querySelector('dialog[open]') ?? document) =>
-    [...root.querySelectorAll('button')].find(el => !el.disabled && (typeof label === 'string' ? el.textContent === label : label.test(el.textContent)));
+  const button = (label, root = activeDialog() ?? document) =>
+    [...root.querySelectorAll('button')].find(el => !el.matches(':disabled') && (typeof label === 'string' ? el.textContent === label : label.test(el.textContent)));
   const click = async label => (await wait(() => button(label), `Missing ${label}`)).click();
   const text = (label, root = document.body) => Boolean(root?.textContent.includes(label));
   const entry = () => new URLSearchParams(location.search).get('entry');
   const set = (label, value) => {
-    const field = [...document.querySelectorAll('dialog[open] input, dialog[open] textarea')]
+    const field = [...activeDialog().querySelectorAll('input, textarea')]
       .find(el => [...el.labels].some(node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim() === label)));
     check(field, `Missing field ${label}`);
     const prototype = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -25,7 +26,7 @@ async function probeCalendarWrites(phase) {
     field.dispatchEvent(new Event('change', { bubbles: true }));
   };
   const choose = label => {
-    const field = [...document.querySelectorAll('dialog[open] input')]
+    const field = [...activeDialog().querySelectorAll('input')]
       .find(el => [...el.labels].some(node => node.textContent.trim() === label));
     check(field, `Missing choice ${label}`);
     field.click();
@@ -58,6 +59,31 @@ async function probeCalendarWrites(phase) {
     await wait(() => document.querySelector('.calendar-filters'), 'Calendar range unavailable');
   };
   const utc = value => new Date(value).toISOString();
+  async function dragScheduleToRail(id) {
+    const rail = document.getElementById('calendar-planning');
+    if (!rail.open) rail.querySelector('summary').click();
+    const card = await wait(() => [...document.querySelectorAll('a.calendar-event-scheduled_session')]
+      .find(link => new URL(link.href).searchParams.get('entry') === id), 'Missing scheduled grid card');
+    const scroller = card.closest('.fc-scroller');
+    scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 100;
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    const from = card.getBoundingClientRect(), to = rail.getBoundingClientRect();
+    // Linked recorded work may cover part of the schedule card.
+    const y = Math.round(from.top + from.height / 2);
+    const x = [0.2, 0.5, 0.8].map(fraction => Math.round(from.left + from.width * fraction))
+      .find(candidate => card.contains(document.elementFromPoint(candidate, y)));
+    const targetX = Math.round(to.left + to.width / 2), targetY = Math.round(Math.max(to.top + 10, 160));
+    const source = document.elementFromPoint(x, y), destination = document.elementFromPoint(targetX, targetY);
+    check(card.contains(source) && rail.contains(destination), 'Both drag endpoints must be visible');
+    const send = (target, type, clientX, clientY) => target.dispatchEvent(new MouseEvent(type, {
+      bubbles: true, cancelable: true, clientX, clientY, buttons: type === 'mouseup' ? 0 : 1,
+    }));
+    send(source, 'mousedown', x, y);
+    send(source, 'mousemove', x - 12, y);
+    send(destination, 'mousemove', targetX, targetY);
+    send(destination, 'mouseup', targetX, targetY);
+    await wait(() => button('Remove schedule only — keep recorded work'), 'Rail drop did not open removal review');
+  }
   const meta = 'tt-calendar-111-browser';
   try {
     if (phase === 'desktop') {
@@ -74,6 +100,7 @@ async function probeCalendarWrites(phase) {
       check(!document.querySelector('dialog[open] .calendar-time-shortcuts')?.open, 'Time adjustments are not collapsed');
       set('Find a task', task.title);
       await click(taskButton);
+      await wait(() => button('Add to schedule'), 'Task defaults did not finish loading');
       set('Tags', '#calendar111');
       set('Plan notes', 'Synthetic original plan');
       await click('Add to schedule');
@@ -92,9 +119,10 @@ async function probeCalendarWrites(phase) {
       await wait(() => !entry() && !document.querySelector('#calendar-entry[open]'), 'Enter did not dismiss Entry details');
       await go(saved.searchParams.get('date'), id);
       await wait(() => document.querySelector('#calendar-entry[open]'), 'Entry details did not reopen');
-      const fallback = [...document.links].find(link => link.textContent === 'Back to current Calendar')?.href;
+      const taskLink = [...document.links].find(link => link.textContent.startsWith('Open exact Task details'))?.href;
+      const fallback = new URL(new URL(taskLink).searchParams.get('return'), location.origin).href;
       const timerLink = [...document.links].find(link => link.textContent.startsWith('Start working on this plan'))?.href;
-      check(new URL(fallback).searchParams.get('date') === '2000-01-04', 'Lost fallback date');
+      check(new URL(fallback).searchParams.get('date') === '2000-01-04', 'Lost task-detail return date');
       check(new URL(timerLink).searchParams.get('entry') === id, 'Lost exact timer handoff');
       check((await api('/timers')).timers.length === 0, 'Opening Calendar started a timer');
 
@@ -120,7 +148,10 @@ async function probeCalendarWrites(phase) {
       await click('Reviewed — discard attempt');
       check((await point(id)).end_time === newer.end_time, 'Stale edit overwrote competing schedule');
 
+      await go('2000-01-04');
       await click('Record actual work');
+      await wait(() => document.activeElement?.matches('dialog[open] [data-draft-task-search]'), 'Toolbar recording did not focus task search');
+      await wait(() => document.querySelector('dialog[open] [aria-label="Suggested tasks"] button'), 'Toolbar recording missing suggestions');
       const workDialog = document.querySelector('dialog.work-editor[open]');
       const taskControl = workDialog.querySelector('.calendar-recording-task');
       const workTimes = workDialog.querySelector('.calendar-recording-times');
@@ -132,12 +163,14 @@ async function probeCalendarWrites(phase) {
         .forEach(section => { section.open = true; });
       set('Find a task for this entry', task.title);
       await click(taskButton);
+      await wait(() => button('Save work'), 'Recording task defaults did not finish loading');
       set('Recorded start', '2000-01-04T10:45');
       set('Recorded end', '2000-01-04T12:30');
       set('Entry note', 'Overlapping unlinked work');
       await click('Save work');
-      await wait(() => !document.querySelector('dialog[open]') && entry() !== id, 'Work identity not selected');
-      const unlinked = await api(`/recorded-work/${entry()}`);
+      await wait(() => !document.querySelector('dialog.work-editor[open]') && text('Recorded work saved.'), 'Work save not acknowledged');
+      const workId = entry();
+      const unlinked = await api(`/recorded-work/${workId}`);
       check(unlinked.scheduled_session_id === null, 'Inferred an association');
       await go('2000-01-04', id);
       await click('Record time from this plan');
@@ -149,7 +182,7 @@ async function probeCalendarWrites(phase) {
       check(!button('Save linked recorded work'), 'Write allowed before overlap acknowledgement');
       choose('I reviewed the existing work and want to add this interval.');
       await click('Save linked recorded work');
-      await wait(() => !document.querySelector('dialog[open]'), 'No linked recording ACK');
+      await wait(() => !document.querySelector('dialog.work-editor[open]') && text('Recorded work saved.'), 'No linked recording ACK');
       const manifest = await api(`/scheduled-sessions/${id}/removal-preview`);
       check(manifest.manifest.work.length === 1 && manifest.manifest.work[0].id !== unlinked.id, 'Manifest inferred ownership');
       const linked = manifest.manifest.work[0].id;
@@ -173,11 +206,13 @@ async function probeCalendarWrites(phase) {
       const fixture = JSON.parse(sessionStorage.getItem(meta));
       const {id, linked, unlinked} = fixture;
       check(entry() === id, 'Reload lost exact identity');
+      await click('Close details');
       await click('Check plan action (read only)');
       await wait(() => text('Extension saved.'), 'Finalized receipt not recovered');
       const extended = await point(id);
       check(Date.parse(extended.end_time) === Date.parse(fixture.utcEnd) && extended.original_end === fixture.originalEnd, 'Recovery misreported persisted endpoints');
       check(writes.length === 0, 'Recovery repeated the extension');
+      await go('2000-01-04', id);
       await click('Remove, delete or fit schedule');
       await click('Fit schedule to recorded work');
       await wait(() => text('Schedule fitted.'), 'Fit not acknowledged');
@@ -186,7 +221,14 @@ async function probeCalendarWrites(phase) {
       const fitted = await point(id);
       check(fitted.start_time === work.start_time && fitted.end_time === work.end_time && fitted.original_end === fixture.originalEnd,
         'Fit used an unlinked interval or rewrote original plan');
-      await click('Remove, delete or fit schedule');
+      await go('2000-01-04');
+      const writesBeforeDrop = writes.length;
+      await dragScheduleToRail(id);
+      check(writes.length === writesBeforeDrop && (await point(id)).revision === fitted.revision, 'Rail drop wrote before confirmation');
+      check(!button('Fit schedule to recorded work'), 'Rail offered actions other than removing the schedule');
+      await click('Cancel');
+      check(writes.length === writesBeforeDrop && (await point(id)).revision === fitted.revision, 'Cancel changed the plan');
+      await dragScheduleToRail(id);
       await click('Remove schedule only — keep recorded work');
       await wait(() => text('Schedule removed. Recorded work was kept.'), 'Removal not acknowledged');
       await click('Done');

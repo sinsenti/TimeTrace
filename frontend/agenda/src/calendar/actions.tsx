@@ -206,7 +206,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       if (!planCreatePending()) setIntent({ owner: context, launcher: event.currentTarget, action: "create", minutes: slotMinutes });
     }}>Plan session</button>
     <button type="button" disabled={recordingBlocked} onClick={event => setIntent({
-      owner: context, launcher: event.currentTarget, action: "record-new",
+      owner: context, launcher: event.currentTarget, action: "record-new", suggestTasksOnOpen: true,
     })}>Record actual work</button>
   </div>;
   return { createControls, editor: <>

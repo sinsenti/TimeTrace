@@ -11,8 +11,8 @@ import { calendarHref, type CalendarContext } from "./context";
 import { previewRoutes } from "../preview-routes";
 import { taskDetailHref } from "../task-detail/context";
 import { categories, emptyFilter, matches, priorities, type Filter } from "../tasks/model";
-import { clearTaskHold, createPlanningTask, markScheduled, planningPlanHeld, planningStatuses, planningTasks,
-  readTaskHold, saveSlotPlan, type PlanningTask } from "./planning-api";
+import { clearTaskHold, createPlanningTask, planningPlanHeld, planningStatuses, planningTasks,
+  readTaskHold, schedulePlanningTask, type PlanningTask } from "./planning-api";
 import type { SlotRecordingSeed } from "../work-recording";
 import { taskPaint, type CalendarColorPreferences } from "./colors";
 import { localDay } from "../local-day";
@@ -76,7 +76,6 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
   const [discard, setDiscard] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [accepted, setAccepted] = useState<SavedPlan>();
   const lock = useRef(false);
   const estimate = task.estimated_minutes || 15;
   const minutes = planningEstimateMinutes(estimate);
@@ -86,7 +85,7 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
     if (minutes > 0) interval = { start_time, end_time: new Date(Date.parse(start_time) + minutes * 60000).toISOString() };
   } catch { /* Native/editor validation rejects invalid local starts. */ }
   const elapsed = Boolean(interval && Date.parse(interval.end_time) <= Date.now());
-  const dirty = !accepted && (start.length === 16 ? `${start}:00` : start) !== initial;
+  const dirty = (start.length === 16 ? `${start}:00` : start) !== initial;
   const held = planningPlanHeld();
   usePlanDepartureGuard(pending || (dirty && !held));
 
@@ -98,7 +97,7 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (lock.current || accepted || discard || !interval) return;
+    if (lock.current || discard || !interval) return;
     const { start_time, end_time } = interval;
     if (Date.parse(end_time) <= Date.now()) {
       if (recordingBlocked) { setError("Check the earlier recording before opening a new draft."); return; }
@@ -110,9 +109,7 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
     setPending(true);
     setError("");
     try {
-      const plan = await saveSlotPlan({ ...interval, task_id: task.id, tags: task.tags || "", notes: "" });
-      setAccepted(plan);
-      const outcome = await markScheduled(task).catch(() => "Task status update was not confirmed. The plan remains saved.");
+      const { plan, outcome } = await schedulePlanningTask(task, interval);
       saved(plan, outcome);
       statusRead();
       close();
@@ -124,8 +121,7 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
   }
   return <PlanDialog launcher={launcher} title="Choose Calendar slot" cancel={cancel}>
     <h3>{task.title}</h3>
-    {accepted ? <p role="status">Scheduled session saved. Checking task status…</p>
-      : discard ? <div className="plan-actions">
+    {discard ? <div className="plan-actions">
         <p>Discard your selected slot?</p>
         <button type="button" autoFocus onClick={() => setDiscard(false)}>Keep editing</button>
         <button type="button" onClick={close}>Discard changes</button>
@@ -311,8 +307,7 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
     dropLock.current = true;
     setDropPending(true);
     try {
-      const plan = await saveSlotPlan({ start_time: slot.start, end_time: slot.end, task_id: task.id, tags, notes: "" });
-      const outcome = await markScheduled(task).catch(() => "Task status update was not confirmed. The plan remains saved.");
+      const { plan, outcome } = await schedulePlanningTask(task, { start_time: slot.start, end_time: slot.end });
       planSaved(owner, plan, outcome);
       setVersion(n => n + 1);
     } catch (reason) {

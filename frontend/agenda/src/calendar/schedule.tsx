@@ -109,6 +109,8 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       }}
       selectAllow={({ allDay }) => !allDay || context.view === "dayGridMonth"}
       eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={Boolean(selectRange)} selectMirror
+      // Off-grid drops need the drag-stop event even when CSS transitions don't complete.
+      dragRevertDuration={0}
       eventDragStop={({ event, el, jsEvent }) => {
         const row = byId.get(event.id);
         const rail = document.getElementById("calendar-planning")?.getBoundingClientRect();
