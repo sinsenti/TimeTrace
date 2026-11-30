@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Draggable } from "@fullcalendar/interaction";
 import { PlanPublicationNotice } from "../google/plan-notice";
-import { PlanDialog, PlanSaved, PlanTimeField, usePlanDepartureGuard } from "../plan-shared";
+import { PlanDialog, PlanTimeField, usePlanDepartureGuard } from "../plan-shared";
 import { planEndpoint, planInputTime, planInterval } from "../plan-times";
 import type { SavedPlan } from "../plan-api";
 import { useRead } from "../use-read";
@@ -66,7 +66,7 @@ function slotStart(day: string) {
 }
 
 function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlocked, statusRead, droppedStart }: Dialog & {
-  task: PlanningTask; owner: CalendarContext; saved: (plan: SavedPlan) => void; droppedStart?: string;
+  task: PlanningTask; owner: CalendarContext; saved: (plan: SavedPlan, outcome: string) => void; droppedStart?: string;
   record: (seed: SlotRecordingSeed) => void; recordingBlocked: boolean; statusRead: () => void;
 }) {
   const [initial] = useState(() => droppedStart ? planInputTime(droppedStart) : slotStart(owner.date));
@@ -74,7 +74,6 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
   const [discard, setDiscard] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [outcome, setOutcome] = useState("");
   const [accepted, setAccepted] = useState<SavedPlan>();
   const lock = useRef(false);
   const estimate = task.estimated_minutes || 15;
@@ -111,9 +110,10 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
     try {
       const plan = await saveSlotPlan({ ...interval, task_id: task.id, tags: task.tags || "", notes: "" });
       setAccepted(plan);
-      saved(plan);
-      setOutcome(await markScheduled(task));
+      const outcome = await markScheduled(task).catch(() => "Task status update was not confirmed. The plan remains saved.");
+      saved(plan, outcome);
       statusRead();
+      close();
     } catch (reason) {
       setError(planningPlanHeld()
         ? "Plan save not confirmed. Close and use Plan session to check the saved day. Task status was not changed."
@@ -122,8 +122,7 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
   }
   return <PlanDialog launcher={launcher} title="Choose Calendar slot" cancel={cancel}>
     <h3>{task.title}</h3>
-    {accepted ? pending ? <p role="status">Scheduled session saved. Checking task status…</p>
-      : <PlanSaved saved={accepted} message={`Scheduled session saved. ${outcome}`} close={close} />
+    {accepted ? <p role="status">Scheduled session saved. Checking task status…</p>
       : discard ? <div className="plan-actions">
         <p>Discard your selected slot?</p>
         <button type="button" autoFocus onClick={() => setDiscard(false)}>Keep editing</button>
@@ -265,7 +264,7 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
   colors: CalendarColorPreferences; tasksRead: (status: string, rows: PlanningTask[]) => void;
   context: CalendarContext; updateFilters: (value: string) => void; recordingBlocked: boolean;
   record: (capture: Captured, seed: SlotRecordingSeed) => void;
-  planSaved: (owner: CalendarContext, plan: SavedPlan) => void; tasksChanged: () => void;
+  planSaved: (owner: CalendarContext, plan: SavedPlan, outcome: string) => void; tasksChanged: () => void;
   canDrop: boolean; drop: RefObject<PlanningDrop | null>; taskVersion: number;
   newTaskRequest: number;
   settings: Pick<ReturnType<typeof getUserSettings>, "hideLeftSidebar" | "lastHideLeftSidebar">;
@@ -345,7 +344,7 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
             created={() => { setVersion(n => n + 1); tasksChanged(); }} />
         : <TaskEditor id={intent.taskId} statuses={statuses.map(name => ({ name }))} guardDraft create={createPlanningTask} finish={taskChanged} />
         : intent?.mode === "slot" ? <SlotOwner {...intent} close={close}
-        recordingBlocked={recordingBlocked} saved={plan => planSaved(intent.owner, plan)} statusRead={() => setVersion(n => n + 1)}
+        recordingBlocked={recordingBlocked} saved={(plan, outcome) => planSaved(intent.owner, plan, outcome)} statusRead={() => setVersion(n => n + 1)}
         record={seed => { setIntent(undefined); record(intent, seed); }} /> : null} />}
     {policy && <CompletionDialog policy={policy} finish={taskChanged} />}
   </details>;

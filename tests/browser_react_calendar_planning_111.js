@@ -14,6 +14,8 @@ async function probeCalendarPlanning(phase) {
     .find(b => !b.disabled && (typeof name === 'string' ? buttonLabel(b) === name : name.test(buttonLabel(b)))), `Missing ${name}`);
   const click = async name => (await button(name)).click();
   const status = message => wait(() => document.body.textContent.includes(message), `Missing ${message}`);
+  const savedStatus = message => wait(() => !document.querySelector('dialog[open]') &&
+    document.querySelector('.calendar-range')?.textContent.includes(message), `Slot dialog did not close with ${message}`);
   const set = (label, value) => {
     const el = [...document.querySelectorAll('input, select, textarea')].find(x => x.getAttribute('aria-label') === label || [...x.labels].some(l =>
       [...l.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim() === label)));
@@ -115,26 +117,26 @@ async function probeCalendarPlanning(phase) {
     mode = 'plan-refusal';
     await planFor(parse, future); await status('Synthetic plan refusal'); await click('Cancel'); await click('Discard changes');
     check((await request(taskApi(parse.id))).status === 'To Do', 'Refused plan changed status');
-    await planFor(parse, future); await status('Task status updated to Scheduled.'); await click('Done');
+    await planFor(parse, future); await savedStatus('Task status updated to Scheduled.');
     const [saved] = (await getRows()).filter(x => x.task_id === parse.id);
     check(saved.duration_seconds === 1500 && saved.tags === '#calendarplanning' && Date.parse(saved.start_time) === +new Date(future), 'Slot defaults or exact start not saved');
     check((await request(taskApi(parse.id))).status === 'Scheduled', 'Missing status write');
     await click('Ongoing');
-    await planFor(ongoing, future); await status('Ongoing status was kept.'); await click('Done');
+    await planFor(ongoing, future); await savedStatus('Ongoing status was kept.');
     check((await request(taskApi(ongoing.id))).status === 'Ongoing', 'Ongoing was overwritten');
     await click('To Do');
     mode = 'status-refusal';
-    await planFor(todo, future); await status('Task status was not updated.'); await click('Done');
+    await planFor(todo, future); await savedStatus('Task status was not updated.');
     check((await getRows()).filter(x => x.task_id === todo.id).length === 1, 'Failed status lost or repeated plan');
     check((await request(taskApi(todo.id))).status === 'To Do', 'Refused status was applied');
     mode = 'status-loss';
-    await planFor(todo, '2092-05-23T10:00'); await status('Task status update was not confirmed.'); await click('Done');
+    await planFor(todo, '2092-05-23T10:00'); await savedStatus('Task status update was not confirmed.');
     check((await request(taskApi(todo.id))).status === 'Scheduled', 'Status loss fixture not committed');
     const racing = await request('/api/tasks','POST',{title:`Competing ${ref}`,status:'To Do'});
     const unconfirmed = await request('/api/tasks','POST',{title:`Unconfirmed plan ${ref}`,status:'To Do'});
     await click('Refresh tasks');
     mode = 'status-changed'; competingTask = racing.id;
-    await planFor(racing, '2092-05-23T11:00'); await status('Ongoing status was kept.'); await click('Done');
+    await planFor(racing, '2092-05-23T11:00'); await savedStatus('Ongoing status was kept.');
     check((await request(taskApi(racing.id))).status === 'Ongoing', 'Competing Ongoing status was overwritten');
     mode = 'plan-loss';
     await planFor(unconfirmed, '2092-05-23T11:00'); await status('Plan save not confirmed.'); await click('Close');
