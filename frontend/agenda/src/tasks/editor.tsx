@@ -7,7 +7,6 @@ import { createTask, deleteTask, obtainTask, uncertain, updateTask, writeError,
 import { named, Options, SaveShortcut, TaskDialog } from "./dialog";
 import { TaskDateInput, TaskTagInput } from "./editor-fields";
 import { categories, duration, priorities, type Status } from "./model";
-import { QuickAdd } from "./quick-add";
 
 const presets = ["daily", "weekdays", "weekly", "monthly"];
 const defaultFields = {
@@ -77,8 +76,6 @@ function ExistingTaskEditor({ id, ...props }: TaskFormProps & { id: string }) {
 function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, knownTags = [] }: TaskFormProps & { task?: TaskFields }) {
   const [initial] = useState(() => initialFields(task));
   const [fields, setFields] = useState(initial);
-  const latestFields = useRef(fields);
-  latestFields.current = fields;
   const [child, setChild] = useState("");
   const [queue, setQueue] = useState<{ title: string; id?: string }[]>([]);
   const [savedParent, setSavedParent] = useState<CreatedTask & { tags: string; category: string; policy?: Policy | null }>();
@@ -191,12 +188,6 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, k
           <fieldset className="task-editor-basics tasks-fields" disabled={busy || blocked || Boolean(savedParent)}>
             <TaskTagInput label="Task title" value={fields.title} change={value => change("title", value)} tags={knownTags} inTitle />
             {!task && <p className="muted task-editor-example">Quick add: <code>Prepare notes [45m] #writing !high</code></p>}
-            {!task && !savedParent && !busy && !blocked && <QuickAdd draft={fields} prefill={(baseline, suggestions) => {
-              if (latestFields.current !== baseline || lock.current) return false;
-              setFields(current => current === baseline ? { ...current, ...suggestions } : current);
-              if (details.current && (suggestions.priority || suggestions.assigned || suggestions.due)) details.current.open = true;
-              return true;
-            }} />}
             <TaskTagInput label="Default tags" value={fields.tags} change={value => change("tags", value)} tags={knownTags} />
             <div className="task-editor-pair">
               {choices("status", "Status", [...new Set(statuses.map(status => status.name))])}

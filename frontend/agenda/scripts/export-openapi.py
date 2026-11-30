@@ -33,8 +33,6 @@ def export():
         "/analytics/sql": ("post",),
         "/analytics/sql/schema": ("get",),
         "/api/agenda/export": ("get",),
-        "/api/ai/quick-add/classify": ("post",),
-        "/api/ai/quick-add/parse": ("post",),
         "/api/tasks/launcher": ("get",),
         "/api/tasks": ("get", "post"),
         "/api/tasks/{task_id}": ("get", "put", "delete"),
