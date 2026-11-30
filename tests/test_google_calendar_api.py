@@ -434,6 +434,17 @@ def test_google_calendar_date_only_ranges_keep_exclusive_dates_in_viewer_zones_w
     assert by_id["three-days"]["end_date"] == "2026-03-12"
     assert all(event["kind"] == "google_all_day_event" for event in imported)
     assert all(event["start_time"] is None and event["end_time"] is None for event in imported)
+    traffic = list(google.traffic)
+    local = client.post(
+        "/all-day-events",
+        json={"title": "Monday–Wednesday", "start_date": "2026-03-09", "end_date": "2026-03-12"},
+    )
+    assert local.status_code == 201
+    assert client.get("/all-day-events?start=2026-03-10&end=2026-03-11").json() == [local.json()]
+    provider_id = by_id["three-days"]["id"]
+    assert client.post(f"/all-day-events/{provider_id}/change", json={"revision": 1, "action": "delete"}).status_code == 404
+    assert client.get("/google-calendar/events").json()["events"] == imported
+    assert google.traffic == traffic
     for zone in ["-12:00", "+14:00", "Z"]:
         for day, expected in [(8, {"single-day"}), (9, {"three-days"}), (11, {"three-days"}), (12, set())]:
             result = client.get(

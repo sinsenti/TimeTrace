@@ -35,6 +35,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/all-day-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Events */
+        get: operations["list_events_all_day_events_get"];
+        put?: never;
+        /** Create Event */
+        post: operations["create_event_all_day_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/all-day-events/{occurrence_id}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Event */
+        post: operations["change_event_all_day_events__occurrence_id__change_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/analytics/capabilities": {
         parameters: {
             query?: never;
@@ -1618,6 +1653,21 @@ export interface components {
             unit: string;
             value: components["schemas"]["Measure"];
         };
+        /** ChangeResult */
+        ChangeResult: {
+            /** Confirmation */
+            confirmation?: string | null;
+            /** Next After */
+            next_after?: string[];
+            /** Next Before */
+            next_before?: string[];
+            /** Preview From */
+            preview_from?: string | null;
+            /** Removed Exceptions */
+            removed_exceptions?: components["schemas"]["EventFields"][];
+            /** Removed Later Starts */
+            removed_later_starts?: string[];
+        };
         /**
          * ChartType
          * @enum {string}
@@ -2084,6 +2134,108 @@ export interface components {
             expected_revision: number;
             /** Operation Id */
             operation_id: string;
+        };
+        /** EventChange */
+        EventChange: {
+            /**
+             * Action
+             * @default edit
+             * @enum {string}
+             */
+            action: "edit" | "delete";
+            /** Confirmation */
+            confirmation?: string | null;
+            fields?: components["schemas"]["EventPatch"];
+            /** Revision */
+            revision: number;
+            /**
+             * Scope
+             * @default this
+             * @enum {string}
+             */
+            scope: "this" | "following" | "all";
+        };
+        /** EventFields */
+        EventFields: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Title */
+            title: string;
+        };
+        /** EventInput */
+        EventInput: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            repeat?: components["schemas"]["Repeat"] | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Title */
+            title: string;
+        };
+        /** EventOccurrence */
+        EventOccurrence: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** First */
+            first: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Recurring */
+            recurring: boolean;
+            repeat?: components["schemas"]["Repeat"] | null;
+            /** Revision */
+            revision: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Title */
+            title: string;
+        };
+        /** EventPatch */
+        EventPatch: {
+            /** End Date */
+            end_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            repeat?: components["schemas"]["Repeat"] | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** ExclusionEnvelope */
         ExclusionEnvelope: {
@@ -2847,6 +2999,18 @@ export interface components {
             overlap_seconds: number;
             /** Record Ids */
             record_ids: string[];
+        };
+        /** Repeat */
+        Repeat: {
+            /** Count */
+            count?: number | null;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly" | "monthly" | "yearly";
+            /** Until */
+            until?: string | null;
         };
         /** ReportingContextEdit */
         ReportingContextEdit: {
@@ -3861,6 +4025,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | components["schemas"]["AgendaLegacyRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_events_all_day_events_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOccurrence"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_event_all_day_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOccurrence"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_event_all_day_events__occurrence_id__change_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                occurrence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeResult"];
                 };
             };
             /** @description Validation Error */

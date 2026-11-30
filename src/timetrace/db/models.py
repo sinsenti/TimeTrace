@@ -30,6 +30,17 @@ def generate_uuid7() -> str:
     return str(uuid.uuid7())
 
 
+class LocalAllDayEvent(SQLModel, table=True):
+    """Date-only event aggregate; end_date is null for an unbounded series."""
+
+    __tablename__ = "local_all_day_event"
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    start_date: date = Field(index=True)
+    end_date: date | None = None
+    state: str
+    revision: int = 1
+
+
 class GoalDefinition(SQLModel, table=True):
     """Optional personal goal identity, separate from estimates and timer receipts."""
 

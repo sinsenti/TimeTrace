@@ -17,6 +17,8 @@ def export():
 
     operations = {
         "/agenda": ("get",),
+        "/all-day-events": ("get", "post"),
+        "/all-day-events/{occurrence_id}/change": ("post",),
         "/habits": ("get", "post"),
         "/habits/{habit_id}": ("put", "delete"),
         "/habits/{habit_id}/log": ("post",),

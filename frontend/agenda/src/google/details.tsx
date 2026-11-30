@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LocalEventList, useLocalEvents } from "../all-day-events";
 import { PlanDialog } from "../plan-shared";
 import { shiftDay } from "../local-day";
 import { interval } from "../ledger";
@@ -30,19 +31,33 @@ export function GoogleEventDetails({ event }: { event: GoogleEvent }) {
   </>;
 }
 
-export function GoogleDayEvents({ day }: { day: string }) {
+export function AgendaDayEvents({ day }: { day: string }) {
   const next = shiftDay(day, 1);
   const { data, error } = useGoogleEvents(day, next);
-  const rows = data?.events.filter(event => googleEventOnDay(event, day, next));
-  if (!rows?.length && !error) return null;
-  return <section className="panel google-events" aria-label="Google Calendar events">
-    <h2>Google Calendar</h2>
-    {error && <p role="alert">Could not load Google Calendar events.</p>}
-    {rows?.map(event => <details key={event.id}>
-      <summary><strong>{event.title}</strong> · {event.start_date ? "All day" : event.start_time && interval(event.start_time, event.end_time, day)} · {googleEventLabel(event)}</summary>
-      <GoogleEventDetails event={event} />
-    </details>)}
-  </section>;
+  const local = useLocalEvents(day, next);
+  const rows = data?.events.filter(event => googleEventOnDay(event, day, next)) ?? [];
+  const allDay = rows.filter(event => event.kind === "google_all_day_event");
+  const timed = rows.filter(event => event.kind !== "google_all_day_event");
+  const details = (event: GoogleEvent) => <details key={event.id}>
+    <summary><strong>{event.title}</strong> · {event.start_date ? "All day" : event.start_time &&
+      interval(event.start_time, event.end_time, day)} · {googleEventLabel(event)}</summary>
+    <GoogleEventDetails event={event} />
+  </details>;
+  return <>
+    <section className="panel google-events" aria-label="All day">
+      <h2>All day</h2>
+      <button type="button" onClick={event => local.create(event.currentTarget, day)}>Add all-day event</button>
+      {local.error}
+      <LocalEventList events={local.events} inspect={local.inspect} />
+      {allDay.map(details)}
+    </section>
+    {(error || timed.length > 0) && <section className="panel google-events" aria-label="Google Calendar events">
+      <h2>Google Calendar</h2>
+      {error && <p role="alert">Could not load Google Calendar events.</p>}
+      {timed.map(details)}
+    </section>}
+    {local.dialog}
+  </>;
 }
 
 export function useGoogleEventInspector(events: GoogleEvent[]) {
