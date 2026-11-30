@@ -129,6 +129,224 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Conversations */
+        get: operations["list_conversations_api_ai_conversations_get"];
+        put?: never;
+        /** Create Conversation */
+        post: operations["create_conversation_api_ai_conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Conversation */
+        get: operations["get_conversation_api_ai_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Conversation */
+        delete: operations["delete_conversation_api_ai_conversations__conversation_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Conversation */
+        patch: operations["update_conversation_api_ai_conversations__conversation_id__patch"];
+        trace?: never;
+    };
+    "/api/ai/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Message
+         * @description Non-streaming: returns `AIChatTurnResponse`. `stream: true`: returns
+         *     `text/event-stream` (spec S7) -- the response shape necessarily differs, so no single
+         *     `response_model` covers both.
+         */
+        post: operations["post_message_api_ai_conversations__conversation_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/insights/weekly-review/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Current Weekly Review
+         * @description Return the current week using the daemon's local timezone and calendar boundaries.
+         */
+        get: operations["get_current_weekly_review_api_ai_insights_weekly_review_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Providers */
+        get: operations["list_providers_api_ai_providers_get"];
+        put?: never;
+        /** Create Provider */
+        post: operations["create_provider_api_ai_providers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/providers/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Provider Catalog */
+        get: operations["get_provider_catalog_api_ai_providers_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/providers/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Provider */
+        post: operations["test_provider_api_ai_providers_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/providers/{config_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Provider */
+        put: operations["update_provider_api_ai_providers__config_id__put"];
+        post?: never;
+        /** Delete Provider */
+        delete: operations["delete_provider_api_ai_providers__config_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/providers/{config_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Provider */
+        post: operations["activate_provider_api_ai_providers__config_id__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/providers/{config_id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Provider Models */
+        get: operations["list_provider_models_api_ai_providers__config_id__models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings */
+        get: operations["get_settings_api_ai_settings_get"];
+        /** Update Settings */
+        put: operations["update_settings_api_ai_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Status */
+        get: operations["get_status_api_ai_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboards": {
         parameters: {
             query?: never;
@@ -1193,6 +1411,472 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AIChatMessageRequest
+         * @description Body for `POST /conversations/{id}/messages`. `stream=True` switches the response to
+         *     `text/event-stream` (spec S7) -- the response shape returned by the router differs, this
+         *     schema does not.
+         */
+        AIChatMessageRequest: {
+            /**
+             * Stream
+             * @default false
+             */
+            stream: boolean;
+            /** Text */
+            text: string;
+        };
+        /** AIChatMessageResponse */
+        AIChatMessageResponse: {
+            /** Content */
+            content: string;
+            /** Conversation Id */
+            conversation_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Draft Batch Id */
+            draft_batch_id?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /** Position */
+            position: number;
+            /** Provider */
+            provider?: string | null;
+            /** Role */
+            role: string;
+            /** Tool Call Id */
+            tool_call_id?: string | null;
+            /** Tool Calls Json */
+            tool_calls_json?: string | null;
+            /** Tool Name */
+            tool_name?: string | null;
+        };
+        /** AIConversationCreateRequest */
+        AIConversationCreateRequest: {
+            /** Intent */
+            intent?: string | null;
+            /** Provider Config Id */
+            provider_config_id?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** AIConversationDetailResponse */
+        AIConversationDetailResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Instruction Proposals */
+            instruction_proposals?: components["schemas"]["AIInstructionProposalResponse"][];
+            /** Intent */
+            intent?: string | null;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Last Message At */
+            last_message_at?: string | null;
+            /** Message Count */
+            message_count: number;
+            /** Messages */
+            messages?: components["schemas"]["AIChatMessageResponse"][];
+            /** Provider Config Id */
+            provider_config_id?: string | null;
+            /** Title */
+            title: string;
+            /** Total Input Tokens */
+            total_input_tokens: number;
+            /** Total Output Tokens */
+            total_output_tokens: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AIConversationResponse */
+        AIConversationResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Intent */
+            intent?: string | null;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Last Message At */
+            last_message_at?: string | null;
+            /** Message Count */
+            message_count: number;
+            /** Provider Config Id */
+            provider_config_id?: string | null;
+            /** Title */
+            title: string;
+            /** Total Input Tokens */
+            total_input_tokens: number;
+            /** Total Output Tokens */
+            total_output_tokens: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AIConversationUpdateRequest */
+        AIConversationUpdateRequest: {
+            /** Is Archived */
+            is_archived?: boolean | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** AIDraftBatchResponse */
+        AIDraftBatchResponse: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Id */
+            id: string;
+            /** Intent */
+            intent?: string | null;
+            /** Item Count */
+            item_count: number;
+            /** Model */
+            model?: string | null;
+            /** Provider */
+            provider?: string | null;
+            /** Request Text */
+            request_text?: string | null;
+            /** Source Message Id */
+            source_message_id?: string | null;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary?: string | null;
+            /** Undone At */
+            undone_at?: string | null;
+        };
+        /** AIInstructionProposalResponse */
+        AIInstructionProposalResponse: {
+            /** After Instructions */
+            after_instructions: string;
+            /** Base Hash */
+            base_hash: string;
+            /** Before Instructions */
+            before_instructions: string;
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Id */
+            id: string;
+            /** Operation */
+            operation: string;
+            /** Proposed Instruction */
+            proposed_instruction: string;
+            /** Source Message Id */
+            source_message_id?: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * AIProviderConfigResponse
+         * @description Never exposes `api_key_encrypted`; only whether one is set and its last 4 chars
+         *     (spec S4 "API keys at rest").
+         */
+        AIProviderConfigResponse: {
+            /** Api Key Last4 */
+            api_key_last4?: string | null;
+            /** Api Key Set */
+            api_key_set: boolean;
+            /** Base Url */
+            base_url?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Extra Params */
+            extra_params?: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Max Output Tokens */
+            max_output_tokens: number;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string;
+            /** Request Timeout Seconds */
+            request_timeout_seconds: number;
+            /** Sanitization Level */
+            sanitization_level: string;
+            /** Temperature */
+            temperature: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Use Native Openrouter */
+            use_native_openrouter: boolean;
+        };
+        /** AIProviderCreateRequest */
+        AIProviderCreateRequest: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Extra Params */
+            extra_params?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Max Output Tokens
+             * @default 4096
+             */
+            max_output_tokens: number;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string;
+            /**
+             * Request Timeout Seconds
+             * @default 120
+             */
+            request_timeout_seconds: number;
+            /**
+             * Sanitization Level
+             * @default standard
+             */
+            sanitization_level: string;
+            /**
+             * Temperature
+             * @default 0
+             */
+            temperature: number;
+            /**
+             * Use Native Openrouter
+             * @default false
+             */
+            use_native_openrouter: boolean;
+        };
+        /**
+         * AIProviderInlineConfig
+         * @description Unsaved provider config, for `POST /providers/test` without storing anything first.
+         */
+        AIProviderInlineConfig: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Extra Params */
+            extra_params?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Max Output Tokens
+             * @default 4096
+             */
+            max_output_tokens: number;
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+            /**
+             * Request Timeout Seconds
+             * @default 120
+             */
+            request_timeout_seconds: number;
+            /**
+             * Temperature
+             * @default 0
+             */
+            temperature: number;
+            /**
+             * Use Native Openrouter
+             * @default false
+             */
+            use_native_openrouter: boolean;
+        };
+        /**
+         * AIProviderTestRequest
+         * @description Exactly one of `config_id` / `inline_config` -- validated in the service.
+         */
+        AIProviderTestRequest: {
+            /** Config Id */
+            config_id?: string | null;
+            inline_config?: components["schemas"]["AIProviderInlineConfig"] | null;
+        };
+        /** AIProviderTestResult */
+        AIProviderTestResult: {
+            /** Error */
+            error?: string | null;
+            /** Success */
+            success: boolean;
+        };
+        /**
+         * AIProviderUpdateRequest
+         * @description Every field is optional and the router calls `model_dump(exclude_unset=True)` before
+         *     forwarding to `AIProviderService.update_provider` -- an OMITTED `api_key` keeps the stored
+         *     key, an explicit `""` clears it (spec S9.4).
+         */
+        AIProviderUpdateRequest: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Extra Params */
+            extra_params?: {
+                [key: string]: unknown;
+            } | null;
+            /** Max Output Tokens */
+            max_output_tokens?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Provider */
+            provider?: string | null;
+            /** Request Timeout Seconds */
+            request_timeout_seconds?: number | null;
+            /** Sanitization Level */
+            sanitization_level?: string | null;
+            /** Temperature */
+            temperature?: number | null;
+            /** Use Native Openrouter */
+            use_native_openrouter?: boolean | null;
+        };
+        /** AISettingsResponse */
+        AISettingsResponse: {
+            /** Batch Undo Retention Days */
+            batch_undo_retention_days: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Custom Instructions */
+            custom_instructions: string;
+            /** Data Scope */
+            data_scope?: {
+                [key: string]: boolean;
+            };
+            /** Id */
+            id: string;
+            /** Maximum Daily Minutes */
+            maximum_daily_minutes?: number | null;
+            /** Minimum Break Minutes */
+            minimum_break_minutes: number;
+            /** Preferred Tags */
+            preferred_tags: string[];
+            /** Preview On Calendar */
+            preview_on_calendar: boolean;
+            /** Quickadd Fallback Enabled */
+            quickadd_fallback_enabled: boolean;
+            /** Redact Before Send */
+            redact_before_send: boolean;
+            /** Scheduling Day End */
+            scheduling_day_end: string;
+            /** Scheduling Day Start */
+            scheduling_day_start: string;
+            /** Scheduling Days */
+            scheduling_days: string[];
+            /** Scheduling Window Days */
+            scheduling_window_days: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AISettingsUpdateRequest */
+        AISettingsUpdateRequest: {
+            /** Batch Undo Retention Days */
+            batch_undo_retention_days?: number | null;
+            /** Custom Instructions */
+            custom_instructions?: string | null;
+            /** Data Scope */
+            data_scope?: {
+                [key: string]: boolean;
+            } | null;
+            /** Maximum Daily Minutes */
+            maximum_daily_minutes?: number | null;
+            /** Minimum Break Minutes */
+            minimum_break_minutes?: number | null;
+            /** Preferred Tags */
+            preferred_tags?: string[] | null;
+            /** Preview On Calendar */
+            preview_on_calendar?: boolean | null;
+            /** Quickadd Fallback Enabled */
+            quickadd_fallback_enabled?: boolean | null;
+            /** Redact Before Send */
+            redact_before_send?: boolean | null;
+            /** Scheduling Day End */
+            scheduling_day_end?: string | null;
+            /** Scheduling Day Start */
+            scheduling_day_start?: string | null;
+            /** Scheduling Days */
+            scheduling_days?: string[] | null;
+            /** Scheduling Window Days */
+            scheduling_window_days?: number | null;
+        };
+        /**
+         * AIStatusResponse
+         * @description Cheap navbar-badge call (spec S7).
+         */
+        AIStatusResponse: {
+            /** Configured */
+            configured: boolean;
+            /** Default Provider */
+            default_provider?: string | null;
+            latest_batch?: components["schemas"]["AIDraftBatchResponse"] | null;
+            /** Pending Draft Count */
+            pending_draft_count: number;
+            /** Quickadd Fallback Enabled */
+            quickadd_fallback_enabled: boolean;
+            /** Undoable Batch Count */
+            undoable_batch_count: number;
+        };
         /** ActiveStopReviewRead */
         ActiveStopReviewRead: {
             /** Cutoff */
@@ -4013,6 +4697,536 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_conversations_api_ai_conversations_get: {
+        parameters: {
+            query?: {
+                include_archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIConversationResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_conversation_api_ai_conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIConversationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIConversationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_conversation_api_ai_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIConversationDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_conversation_api_ai_conversations__conversation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_conversation_api_ai_conversations__conversation_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIConversationUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIConversationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_message_api_ai_conversations__conversation_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIChatMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_current_weekly_review_api_ai_insights_weekly_review_current_get: {
+        parameters: {
+            query?: {
+                firstDayOfWeek?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_providers_api_ai_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProviderConfigResponse"][];
+                };
+            };
+        };
+    };
+    create_provider_api_ai_providers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIProviderCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProviderConfigResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_provider_catalog_api_ai_providers_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    test_provider_api_ai_providers_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIProviderTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProviderTestResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_provider_api_ai_providers__config_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIProviderUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProviderConfigResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_provider_api_ai_providers__config_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_provider_api_ai_providers__config_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProviderConfigResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_provider_models_api_ai_providers__config_id__models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_api_ai_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AISettingsResponse"];
+                };
+            };
+        };
+    };
+    update_settings_api_ai_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AISettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AISettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_status_api_ai_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIStatusResponse"];
                 };
             };
         };

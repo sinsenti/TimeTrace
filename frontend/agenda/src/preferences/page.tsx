@@ -6,11 +6,15 @@ import { checkFields, readSettings, selectFields } from "./fields";
 import { usePreferences } from "./use-preferences";
 import "./preferences.css";
 import { GoogleSettings } from "../google/settings";
+import { AIBehavior } from "./ai-behavior";
+import { AIProviders } from "./ai-providers";
 
 export default function PreferencesPage() {
   const { draft, edited, dirty, saving, status, setStatus, change, cancel, save } = usePreferences();
   const leaving = useRef(false);
   const fallback = previewRoutes.preferences.current + window.location.search;
+  const category = new URLSearchParams(location.search).get("category");
+  const browser = category !== "ai" && category !== "providers";
 
   useEffect(() => {
     if (!dirty) return;
@@ -72,14 +76,13 @@ export default function PreferencesPage() {
     <PreviewNavigation page="preferences" fallback={fallback} links={previewLinks("preferences", localDay())} />
     <div className="preferences-workspace">
       <nav className="preferences-categories" aria-label="Settings categories">
-        <span aria-current="page">Browser preferences</span>
-        <a href="#google-calendar">Google Calendar</a>
-        {legacyUiEnabled() && <>
-          <a href="/settings/ai" target="_blank" rel="noopener">AI behavior (current, new tab)</a>
-          <a href="/settings?category=providers" target="_blank" rel="noopener">Providers (current, new tab)</a>
-        </>}
+        {browser ? <span aria-current="page">Browser preferences</span> : <a href="/settings-preview">Browser preferences</a>}
+        <a href={browser ? "#google-calendar" : "/settings-preview#google-calendar"}>Google Calendar</a>
+        {category === "ai" ? <span aria-current="page">AI behavior</span> : <a href="/settings-preview?category=ai">AI behavior</a>}
+        {category === "providers" ? <span aria-current="page">Providers</span> : <a href="/settings-preview?category=providers">Providers</a>}
       </nav>
 
+      {category === "ai" ? <AIBehavior /> : category === "providers" ? <AIProviders /> :
       <section className="preferences-browser" aria-labelledby="browser-preferences-heading">
         <h2 id="browser-preferences-heading">Browser preferences</h2>
         <p>Preferences are saved in this browser. Inactivity detection also updates this daemon.{legacyUiEnabled() && " AI behavior and providers save separately."}</p>
@@ -126,7 +129,7 @@ export default function PreferencesPage() {
         </>}
         <p role="status">{status}</p>
         <GoogleSettings />
-      </section>
+      </section>}
     </div>
   </main>;
 }

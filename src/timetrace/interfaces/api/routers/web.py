@@ -189,8 +189,9 @@ def get_preferences_preview(request: Request):
 @router.get("/settings/ai")
 def get_ai_settings_page(request: Request):
     if not request.app.state.legacy_ui_enabled:
-        if request.url.path == "/settings/ai" or request.query_params.get("category") in {"ai", "providers"}:
-            raise HTTPException(status_code=410, detail="AI and provider settings are not available in the React UI.")
+        if request.url.path == "/settings/ai":
+            query = [(key, value) for key, value in request.query_params.multi_items() if key != "category"]
+            return web_page_redirect(request, "/settings-preview", query=urlencode([("category", "ai"), *query]))
         return web_page_redirect(request, "/settings-preview")
     return templates.TemplateResponse(
         request=request,

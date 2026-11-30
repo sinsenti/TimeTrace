@@ -4,6 +4,7 @@ import type { CalendarPreferences, CalendarTimePreferences } from "./calendar/co
 import type { CalendarColorPreferences } from "./calendar/colors";
 import "./agenda-navigation.css";
 import { GoogleNotifications } from "./google/notifications";
+import { AssistantDrawer } from "./assistant/drawer";
 
 declare global {
   function getUserSettings(): CalendarPreferences & CalendarTimePreferences & CalendarColorPreferences & {
@@ -43,6 +44,7 @@ export function PreviewNavigation({ page, fallback, links }: { page: PreviewPage
         })}
       </nav>
       <div className="preview-utilities">
+        <AssistantDrawer />
         <GoogleNotifications />
         <div className="agenda-appearance" role="group" aria-label="Appearance">
           <select id="appearance_light_theme" aria-label="Light theme" defaultValue={getUserSettings().lightTheme}

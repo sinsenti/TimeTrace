@@ -49,9 +49,20 @@ def test_task_alias_uses_the_exact_path_id(react_client, old):
     assert react_client.get(f"{old}/not-a-task").status_code == 404
 
 
-@pytest.mark.parametrize("path", ["/settings/ai", "/settings?category=ai", "/settings?category=providers"])
-def test_legacy_only_settings_are_unavailable_by_default(react_client, path):
-    assert react_client.get(path).status_code == 410
+@pytest.mark.parametrize(
+    ("path", "category"),
+    [
+        ("/settings/ai?category=providers", "ai"),
+        ("/settings?category=ai", "ai"),
+        ("/settings?category=providers", "providers"),
+    ],
+)
+def test_ai_settings_alias_opens_the_react_category(react_client, path, category):
+    response = react_client.get(f"{path}&date=2026-11-24")
+    assert response.status_code == 307
+    location = urlsplit(response.headers["location"])
+    assert location.path == "/settings-preview"
+    assert parse_qs(location.query) == {"category": [category], "date": ["2026-11-24"]}
 
 
 def test_missing_bundle_does_not_offer_a_legacy_route(react_client, monkeypatch, tmp_path):

@@ -83,6 +83,15 @@
 .preferences-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
 .preferences-browser button { border-color: var(--preferences-control-border); }
 .preferences-browser [role="status"] { min-height: 1.5rem; font-weight: 600; }
+.preferences-browser fieldset { min-width: 0; margin: .9rem 0; border: 1px solid var(--preferences-control-border); border-radius: .4rem; }
+.preferences-browser .preferences-check { display: flex; align-items: center; gap: .55rem; min-height: 36px; }
+.preferences-browser textarea {
+  font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--preferences-control-border);
+  border-radius: .375rem; padding: .55rem; width: 100%; resize: vertical;
+}
+.ai-provider-list { padding: 0; list-style: none; }
+.ai-provider-list > li { padding: .6rem 0; border-bottom: 1px solid var(--border); }
+.ai-provider-list .preferences-actions, .ai-provider-form .preferences-actions { margin-top: .6rem; }
 @media (max-width: 640px) {
   .preferences-grid { grid-template-columns: minmax(0, 1fr); }
   .preferences-grid .preferences-check { min-height: 44px; }

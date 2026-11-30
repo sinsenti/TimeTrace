@@ -1,10 +1,23 @@
 # React Browser Preferences preview (#120)
 
-Open `/settings-preview` from the preview navigation. `/settings` remains the current Browser
-Preferences page; the header's current-page link uses the same origin and forwards the query
-string. The shared unbuilt preview page also links to the same current page. AI behavior and
-Providers open their existing `/settings/ai` and `/settings?category=providers` routes in new tabs,
-leaving the Browser draft in its original tab. No Assistant or provider workflow was ported.
+Open `/settings-preview` from the navigation. The old `/settings`, `/settings/ai`, and
+`/settings?category=providers` URLs resolve to their React categories unless legacy rollback
+is enabled. Browser preferences save in the browser; AI behavior and Providers save separately
+on the daemon.
+
+## AI settings and Assistant
+
+- AI behavior uses the existing scheduling, privacy, Calendar preview, and custom-instruction
+  settings. Cancel restores the acknowledged values. Save sends only edited settings.
+- Providers uses the existing configurations and masked key metadata. A blank key keeps the
+  saved value; **Clear saved key on Save** explicitly removes it. Test and refresh-model
+  actions are explicit and use the selected saved configuration or an unsaved form.
+- Open **Assistant** or press **Ctrl+Shift+A**. Open state and the conversation ID carry across
+  React pages in the same tab; no message text is stored in browser storage. The drawer uses
+  saved chat history, streaming, and the local weekly insights read. Proposal and instruction
+  review actions and the Calendar overlay are not yet in React. Standalone AI Quick Add remains out.
+- Verify with `tests/browser_react_ai_preferences.js` on a disposable daemon with fake provider
+  tests and chat agent; exercise Behavior, Providers, chat, and same-tab navigation at phone width.
 
 ## Workflow parity inventory
 
@@ -16,11 +29,11 @@ leaving the Browser draft in its original tab. No Assistant or provider workflow
 | Browser Save | Writes only edited settings onto the latest normalized `timetrace_user_settings` record. Remembered view/slot/sidebar and unknown settings survive; separate sidebar-size keys are not touched. An edited field that changed elsewhere blocks a conflicting save. The form can be canceled and reloaded before retry. Storage failure keeps the draft and sends no daemon request. |
 | Inactivity detection | Only explicit Save with changed idle intent (or a page-local pending retry) calls existing `POST /idle/toggle` with an explicit `enabled` value. The browser write and daemon acknowledgement are separate; a late response cannot acknowledge newer edits. Failure remains visible and dirty; Save retries explicitly, without replay from appearance/reshuffle/load/navigation. No timer controller is mounted. |
 | Reshuffle now | Shared reshuffle advances only the automatic color seed, independent of the form, without touching explicit colors or making a daemon write. |
-| Cancel and departure | Cancel/Escape from the form restores saved values; Ctrl+Enter in the form saves. Dirty same-tab departure offers a shared Cancel/Confirm decision; Cancel retains edits and focus. Reload/Back/unload use the browser's native guard subject to browser policy. Other preview destinations and the legacy AI/Providers links open new tabs without losing the original draft. |
+| Cancel and departure | Cancel/Escape from the form restores saved values; Ctrl+Enter in the form saves. Dirty same-tab departure offers a shared Cancel/Confirm decision; Cancel retains edits and focus. Reload/Back/unload use the browser's native guard subject to browser policy. AI and Providers are same-tab destinations and use the same draft guard. |
 
-The Browser category keeps the current unboxed workspace and two-column field/checkbox layout,
-stacked into one column at narrow widths. AI and Providers remain explicitly marked new-tab
-links. Reshuffle and form actions stay visually separate because they have different save scopes.
+The Browser category keeps the unboxed workspace and two-column field/checkbox layout,
+stacked into one column at narrow widths. Reshuffle and form actions stay visually separate
+because they have different save scopes.
 
 ## Verification
 

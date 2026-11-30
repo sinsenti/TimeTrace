@@ -1,0 +1,28 @@
+.assistant-drawer:not([hidden]) {
+  position: fixed; z-index: 1200; inset: 0 0 0 auto; width: min(32rem, 100vw);
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  padding: .85rem; padding-bottom: max(.85rem, env(safe-area-inset-bottom));
+  background: var(--panel); color: var(--text-main); border-inline-start: 1px solid var(--border);
+  box-shadow: -.45rem 0 1.5rem #0003; font-size: .9rem;
+}
+.assistant-drawer > header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.assistant-drawer h2 { margin: 0; }
+.assistant-workspace { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.assistant-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-block: .5rem; }
+.assistant-actions label { display: inline-flex; align-items: center; gap: .3rem; }
+.assistant-actions input[type="checkbox"] { min-height: auto; }
+.assistant-field { display: grid; gap: .3rem; margin-block: .5rem; }
+.assistant-drawer :is(textarea, select) {
+  font: inherit; color: inherit; border: 1px solid var(--border); background: var(--panel);
+  border-radius: .4rem; padding: .45rem .65rem; width: 100%; min-height: 44px;
+}
+.assistant-drawer textarea { resize: vertical; }
+.assistant-messages { overflow: auto; max-height: min(38vh, 30rem); border: 1px solid var(--border); border-radius: .4rem; }
+.assistant-messages > :is(section, p) { padding: .65rem; }
+.assistant-messages section + section { border-top: 1px solid var(--border); }
+.assistant-messages p { margin: .25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.assistant-summary dd { margin: 0; }
+@media (max-width: 640px) {
+  .assistant-drawer:not([hidden]) { width: 100%; border: 0; }
+}
