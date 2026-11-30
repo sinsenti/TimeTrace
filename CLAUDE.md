@@ -332,7 +332,15 @@ statistics/dashboards (**slices 1-4 done**) → recurrence & completion policy (
 completion policy 2026-08-24, recurrence engine 2026-09-02) → teams/multi-user, *only if it proves
 needed* → AI features (**done 2026-09-05**) → **external integrations, explicitly deferred**
 (Google Calendar, Slack, Linear — not being built now; don't start groundwork for them). This is the
-historical priority order; the shipped slices are not open work.
+historical priority order; the shipped slices are not open work. The owner-approved local-only
+Google Calendar backend exception is now [#96](https://github.com/sinsenti/TimeTrace/issues/96);
+[#97–101 and #103–106](docs/google-calendar-backend.md) add optional read-only timed/date-only/recurring
+import and recovery, plus separately consented dedicated destinations and non-recurring plan
+insertion. #103 adds explicit native work publication; #104 adds individually approved Google-origin
+work proposals; #105 adds explicit overlap decisions and selected conflict-free approval.
+#101 adds ordinary linked-plan edits/removal and conflict review; #106 adds explicitly reviewed
+linked-work edits and distinct copy/native removals. See the same backend contract. Hosted
+infrastructure and other integrations remain outside that exception.
 
 | Area | Planned direction | Current state | Priority action |
 | --- | --- | --- | --- |

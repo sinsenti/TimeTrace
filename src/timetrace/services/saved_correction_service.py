@@ -44,6 +44,9 @@ class SavedCorrectionService:
         targets = sorted(targets, key=lambda target: (target["kind"], target.get("work_id", target.get("segment_id"))))
         if direct and (len(targets) != 1 or targets[0]["kind"] != "saved" or targets[0]["work_id"] != explicit):
             raise ConflictError("Saved route requires its own explicit saved target.", code="correction_target_stale")
+        from timetrace.services.google_publication_service import guard_linked_work_mutation
+
+        guard_linked_work_mutation(self.db, [t["work_id"] for t in targets if t["kind"] == "saved"])
         rows = {}
         for target in targets:
             if target["kind"] != "saved":

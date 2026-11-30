@@ -113,7 +113,7 @@ class TaskTreeResponse(BaseModel):
     subtasks: list[Any] = []
 
 
-class ScheduledSessionCreate(BaseModel):
+class SessionIntervalCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     task_id: str | None = None
@@ -121,6 +121,10 @@ class ScheduledSessionCreate(BaseModel):
     end_time: datetime
     tags: str = ""
     notes: str | None = None
+
+
+class ScheduledSessionCreate(SessionIntervalCreate):
+    title: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ScheduledSessionExtension(BaseModel):
@@ -134,6 +138,10 @@ class ScheduledSessionExtension(BaseModel):
 
 class ScheduledSessionUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    title: str | None = None
+    notes: str | None = None
+    task_id: str | None = None
 
     start_time: datetime
     end_time: datetime
@@ -221,11 +229,38 @@ class ProjectedOccurrenceRead(BaseModel):
 
 
 class AgendaProjectedPlanRead(ProjectedOccurrenceRead):
+    title: str | None = None
     kind: Literal["scheduled_session"] = "scheduled_session"
     original_start: datetime
     original_end: datetime
     projection_revision: str
     task_title: str
+
+
+class AgendaProviderPlanRead(BaseModel):
+    """Cached Google occurrence; capture is explicit, never a side effect of a native read."""
+
+    id: str
+    kind: Literal["scheduled_session"] = "scheduled_session"
+    is_virtual: Literal[True] = True
+    provider_backed: Literal[True] = True
+    task_id: None = None
+    start_time: datetime
+    end_time: datetime
+    original_start: datetime
+    original_end: datetime
+    duration_seconds: int
+    title: str
+    notes: str | None
+    tags: str = ""
+    occurrence_start: datetime | None
+    capture_occurrence_id: str
+    destination_id: str
+    account_id: str
+    calendar_id: str
+    destination_enabled: bool
+    stale: bool
+    read_only_reason: str | None
 
 
 class LegacySessionRead(BaseModel):
@@ -272,7 +307,7 @@ class RecordedWorkNoteUpdate(BaseModel):
     notes: str = Field(max_length=100000)
 
 
-class RecordedWorkCreate(ScheduledSessionCreate):
+class RecordedWorkCreate(SessionIntervalCreate):
     """Explicit manual work; legacy session input deliberately stays separate."""
 
     operation_id: str | None = Field(default=None, min_length=1, max_length=128)
@@ -292,6 +327,16 @@ class RecordedWorkPreview(BaseModel):
     duplicate_warning: bool
 
 
+class RecordAndPublishCreate(RecordedWorkCreate):
+    """Native recording consent plus an explicit, generation-bound publication choice."""
+
+    operation_id: str = Field(min_length=1, max_length=128)
+    consent_token: str = Field(pattern=r"^[a-f0-9]{64}$")
+    publication_destination_id: str = Field(min_length=1)
+    publication_consent: Literal[True]
+    publication_title: str | None = Field(default=None, min_length=1, max_length=1000)
+
+
 class RecordedWorkWarning(BaseModel):
     code: Literal["same_task_overlap"] = "same_task_overlap"
     record_ids: list[str]
@@ -304,7 +349,13 @@ class RecordedWorkCreated(AgendaRecordedWorkRead):
 
 
 class AgendaRead(BaseModel):
-    items: list[ScheduledSessionRead | AgendaProjectedPlanRead | AgendaLegacyRead | AgendaRecordedWorkRead]
+    items: list[
+        ScheduledSessionRead
+        | AgendaProjectedPlanRead
+        | AgendaProviderPlanRead
+        | AgendaLegacyRead
+        | AgendaRecordedWorkRead
+    ]
     measurement_at: datetime
     basis: Literal["current"] = "current"
     task_titles: dict[str, str] | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -1177,3 +1228,18 @@ class AIQuickAddParseResponse(BaseModel):
     reason: str
     fields: dict[str, Any] = Field(default_factory=dict)
     raw_text: str
+
+
+class LinkedWorkChanges(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str | None = Field(default=None, min_length=1, max_length=1000)
+    notes: str | None = Field(default=None, max_length=100000)
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+
+
+class LinkedWorkReviewPreview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["use_google", "edit", "keep_local", "remove_google", "delete_work"]
+    origin: Literal["sync", "native_delete"] = "sync"
+    changes: LinkedWorkChanges = Field(default_factory=LinkedWorkChanges)

@@ -36,6 +36,26 @@ bridge and isolated synthetic daemon. There is no installed browser framework or
 browser-suite command; that is not an absence of browser evidence. See
 [bounded verification](https://github.com/sinsenti/TimeTrace/issues/55) for exact unproved cells.
 
+The optional [Google Calendar backend](google-calendar-backend.md) exposes read-only installed-app
+connection, calendar selection, manual timed-event import and cached HTTP reads. It is disconnected
+by default and does not contribute plans or work. Read-only lifecycle polling/recovery and optional destination setup are available; #100 enables
+consented non-recurring plan insertion. #101 adds ordinary plan edits/removal and conflict reviews;
+#103 adds explicit work publication, #104 adds reviewed Google-originated work proposals, and
+#105 adds explicit overlap reuse/choices and selected conflict-free approval. #106 adds reviewed
+linked-work edits and distinct copy/native removals. The #102 continuation supports captured single
+occurrences and bounded durable local-only All/This-and-following overlays, including native planning
+reads and explicit scoped Use Google version. A later #102 phase adds selected existing/new native
+master publication and reviewed supported All + both/master changes. Under the owner-approved v1
+exception, This and following from TimeTrace is local-only; `following + both` returns a specific
+zero-write capability refusal. Direct provider splits are deferred to [#108](https://github.com/sinsenti/TimeTrace/issues/108),
+not a v1 blocker. A Google-performed split can surface supported predecessor changes for review and
+a distinct taskless provider-backed successor, without inferred lineage, task transfer or native
+history/work changes. See the [current v1 contract](google-calendar-backend.md#102-owner-approved-v1-exception-and-inbound-split-review),
+[master-phase contract](google-calendar-backend.md#102-native-masters--reviewed-whole-master-phase) and
+[retained protocol evidence/matrix](google-calendar-backend.md#102-following-split--provider-capability-blocker).
+#107 adds privacy-safe batch action receipts and presentation-only dismissal; see the
+[assembled backend acceptance map](google-calendar-acceptance.md). No Notifications UI is added.
+
 ## Isolated development
 
 The normal user daemon listens on `127.0.0.1:8002` and stores data in
@@ -115,7 +135,7 @@ mutations, keyboard bindings and the intentionally unavailable #61 correction UI
 The [#61 backend checkpoints](timer-corrections-61.md) cover explicit initialization, signed interval
 approval/commit and saved-work lineage/replay guards. These use `MultipleTimerService`'s existing
 receipt funnel and `SessionService.stage_work_corrections`, not generic legacy updates. Startup now
-requires migration `0020_personal_goals` (including `0018_work_corrections` and `0019_timer_focus`). The signed controller and B-style correction picker live
+requires migration `0032_google_calendar_actions` (including `0018_work_corrections` and `0019_timer_focus`). The signed controller and B-style correction picker live
 in `static/js/multiple_timers.js` and `timer_corrections.js`; finalized/recovered ACK refreshes existing
 Agenda, Calendar and #65 export consumers. Combined suite and real isolated DOM acceptance are
 recorded in that checkpoint document; independent review/publication remain pending.
@@ -805,7 +825,7 @@ behavior for live timer context. Legacy mutations still create uncertain history
 
 ## Migration verification
 
-The source tree currently ends at `0017_timer_receipts`; inspect revision ids and
+The source tree currently ends at `0032_google_calendar_actions`; inspect revision ids and
 `down_revision` links when adding a migration rather than choosing a number from an old plan.
 `uv run timetrace db revision -m "description"` autogenerates a revision against the configured DB;
 review the result, including data movement and SQLite table rebuilds, before applying it.
@@ -821,7 +841,7 @@ review the result, including data movement and SQLite table rebuilds, before app
    Keep migration failures visible. A successful metadata `create_all` test is **not** a migration test.
 
 Startup and `timetrace db migrate` use Alembic only. Before opening SQLite, they check the
-Alembic entrypoints and resolve the required schema revision (`0017_timer_receipts`) in the
+Alembic entrypoints and resolve the required schema revision (`0032_google_calendar_actions`) in the
 migration graph. An incomplete installation cannot pass by reporting an older `head`; use a
 complete TimeTrace checkout or installation. Update `MINIMUM_SCHEMA_REVISION` in `db/session.py`
 when the application starts depending on a later schema revision.

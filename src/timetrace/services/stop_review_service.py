@@ -175,6 +175,11 @@ class StopReviewService:
             reasons.append("Unsaved work has a different association; use correction/review instead.")
         for policy in ("fit", "split", "scheduled"):
             blocked[policy].extend(reasons)
+        from timetrace.services.google_publication_service import linked_plan_publication
+
+        if plan and linked_plan_publication(self.db, plan.id):
+            for policy in ("fit", "split"):
+                blocked[policy].append("Linked Google schedule edits require sync review, not supported in this slice.")
         if len(parts) != 1:
             blocked["fit"].append("Separated work parts require explicit Split, not continuous outer bounds.")
         if len(parts) < 2:

@@ -24,6 +24,7 @@ from timetrace.db.session import lock_sqlite_writer, sqlite_read_snapshot
 from timetrace.interfaces.api.schemas import (
     AgendaLegacyRead,
     AgendaProjectedPlanRead,
+    AgendaProviderPlanRead,
     AgendaRead,
     AgendaRecordedWorkRead,
     LegacySessionRead,
@@ -109,7 +110,11 @@ class SessionService:
             )
             .order_by(SessionModel.id)
         ).all()
-        snapshot = req.model_dump(mode="json", exclude={"operation_id", "consent_token", "acknowledge_existing_work"})
+        snapshot = req.model_dump(
+            mode="json",
+            include=set(RecordedWorkCreate.model_fields)
+            - {"operation_id", "consent_token", "acknowledge_existing_work"},
+        )
         manifest = {
             "request": snapshot,
             "plan": plan.model_dump(mode="json") if plan else None,
@@ -216,12 +221,15 @@ class SessionService:
                     raise ConflictError(
                         "Association requires the same non-null task.", code="association_task_conflict"
                     )
+                effective = self._read_projected_plan(occurrence)
                 plan = ScheduledSession(
                     task_id=occurrence.task_id,
                     original_start=occurrence.start_utc,
                     original_end=occurrence.end_utc,
-                    start_time=occurrence.start_utc,
-                    end_time=occurrence.end_utc,
+                    start_time=ensure_utc(effective.start_time).replace(tzinfo=None),
+                    end_time=ensure_utc(effective.end_time).replace(tzinfo=None),
+                    title=effective.title,
+                    notes=effective.notes,
                     tags=occurrence.tags,
                 )
                 self.db.add(plan)
@@ -344,7 +352,9 @@ class SessionService:
     def prepare_work_assignment(self, works, task_id):
         """Freeze exact taskless physical rows; never expand correction descendants."""
         from timetrace.services.correction_guards import check_correction_guard
+        from timetrace.services.google_publication_service import guard_linked_work_mutation
 
+        guard_linked_work_mutation(self.db, [item["id"] for item in works])
         check_correction_guard(self.db, work_ids=[item["id"] for item in works], task_ids=[task_id])
         task = self.db.get(Task, task_id)
         if task is None:
@@ -378,9 +388,14 @@ class SessionService:
             raise ConflictError("Pending assignment destination changed", code="reconciliation_required")
         self.stage_work_corrections(assignment["changes"])
 
-    def stage_work_corrections(self, changes):
+    def stage_work_corrections(self, changes, *, accepted_publication_id=None):
         """Apply fixed full-row CAS predicates/fragments; receipt owner commits history atomically."""
         lock_sqlite_writer(self.db)
+        from timetrace.services.google_publication_service import guard_linked_work_mutation
+
+        guard_linked_work_mutation(
+            self.db, [change["before"]["id"] for change in changes], accepted_publication_id=accepted_publication_id
+        )
         for change in changes:
             row = self.db.get(SessionModel, change["before"]["id"])
             if row is None or row.model_dump(mode="json") != change["before"]:
@@ -399,7 +414,9 @@ class SessionService:
         """Edit only the work description; retain timestamps, association and review identity."""
         lock_sqlite_writer(self.db)
         from timetrace.services.correction_guards import check_correction_guard
+        from timetrace.services.google_publication_service import guard_linked_work_mutation
 
+        guard_linked_work_mutation(self.db, [work_id])
         check_correction_guard(self.db, work_ids=[work_id])
         row = self.db.get(SessionModel, work_id)
         if row is None or row.kind != "recorded_work":
@@ -422,28 +439,34 @@ class SessionService:
 
     def delete_recorded_work(self, work_id: str, expected_revision: int) -> None:
         """Permanently remove exactly one physical entry; never expand its lineage or plan."""
-        from timetrace.services.correction_guards import check_correction_guard
-
-        lock_sqlite_writer(self.db)
         try:
-            check_correction_guard(self.db, work_ids=[work_id])
-            row = self.db.get(SessionModel, work_id)
-            if row is None or row.kind != "recorded_work":
-                raise EntityNotFoundError("Recorded work", work_id)
-            if row.revision != expected_revision:
-                raise ConflictError("Recorded work changed. Review the saved entry before deleting it.")
-            if self.db.exec(select(RecurrenceException).where(RecurrenceException.session_id == work_id)).first():
-                raise ConflictError("This entry has a recurrence reference; removal requires review.")
-            for rating in self.db.exec(
-                select(RatingEntry).where(RatingEntry.target_type == "session", RatingEntry.target_id == work_id)
-            ).all():
-                self.db.delete(rating)
-            # Immutable correction/operation/AI audit snapshots are deliberately retained.
-            self.db.delete(row)
+            self.stage_delete_recorded_work(work_id, expected_revision)
             self.db.commit()
         except Exception:
             self.db.rollback()
             raise
+
+    def stage_delete_recorded_work(self, work_id, expected_revision, *, accepted_publication_id=None):
+        """Stage one confirmed removal; caller owns its receipt and publication transaction."""
+        from timetrace.services.correction_guards import check_correction_guard
+        from timetrace.services.google_publication_service import guard_linked_work_mutation
+
+        lock_sqlite_writer(self.db)
+        guard_linked_work_mutation(self.db, [work_id], accepted_publication_id=accepted_publication_id)
+        check_correction_guard(self.db, work_ids=[work_id])
+        row = self.db.get(SessionModel, work_id)
+        if row is None or row.kind != "recorded_work":
+            raise EntityNotFoundError("Recorded work", work_id)
+        if row.revision != expected_revision:
+            raise ConflictError("Recorded work changed. Review the saved entry before deleting it.")
+        if self.db.exec(select(RecurrenceException).where(RecurrenceException.session_id == work_id)).first():
+            raise ConflictError("This entry has a recurrence reference; removal requires review.")
+        for rating in self.db.exec(
+            select(RatingEntry).where(RatingEntry.target_type == "session", RatingEntry.target_id == work_id)
+        ).all():
+            self.db.delete(rating)
+        # Immutable correction/operation/AI audit snapshots are deliberately retained.
+        self.db.delete(row)
 
     def get_recorded_work(self, work_id: str) -> AgendaRecordedWorkRead:
         row = self.db.get(SessionModel, work_id)
@@ -466,7 +489,7 @@ class SessionService:
         """Install an accepted per-occurrence fit/split without touching original evidence or history."""
         before = changes["before"]
         plan = self.db.get(ScheduledSession, before["id"])
-        if plan is None or plan.model_dump(mode="json") != before:
+        if plan is None or not plan.matches_snapshot(before):
             raise ConflictError("Accepted Stop plan changed; recover its context.", code="reconciliation_required")
         for index, row in enumerate(changes["rows"]):
             if index == 0:
@@ -483,11 +506,21 @@ class SessionService:
         self.db.commit()
         return response
 
-    def stage_scheduled_session(self, req: ScheduledSessionCreate) -> ScheduledSessionRead:
+    def stage_scheduled_session(self, req: ScheduledSessionCreate, *, publish: bool = True) -> ScheduledSessionRead:
         """Insert in the caller's transaction; an attached new task must already be flushed."""
         start, end = self._scheduled_interval(req.start_time, req.end_time)
-        columns = ("id", "task_id", "start_time", "end_time", "original_start", "original_end", "tags", "notes")
-        values = (generate_uuid7(), req.task_id, start, end, start, end, req.tags, req.notes)
+        columns = (
+            "id",
+            "task_id",
+            "start_time",
+            "end_time",
+            "original_start",
+            "original_end",
+            "tags",
+            "notes",
+            "title",
+        )
+        values = (generate_uuid7(), req.task_id, start, end, start, end, req.tags, req.notes, req.title)
         row = select(*(literal(value) for value in values))
         if req.task_id is not None:
             # Validate the FK in the INSERT, not in a separate read which could race task deletion.
@@ -496,9 +529,22 @@ class SessionService:
         plan = self.db.scalars(statement).one_or_none()
         if plan is None:
             raise EntityNotFoundError("Task", req.task_id)
+        from timetrace.services.google_publication_service import stage_new_plan_publication
+
+        if publish:
+            stage_new_plan_publication(self.db, plan)
         return self._read_scheduled_session(plan)
 
-    def get_scheduled_session(self, plan_id: str) -> ScheduledSessionRead | AgendaProjectedPlanRead:
+    def get_scheduled_session(
+        self, plan_id: str
+    ) -> ScheduledSessionRead | AgendaProjectedPlanRead | AgendaProviderPlanRead:
+        if plan_id.startswith("gplan:"):
+            from timetrace.services.google_plan_recurrence_service import planning_occurrences
+
+            items = planning_occurrences(self.db, identity=plan_id.removeprefix("gplan:"))
+            if not items:
+                raise EntityNotFoundError("Scheduled session", plan_id)
+            return items[0]
         if is_occurrence_id(plan_id):
             return self._read_projected_plan(self.recurrence.projected_occurrence(plan_id, planning=True))
         result = self.db.exec(self._plans_with_series().where(ScheduledSession.id == plan_id)).one_or_none()
@@ -525,6 +571,11 @@ class SessionService:
                 if is_occurrence_id(plan_id):
                     raise self._stale_projection() from None
                 raise
+            if isinstance(plan, AgendaProviderPlanRead):
+                raise ConflictError(
+                    "Capture this Google occurrence explicitly before editing its native schedule.",
+                    code="google_occurrence_capture_required",
+                )
             virtual = plan.is_virtual
             if virtual:
                 if req.expected_revision is not None or req.expected_projection_revision != plan.projection_revision:
@@ -572,6 +623,9 @@ class SessionService:
         if not isinstance(req, ScheduledSessionUpdate):
             raise ValidationError("A persisted plan requires expected_revision.")
         start, end = self._scheduled_interval(req.start_time, req.end_time)
+        metadata = req.model_dump(include={"title", "notes", "task_id"}, exclude_unset=True)
+        if metadata and scope != "only_this":
+            raise ValidationError("Plan metadata changes require only_this scope.")
         if scope == "all_future":
             try:
                 lock_sqlite_writer(self.db)
@@ -595,20 +649,57 @@ class SessionService:
             except Exception:
                 self.db.rollback()
                 raise
-        return self._update_plan_interval(plan_id, req.expected_revision, start, end)
+        return self._update_plan_interval(plan_id, req.expected_revision, start, end, metadata=metadata)
 
     def _update_plan_interval(
-        self, plan_id: str, revision: int, start: datetime, end: datetime, *, commit: bool = True
+        self,
+        plan_id: str,
+        revision: int,
+        start: datetime,
+        end: datetime,
+        *,
+        commit: bool = True,
+        metadata: dict | None = None,
     ) -> ScheduledSessionRead:
         from timetrace.services.correction_guards import check_correction_guard
 
         lock_sqlite_writer(self.db)
         check_correction_guard(self.db, plan_ids=[plan_id])
+        from timetrace.services.google_plan_sync_service import guard_local_plan_edit
+
+        current = self.db.get(ScheduledSession, plan_id)
+        assignment_only = (
+            bool(metadata)
+            and set(metadata) == {"task_id"}
+            and current is not None
+            and (start == current.start_time and end == current.end_time)
+        )
+        guard_local_plan_edit(self.db, plan_id, assignment_only=assignment_only, start=start)
+        if metadata and metadata.get("task_id") is not None and self.db.get(Task, metadata["task_id"]) is None:
+            raise EntityNotFoundError("Task", metadata["task_id"])
+        if metadata and "task_id" in metadata:
+            from timetrace.services.plan_removal_service import PlanRemovalService
+
+            manifest = PlanRemovalService(self.db)._manifest(plan_id)
+            if manifest["recurrence"]:
+                raise ConflictError(
+                    "A recurrence occurrence cannot be reassigned here.", code="association_task_conflict"
+                )
+            if manifest["work"] or manifest["unfinished_timers"]:
+                raise ConflictError(
+                    "Resolve associated work/timers before task assignment.", code="association_task_conflict"
+                )
+        from timetrace.services.google_publication_service import linked_plan_publication
+
+        link = linked_plan_publication(self.db, plan_id)
+        values = dict(metadata or {})
+        if link and link.origin == "google":
+            values.update(original_start=start, original_end=end)
         # Compare-and-set in one statement: two concurrent editors cannot both overwrite revision N.
         plan = self.db.scalars(
             update(ScheduledSession)
             .where(ScheduledSession.id == plan_id, ScheduledSession.revision == revision)
-            .values(start_time=start, end_time=end, revision=ScheduledSession.revision + 1)
+            .values(start_time=start, end_time=end, revision=ScheduledSession.revision + 1, **values)
             .returning(ScheduledSession)
             .execution_options(populate_existing=True)
         ).one_or_none()
@@ -616,10 +707,56 @@ class SessionService:
             if self.db.get(ScheduledSession, plan_id) is None:
                 raise EntityNotFoundError("Scheduled session", plan_id)
             raise self._stale_plan()
+        if link and link.state != "detached":
+            link.state = "update_pending"
+            self.db.add(link)
         response = self._read_scheduled_session(plan, self.recurrence.exception_for_plan(plan_id))
         if commit:
             self.db.commit()
         return response
+
+    def stage_synced_plan(
+        self,
+        plan_id: str,
+        fields: dict,
+        *,
+        expected_revision: int,
+        preserve_originals: bool = True,
+        allow_history: bool = False,
+    ) -> ScheduledSessionRead:
+        """Stage accepted sync fields in the caller's transaction; never publish or commit.
+
+        Reviewed ordinary-plan changes may retain linked work/history, but never bypass
+        unfinished timers, accepted corrections or a stale native revision.
+        """
+        from timetrace.services.correction_guards import check_correction_guard
+        from timetrace.services.plan_removal_service import PlanRemovalService
+
+        lock_sqlite_writer(self.db)
+        plan = self.db.get(ScheduledSession, plan_id)
+        if plan is None:
+            raise EntityNotFoundError("Scheduled session", plan_id)
+        if plan.revision != expected_revision:
+            raise self._stale_plan()
+        check_correction_guard(self.db, plan_ids=[plan_id], task_ids=[plan.task_id] if plan.task_id else [])
+        context = PlanRemovalService(self.db)._manifest(plan_id)
+        start, end = self._scheduled_interval(*(datetime.fromisoformat(v) for v in fields["time"]))
+        now = datetime.now(UTC).replace(tzinfo=None)
+        if (
+            context["unfinished_timers"]
+            or context.get("pending_capture_operation_id")
+            or not allow_history
+            and (context["work"] or plan.start_time <= now or start <= now)
+        ):
+            raise ConflictError("History or linked timers/work require review.", code="google_plan_review_required")
+        plan.start_time, plan.end_time = start, end
+        plan.title, plan.notes = fields["title"], fields["notes"]
+        if not preserve_originals:
+            plan.original_start, plan.original_end = start, end
+        plan.revision += 1
+        self.db.add(plan)
+        self.db.flush()
+        return self._read_scheduled_session(plan, self.recurrence.exception_for_plan(plan_id))
 
     def _materialize_scheduled_occurrence(
         self, occurrence_id: str, req: ScheduledOccurrenceUpdate, *, resize_series: bool, commit: bool = True
@@ -640,6 +777,8 @@ class SessionService:
                 start_time=start,
                 end_time=end,
                 tags=occurrence.tags,
+                title=self._read_projected_plan(occurrence).title,
+                notes=self._read_projected_plan(occurrence).notes,
             )
             self.db.add(plan)
             self.db.flush()
@@ -681,10 +820,11 @@ class SessionService:
             "The occurrence is no longer available as read. Reload the schedule.", code="projection_stale"
         )
 
-    @staticmethod
-    def _read_projected_plan(occurrence: ProjectedOccurrence) -> AgendaProjectedPlanRead:
+    def _read_projected_plan(self, occurrence: ProjectedOccurrence) -> AgendaProjectedPlanRead:
+        from timetrace.services.google_plan_scope_service import native_projection
+
         row = occurrence.to_dict()
-        return AgendaProjectedPlanRead.model_validate(
+        read = AgendaProjectedPlanRead.model_validate(
             {
                 **row,
                 "original_start": row["start_time"],
@@ -692,6 +832,7 @@ class SessionService:
                 "projection_revision": occurrence.projection_revision,
             }
         )
+        return native_projection(self.db, occurrence, read)
 
     @staticmethod
     def _scheduled_interval(start: datetime, end: datetime) -> tuple[datetime, datetime]:
@@ -715,6 +856,7 @@ class SessionService:
             duration_seconds=int((plan.end_time - plan.start_time).total_seconds()),
             tags=plan.tags,
             notes=plan.notes,
+            title=plan.title,
             revision=plan.revision,
             series_task_id=exception.task_id if exception else None,
             occurrence_start=ensure_utc(exception.occurrence_start) if exception else None,
@@ -731,7 +873,7 @@ class SessionService:
 
     def list_planning_plans(
         self, start: datetime, end: datetime
-    ) -> list[ScheduledSessionRead | AgendaProjectedPlanRead]:
+    ) -> list[ScheduledSessionRead | AgendaProjectedPlanRead | AgendaProviderPlanRead]:
         """Explicit plans and live projections overlapping [start, end), never work or legacy rows."""
         start, end = self._planning_bounds(start, end)
         with sqlite_read_snapshot(self.db) as reader:
@@ -783,17 +925,21 @@ class SessionService:
             RecurrenceException, RecurrenceException.scheduled_session_id == ScheduledSession.id
         )
 
-    def _planning_plans(self, start: datetime, end: datetime) -> list[ScheduledSessionRead | AgendaProjectedPlanRead]:
+    def _planning_plans(
+        self, start: datetime, end: datetime
+    ) -> list[ScheduledSessionRead | AgendaProjectedPlanRead | AgendaProviderPlanRead]:
+        from timetrace.services.google_plan_recurrence_service import planning_occurrences
+
         items = [
             self._read_scheduled_session(plan, exception)
             for plan, exception in self.db.exec(
                 self._plans_with_series().where(ScheduledSession.start_time < end, ScheduledSession.end_time > start)
             )
         ]
-        items.extend(
-            self._read_projected_plan(occurrence)
-            for occurrence in self.recurrence.project_range(start, end, overlap=True)
-        )
+        from timetrace.services.google_plan_scope_service import native_planning_occurrences
+
+        items.extend(native_planning_occurrences(self, start, end))
+        items.extend(planning_occurrences(self.db, start, end))
         return items
 
     def list_agenda(

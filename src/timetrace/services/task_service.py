@@ -224,6 +224,9 @@ class TaskService:
         # Recurring tasks pre-generate nothing: preserve the normal creation contract.
         RecurrenceService(self.db).apply_recurrence_fields(db_task, task_dict)
         self.db.flush()
+        from timetrace.services.google_plan_series_service import stage_new_series_publication
+
+        stage_new_series_publication(self.db, db_task)
         return db_task
 
     def _create_scheduled_session(self, task: Task, start_at: datetime) -> None:
@@ -564,6 +567,11 @@ class TaskService:
         from timetrace.services.correction_guards import check_correction_guard
 
         check_correction_guard(self.db, task_ids=task_ids)
+        from timetrace.services.google_publication_service import guard_linked_work_mutation
+
+        guard_linked_work_mutation(
+            self.db, self.db.exec(select(SessionModel.id).where(SessionModel.task_id.in_(task_ids))).all()
+        )
         SessionService(self.db).detach_plans_for_deleted_tasks(task_ids, allow=allow_plan_detachment)
         for row in self.db.exec(select(SessionModel).where(SessionModel.task_id.in_(task_ids))):
             row.task_id = None

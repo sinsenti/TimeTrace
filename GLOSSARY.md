@@ -42,7 +42,8 @@ A time interval set aside for a task, which may overlap other scheduled sessions
 _Avoid_: Recorded interval, completed session
 
 **Original plan**:
-The first scheduled time interval for a scheduled session. It remains available for comparison after the current schedule changes.
+The first scheduled time interval for a native scheduled session. It remains available for comparison after the current schedule changes.
+Google-created Plans follow their current schedule without retaining an earlier Google slot as an Original plan ([#96](https://github.com/sinsenti/TimeTrace/issues/96)).
 _Avoid_: Current schedule, recorded time
 
 **Current schedule**:

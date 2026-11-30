@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Optional
 
 # WHY THE `# noqa: UP037, UP045` COMMENTS ON EVERY Relationship() BELOW:
@@ -211,7 +211,12 @@ class ScheduledSession(SQLModel, table=True):
     end_time: datetime
     tags: str = Field(default="")
     notes: str | None = None
+    title: str | None = None
     revision: int = Field(default=1)
+
+    def matches_snapshot(self, expected: dict) -> bool:
+        # Pre-0027 accepted Stop intents omit this nullable field. Keep their evidence unchanged.
+        return self.model_dump(mode="json") == {"title": None, **expected}
 
 
 class Session(SQLModel, table=True):
@@ -707,3 +712,236 @@ class DashboardWidget(SQLModel, table=True):
     # see the note at the top of the module; this annotation is handed to SQLAlchemy as a
     # string and `Dashboard | None` cannot be resolved by its class registry.
     dashboard: Optional[Dashboard] = Relationship(back_populates="widgets")  # noqa: UP045
+
+
+class GoogleCalendarConnection(SQLModel, table=True):
+    """Single opt-in account; credentials and pending PKCE material never leave services."""
+
+    __tablename__ = "google_calendar_connection"
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    slot: int = Field(default=1, unique=True)
+    account_id: str | None = None
+    email: str | None = None
+    credentials_encrypted: str | None = None
+    pending_encrypted: str | None = None
+    paused: bool = False
+    days_back: int = 30
+    days_ahead: int = 90
+
+
+class GoogleCalendarSource(SQLModel, table=True):
+    __tablename__ = "google_calendar_source"
+    __table_args__ = (UniqueConstraint("account_id", "calendar_id"),)
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    account_id: str
+    calendar_id: str
+    name: str
+    access_role: str
+    selected: bool = False
+    stale: bool = False
+    last_success: datetime | None = None
+    error_code: str | None = None
+    sync_token: str | None = None
+    query_start: datetime | None = None
+    query_end: datetime | None = None
+    coverage_start: datetime | None = None
+    coverage_end: datetime | None = None
+    next_attempt: datetime | None = None
+    failure_count: int = 0
+
+
+class GoogleImportedEvent(SQLModel, table=True):
+    """Provider-owned context; deliberately no task, plan, session or analytics link."""
+
+    # Retain the original table name so existing source/event UUIDs survive expansion.
+    __tablename__ = "google_timed_event"
+    __table_args__ = (
+        UniqueConstraint("source_id", "event_id"),
+        CheckConstraint(
+            "(start_time IS NOT NULL AND end_time IS NOT NULL AND end_time > start_time "
+            "AND start_date IS NULL AND end_date IS NULL) OR "
+            "(start_date IS NOT NULL AND end_date IS NOT NULL AND end_date > start_date "
+            "AND start_time IS NULL AND end_time IS NULL)",
+            name="ck_google_event_interval",
+        ),
+    )
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    source_id: str = Field(foreign_key="google_calendar_source.id", index=True)
+    event_id: str
+    title: str
+    description: str | None = None
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    recurring_event_id: str | None = None
+    original_start_time: datetime | None = None
+    original_start_date: date | None = None
+
+
+class GoogleCalendarDestination(SQLModel, table=True):
+    """An authorization generation, never retargeted when a role is replaced."""
+
+    __tablename__ = "google_calendar_destination"
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    role: str
+    source_id: str = Field(foreign_key="google_calendar_source.id")
+    enabled: bool = False
+    next_attempt: datetime | None = None
+    last_success: datetime | None = None
+    error_code: str | None = None
+
+
+class GooglePublicationPreview(SQLModel, table=True):
+    __tablename__ = "google_publication_preview"
+    id: str = Field(primary_key=True)
+    role: str
+    source_id: str = Field(foreign_key="google_calendar_source.id")
+    snapshot_json: str
+    expires_at: datetime
+    consumed: bool = False
+
+
+class GooglePlanPublication(SQLModel, table=True):
+    """One destination-bound plan identity and last agreed provider fields, including uncertain sends."""
+
+    __tablename__ = "google_plan_publication"
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    plan_id: str = Field(unique=True)
+    destination_id: str = Field(foreign_key="google_calendar_destination.id")
+    __table_args__ = (UniqueConstraint("destination_id", "event_id"),)
+
+    event_id: str
+    origin: str = "native"
+    conflict_json: str | None = None
+    payload_json: str
+    state: str = "pending"
+    error_code: str | None = None
+    etag: str | None = None
+    next_attempt: datetime | None = None
+
+
+class GooglePlanSeries(SQLModel, table=True):
+    """A native master publication, independent of any materialized occurrence."""
+
+    __tablename__ = "google_plan_series"
+    __table_args__ = (UniqueConstraint("destination_id", "event_id"),)
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    task_id: str | None = Field(default=None, unique=True)
+    destination_id: str = Field(foreign_key="google_calendar_destination.id")
+    event_id: str
+    occurrence_id: str | None = None
+    native_anchor: datetime | None = None
+    payload_json: str
+    native_json: str
+    mutation_json: str | None = None
+    state: str = "pending"
+    error_code: str | None = None
+    etag: str | None = None
+    next_attempt: datetime | None = None
+
+
+class GooglePlanOccurrence(SQLModel, table=True):
+    """Cached provider projection, not a native plan; explicit capture preserves its anchor."""
+
+    __tablename__ = "google_plan_occurrence"
+    __table_args__ = (UniqueConstraint("destination_id", "event_id", name="uq_google_plan_occurrence_source"),)
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    destination_id: str = Field(foreign_key="google_calendar_destination.id")
+    event_id: str
+    master_id: str
+    anchor: datetime | None = None
+    event_json: str
+    master_json: str
+    read_only_reason: str | None = None
+    # Retain native identity after removal; never re-import a deleted captured plan.
+    plan_id: str | None = None
+    local_only: bool = False
+    local_overlay_id: str | None = None
+
+
+class GooglePlanScopeOverlay(SQLModel, table=True):
+    """Ordered local policy over original anchors; never one row per projected slot."""
+
+    __tablename__ = "google_plan_scope_overlay"
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    destination_id: str = Field(foreign_key="google_calendar_destination.id")
+    master_id: str
+    provider_cutoff: datetime
+    provider_until: datetime | None = None
+    native_task_id: str | None = None
+    native_cutoff: datetime | None = None
+    native_until: datetime | None = None
+    changes_json: str
+    reset: bool = False
+    local_only: bool = True
+
+
+class GoogleWorkPublication(SQLModel, table=True):
+    """One recorded interval's consented copy; native history is never owned by Google."""
+
+    __tablename__ = "google_work_publication"
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    work_id: str = Field(unique=True)
+    destination_id: str = Field(foreign_key="google_calendar_destination.id")
+    event_id: str = Field(unique=True)
+    payload_json: str
+    state: str = "pending"
+    error_code: str | None = None
+    etag: str | None = None
+    next_attempt: datetime | None = None
+
+    baseline_json: str | None = None
+    local_title: str | None = None
+    remote_json: str | None = None
+    mutation_json: str | None = None
+
+
+class GoogleWorkReview(SQLModel, table=True):
+    """Independent, unbounded inbound cursor for one Recorded Work authorization generation."""
+
+    __tablename__ = "google_work_review"
+    destination_id: str = Field(foreign_key="google_calendar_destination.id", primary_key=True)
+    started_at: datetime
+    earlier_start: datetime | None = None
+    sync_token: str | None = None
+    last_success: datetime | None = None
+    next_attempt: datetime | None = None
+    error_code: str | None = None
+    failure_count: int = 0
+
+
+class GoogleWorkProposal(SQLModel, table=True):
+    """Source identity survives decisions and native deletion; it is never work by itself."""
+
+    __tablename__ = "google_work_proposal"
+    __table_args__ = (UniqueConstraint("source_id", "event_id"),)
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    source_id: str = Field(foreign_key="google_calendar_source.id")
+    event_id: str
+    destination_id: str = Field(foreign_key="google_calendar_destination.id")
+    batch_id: str
+    material_json: str
+    etag: str | None = None
+    state: str = "pending"
+    recorded_work_id: str | None = None
+    approved_token: str | None = None
+    deleted: bool = False
+
+
+class GoogleCalendarAction(SQLModel, table=True):
+    """Presentation state only: dismissal never consumes a sync or work decision."""
+
+    __tablename__ = "google_calendar_action"
+    __table_args__ = (UniqueConstraint("account_id", "action_key"),)
+    id: str = Field(default_factory=generate_uuid7, primary_key=True)
+    account_id: str
+    action_key: str
+    item_count: int = 1
+    target_id: str
+    kind: str
+    state: str
+    revision: str
+    destination_id: str | None = Field(default=None, foreign_key="google_calendar_destination.id")
+    dismissed: bool = False
+    resolved_at: datetime | None = None

@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     # Temporary rollback switch; React is the default web UI.
     legacy_ui_enabled: bool = False
 
+    # Installed-app OAuth configuration. No Google transport starts until explicit connection.
+    google_calendar_client_id: str = ""
+    google_calendar_client_secret: str = ""
+
     # Inactivity / Idle Detection Settings
     native_notifications_enabled: bool = True
     idle_detection_enabled: bool = True

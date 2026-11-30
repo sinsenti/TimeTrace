@@ -9,6 +9,7 @@ from timetrace.db.session import get_session
 from timetrace.interfaces.api.schemas import (
     AgendaLegacyRead,
     AgendaProjectedPlanRead,
+    AgendaProviderPlanRead,
     AgendaRead,
     AgendaRecordedWorkRead,
     AnalyticsQueryResponse,
@@ -180,7 +181,10 @@ def create_scheduled_session(req: ScheduledSessionCreate, db: DBSession = Depend
     return SessionService(db).create_scheduled_session(req)
 
 
-@router.get("/scheduled-sessions/{plan_id}", response_model=ScheduledSessionRead | AgendaProjectedPlanRead)
+@router.get(
+    "/scheduled-sessions/{plan_id}",
+    response_model=ScheduledSessionRead | AgendaProjectedPlanRead | AgendaProviderPlanRead,
+)
 def get_scheduled_session(plan_id: str, db: DBSession = Depends(get_session)):
     return SessionService(db).get_scheduled_session(plan_id)
 

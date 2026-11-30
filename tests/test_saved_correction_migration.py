@@ -14,6 +14,8 @@ from uuid import uuid7
 from alembic import command
 from alembic.config import Config
 from sqlmodel import Session
+from sqlalchemy import text
+from types import SimpleNamespace
 from timetrace.config import settings
 from timetrace.db.session import engine
 from timetrace.db.models import (Task,Session as Work,ScheduledSession,TaskReview,DayReview,RatingDefinition,
@@ -34,9 +36,12 @@ with Session(engine) as db:
     task=Task(title='Synthetic recurring fixture',is_recurring=True,recurrence_rrule='FREQ=DAILY',
         recurrence_dtstart=datetime(2026,11,24,10),recurrence_duration_minutes=30,recurrence_timezone='UTC')
     db.add(task);db.flush()
-    plan=ScheduledSession(task_id=task.id,original_start=datetime(2026,11,22,10),original_end=datetime(2026,11,22,12),
-        start_time=datetime(2026,11,22,10),end_time=datetime(2026,11,22,12),notes='original plan')
-    db.add(plan);db.flush()
+    # Seed the historical 0017 columns, not today's extended ORM shape.
+    plan=SimpleNamespace(id=str(uuid7()))
+    db.execute(text("INSERT INTO scheduled_session "
+        "(id,task_id,original_start,original_end,start_time,end_time,tags,notes,revision) "
+        "VALUES (:id,:task,:start,:end,:start,:end,'','original plan',1)"),
+        {'id':plan.id,'task':task.id,'start':datetime(2026,11,22,10),'end':datetime(2026,11,22,12)})
     timer_id,segment_id,op_id=(str(uuid7()) for _ in range(3))
     manual=Work(kind='recorded_work',provenance='manual',task_id=task.id,scheduled_session_id=plan.id,
         start_time=datetime(2026,11,22,11),end_time=datetime(2026,11,22,11,30),duration_seconds=1800,
@@ -96,6 +101,7 @@ with Session(engine) as db:
 with sqlite3.connect(os.environ['TIMETRACE_DB_FILE']) as connection:
     tables=[r[0] for r in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
         if r[0] not in ('mutation_operation','alembic_version')]
+    expected['columns']={t:[r[1] for r in connection.execute('PRAGMA table_info("'+t+'")')] for t in tables}
     expected['tables']={t:sorted([[{'blob':v.hex()} if isinstance(v,bytes) else v for v in row]
         for row in connection.execute('SELECT * FROM "'+t+'"')],key=lambda row:json.dumps(row)) for t in tables}
     assert connection.execute('PRAGMA foreign_key_check').fetchall()==[]
@@ -160,15 +166,16 @@ def assert_preserved_tables(db):
     assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
     assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
     for table,rows in expected['tables'].items():
+        columns=','.join('"'+name+'"' for name in expected['columns'][table])
         actual=sorted([[{'blob':v.hex()} if isinstance(v,bytes) else v for v in row]
-            for row in db.execute('SELECT * FROM "'+table+'"')],key=lambda row:json.dumps(row))
+            for row in db.execute('SELECT '+columns+' FROM "'+table+'"')],key=lambda row:json.dumps(row))
         assert actual==rows,table
 
 with TestClient(create_daemon_app(focus_runtime_factory=focus_runtime_factory)) as c:
     assert c.get('/health').status_code==200
     assert_old_replay(c)
     with sqlite3.connect(os.environ['TIMETRACE_DB_FILE']) as db:
-        assert db.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0020_personal_goals'
+        assert db.execute('SELECT version_num FROM alembic_version').fetchone()[0]=='0032_google_calendar_actions'
         stored=db.execute("SELECT payload_hash,after_state_json FROM mutation_operation "
             "WHERE id='historical-correction'").fetchone()
         assert stored==(expected['old_hash'],expected['expected_old_after_state_json'])
