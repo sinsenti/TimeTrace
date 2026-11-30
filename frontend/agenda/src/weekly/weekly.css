@@ -78,6 +78,16 @@
 .weekly-metrics dd { margin: .1rem 0 0; font-size: 1.8rem; color: inherit; font-variant-numeric: tabular-nums; }
 .weekly-rows > li { padding: .45rem 0; border-bottom: 1px solid var(--border-color, var(--line)); }
 .weekly-rows > li > p { margin-top: .25rem; }
+.weekly-comparison { list-style: none; padding-inline-start: 0; }
+.weekly-comparison-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; font-weight: 650; }
+.weekly-comparison-series {
+  display: grid; grid-template-columns: 4.75rem minmax(0, 1fr) 4.5rem; gap: .5rem; align-items: center;
+  color: var(--muted); font-variant-numeric: tabular-nums; padding-block: .1rem;
+}
+.weekly-comparison-series strong { text-align: end; }
+.weekly-track { display: block; height: .5rem; border-radius: .4rem; background: var(--selected); overflow: hidden; }
+.weekly-track > span { display: block; height: 100%; background: var(--muted); border-radius: inherit; }
+.weekly-comparison-series[data-kind="recorded"] .weekly-track > span { background: var(--accent); }
 .weekly-reader > button:last-child { margin-top: 1.5rem; }
 .weekly-preview .agenda-assignment select, .weekly-preview .agenda-assignment button { margin: .25rem .35rem .25rem 0; }
 .weekly-preview .agenda-assignment input[type="checkbox"] { min-height: auto; }

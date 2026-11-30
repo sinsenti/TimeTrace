@@ -1,8 +1,8 @@
-import { shiftDay } from "../local-day";
 import { pageHref, previewDestination, type PreviewPage } from "../preview-routes";
 import { taskDetailHref } from "../task-detail/context";
 import type { WeeklyEvidence } from "./data";
 import { weeklyTimes } from "./times";
+import { weeklyDailyComparison } from "./daily-comparison";
 
 const hours = (value: number | null | undefined) => `${(value ?? 0).toFixed(2)}h`;
 const duration = (seconds: number | null) => seconds === null ? "unavailable" :
@@ -22,7 +22,8 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
   const meta = d.summed_recorded_work.meta;
   const times = weeklyTimes(d.reporting_context.timezone || meta.timezone);
   const time = (value: string) => <time dateTime={value}>{times.format(value)}</time>;
-  const daily = new Map(d.daily.rows.map(row => [row.keys[0], row.value]));
+  const comparison = d.available ? weeklyDailyComparison(d, times.timeZone) : undefined;
+  const chartMax = Math.max(1, ...(comparison?.days.flatMap(row => [row.planned, row.recorded]) ?? []));
   const configured = Object.values(d.daily_goals).flat();
   const dailyTargets = configured.filter(g => g.owner_kind === "global" && g.summed_recorded_work_seconds !== null);
   return <>
@@ -64,9 +65,17 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
       </section>
       <section className="panel weekly-evidence-panel" aria-labelledby="weekly-days">
         <h3 id="weekly-days">{focused ? "01 · What did you put in?" : "Your daily rhythm"}</h3>
-        <ul className="weekly-rows">{Array.from({ length: 7 }, (_, i) => shiftDay(d.week_start, i)).map(day => {
+        <p>Current scheduled time and summed recorded work, grouped by local start day. Intervals count in full, including overlap; plans never count as work.</p>
+        {comparison && !comparison.available && <p role="status">Scheduled totals are unavailable because the plan list is incomplete.</p>}
+        <ul className="weekly-rows weekly-comparison">{comparison?.days.map(({ day, planned, recorded }) => {
           const revision = destination("revision", { date: day });
-          return <li key={day}>{day}: {hours(daily.get(day))} summed work · <a href={revision} target="_blank" rel="noopener">Day review</a>
+          return <li key={day}><div className="weekly-comparison-header">
+            <time dateTime={day}>{day}</time><a href={revision} target="_blank" rel="noopener">Day review</a>
+          </div>
+            {comparison.available && <div className="weekly-comparison-series"><span>Planned</span>
+              <span aria-hidden="true" className="weekly-track"><span style={{ width: `${100 * planned / chartMax}%` }} /></span><strong>{hours(planned)}</strong></div>}
+            <div className="weekly-comparison-series" data-kind="recorded"><span>Recorded</span>
+              <span aria-hidden="true" className="weekly-track"><span style={{ width: `${100 * recorded / chartMax}%` }} /></span><strong>{hours(recorded)}</strong></div>
             {(d.daily_goals[day] ?? []).map(g => <p key={g.id}>{g.task_title || "Global"} daily goal: {duration(g.summed_recorded_work_seconds)} / {duration(g.target_seconds)}
               {` · ${g.percentage_display} · ${g.include_descendants ? "all nested subtasks" : "own work only"}`}
               {g.task_id && <> · <TaskDetails id={g.task_id} returnTo={returnTo} /></>}</p>)}

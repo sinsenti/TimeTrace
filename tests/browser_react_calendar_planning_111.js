@@ -99,13 +99,13 @@ async function probeCalendarPlanning(phase) {
     if (mobile) {
       const modal = () => document.querySelector('dialog[open]');
       await planFor(todo, '2000-04-05T13:25');
-      await status('No scheduled session will be linked.');
+      await status('Save time you already worked.');
       check(modal().querySelector('input[type=datetime-local]').value.startsWith('2000-04-05T13:25'), 'Missing elapsed slot defaults');
       check(innerWidth === document.documentElement.scrollWidth && modal().getBoundingClientRect().right <= innerWidth, 'Mobile overflow');
       await click('Discard draft');
       check(writes.length === 1 && !(await getRows('2000-04-05')).some(x => x.task_id === todo.id), 'Elapsed draft or cancel wrote');
       await planFor(todo, '2000-04-05T13:25');
-      await click('Preview recording'); await click('Save recorded work'); await status('Recorded work saved.');
+      await click('Save work'); await status('Recorded work saved.');
       const [row] = (await getRows('2000-04-05')).filter(x => x.task_id === todo.id);
       check(row.kind === 'recorded_work' && row.duration_seconds === 1800 && row.tags === '#long' && !row.scheduled_session_id,
         'Elapsed outcome did not preserve capped duration, tags and no plan link');

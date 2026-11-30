@@ -29,6 +29,8 @@ type ScheduleProps = {
 
 export type CalendarEventGestures = {
   allows: (row: CalendarEntry) => boolean;
+  canRemove: (row: CalendarEntry) => boolean;
+  remove: (row: CalendarEntry, launcher: HTMLElement) => void;
   preview: (row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime) => void;
 };
 
@@ -107,6 +109,13 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       }}
       selectAllow={({ allDay }) => !allDay || context.view === "dayGridMonth"}
       eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={Boolean(selectRange)} selectMirror
+      eventDragStop={({ event, el, jsEvent }) => {
+        const row = byId.get(event.id);
+        const rail = document.getElementById("calendar-planning")?.getBoundingClientRect();
+        if (row && rail && gestures?.canRemove(row) &&
+          jsEvent.clientX >= rail.left && jsEvent.clientX < rail.right &&
+          jsEvent.clientY >= rail.top && jsEvent.clientY < rail.bottom) gestures.remove(row, el);
+      }}
       eventDrop={arg => propose(arg, context.view === "dayGridMonth" ? { start: arg.delta.days, end: arg.delta.days } : undefined)}
       eventResize={arg => propose(arg, context.view === "dayGridMonth" ? { start: arg.startDelta.days, end: arg.endDelta.days } : undefined)}
       select={({ start, end, allDay, view, jsEvent }) => {
@@ -126,7 +135,7 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
         const kind = `calendar-event-${row.is_virtual ? "projection" : row.kind}`;
         const editable = Boolean(gestures?.allows(row));
         return {
-          startEditable: editable, durationEditable: editable && !!row.end_time,
+          startEditable: editable || Boolean(gestures?.canRemove(row)), durationEditable: editable && !!row.end_time,
           id: row.id, title: entryTitle(row, titles), start: row.start_time, end: row.end_time ?? undefined,
           url: entryHref(context, row.id),
           backgroundColor: paint?.background, textColor: paint?.ink,

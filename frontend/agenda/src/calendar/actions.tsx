@@ -30,7 +30,8 @@ type ButtonIntent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
   { action: "create"; minutes: number; interval?: { start: string; end: string } } | { action: "record-new"; slot?: SlotRecordingSeed } |
   ({ action: Exclude<Action, "edit"> } & NativeSelection)
 );
-type Intent = ButtonIntent | ({ owner: CalendarContext; launcher: HTMLElement; action: "edit"; proposal?: ProposedTime } & NativeSelection);
+type Intent = ButtonIntent | ({ owner: CalendarContext; launcher: HTMLElement; action: "edit"; proposal?: ProposedTime } & NativeSelection)
+  | { owner: CalendarContext; launcher: HTMLElement; action: "remove-schedule"; row: Extract<NativeSelection["row"], { kind: "scheduled_session" }>; title: string; taskTitle: string };
 export type CalendarChange = {
   saved?: CalendarPosition;
   source?: string | null;
@@ -148,6 +149,8 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
         saved={saved => change({ owner, source, saved, message: row.kind === "scheduled_session" ? "Current schedule saved." : "Legacy entry saved." })} />;
       if (action === "extend" && row.kind === "scheduled_session") editor = <PlanExtension launcher={intent.launcher} close={close} plan={row} title={title}
         acknowledge={acknowledge} refresh={() => change({})} />;
+      if (action === "remove-schedule" && row.kind === "scheduled_session") editor = <PlanRemoval launcher={intent.launcher}
+        close={close} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} onlySchedule />;
       if (action === "remove") editor = row.kind === "scheduled_session"
         ? <PlanRemoval launcher={intent.launcher} close={close} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} />
         : <LegacyRemoval launcher={intent.launcher} close={close} {...{ row, title, hold }} removed={scope => change({ owner, source,
@@ -213,6 +216,13 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
         tasksChanged(version => version + 1);
       }} />}
     </>, recoveries, entryControls, recordingBlocked, taskVersion, planBlocked,
+    canDropToRemove(row: CalendarEntry) {
+      return !intent && row.kind === "scheduled_session" && !("provider_backed" in row) && !blockedEntry(row);
+    },
+    removeFromRail({ row, ...selection }: Selection, launcher: HTMLElement) {
+      if (intent || row.kind !== "scheduled_session" || "provider_backed" in row || blockedEntry(row)) return;
+      setIntent({ ...selection, row, owner: context, launcher, action: "remove-schedule" });
+    },
     canGesture(row: CalendarEntry) {
       return !intent && !("provider_backed" in row) && !blockedEntry(row) && !googleLinked(row);
     },

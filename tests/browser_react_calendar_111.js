@@ -108,13 +108,14 @@ async function probeCalendarWrites(phase) {
       check((await point(id)).end_time === newer.end_time, 'Stale edit overwrote competing schedule');
 
       await click('Record actual work');
+      document.querySelectorAll('dialog[open] .work-editor details, dialog.work-editor[open] details')
+        .forEach(section => { section.open = true; });
       set('Find a task for this entry', task.title);
       await click(taskButton);
       set('Recorded start', '2000-01-04T10:45');
       set('Recorded end', '2000-01-04T12:30');
       set('Entry note', 'Overlapping unlinked work');
-      await click('Preview recording');
-      await click('Save recorded work');
+      await click('Save work');
       await wait(() => !document.querySelector('dialog[open]') && entry() !== id, 'Work identity not selected');
       const unlinked = await api(`/recorded-work/${entry()}`);
       check(unlinked.scheduled_session_id === null, 'Inferred an association');
@@ -123,7 +124,7 @@ async function probeCalendarWrites(phase) {
       set('Recorded start', '2000-01-04T10:50');
       set('Recorded end', '2000-01-04T12:35');
       choose('Attach the entire interval to this plan');
-      await click('Preview recording');
+      await click('Save work');
       await wait(() => text('I reviewed the existing work'), 'Existing work consent missing');
       check(!button('Save linked recorded work'), 'Write allowed before overlap acknowledgement');
       choose('I reviewed the existing work and want to add this interval.');

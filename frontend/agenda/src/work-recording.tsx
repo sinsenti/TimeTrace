@@ -1,8 +1,9 @@
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { components } from "./api.generated";
 import { localDay } from "./local-day";
 import type { CreateDraftTask } from "./plan-create";
 import { CalendarTagsField, readCalendarTaskTags, submitCalendarDraft } from "./calendar/draft-fields";
+import { needsCalendarRecordingReview } from "./calendar/recording-review";
 import { planEndpoint, planInputTime } from "./plan-times";
 import { legacyUiEnabled } from "./preview-routes";
 import { useRead } from "./use-read";
@@ -154,19 +155,23 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
   const [refreshPlan, setRefreshPlan] = useState(false);
   const [loadingTags, setLoadingTags] = useState(false);
   const requirements = useId();
+  const lock = useRef(false);
+  const compact = Boolean(createDraftTask);
   let blocked = false;
   try { blocked = Boolean(workApi.recordingAttempt()); } catch { blocked = true; }
 
   function invalidate() {
     setApproved(undefined);
     setConsent(false);
-    setStatus("Review the current draft before saving.");
+    setStatus(compact ? "" : "Review the current draft before saving.");
     setError("");
   }
 
   async function preview(event: FormEvent) {
     event.preventDefault();
-    if (busy || loadingTags || blocked || (attach && refreshPlan)) return;
+    if (lock.current || busy || loadingTags || blocked || (attach && refreshPlan)) return;
+    const reviewPublication = (event.nativeEvent as SubmitEvent).submitter?.hasAttribute("data-review-publication") ?? false;
+    lock.current = true;
     invalidate();
     setBusy("preview");
     try {
@@ -180,13 +185,18 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
         else draft.expected_plan_revision = context.revision;
       }
       const result = await workApi.previewRecording(draft);
-      setApproved({ draft, preview: result });
-      setStatus("Review the full interval, association and existing work before saving.");
+      const approval = { draft, preview: result };
+      if (compact && !needsCalendarRecordingReview(result, reviewPublication)) {
+        await persist(approval, false, false);
+      } else {
+        setApproved(approval);
+        setStatus("Review the interval and any effects below before saving.");
+      }
     } catch (reason) {
       setError(workError(reason));
       if (attach && planNeedsReview(reason)) setRefreshPlan(true);
       setStatus("");
-    } finally { setBusy(undefined); }
+    } finally { lock.current = false; setBusy(undefined); }
   }
 
   async function reviewPlan() {
@@ -203,14 +213,19 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
   }
 
   async function save(publish = false) {
-    if (busy || loadingTags || blocked || !approved || (publish && !destination) || (approved.preview.duplicate_warning && !consent)) return;
+    if (lock.current || busy || loadingTags || blocked || !approved || (publish && !destination) || (approved.preview.duplicate_warning && !consent)) return;
+    lock.current = true;
+    try { await persist(approved, publish, consent); }
+    finally { lock.current = false; }
+  }
+
+  async function persist({ draft, preview }: { draft: RecordingDraft; preview: RecordingPreview }, publish: boolean, acknowledge: boolean) {
     setBusy("save");
     setError("");
     setStatus("Saving recorded work…");
-    const { draft, preview } = approved;
     try {
       const saved = await workApi.record({ ...draft, operation_id: crypto.randomUUID(),
-        consent_token: preview.consent_token, acknowledge_existing_work: consent },
+        consent_token: preview.consent_token, acknowledge_existing_work: acknowledge },
         publish && destination ? { destinationId: destination.id } : undefined);
       if (publish) refreshGoogle();
       onSaved(saved);
@@ -234,12 +249,7 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
     const field = key as keyof typeof initial;
     return initial[field] !== fields[field];
   });
-  return <WorkDialog title="Record actual work" blocking={busy === "save"} protectDraft={dirty} confirmDraftOnEscape onClose={onClose}>
-    <p id={requirements}>Record past work, with or without a task. Scheduling and task status are separate.</p>
-    <form onSubmit={preview} onKeyDown={createDraftTask ? submitCalendarDraft : undefined}>
-      <fieldset disabled={Boolean(busy) || loadingTags || blocked} aria-describedby={requirements}>
-        <p>Task: <strong>{task.title}</strong></p>
-        {slot && <p>No scheduled session will be linked.</p>}
+  const taskChoices = <>
         <TaskPicker choose={async choice => {
           if (loadingTags) return;
           setTask(choice); setAttach(false); invalidate();
@@ -255,6 +265,19 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
         {createDraftTask && !context && <button type="button" onClick={event => createDraftTask(event.currentTarget, choice => {
           setTask(choice); setAttach(false); invalidate();
         })}>Create and attach task</button>}
+  </>;
+  const metadata = <>
+    {createDraftTask ? <CalendarTagsField value={fields.tags} known={initial.tags.split(/\s+/).filter(Boolean)}
+      change={tags => { setFields({ ...fields, tags }); invalidate(); }} />
+      : <label>Tags<input value={fields.tags} onChange={(event) => { setFields({ ...fields, tags: event.target.value }); invalidate(); }} /></label>}
+    <label>Entry note<textarea value={fields.notes} onChange={(event) => { setFields({ ...fields, notes: event.target.value }); invalidate(); }} /></label>
+  </>;
+  return <WorkDialog title="Record actual work" blocking={busy === "save" || (compact && busy === "preview")}
+    protectDraft={dirty} confirmDraftOnEscape onClose={() => { if (!compact || !lock.current) onClose(); }}>
+    <p id={requirements}>{compact ? "Save time you already worked." : "Record past work, with or without a task. Scheduling and task status are separate."}</p>
+    <form onSubmit={preview} onKeyDown={createDraftTask ? submitCalendarDraft : undefined}>
+      <fieldset disabled={Boolean(busy) || loadingTags || blocked} aria-describedby={requirements}>
+        {!compact && <><p>Task: <strong>{task.title}</strong></p>{slot && <p>No scheduled session will be linked.</p>}{taskChoices}</>}
         {context && <div className="work-preview">
           <p>Selected plan: {title ?? context.id} · <WorkInterval start={context.start_time} end={context.end_time} /></p>
           <label className="work-check"><input type="checkbox" checked={attach}
@@ -266,11 +289,12 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
         {([['start', 'Recorded start'], ['end', 'Recorded end']] as const).map(([key, label]) =>
           <label key={key}>{label}<input type="datetime-local" value={fields[key]} step="1" required
             onChange={(event) => { setFields({ ...fields, [key]: event.target.value }); invalidate(); }} /></label>)}
-        {createDraftTask ? <CalendarTagsField value={fields.tags} known={initial.tags.split(/\s+/).filter(Boolean)}
-          change={tags => { setFields({ ...fields, tags }); invalidate(); }} />
-          : <label>Tags<input value={fields.tags} onChange={(event) => { setFields({ ...fields, tags: event.target.value }); invalidate(); }} /></label>}
-        <label>Entry note<textarea value={fields.notes} onChange={(event) => { setFields({ ...fields, notes: event.target.value }); invalidate(); }} /></label>
-        <button type="submit" disabled={attach && refreshPlan}>Preview recording</button>
+        {compact ? <>
+          <details><summary>Task: <strong>{task.title}</strong></summary>{taskChoices}</details>
+          <details><summary>Tags and entry note</summary>{metadata}</details>
+        </> : metadata}
+        <button type="submit" disabled={(attach && refreshPlan) || Boolean(compact && approved)}>{compact ? "Save work" : "Preview recording"}</button>
+        {compact && destination && !approved && <button type="submit" data-review-publication disabled={attach && refreshPlan}>Review Google publishing</button>}
       </fieldset>
     </form>
     {loadingTags && <p role="status">Reading task defaults…</p>}
@@ -294,7 +318,7 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
         I reviewed the existing work and want to add this interval.</label>}
     </section>}
     <div className="work-editor-actions">
-      <button type="button" disabled={busy === "save"} onClick={onClose}>{blocked ? "Close to check recording" : "Discard draft"}</button>
+      <button type="button" disabled={busy === "save" || (compact && busy === "preview")} onClick={onClose}>{blocked ? "Close to check recording" : "Discard draft"}</button>
       {approved && destination && <>
         <p>Record and publish saves locally first, then queues the displayed title, interval and entry note to {destination.destination.name}.</p>
         <p>Google title: {approved.preview.plan?.title || (task.id ? task.title : "Recorded work")}</p>

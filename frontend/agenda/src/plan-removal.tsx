@@ -21,8 +21,8 @@ function manifestInterval(start: string, end: string) {
   return planInterval(manifestUtc(start), manifestUtc(end));
 }
 
-export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh }: {
-  plan: Plan; title: string; launcher: HTMLButtonElement; close: () => void; acknowledge: (result: PlanOperationResult) => void; refresh: () => void;
+export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh, onlySchedule = false }: {
+  plan: Plan; title: string; launcher: HTMLElement; close: () => void; onlySchedule?: boolean; acknowledge: (result: PlanOperationResult) => void; refresh: () => void;
 }) {
   const load = useCallback((_: string, signal: AbortSignal) => previewRemoval(plan, signal), [plan]);
   const { read, retry } = useRead(load, plan.id);
@@ -34,14 +34,14 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
   }
 
   function apply(action: PlanRemovalAction) {
-    if (read.status !== "ready" || read.data.blocked[action].length) return;
+    if (read.status !== "ready" || (onlySchedule && action !== "remove_schedule") || read.data.blocked[action].length) return;
     const payload = { action, consent_token: read.data.consent_token, operation_id: crypto.randomUUID() };
     const operation: PlanOperation = { kind: "remove", plan_id: plan.id, ...payload };
     void confirmation.apply(operation, () => removePlan(plan.id, payload));
   }
 
   const manifest = read.status === "ready" ? read.data.manifest : null;
-  return <PlanDialog title="Review scheduled session actions" launcher={launcher} cancel={cancel}>
+  return <PlanDialog title={onlySchedule ? "Remove scheduled time?" : "Review scheduled session actions"} launcher={launcher} cancel={cancel}>
     {confirmation.result ? <PlanConfirmationResult result={confirmation.result} close={close} /> : <>
       {read.status === "loading" && <p role="status">Loading exact affected records…</p>}
       {read.status === "failed" && <>
@@ -58,9 +58,11 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
         </dl>
         {plan.is_virtual ? <p>Removing the schedule skips only this exact projected occurrence. The series and recorded work stay unchanged.</p> : <>
           <p><strong>Remove schedule only</strong> keeps all recorded work and task status. It explicitly detaches the linked entries below.</p>
+          {!onlySchedule && <>
           <p><strong>Delete everything</strong> removes the plan and each whole linked entry, including time outside the schedule. This cannot be undone.</p>
           <p><strong>Fit schedule to recorded work</strong> changes only the current schedule to the outer bounds of linked entries, including any gaps. Original plan and work stay unchanged.</p>
           <p>Same-task overlap alone does not link or remove work.</p>
+          </>}
         </>}
         {read.data.google_effect && <p><strong>Google Plans · {read.data.google_effect.calendar_name}:</strong> {read.data.google_effect.action === "remove_linked_plans_copy"
           ? "Removing the schedule also queues removal of the linked Google copy." : "The Google copy is kept."}</p>}
@@ -74,8 +76,8 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
           <summary>Exact manifest and dependencies (UTC)</summary>
           <pre>{JSON.stringify(manifest, null, 2)}</pre>
         </details>
-        <p>Choose an action to confirm this exact review, or cancel.</p>
-        <ul className="plan-manifest-actions">{removalActions.map(action => <li key={action}>
+        <p>{onlySchedule ? "Confirm to remove this scheduled time, or cancel." : "Choose an action to confirm this exact review, or cancel."}</p>
+        <ul className="plan-manifest-actions">{removalActions.filter(action => !onlySchedule || action === "remove_schedule").map(action => <li key={action}>
           <button type="button" disabled={confirmation.attempted || !!read.data.blocked[action].length} onClick={() => apply(action)}>
             {labels[action]}
           </button>

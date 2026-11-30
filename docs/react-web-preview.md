@@ -64,14 +64,19 @@ snapshot.
   month, keyboard and touch/list flows. Click an empty time slot or drag across slots in a timed
   grid to prefill a draft. An elapsed range opens **Record actual work**; other ranges open **Plan
   session**. Either draft can create and attach a task without saving any time. Use the toolbar
-  buttons to enter times without the grid. In dated time grids, drag a scheduled or uncertain
+  buttons to enter times without the grid. Calendar's **Save work** requests a signed preview
+  before saving; a clean local draft needs no second click. Existing work, an explicit plan
+  attachment, and Google publication still require review in the same dialog.
+  In dated time grids, drag a scheduled or uncertain
   legacy session to move it, or drag its bottom edge to resize its known end. The gesture opens
   the existing edit dialog with the proposed times and any recurrence-scope choices. The grid
   keeps showing saved times until the write is acknowledged. Recorded work and live timers are
   not draggable. In Month, moving a timed entry preserves its local clock time; an empty day
   or task drop starts from a 09:00 draft, and a multi-day selection keeps the selected day boundaries.
   The inspector remains the non-drag alternative. Imported Google events are read-only, and
-  Google-backed or published plans use the Google-aware inspector rather than native gestures.
+  Google-backed or published plans use Google-aware edit controls. Drag a native scheduled
+  session onto Planning tasks to preview removal of the schedule only, never recorded work.
+  The preview includes any Google removal effect and requires confirmation.
   **Today** re-centers the timed grid.
 - If Vim shortcuts are enabled in Browser Preferences, focus the grid (not a form control) for
   **h/j/k/l** cursor movement, **v** visual select, **i/s/Enter** draft, **o/O** adjacent draft,

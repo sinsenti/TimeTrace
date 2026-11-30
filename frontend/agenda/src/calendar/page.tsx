@@ -121,7 +121,7 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   </dialog>;
 }
 
-function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture, scrollNow, totalsVisible, totalsChanged, keys }: {
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture, canDropToRemove, removeFromRail, scrollNow, totalsVisible, totalsChanged, keys }: {
   range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
   update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
   listLayout: boolean; toggleLayout: () => void; readVersion: number;
@@ -134,6 +134,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     { edit: ReturnType<typeof useCalendarActions>["keyEdit"] };
   canGesture: CalendarEventGestures["allows"];
   editGesture: ReturnType<typeof useCalendarActions>["editGesture"];
+  canDropToRemove: CalendarEventGestures["canRemove"];
+  removeFromRail: ReturnType<typeof useCalendarActions>["removeFromRail"];
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
   const totalsResize = usePlanningResize("right");
@@ -172,6 +174,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   const hasEntries = rows.length > 0 || live.length > 0 || googleEvents.length > 0;
   const gestures = {
     allows: canGesture,
+    canRemove: canDropToRemove,
+    remove(row: CalendarEntry, launcher: HTMLElement) { removeFromRail(selection(row), launcher); },
     preview(row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime) {
       editGesture(selection(row), launcher, proposal);
     },
@@ -362,6 +366,7 @@ function CalendarWorkspace() {
           scrollNow={context.date === localDay() ? scrollNow : 0} totalsVisible={settings.totalsVisible}
           totalsChanged={visible => setSettings(previous => ({ ...previous, totalsVisible: visible }))}
           canGesture={actions.canGesture} editGesture={actions.editGesture}
+          canDropToRemove={actions.canDropToRemove} removeFromRail={actions.removeFromRail}
           entryControls={actions.entryControls} toggleLayout={() => setLayout(!listLayout)} />
       </section>
     </div>
