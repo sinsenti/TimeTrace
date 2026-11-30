@@ -78,6 +78,12 @@ def test_explicit_capture_tracks_one_future_google_occurrence_without_tasks_or_d
     assert plan["task_id"] is None and plan["title"] == "Google plan"
     assert recurring(client)[0]["native_plan_id"] == plan["id"]
     assert capture(client, item)["id"] == plan["id"]
+    link = next(
+        link
+        for link in client.get("/google-calendar/publications").json()["publications"]
+        if link.get("plan_id") == plan["id"]
+    )
+    assert link["occurrence_id"] == item["id"]
     occurrence.update(
         etag="moved", start={"dateTime": "2099-03-08T16:00:00Z"}, end={"dateTime": "2099-03-08T17:00:00Z"}
     )
@@ -558,6 +564,27 @@ def test_provider_occurrences_share_native_planning_reads_without_read_time_capt
     items = client.get("/agenda", params=bounds).json()["items"]
     assert len(items) == 1 and items[0]["id"] == saved["id"]
     assert not items[0]["is_virtual"]
+
+
+def test_selected_plans_calendar_does_not_duplicate_timed_occurrence_in_imports(google_daemon):
+    client, google = google_daemon
+    source = setup_plans(client, google)
+    _, instance = repeating_events(client, google, source)
+    google.events[source["calendar_id"]].append(
+        {"id": "all-day", "summary": "All day", "start": {"date": "2099-03-08"}, "end": {"date": "2099-03-09"}}
+    )
+    team = next(item for item in client.get("/google-calendar/status").json()["calendars"] if item["name"] == "Team")
+    google.events[team["calendar_id"]] = [instance.copy()]
+    client.put("/google-calendar/selection", json={"source_ids": [source["id"], team["id"]]}).raise_for_status()
+    client.post("/google-calendar/sync").raise_for_status()
+    bounds = {"start": "2099-03-08T00:00:00Z", "end": "2099-03-10T00:00:00Z"}
+    planning = client.get("/agenda", params=bounds).json()["items"]
+    assert len(planning) == 1 and planning[0]["provider_backed"]
+    imports = client.get("/google-calendar/events", params=bounds).json()["events"]
+    assert {(item["source_id"], item["event_id"]) for item in imports} == {
+        (source["id"], "all-day"),
+        (team["id"], instance["id"]),
+    }
 
 
 def test_provider_projection_native_extension_requires_explicit_capture(google_daemon):

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { localDay } from "./local-day";
 import { revisionHref } from "./revision/context";
 import { useTimerWorkspace } from "./timer-workspace";
+import { useWorkLink } from "./google/work-controls";
 import { WorkHttpError, type WorkRow, workApi } from "./work-api";
 import { type SavedCorrectionBinding, WorkCorrection } from "./work-correction";
 import { WorkDialog, WorkInterval, workError } from "./work-fields";
@@ -101,6 +102,8 @@ export function WorkInspectorActions({ row, title, onIntent }: {
   row: WorkRow; title: string; onIntent: (intent: WorkIntent) => void;
 }) {
   const correction = useTimerWorkspace();
+  const googleLink = useWorkLink(row.id);
+  const googleHeld = googleLink && !["canceled", "removed", "deleted"].includes(googleLink.state);
   const launch = (action: WorkIntent["action"], launcher: HTMLButtonElement) => onIntent({ action, row, title, launcher });
   const lineage = row.correction_lineage?.rating_source_work_id;
   const receipt = correction.state.receipt;
@@ -117,11 +120,12 @@ export function WorkInspectorActions({ row, title, onIntent }: {
     </a></p>
     {row.tags && <p>Tags: {row.tags}</p>}
     {correctionHeld && <p className="muted">Resolve the saved correction before editing a note or deleting work.</p>}
-    <div className="work-editor-actions">
+    {googleHeld && <p className="muted">This entry is linked to Google. Use the Recorded Work sync actions for changes.</p>}
+    {!googleHeld && <div className="work-editor-actions">
       <button type="button" disabled={correctionHeld} onClick={event => launch("note", event.currentTarget)}>Edit entry note</button>
       <button type="button" onClick={event => launch("correct", event.currentTarget)}>Adjust saved actual time</button>
       <button type="button" disabled={correctionHeld} onClick={event => launch("remove", event.currentTarget)}>Delete entry…</button>
-    </div>
+    </div>}
   </div>;
 }
 

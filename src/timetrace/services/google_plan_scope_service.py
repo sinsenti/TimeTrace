@@ -313,14 +313,16 @@ class GooglePlanScopeService:
         self.db.commit()
 
 
-def native_fields(db, task_id, start, end):
-    fields = {"title": None, "notes": None, "time": [value.replace(tzinfo=UTC).isoformat() for value in (start, end)]}
+def native_fields(db, task_id, start, end, *, title=None, notes=None):
+    fields = {"title": title, "notes": notes, "time": [value.replace(tzinfo=UTC).isoformat() for value in (start, end)]}
     return compose(fields, overlays(db, task_id=task_id), start, native=True)
 
 
 def native_projection(db, occurrence, read):
     """Keep native Originals/identity, changing only the transient current view."""
-    effective, _ = native_fields(db, occurrence.task_id, occurrence.start_utc, occurrence.end_utc)
+    effective, _ = native_fields(
+        db, occurrence.task_id, occurrence.start_utc, occurrence.end_utc, title=read.title, notes=read.notes
+    )
     left, right = [datetime.fromisoformat(value) for value in effective["time"]]
     return read.model_copy(
         update={
@@ -328,7 +330,7 @@ def native_projection(db, occurrence, read):
             "end_time": right,
             "duration_seconds": int((right - left).total_seconds()),
             "title": effective["title"],
-            "notes": effective["notes"],
+            "notes": effective["notes"] or "",
         }
     )
 

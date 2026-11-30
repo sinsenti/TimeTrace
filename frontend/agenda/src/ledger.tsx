@@ -31,11 +31,13 @@ export function interval(start: string, end: string | null, day?: string) {
 }
 
 export function kindLabel(row: AgendaItem) {
+  if ("provider_backed" in row) return `Google Plans · Recurring${row.stale ? " · Stale" : ""}`;
   if (row.kind === "scheduled_session") return row.is_virtual ? "Projected occurrence" : "Scheduled plan";
   return row.kind === "recorded_work" ? "Recorded work" : "Uncertain legacy";
 }
 
 export function rowTitle(row: AgendaItem, titles: TaskTitles) {
+  if (row.kind === "scheduled_session" && row.title) return row.title;
   return row.task_id ? titles?.[row.task_id] ?? `Task unavailable · ${row.task_id.slice(-8)}` : "Unassigned";
 }
 

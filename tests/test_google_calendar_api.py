@@ -241,6 +241,47 @@ def test_google_calendar_selected_timed_sources_remain_distinct_context_without_
     assert client.get("/google-calendar/events").json()["events"] == imported
 
 
+def test_browser_oauth_returns_to_preferences_without_callback_parameters(google_daemon):
+    client, google = google_daemon
+    headers = {"Accept": "text/html,application/xhtml+xml"}
+    begin = client.post("/google-calendar/connection").json()
+    state = parse_qs(urlsplit(begin["authorization_url"]).query)["state"][0]
+    failed = client.get(
+        "/google-calendar/oauth/callback",
+        params={"state": state, "error": "access_denied"},
+        headers=headers,
+        follow_redirects=False,
+    )
+    assert failed.status_code == 303
+    assert failed.headers["location"] == "/settings-preview?google=failed#google-calendar"
+    assert google.traffic == []
+    accepted = client.get(
+        "/google-calendar/oauth/callback",
+        params={"state": state, "code": "private-code"},
+        headers=headers,
+        follow_redirects=False,
+    )
+    assert accepted.status_code == 303
+    assert accepted.headers["location"] == "/settings-preview?google=complete#google-calendar"
+    assert accepted.headers["cache-control"] == "no-store"
+    assert accepted.headers["referrer-policy"] == "no-referrer"
+    assert "private-code" not in accepted.text
+    assert client.get("/google-calendar/status").json()["connected"]
+
+
+def test_disconnect_while_paused_allows_fresh_read_only_connection(google_daemon):
+    client, google = google_daemon
+    connect(client)
+    client.post("/google-calendar/pause").raise_for_status()
+    before = len(google.traffic)
+    client.post("/google-calendar/disconnect").raise_for_status()
+    assert len(google.traffic) == before
+    connect(client)
+    latest = client.get("/google-calendar/status").json()
+    assert latest["connected"] and not latest["paused"]
+    assert latest["roles"] == {"plans": False, "recorded_work": False}
+
+
 def test_google_calendar_callback_validates_state_consumes_consent_and_scrubs_credentials(google_daemon):
     client, google = google_daemon
     begin = client.post("/google-calendar/connection").json()

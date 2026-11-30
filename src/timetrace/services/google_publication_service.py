@@ -11,6 +11,7 @@ from timetrace.db.models import (
     GoogleCalendarConnection,
     GoogleCalendarDestination,
     GoogleCalendarSource,
+    GooglePlanOccurrence,
     GooglePlanPublication,
     GooglePublicationPreview,
     GoogleWorkPublication,
@@ -233,6 +234,17 @@ class GooglePublicationService:
         if not connection or not connection.account_id:
             return []
         result = []
+        occurrences = {
+            row.plan_id: row.id
+            for row in self.db.exec(
+                select(GooglePlanOccurrence)
+                .join(GoogleCalendarDestination)
+                .join(GoogleCalendarSource)
+                .where(
+                    GoogleCalendarSource.account_id == connection.account_id, GooglePlanOccurrence.plan_id.is_not(None)
+                )
+            )
+        }
         for model, identity in ((GooglePlanPublication, "plan_id"), (GoogleWorkPublication, "work_id")):
             rows = self.db.exec(
                 select(model, GoogleCalendarDestination, GoogleCalendarSource)
@@ -256,7 +268,11 @@ class GooglePublicationService:
                     "error_code": link.error_code,
                     "etag": link.etag,
                     **(
-                        {"origin": link.origin, "review_required": link.conflict_json is not None}
+                        {
+                            "origin": link.origin,
+                            "review_required": link.conflict_json is not None,
+                            **({"occurrence_id": occurrences[link.plan_id]} if link.plan_id in occurrences else {}),
+                        }
                         if model is GooglePlanPublication
                         else {}
                     ),

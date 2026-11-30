@@ -19,6 +19,8 @@ incomplete/blocked wording and the original split execution plan below are histo
 source evidence, failures and unrun cells remain retained; they do not override the approved exception.
 Independent review of the completed scoped implementation remains required.
 
+For the browser workflow, see [Google Calendar in the React app](google-calendar-react.md).
+
 ## Daemon API
 
 All routes are on the production `create_daemon_app`, prefixed `/google-calendar`:

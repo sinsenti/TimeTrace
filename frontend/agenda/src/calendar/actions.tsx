@@ -12,12 +12,15 @@ import { ManualRecording, ManualRecordingRecovery, type SlotRecordingSeed } from
 import type { CalendarContext } from "./context";
 import type { CalendarEntry, CalendarPosition } from "./data";
 import { CalendarEntryEditor, LegacyRemoval, type WriteReview } from "./entry-editor";
+import { GooglePlanControls } from "../google/plan-controls";
+import { useGoogle, usePublications } from "../google/state";
 import { entryIdentity, occurrenceIdentity, readLatest } from "./mutations";
 
 type Action = "edit" | "extend" | "remove" | "record";
 type Selection = { row: CalendarEntry; title: string; taskTitle: string };
+type NativeSelection = Selection & { row: Exclude<CalendarEntry, { provider_backed: true }> };
 type Intent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
-  { action: "create"; minutes: number } | { action: "record-new"; slot?: SlotRecordingSeed } | ({ action: Action } & Selection)
+  { action: "create"; minutes: number } | { action: "record-new"; slot?: SlotRecordingSeed } | ({ action: Action } & NativeSelection)
 );
 export type CalendarChange = {
   saved?: CalendarPosition;
@@ -28,7 +31,7 @@ export type CalendarChange = {
   select?: string;
 };
 
-type Recording = components["schemas"]["AgendaRecordedWorkRead"] & Partial<components["schemas"]["RecordedWorkCreated"]>;
+type Recording = components["schemas"]["AgendaRecordedWorkRead"] & Partial<components["schemas"]["RecordedWorkCreated"]> & { publicationMessage?: string };
 
 function ReviewAttempt({ review, reviewed }: {
   review: WriteReview; reviewed: (latest: Awaited<ReturnType<typeof readLatest>>) => void;
@@ -61,6 +64,8 @@ function ReviewAttempt({ review, reviewed }: {
 }
 
 export function useCalendarActions(context: CalendarContext, slotMinutes: number, change: (change: CalendarChange) => void, fallbackFocus: () => void) {
+  const { status: googleStatus } = useGoogle();
+  const { data: googlePublications } = usePublications();
   const [intent, setIntent] = useState<Intent>();
   const [reviews, setReviews] = useState<WriteReview[]>([]);
   const [, journalChanged] = useState(0);
@@ -90,7 +95,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
     const source = current && "row" in current ? current.row.id : linked && (occurrenceIdentity(linked) ?? linked.id);
     const warning = row.warnings?.length ? " Same-task overlaps were kept as separate intervals." : "";
     change({ owner: current?.owner, saved: linked ?? row, source: source || (current ? null : undefined),
-      message: `Recorded work saved.${warning}` });
+      message: `Recorded work saved.${warning}${row.publicationMessage ? ` ${row.publicationMessage}` : ""}` });
   }
 
   function planAccepted(result: PlanOperationResult, source?: string, owner?: CalendarContext) {
@@ -138,17 +143,23 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
   function entryControls(selection: Selection) {
     const { row } = selection;
     if (row.kind === "recorded_work") return <p>Recorded work is read-only in Calendar.</p>;
+    if ("provider_backed" in row) return <GooglePlanControls row={row} changed={id => change({ source: row.id, select: id, message: id ? "Google occurrence captured." : undefined })} />;
+    const nativeRow: NativeSelection["row"] = row;
+    const googleLinked = row.kind === "scheduled_session" && (Boolean(googleStatus?.roles.plans && !googlePublications)
+      || googlePublications?.publications.some(link => !["detached", "removed", "deleted"].includes(link.state)
+        && (link.plan_id === row.id || (row.is_virtual && link.series_task_id === row.series_task_id))));
     const entryBlocked = reviews.some(review => entryIdentity(review.row) === entryIdentity(row));
     const blocked = entryBlocked || (row.kind === "scheduled_session" && planBlocked);
     function button(action: Action, label: string, disabled = blocked) {
       return <button type="button" disabled={disabled} onClick={event => {
-        setIntent({ owner: context, launcher: event.currentTarget, action, ...selection });
+        setIntent({ owner: context, launcher: event.currentTarget, action, ...selection, row: nativeRow });
       }}>{label}</button>;
     }
     return <>
+      {row.kind === "scheduled_session" && <GooglePlanControls row={row} disabled={blocked} changed={() => change({})} />}
       <div className="plan-actions">
-        {button("edit", row.kind === "scheduled_session" ? "Edit current schedule" : "Edit legacy entry")}
-        {row.kind === "scheduled_session" && button("extend", "Extend current schedule")}
+        {!googleLinked && button("edit", row.kind === "scheduled_session" ? "Edit current schedule" : "Edit legacy entry")}
+        {row.kind === "scheduled_session" && !googleLinked && button("extend", "Extend current schedule")}
         {row.kind === "scheduled_session" && row.task_id && button("record", "Record time from this plan", blocked || recordingBlocked)}
         {button("remove", row.kind === "scheduled_session" ? "Remove, delete or fit schedule" : "Delete legacy entry…")}
       </div>

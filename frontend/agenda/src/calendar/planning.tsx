@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { PlanPublicationNotice } from "../google/plan-notice";
 import { PlanDialog, PlanSaved, PlanTimeField, usePlanDepartureGuard } from "../plan-shared";
 import { planEndpoint, planInputTime, planInterval } from "../plan-times";
 import type { SavedPlan } from "../plan-api";
@@ -122,6 +123,7 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
           <p>{minutes} minutes from task estimate{estimate > 120 && " (estimates over two hours use 30 minutes)"}. Tags: {task.tags || "None"}.</p>
           {interval && <p>{planInterval(interval.start_time, interval.end_time)}</p>}
           <p>A slot that has not ended is scheduled first. An elapsed slot opens a draft for explicit review; it does not create a plan or change task status.</p>
+          {!elapsed && <PlanPublicationNotice />}
         </fieldset>
         {error && <p role="alert">{error}</p>}
         {held && <p>Use Plan session to check any unconfirmed plan before scheduling another slot.</p>}

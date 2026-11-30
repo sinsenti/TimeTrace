@@ -42,6 +42,35 @@ test("a lost manual save reply blocks new entries across reload, then recovers u
   assert.deepEqual(requests, ["POST /recorded-work", "GET /operations/recorded-work%3Aone"]);
 });
 
+test("record and publish journals the exact destination and recovers only native work after a lost reply", async () => {
+  const requests: string[] = [];
+  const approval = { ...draft, operation_id: "publish-one", consent_token: "a".repeat(64), acknowledge_existing_work: false };
+  const { create } = fixture(async request => {
+    const path = new URL(request.url).pathname;
+    requests.push(`${request.method} ${path}`);
+    if (request.method === "POST") {
+      assert.equal(path, "/google-calendar/record-and-publish");
+      assert.deepEqual(await request.json(), { ...approval, publication_destination_id: "owned-role", publication_consent: true });
+      throw new TypeError("response lost");
+    }
+    return json({ operation_id: "recorded-work:publish-one", status: "finalized", result: saved });
+  });
+  await assert.rejects(create().record(approval, { destinationId: "owned-role" }));
+  const api = create();
+  assert.match(JSON.stringify(api.recordingAttempt()), /"publication_destination_id":"owned-role"/);
+  assert.deepEqual(await api.recoverRecording(), saved);
+  assert.deepEqual(requests, ["POST /google-calendar/record-and-publish", "GET /operations/recorded-work%3Apublish-one"]);
+});
+
+test("successful local save remains a success when publication cannot queue", async () => {
+  const { create } = fixture(async () => json({ work: saved, publication: null, publication_error: "google_destination" }, 201));
+  const api = create();
+  const result = await api.record({ ...draft, operation_id: "saved-only", consent_token: "b".repeat(64), acknowledge_existing_work: false }, { destinationId: "old-role" });
+  assert.equal(result.id, saved.id);
+  assert.equal(result.publicationMessage, "No Google upload was queued.");
+  assert.equal(api.recordingAttempt(), null);
+});
+
 test("stale recording approval is rejected and a fresh review is read-only and excludes old consent", async () => {
   const fresh = { consent_token: "c".repeat(64), duplicate_warning: true, existing_work: [saved], plan: null,
     start_time: draft.start_time, end_time: draft.end_time };

@@ -16,6 +16,7 @@ from timetrace.db.models import (
     GoogleCalendarDestination,
     GoogleCalendarSource,
     GoogleImportedEvent,
+    GooglePlanOccurrence,
     GooglePlanPublication,
     GoogleWorkPublication,
 )
@@ -364,6 +365,7 @@ class GoogleCalendarService:
             self.publication().disable_all()
             connection.credentials_encrypted = None
             connection.pending_encrypted = None
+            connection.paused = False
             self.db.commit()
         return self.status()
 
@@ -519,6 +521,20 @@ class GoogleCalendarService:
                     GooglePlanPublication.state != "detached",
                 )
                 .exists(),
+                # A timed provider occurrence already has a planning representation.
+                # All-day imports remain informational even on a Plans calendar.
+                or_(
+                    GoogleImportedEvent.start_time.is_(None),
+                    ~select(GooglePlanOccurrence.id)
+                    .join(
+                        GoogleCalendarDestination, GooglePlanOccurrence.destination_id == GoogleCalendarDestination.id
+                    )
+                    .where(
+                        GoogleCalendarDestination.source_id == GoogleCalendarSource.id,
+                        GooglePlanOccurrence.event_id == GoogleImportedEvent.event_id,
+                    )
+                    .exists(),
+                ),
                 ~select(GoogleWorkPublication.id)
                 .join(GoogleCalendarDestination, GoogleWorkPublication.destination_id == GoogleCalendarDestination.id)
                 .where(

@@ -463,6 +463,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/google-calendar/record-and-publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record And Publish */
+        post: operations["record_and_publish_google_calendar_record_and_publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/habits": {
         parameters: {
             query?: never;
@@ -1358,6 +1375,83 @@ export interface components {
             task_id: string;
             /** Task Title */
             task_title: string;
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * AgendaProviderPlanRead
+         * @description Cached Google occurrence; capture is explicit, never a side effect of a native read.
+         */
+        AgendaProviderPlanRead: {
+            /** Account Id */
+            account_id: string;
+            /** Calendar Id */
+            calendar_id: string;
+            /** Capture Occurrence Id */
+            capture_occurrence_id: string;
+            /** Destination Enabled */
+            destination_enabled: boolean;
+            /** Destination Id */
+            destination_id: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Id */
+            id: string;
+            /**
+             * Is Virtual
+             * @default true
+             * @constant
+             */
+            is_virtual: true;
+            /**
+             * Kind
+             * @default scheduled_session
+             * @constant
+             */
+            kind: "scheduled_session";
+            /** Notes */
+            notes: string | null;
+            /** Occurrence Start */
+            occurrence_start: string | null;
+            /**
+             * Original End
+             * Format: date-time
+             */
+            original_end: string;
+            /**
+             * Original Start
+             * Format: date-time
+             */
+            original_start: string;
+            /**
+             * Provider Backed
+             * @default true
+             * @constant
+             */
+            provider_backed: true;
+            /** Read Only Reason */
+            read_only_reason: string | null;
+            /** Stale */
+            stale: boolean;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Task Id */
+            task_id?: null;
+            /** Title */
+            title: string;
         };
         /** AgendaRead */
         AgendaRead: {
@@ -1368,7 +1462,7 @@ export interface components {
              */
             basis: "current";
             /** Items */
-            items: (components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | components["schemas"]["AgendaLegacyRead"] | components["schemas"]["AgendaRecordedWorkRead"])[];
+            items: (components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | components["schemas"]["AgendaProviderPlanRead"] | components["schemas"]["AgendaLegacyRead"] | components["schemas"]["AgendaRecordedWorkRead"])[];
             /**
              * Measurement At
              * Format: date-time
@@ -2528,6 +2622,55 @@ export interface components {
             target_type: string;
         };
         /**
+         * RecordAndPublishCreate
+         * @description Native recording consent plus an explicit, generation-bound publication choice.
+         */
+        RecordAndPublishCreate: {
+            /**
+             * Acknowledge Existing Work
+             * @default false
+             */
+            acknowledge_existing_work: boolean;
+            /** Consent Token */
+            consent_token: string;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Expected Plan Revision */
+            expected_plan_revision?: number | null;
+            /** Expected Projection Revision */
+            expected_projection_revision?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Operation Id */
+            operation_id: string;
+            /**
+             * Publication Consent
+             * @constant
+             */
+            publication_consent: true;
+            /** Publication Destination Id */
+            publication_destination_id: string;
+            /** Publication Title */
+            publication_title?: string | null;
+            /** Scheduled Session Id */
+            scheduled_session_id?: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /**
          * RecordedWorkCreate
          * @description Explicit manual work; legacy session input deliberately stays separate.
          */
@@ -2775,6 +2918,8 @@ export interface components {
             tags: string;
             /** Task Id */
             task_id?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** ScheduledSessionExtension */
         ScheduledSessionExtension: {
@@ -2867,6 +3012,8 @@ export interface components {
             tags: string;
             /** Task Id */
             task_id?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** ScheduledSessionUpdate */
         ScheduledSessionUpdate: {
@@ -2877,11 +3024,17 @@ export interface components {
             end_time: string;
             /** Expected Revision */
             expected_revision: number;
+            /** Notes */
+            notes?: string | null;
             /**
              * Start Time
              * Format: date-time
              */
             start_time: string;
+            /** Task Id */
+            task_id?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** SessionUpdate */
         SessionUpdate: {
@@ -4791,6 +4944,39 @@ export interface operations {
             };
         };
     };
+    record_and_publish_google_calendar_record_and_publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordAndPublishCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_habits_habits_get: {
         parameters: {
             query?: never;
@@ -5664,7 +5850,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"];
+                    "application/json": components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | components["schemas"]["AgendaProviderPlanRead"];
                 };
             };
             /** @description Validation Error */

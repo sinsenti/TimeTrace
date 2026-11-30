@@ -3,11 +3,12 @@ from typing import Literal
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session
 
 from timetrace.config import settings
-from timetrace.core.exceptions import ValidationError
+from timetrace.core.exceptions import TimeTraceError, ValidationError
 from timetrace.db.session import get_session
 from timetrace.interfaces.api.schemas import LinkedWorkReviewPreview, RecordAndPublishCreate, ScheduledSessionUpdate
 from timetrace.services.google_calendar_provider import GoogleCalendarProvider
@@ -156,14 +157,23 @@ def events(
 
 @router.get("/oauth/callback")
 def oauth_callback(request: Request, google: GoogleCalendarService = Depends(service)):
-    query = parse_qs(request.state.google_oauth_query.decode("utf-8", errors="replace"))
-    if len(query.get("state", [])) != 1 or len(query.get("code", [])) != 1 or "error" in query:
-        raise ValidationError("Google consent was not completed. Start connection again.", code="google_consent")
-    state, code = query["state"][0], query["code"][0]
-    if len(state) > 1024 or len(code) > 4096:
-        raise ValidationError("Invalid Google consent response.", code="google_consent")
-    with request.app.state.google_calendar_runtime.lock:
-        return google.complete_connection(state, code)
+    browser = "text/html" in request.headers.get("accept", "")
+    try:
+        query = parse_qs(request.state.google_oauth_query.decode("utf-8", errors="replace"))
+        if len(query.get("state", [])) != 1 or len(query.get("code", [])) != 1 or "error" in query:
+            raise ValidationError("Google consent was not completed. Start connection again.", code="google_consent")
+        state, code = query["state"][0], query["code"][0]
+        if len(state) > 1024 or len(code) > 4096:
+            raise ValidationError("Invalid Google consent response.", code="google_consent")
+        with request.app.state.google_calendar_runtime.lock:
+            result = google.complete_connection(state, code)
+    except TimeTraceError:
+        if not browser:
+            raise
+        return RedirectResponse("/settings-preview?google=failed#google-calendar", status_code=303)
+    if browser:
+        return RedirectResponse("/settings-preview?google=complete#google-calendar", status_code=303)
+    return result
 
 
 class DestinationPreview(BaseModel):
