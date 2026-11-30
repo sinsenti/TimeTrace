@@ -16,6 +16,8 @@ import { googleEventLabel, googleEventOnDay } from "../google/events";
 import { calendarGesture, type ProposedTime } from "./entry-gesture";
 import { calendarMonthSlot, shiftCalendarWallDays } from "./selection";
 import { cursorRange, type Cursor } from "./keyboard";
+import { aiGhostLabel, type AIGhost } from "./ai-overlay";
+import { requestAIReview } from "../assistant/review-events";
 
 const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -27,6 +29,7 @@ type ScheduleProps = {
   inspect: (entry: string, launcher: HTMLElement) => void;
   googleEvents: GoogleEvent[]; inspectGoogle: (id: string, launcher: HTMLElement) => void;
   localEvents: LocalEvent[]; inspectLocal: (id: string, launcher: HTMLElement) => void;
+  ghosts: AIGhost[];
 };
 
 export type CalendarEventGestures = {
@@ -48,7 +51,7 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
 }
 
 export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, googleEvents, inspectGoogle,
-  localEvents, inspectLocal, taskPaints, dropTask, selectRange, gestures, railRemovalId, scrollNow, cursor, keyboard }: ScheduleProps & {
+  localEvents, inspectLocal, ghosts, taskPaints, dropTask, selectRange, gestures, railRemovalId, scrollNow, cursor, keyboard }: ScheduleProps & {
   taskPaints: ReadonlyMap<string, TaskPaint>;
   dropTask?: (card: HTMLElement, date: Date) => void;
   selectRange?: (start: Date, end: Date) => void;
@@ -174,6 +177,10 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
         };
       }), ...live.map(row => ({ id: row.id, title: row.title, start: row.start, end: row.end,
         url: row.href, extendedProps: { label: row.label, live: true }, classNames: ["calendar-event-live"] })),
+      ...ghosts.map(row => ({ id: `ai-draft:${row.id}`, title: row.title, url: "#assistant-drawer",
+        start: row.start, end: row.end, editable: false, startEditable: false, durationEditable: false,
+        extendedProps: { label: aiGhostLabel(row), aiDraft: { batch: row.batch, item: row.id } },
+        classNames: ["calendar-event-ai-draft", ...(row.operation === "delete" ? ["calendar-event-ai-remove"] : [])] })),
       ...googleEvents.map(row => ({ id: `google:${row.id}`, title: row.title, url: "#google-event-details",
         allDay: row.kind === "google_all_day_event", start: row.start_date ?? row.start_time ?? undefined,
         end: row.end_date ?? row.end_time ?? undefined, editable: false,
@@ -189,7 +196,9 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
         el.setAttribute("aria-label", [event.title, event.extendedProps.label, timeText].filter(Boolean).join(", "));
       }}
       eventClick={({ event, el, jsEvent }) => {
-        if (event.extendedProps.googleId) {
+        if (event.extendedProps.aiDraft) {
+          jsEvent.preventDefault(); requestAIReview(event.extendedProps.aiDraft);
+        } else if (event.extendedProps.googleId) {
           jsEvent.preventDefault();
           inspectGoogle(event.extendedProps.googleId, el);
         } else if (event.extendedProps.localId) {
@@ -200,7 +209,7 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
   </div>;
 }
 
-export function CalendarList({ range, context, rows, titles, live, inspect, googleEvents, inspectGoogle, localEvents, inspectLocal }: ScheduleProps) {
+export function CalendarList({ range, context, rows, titles, live, inspect, googleEvents, inspectGoogle, localEvents, inspectLocal, ghosts }: ScheduleProps) {
   const intervals = rows.map(row => ({ row, start: Date.parse(row.start_time), end: Date.parse(row.end_time ?? row.start_time) }));
   const groups = [];
   for (let day = range.start; day < range.end; day = shiftDay(day, 1)) {
@@ -210,12 +219,13 @@ export function CalendarList({ range, context, rows, titles, live, inspect, goog
     const timers = live.filter(row => Date.parse(row.start) < before && Date.parse(row.end) > from);
     const googleRows = googleEvents.filter(row => googleEventOnDay(row, day, shiftDay(day, 1)));
     const localRows = localEvents.filter(row => row.start_date <= day && row.end_date > day);
-    if (entries.length || timers.length || googleRows.length || localRows.length || context.view === "timeGridThreeDay") {
-      groups.push({ day, from, entries, timers, googleRows, localRows });
+    const drafts = ghosts.filter(row => +row.start < before && +row.end > from);
+    if (entries.length || timers.length || googleRows.length || localRows.length || drafts.length || context.view === "timeGridThreeDay") {
+      groups.push({ day, from, entries, timers, googleRows, localRows, drafts });
     }
   }
   return <div className="calendar-list" aria-label="Calendar entries by day">
-    {groups.map(({ day, from, entries, timers, googleRows, localRows }) => {
+    {groups.map(({ day, from, entries, timers, googleRows, localRows, drafts }) => {
       const list = (items: typeof entries) => <ul>{items.map(({ row, start, end }) => <li key={row.id}>
         <a href={entryHref(context, row.id)} aria-current={context.entry === row.id ? "true" : undefined}
           onClick={event => openEntry(event, row.id, event.currentTarget, inspect)}>
@@ -238,7 +248,13 @@ export function CalendarList({ range, context, rows, titles, live, inspect, goog
             <strong>{row.title}</strong><span>{row.start_date ? "All day" : row.start_time && clock.format(new Date(row.start_time))} · {googleEventLabel(row)}</span>
           </button>
         </li>)}</ul>}
-        {entries.length ? list(entries.slice(0, 4)) : !timers.length && !googleRows.length && !localRows.length && <p className="muted">No entries on this date.</p>}
+        {drafts.length > 0 && <ul>{drafts.map(row => <li key={row.id}>
+          <button type="button" className="calendar-event-ai-draft calendar-ai-list-item" onClick={() => requestAIReview({ batch: row.batch, item: row.id })}>
+            <strong>{row.title}</strong><span>{aiGhostLabel(row)} · {clock.format(row.start)} – {clock.format(row.end)}</span>
+          </button>
+        </li>)}</ul>}
+        {entries.length ? list(entries.slice(0, 4)) : !timers.length && !googleRows.length && !localRows.length && !drafts.length &&
+          <p className="muted">No entries on this date.</p>}
         {entries.length > 4 && <details>
           <summary>{entries.length - 4} more {entries.length === 5 ? "entry" : "entries"}</summary>
           {list(entries.slice(4))}

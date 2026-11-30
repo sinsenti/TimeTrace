@@ -34,10 +34,11 @@ An unconfirmed legacy recording without a receipt still requires the old review 
 another save or clear its protection simply because the new display is available. Resolve pending
 legacy-only work before cutover, or use the rollback switch to review it safely afterward.
 
-The legacy Assistant and AI/provider **settings UI**, and any unported old-page-only workflows
-(such as editing saved Calendar filter tabs in the old UI), are not reachable in the default
-React-only mode. Their code and existing configuration are retained. This is not deletion of the
-old frontend. React still uses shared browser assets for settings, timer operations, and recovery.
+React Preferences opens the existing AI behavior and provider settings at the old settings URLs.
+The React Assistant supports chat, insights, proposal and instruction decisions, undo/reapply,
+and a separate Calendar overlay of pending session proposals. Standalone AI Quick Add was not ported.
+This is not deletion of the old frontend. React still uses shared browser assets for settings,
+timer operations, and recovery.
 [Permanent cleanup](https://github.com/sinsenti/TimeTrace/issues/123) requires a separate explicit
 owner request, independent of disabling the pages.
 

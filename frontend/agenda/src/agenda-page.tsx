@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { aiAppliedChanged } from "./assistant/review-events";
 import { localDay, shiftDay } from "./local-day";
 import { readDay } from "./reads";
 import { ActiveTimers } from "./active-timers";
@@ -109,8 +110,13 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
       }
       retry();
     }
+    const onApproval = () => { setExportRevision(n => n + 1); retry(); };
     window.addEventListener("timetrace:timer-mutated", onTimerMutation);
-    return () => window.removeEventListener("timetrace:timer-mutated", onTimerMutation);
+    window.addEventListener(aiAppliedChanged, onApproval);
+    return () => {
+      window.removeEventListener("timetrace:timer-mutated", onTimerMutation);
+      window.removeEventListener(aiAppliedChanged, onApproval);
+    };
   }, [retry]);
   const previousPlanUpdate = useRef(planUpdate);
   useEffect(() => {
