@@ -387,9 +387,8 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
         style={paint && { backgroundColor: paint.background, color: paint.ink }}>
         <div>
           <div className="calendar-task-title">
-            {canDrop && fresh && <span className="calendar-task-grip" data-calendar-drag aria-hidden="true"
-              title="Drag to a time slot">⋮⋮</span>}
             <a href={taskDetailHref(task.id, returnTo)} draggable={false}
+              title={canDrop && fresh ? "Drag to a time slot, or click to open task details" : undefined}
               data-calendar-drag={canDrop && !!fresh || undefined}
               className={canDrop && fresh ? "calendar-task-drag-title" : undefined}><strong>{task.title}</strong></a>
             {task.status.toLowerCase() !== "ongoing" && <span className="calendar-task-chip">{task.estimated_minutes || 15}m</span>}

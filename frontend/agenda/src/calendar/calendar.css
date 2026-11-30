@@ -83,9 +83,8 @@
 .calendar-task-painted .calendar-task-chip, .calendar-task-painted .calendar-task-footer button {
   background: rgb(0 0 0 / 60%); color: white; border-color: transparent;
 }
-.calendar-task-grip { color: inherit; cursor: grab; font-weight: 800; padding-inline: .24rem; touch-action: none; user-select: none; }
-.calendar-task-grip:active, .calendar-task-drag-title:active { cursor: grabbing; }
 .calendar-task-drag-title { cursor: grab; user-select: none; }
+.calendar-task-drag-title:active { cursor: grabbing; }
 .calendar-task-painted a:focus-visible { outline-color: currentColor !important; }
 .calendar-task-painted button:focus-visible { outline-color: #12131d !important; box-shadow: 0 0 0 2px #fff; }
 .calendar-task-painted button:disabled { opacity: .75; cursor: default; }
