@@ -76,10 +76,12 @@ snapshot.
   without opening a dialog. Linked work, recurring occurrences, Google effects, or other
   dependencies still open the removal review; Cancel restores the block. The task is never
   deleted. If the write is unconfirmed, check the receipt instead of dropping again.
-  In dated time grids, drag a scheduled or uncertain
-  legacy session to move it, or drag its bottom edge to resize its known end. The gesture opens
-  the existing edit dialog with the proposed times and any recurrence-scope choices. The grid
-  keeps showing saved times until the write is acknowledged. Recorded work and live timers are
+  In dated time grids, drag a session's bottom edge to change its end. Resizing an ordinary local
+  schedule saves directly; recurring or legacy edits still show the applicable scope and review.
+  Moving the whole block opens the edit dialog. The grid shows saved times until the daemon
+  acknowledges the change. **Save extension** saves once and closes the Calendar extension editor.
+  Entry details show same-day times with a single date and offset, and don't repeat an unchanged
+  original range. Recorded work and live timers are
   not draggable. In Month, moving a timed entry preserves its local clock time; an empty day
   or task drop starts from a 09:00 draft, and a multi-day selection keeps the selected day boundaries.
   The inspector remains the non-drag alternative. Imported Google events are read-only, and

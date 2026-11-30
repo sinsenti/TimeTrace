@@ -5,17 +5,13 @@ import { CalendarTimeField } from "./time-field";
 import { planEndpoint, planInputTime, planInterval } from "../plan-times";
 import { useRead } from "../use-read";
 import type { CalendarPosition } from "./data";
-import { deleteLegacy, legacyRecurring, updateLegacy, updateSchedule, type DeleteScope, type EditableEntry, type LegacyEntry } from "./mutations";
+import { deleteLegacy, legacyRecurring, requiresCalendarWriteReview, updateLegacy, updateSchedule, type DeleteScope, type EditableEntry, type LegacyEntry } from "./mutations";
 
 import type { ProposedTime } from "./entry-gesture";
 import { CalendarTagsField, CalendarTimeControls, submitCalendarDraft } from "./draft-fields";
 
 export type WriteReview = { row: EditableEntry; attempt: string; message: string };
 type Failed = (review: WriteReview) => void;
-
-function requiresReview(error: unknown) {
-  return unconfirmed(error) || (error instanceof PlanRequestError && [404, 409].includes(error.status));
-}
 
 function LegacyTaskPicker({ choose }: { choose: (id: string | null, title: string) => void }) {
   const [query, setQuery] = useState("");
@@ -104,7 +100,7 @@ export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, sa
       saved(entry);
       close();
     } catch (failure) {
-      if (requiresReview(failure)) {
+      if (requiresCalendarWriteReview(failure)) {
         hold({ row, attempt: `Edit: ${to ? planInterval(from, to) : "interval with no saved end"}${chosen === "all_future" ? " · All future occurrences" : ""}.`,
           message: unconfirmed(failure) ? "Save not confirmed." : (failure as Error).message });
         close();

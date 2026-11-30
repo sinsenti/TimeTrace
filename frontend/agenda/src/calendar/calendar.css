@@ -151,6 +151,16 @@
 }
 .calendar-details::backdrop { background: rgb(0 0 0 / .55); }
 .calendar-details h3 { scroll-margin-top: 1rem; }
+.calendar-entry-metadata {
+  display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr);
+  gap: .35rem .7rem; margin-block: .6rem; font-size: .875rem;
+}
+.calendar-entry-metadata dt { color: var(--muted); }
+.calendar-entry-metadata dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@media (max-width: 32rem) {
+  .calendar-entry-metadata { grid-template-columns: minmax(0, 1fr); gap: .1rem; }
+  .calendar-entry-metadata dd:not(:last-child) { margin-bottom: .35rem; }
+}
 .calendar-details a { display: inline-flex; align-items: center; min-height: 44px; }
 .calendar-list { margin-top: .75rem; }
 .calendar-grid {

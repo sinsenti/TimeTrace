@@ -31,7 +31,7 @@ export type CalendarEventGestures = {
   allows: (row: CalendarEntry) => boolean;
   canRemove: (row: CalendarEntry) => boolean;
   remove: (row: CalendarEntry, launcher: HTMLElement) => void;
-  preview: (row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime) => void;
+  edit: (row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime, gesture: "move" | "resize") => void;
 };
 
 function entryHref(context: CalendarContext, id: string) {
@@ -96,15 +96,16 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, []);
   const byId = new Map(rows.map(row => [row.id, row]));
-  function propose({ event, el, revert }: { event: EventClickArg["event"]; el: HTMLElement; revert: () => void }, monthDelta?: { start: number; end: number }) {
+  function propose({ event, el, revert }: { event: EventClickArg["event"]; el: HTMLElement; revert: () => void },
+    gesture: "move" | "resize", monthDelta?: { start: number; end: number }) {
     const row = byId.get(event.id);
     const proposal = row && gestures?.allows(row) && (monthDelta
       ? calendarGesture(row, shiftCalendarWallDays(new Date(row.start_time), monthDelta.start),
         row.end_time ? shiftCalendarWallDays(new Date(row.end_time), monthDelta.end) : null, false)
       : calendarGesture(row, event.start, event.end, event.allDay));
-    // A gesture is just a draft. Put the event back until the daemon acknowledges saving.
+    // The grid displays saved times until the daemon acknowledges the edit.
     revert();
-    if (row && proposal && gestures) gestures.preview(row, el, proposal);
+    if (row && proposal && gestures) gestures.edit(row, el, proposal, gesture);
   }
   return <div className="calendar-grid" role="region" aria-label="Calendar grid" tabIndex={keyboard ? 0 : undefined} ref={grid}>
     <FullCalendar ref={calendar} key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
@@ -141,9 +142,9 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
         // FullCalendar can still register a grid hit from the dragged block's center
         // after the pointer has already landed in the planning rail.
         if (droppedOnRail.current) { arg.revert(); return; }
-        propose(arg, context.view === "dayGridMonth" ? { start: arg.delta.days, end: arg.delta.days } : undefined);
+        propose(arg, "move", context.view === "dayGridMonth" ? { start: arg.delta.days, end: arg.delta.days } : undefined);
       }}
-      eventResize={arg => propose(arg, context.view === "dayGridMonth" ? { start: arg.startDelta.days, end: arg.endDelta.days } : undefined)}
+      eventResize={arg => propose(arg, "resize", context.view === "dayGridMonth" ? { start: arg.startDelta.days, end: arg.endDelta.days } : undefined)}
       select={({ start, end, allDay, view, jsEvent }) => {
         if (!jsEvent) return; // Keyboard highlighting is a preview, not a selection gesture.
         view.calendar.unselect();

@@ -24,6 +24,7 @@ import { taskPaint, type TaskPaint } from "./colors";
 import { useGoogleEventInspector, useGoogleEvents } from "../google/details";
 import { useGoogle } from "../google/state";
 import { isProviderPlan } from "../google/plan-types";
+import { calendarIntervalFormatter } from "./interval-display";
 import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
@@ -35,8 +36,7 @@ const detailedTime = new Intl.DateTimeFormat(undefined, {
 });
 const calendarPath = previewRoutes.calendar.preview;
 const noon = (day: string) => new Date(`${day}T12:00:00`);
-const interval = (start: string, end: string | null) =>
-  `${detailedTime.format(new Date(start))} – ${end ? detailedTime.format(new Date(end)) : "End unknown"}`;
+const interval = calendarIntervalFormatter();
 
 function CalendarFilters({ rows, titles, filter, change }: {
   rows: CalendarEntry[]; titles: CalendarTitles; filter: CalendarFilter | null; change: (filter: CalendarFilter | null) => void;
@@ -96,12 +96,13 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
     </div>
     {!row ? <p role="status">This entry is not visible in the current range and filter.</p> : <>
       <p><strong>{entryTitle(row, titles)}</strong> · {entryKind(row)}</p>
-      <dl>
+      <dl className="calendar-entry-metadata">
         <dt>{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</dt>
         <dd>{interval(row.start_time, row.end_time)}</dd>
         {row.kind === "scheduled_session" && !isProviderPlan(row) && <>
           <dt>{row.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt>
-          <dd>{interval(row.original_start, row.original_end)}</dd>
+          <dd>{row.original_start === row.start_time && row.original_end === row.end_time
+            ? "Same as current" : interval(row.original_start, row.original_end)}</dd>
         </>}
         {row.kind === "recorded_work" && <>
           <dt>Source</dt><dd>{row.provenance === "timer" ? "Timer" : "Manual recording"}</dd>
@@ -180,8 +181,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     allows: canGesture,
     canRemove: canDropToRemove,
     remove(row: CalendarEntry, launcher: HTMLElement) { removeFromRail(selection(row), launcher); },
-    preview(row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime) {
-      editGesture(selection(row), launcher, proposal);
+    edit(row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime, gesture: "move" | "resize") {
+      editGesture(selection(row), launcher, proposal, gesture);
     },
   };
   return <div className="calendar-results-layout" ref={totalsResize.workspace}

@@ -102,6 +102,54 @@ async function probeCalendarWrites(phase) {
   }
   const meta = 'tt-calendar-111-browser';
   try {
+    if (phase === 'duration-edit') {
+      const task = await api('/api/tasks', 'POST', {title: `Direct duration ${crypto.randomUUID().slice(0, 8)}`});
+      const day = '2092-07-24';
+      const plan = await api('/scheduled-sessions', 'POST', {
+        task_id: task.id, start_time: utc(`${day}T09:00`), end_time: utc(`${day}T10:00`),
+      });
+      await go(day);
+      const card = await wait(() => scheduledCard(plan.id), 'Missing scheduled card');
+      const scroller = card.closest('.fc-scroller');
+      scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 100;
+      await new Promise(resolve => setTimeout(resolve, 50));
+      const handle = card.querySelector('.fc-event-resizer-end');
+      // Synthetic pointer events don't establish :hover, which normally shows the handle.
+      handle.style.display = 'block';
+      const box = handle.getBoundingClientRect();
+      const [first, second] = [...document.querySelectorAll('.fc-timegrid-slot-lane[data-time]')];
+      const slotHeight = second.getBoundingClientRect().top - first.getBoundingClientRect().top;
+      const slotMs = Date.parse(`2000-01-01T${second.dataset.time}Z`) - Date.parse(`2000-01-01T${first.dataset.time}Z`);
+      const x = Math.round(box.left + box.width / 2), y = Math.round(box.top + box.height / 2);
+      const target = Math.round(y + slotHeight * 2);
+      const send = (target, type, clientY) => target.dispatchEvent(new MouseEvent(type, {
+        bubbles: true, cancelable: true, clientX: x, clientY, buttons: type === 'mouseup' ? 0 : 1,
+      }));
+      let opened = false;
+      const dialogs = new MutationObserver(() => { opened ||= Boolean(activeDialog()); });
+      dialogs.observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['open']});
+      try {
+        send(handle, 'mousedown', y);
+        send(document, 'mousemove', y + Math.round(slotHeight));
+        send(document, 'mousemove', target);
+        send(document, 'mouseup', target);
+        await wait(() => text('Current schedule saved.'), 'Resizing did not save automatically');
+        check(!opened && !activeDialog() && writes.length === 1, 'Plain resize opened a dialog or wrote twice');
+      } finally { dialogs.disconnect(); }
+      const resized = await point(plan.id);
+      check(+new Date(resized.end_time) === +new Date(plan.end_time) + slotMs * 2 &&
+        resized.start_time === plan.start_time && resized.original_end === plan.original_end, 'Resize changed the wrong endpoints');
+      await go(day, plan.id);
+      await click('Extend current schedule');
+      const later = `${day}T13:00`;
+      await setTime('Proposed current scheduled end', later);
+      await click('Save extension');
+      await wait(() => !document.querySelector('dialog.plan-dialog[open]') && text('Extension saved.'), 'Extension did not close on save');
+      check(writes.length === 2 && writes[1] === `POST /scheduled-sessions/${plan.id}/extend`, 'Extension did not send exactly one write');
+      const extended = await point(plan.id);
+      check(+new Date(extended.end_time) === +new Date(later) && extended.original_end === plan.original_end, 'Extension changed original plan');
+      return {writes};
+    }
     if (phase === 'time-picker') {
       await go('2093-04-04');
       await click('Plan session');
@@ -177,6 +225,7 @@ async function probeCalendarWrites(phase) {
       const id = saved.searchParams.get('entry'), original = await point(id);
       await go(saved.searchParams.get('date'), id);
       await wait(() => text('Synthetic original plan', document.querySelector('.calendar-details') ?? document.createElement('div')), 'Missing fresh plan');
+      check(text('Same as current', document.querySelector('.calendar-entry-metadata')), 'Unchanged original was repeated');
       const heading = document.getElementById('calendar-entry-title');
       heading.focus();
       heading.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }));
@@ -257,9 +306,8 @@ async function probeCalendarWrites(phase) {
 
       await click('Extend current schedule');
       await setTime('Proposed current scheduled end', '2000-01-04T13:00');
-      await click('Preview extension');
       loseExtension = true;
-      await click('Apply extension');
+      await click('Save extension');
       await wait(() => text('Action not confirmed:'), 'Lost ACK did not trigger hold');
       await click('Close');
       const stored = {id, linked, unlinked: unlinked.id, fallback, utcEnd: utc('2000-01-04T13:00'), originalEnd: original.original_end};
