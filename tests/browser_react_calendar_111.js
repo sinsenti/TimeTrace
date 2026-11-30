@@ -122,6 +122,14 @@ async function probeCalendarWrites(phase) {
       check(!taskInput().readOnly && document.querySelectorAll('#calendar-entry .calendar-plan-details-editor').length === 1,
         'Expected one editable detail form');
       check(!button('Change task') && !button('Add description') && !button('Cancel details edit'), 'Entry still requires separate edit modes');
+      const taskStyle = getComputedStyle(taskInput()), notesStyle = getComputedStyle(description());
+      check(taskStyle.fontFamily === notesStyle.fontFamily && taskStyle.borderRadius === notesStyle.borderRadius &&
+        taskStyle.padding === notesStyle.padding, 'Description should match the task field');
+      const singleLineHeight = description().offsetHeight;
+      set('Session description', 'First line\nSecond line\nThird line\nFourth line');
+      if (CSS.supports('field-sizing', 'content')) {
+        await wait(() => description().offsetHeight > singleLineHeight, 'Description did not grow for multiline notes');
+      }
       set('Session description', 'Precise session notes');
       set('Task', next.title);
       await wait(() => document.querySelector('#calendar-entry button[type=submit]')?.disabled, 'Unselected name can be submitted');
