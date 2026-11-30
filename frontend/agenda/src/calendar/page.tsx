@@ -325,7 +325,7 @@ function CalendarWorkspace() {
         history.replaceState(null, "", calendarHref(calendarPath, next));
         setContext(next);
       }} recordingBlocked={actions.recordingBlocked} record={actions.recordSlot}
-        planSaved={(owner, saved) => committed({ owner, saved, source: null, message: "Scheduled session saved." })}
+        planSaved={(owner, saved) => committed({ owner, saved, message: "Scheduled session saved." })}
         tasksChanged={() => committed({})} />
       {planningResize.separator}
       <section className="calendar-range" aria-labelledby="calendar-range">

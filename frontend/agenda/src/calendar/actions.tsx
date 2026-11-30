@@ -133,7 +133,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
     const { owner, action } = intent;
     if (action === "create") editor = <PlanCreate launcher={intent.launcher} close={close} day={owner.date} defaultMinutes={intent.minutes}
       interval={intent.interval} createDraftTask={createDraftTask}
-      acknowledge={saved => change({ owner, source: saved ? null : undefined, saved, message: saved ? "Scheduled session saved." : undefined })} />;
+      acknowledge={saved => change({ owner, saved, message: saved ? "Scheduled session saved." : undefined })} />;
     if (action === "record-new" || action === "record" && "row" in intent && intent.row.kind === "scheduled_session") {
       const plan = "row" in intent && intent.row.kind === "scheduled_session" ? intent.row : undefined;
       editor = <ManualRecording day={plan ? localDay(new Date(plan.start_time)) : owner.date} plan={plan}

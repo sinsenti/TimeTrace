@@ -75,9 +75,14 @@ async function probeCalendarWrites(phase) {
       set('Tags', '#calendar111');
       set('Plan notes', 'Synthetic original plan');
       await click('Add to schedule');
-      await wait(() => entry() && text('Schedule saved.', document.querySelector('dialog[open]')), 'No create ACK');
-      const id = entry(), original = await point(id);
+      await wait(() => text('Schedule saved.', document.querySelector('dialog[open]')), 'No create ACK');
       await click('Done');
+      const openSaved = () => [...document.links].find(link => link.textContent === 'Open saved entry on its start date');
+      await wait(openSaved, 'Missing link to the saved schedule');
+      check(!entry() && !document.querySelector('#calendar-entry[open]'), 'Creation unexpectedly opened Entry details');
+      const saved = new URL(openSaved().href);
+      const id = saved.searchParams.get('entry'), original = await point(id);
+      await go(saved.searchParams.get('date'), id);
       await wait(() => text('Synthetic original plan', document.querySelector('.calendar-details') ?? document.createElement('div')), 'Missing fresh plan');
       const fallback = [...document.links].find(link => link.textContent === 'Back to current Calendar')?.href;
       const timerLink = [...document.links].find(link => link.textContent.startsWith('Start working on this plan'))?.href;
