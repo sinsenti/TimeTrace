@@ -11,6 +11,8 @@ import { legacyUiEnabled, previewRoutes } from "../preview-routes";
 import type { LivePlacement } from "./live";
 import type { TaskPaint } from "./colors";
 import { calendarGesture, type ProposedTime } from "./entry-gesture";
+import { calendarMonthSlot, shiftCalendarWallDays } from "./selection";
+import { cursorRange, type Cursor } from "./keyboard";
 
 const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -38,14 +40,33 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
   inspect(entry, launcher);
 }
 
-export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, taskPaints, dropTask, selectRange, gestures }: ScheduleProps & {
+export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, taskPaints, dropTask, selectRange, gestures, scrollNow, cursor, keyboard }: ScheduleProps & {
   taskPaints: ReadonlyMap<string, TaskPaint>;
   dropTask?: (card: HTMLElement, date: Date) => void;
   selectRange?: (start: Date, end: Date) => void;
   gestures?: CalendarEventGestures;
+  scrollNow: number;
+  cursor?: Cursor;
+  keyboard: boolean;
 }) {
   const grid = useRef<HTMLDivElement>(null);
   const calendar = useRef<FullCalendar>(null);
+  useLayoutEffect(() => {
+    const api = calendar.current?.getApi();
+    if (!api) return;
+    api.unselect();
+    if (!cursor) return;
+    const range = cursorRange(cursor, slotMinutes);
+    if (context.view === "dayGridMonth") {
+      api.select({ start: localDay(range.start), end: shiftDay(localDay(new Date(+range.end - 1)), 1), allDay: true });
+    } else {
+      api.select(range);
+      api.scrollToTime(calendarScrollTime(true, cursor.at));
+    }
+  }, [cursor, slotMinutes, context.date, context.view]);
+  useLayoutEffect(() => {
+    if (scrollNow) calendar.current?.getApi().scrollToTime(calendarScrollTime(true));
+  }, [scrollNow]);
   useLayoutEffect(() => {
     const node = grid.current;
     if (!node) return;
@@ -61,26 +82,34 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, []);
   const byId = new Map(rows.map(row => [row.id, row]));
-  function propose({ event, el, revert }: { event: EventClickArg["event"]; el: HTMLElement; revert: () => void }) {
+  function propose({ event, el, revert }: { event: EventClickArg["event"]; el: HTMLElement; revert: () => void }, monthDelta?: { start: number; end: number }) {
     const row = byId.get(event.id);
-    const proposal = row && gestures?.allows(row) && calendarGesture(row, event.start, event.end, event.allDay);
+    const proposal = row && gestures?.allows(row) && (monthDelta
+      ? calendarGesture(row, shiftCalendarWallDays(new Date(row.start_time), monthDelta.start),
+        row.end_time ? shiftCalendarWallDays(new Date(row.end_time), monthDelta.end) : null, false)
+      : calendarGesture(row, event.start, event.end, event.allDay));
     // A gesture is just a draft. Put the event back until the daemon acknowledges saving.
     revert();
     if (row && proposal && gestures) gestures.preview(row, el, proposal);
   }
-  return <div className="calendar-grid" aria-label="Calendar grid" ref={grid}>
+  return <div className="calendar-grid" role="region" aria-label="Calendar grid" tabIndex={keyboard ? 0 : undefined} ref={grid}>
     <FullCalendar ref={calendar} key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
       height="max(26rem, calc(100dvh - 10rem))" allDaySlot={false} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
       slotDuration={{ minutes: slotMinutes }} defaultTimedEventDuration={{ minutes: slotMinutes }} nowIndicator
       droppable={Boolean(dropTask)} dropAccept="[data-calendar-drag]"
-      drop={({ draggedEl, date, allDay }) => { if (!allDay) dropTask?.(draggedEl, date); }}
+      drop={({ draggedEl, date, allDay }) => dropTask?.(draggedEl, allDay ? calendarMonthSlot(date, slotMinutes).start : date)}
       eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={Boolean(selectRange)} selectMirror
-      eventDrop={propose} eventResize={propose}
-      selectAllow={({ allDay }) => !allDay}
-      select={({ start, end, view }) => {
+      eventDrop={arg => propose(arg, context.view === "dayGridMonth" ? { start: arg.delta.days, end: arg.delta.days } : undefined)}
+      eventResize={arg => propose(arg, context.view === "dayGridMonth" ? { start: arg.startDelta.days, end: arg.endDelta.days } : undefined)}
+      select={({ start, end, allDay, view, jsEvent }) => {
+        if (!jsEvent) return; // Keyboard highlighting is a preview, not a selection gesture.
         view.calendar.unselect();
-        selectRange?.(start, end);
+        if (!allDay) selectRange?.(start, end);
+        else if (+shiftCalendarWallDays(start, 1) === +end) {
+          const slot = calendarMonthSlot(start, slotMinutes);
+          selectRange?.(slot.start, slot.end);
+        } else selectRange?.(start, end);
       }}
       dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
       views={{ timeGrid: { dayHeaderFormat: { weekday: "short", month: "numeric", day: "numeric" } },
@@ -94,13 +123,14 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
           id: row.id, title: entryTitle(row, titles), start: row.start_time, end: row.end_time ?? undefined,
           url: entryHref(context, row.id),
           backgroundColor: paint?.background, textColor: paint?.ink,
-          extendedProps: { label: entryKind(row) },
+          extendedProps: { label: entryKind(row), caption: [row.task_id ? row.notes : null, row.tags].filter(Boolean).join(" · ") },
           classNames: paint ? [kind, "calendar-event-painted"] : [kind],
         };
       }), ...live.map(row => ({ id: row.id, title: row.title, start: row.start, end: row.end,
         url: row.href, extendedProps: { label: row.label, live: true }, classNames: ["calendar-event-live"] }))]}
       eventContent={({ event, timeText }) => <span className="calendar-event-text">
         {timeText && <span>{timeText} · </span>}<strong>{event.title}</strong><br />{event.extendedProps.label}
+        {event.extendedProps.caption && <><br />{event.extendedProps.caption}</>}
       </span>}
       eventDidMount={({ event, el, timeText }) => {
         el.setAttribute("aria-label", [event.title, event.extendedProps.label, timeText].filter(Boolean).join(", "));
@@ -129,6 +159,7 @@ export function CalendarList({ range, context, rows, titles, live, inspect }: Sc
           <strong>{entryTitle(row, titles)}</strong>
           <span className="muted">{entryKind(row)} · {start < from ? "Continues · " : ""}
             {clock.format(start)}{row.end_time ? ` – ${clock.format(end)}` : " · End unknown"}</span>
+          {(row.tags || (row.task_id && row.notes)) && <span className="muted">{[row.task_id ? row.notes : null, row.tags].filter(Boolean).join(" · ")}</span>}
         </a>
       </li>)}</ul>;
       return <section key={day} data-date={day}>

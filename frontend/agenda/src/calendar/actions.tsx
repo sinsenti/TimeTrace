@@ -6,6 +6,7 @@ import { PlanCreate, planCreatePending, type CreateDraftTask } from "../plan-cre
 import { PlanExtension } from "../plan-extension";
 import type { PlanOperationResult } from "../plan-operation";
 import { PlanRemoval } from "../plan-removal";
+import { StartWorking } from "../plan-start";
 import { planInterval } from "../plan-times";
 import { workApi } from "../work-api";
 import { ManualRecording, ManualRecordingRecovery, type SlotRecordingSeed } from "../work-recording";
@@ -67,7 +68,7 @@ function ReviewAttempt({ review, reviewed }: {
   </section>;
 }
 
-export function useCalendarActions(context: CalendarContext, slotMinutes: number, change: (change: CalendarChange) => void, fallbackFocus: () => void) {
+export function useCalendarActions(context: CalendarContext, slotMinutes: number, change: (change: CalendarChange) => void, fallbackFocus: () => void, openTimers: () => void) {
   const [intent, setIntent] = useState<Intent>();
   const [taskVersion, tasksChanged] = useState(0);
   const [nestedTask, setNestedTask] = useState<Parameters<CreateDraftTask>>();
@@ -163,11 +164,19 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
         setIntent({ owner: context, launcher: event.currentTarget, action, ...selection });
       }}>{label}</button>;
     }
+    function revealTimerRecovery() {
+      change({ source: row.id, clear: true });
+      openTimers();
+    }
     return <>
       <div className="plan-actions">
         {button("edit", row.kind === "scheduled_session" ? "Edit current schedule" : "Edit legacy entry")}
         {row.kind === "scheduled_session" && button("extend", "Extend current schedule")}
-        {row.kind === "scheduled_session" && row.task_id && button("record", "Record time from this plan", blocked || recordingBlocked)}
+        {row.kind === "scheduled_session" && row.task_id && <>
+          <StartWorking plan={row} blocked={blocked} refresh={() => change({})}
+            onAccepted={revealTimerRecovery} onUnconfirmed={revealTimerRecovery} />
+          {button("record", "Record time from this plan", blocked || recordingBlocked)}
+        </>}
         {button("remove", row.kind === "scheduled_session" ? "Remove, delete or fit schedule" : "Delete legacy entry…")}
       </div>
       {entryBlocked && <p>Review the earlier Calendar attempt before editing this entry again.</p>}
@@ -189,8 +198,13 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
         if (task) nestedTask[1](task);
         tasksChanged(version => version + 1);
       }} />}
-    </>, recoveries, entryControls, recordingBlocked, taskVersion,
+    </>, recoveries, entryControls, recordingBlocked, taskVersion, planBlocked,
     canGesture(row: CalendarEntry) { return !intent && !blockedEntry(row); },
+    keyEdit(selection: Selection, action: "edit" | "remove") {
+      const launcher = planButton.current;
+      if (!launcher || intent || blockedEntry(selection.row)) return;
+      setIntent({ ...selection, owner: context, launcher, action });
+    },
     editGesture(selection: Selection, launcher: HTMLElement, proposal: ProposedTime) {
       if (intent || blockedEntry(selection.row)) return;
       setIntent({ ...selection, owner: context, launcher, action: "edit", proposal });

@@ -1,32 +1,34 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { planningMaxWidth, planningMinWidth, planningWidth, planningWidthKey } from "./planning-width";
 
-export function usePlanningResize() {
-  const workspace = useRef<HTMLDivElement>(null);
+export function usePlanningResize(side: "left" | "right" = "left") {
+  const right = side === "right";
+  const key = right ? "timetrace_right_sidebar_width" : planningWidthKey;
+  const direction = right ? -1 : 1;
+  const [node, workspace] = useState<HTMLDivElement | null>(null);
   const [wanted, setWanted] = useState(() => {
-    try { return planningWidth(Number(localStorage.getItem(planningWidthKey) ?? NaN)); }
+    try { return planningWidth(Number(localStorage.getItem(key) ?? NaN)); }
     catch { return planningWidth(NaN); }
   });
   const [max, setMax] = useState(() => planningMaxWidth(window.innerWidth));
   const width = planningWidth(wanted, max);
   const drag = useRef<{ pointer: number; from: number; width: number; wanted: number } | null>(null);
   useLayoutEffect(() => {
-    const node = workspace.current;
     if (!node) return;
     const measure = () => setMax(planningMaxWidth(node.clientWidth));
     const watch = new ResizeObserver(measure);
     measure();
     watch.observe(node);
     return () => watch.disconnect();
-  }, []);
+  }, [node]);
 
   function store(value: number) {
     setWanted(value);
-    try { localStorage.setItem(planningWidthKey, String(value)); } catch { /* Apply in memory if storage is blocked. */ }
+    try { localStorage.setItem(key, String(value)); } catch { /* Apply in memory if storage is blocked. */ }
   }
 
   function pointerWidth(x: number, start: { from: number; width: number }) {
-    return planningWidth(start.width + x - start.from, max);
+    return planningWidth(start.width + (x - start.from) * direction, max);
   }
 
   function finish(event: PointerEvent<HTMLDivElement>, save: boolean) {
@@ -37,8 +39,9 @@ export function usePlanningResize() {
     else setWanted(start.wanted);
   }
 
-  const separator = <div className="calendar-planning-resize" role="separator" tabIndex={0}
-    aria-orientation="vertical" aria-label="Resize planning tasks" aria-controls="calendar-planning"
+  const separator = <div className={right ? "calendar-planning-resize calendar-totals-resize" : "calendar-planning-resize"}
+    role="separator" tabIndex={0} aria-orientation="vertical" aria-label={right ? "Resize totals" : "Resize planning tasks"}
+    aria-controls={right ? "calendar-totals" : "calendar-planning"}
     aria-valuemin={planningMinWidth} aria-valuemax={max} aria-valuenow={width} aria-valuetext={`${width} pixels`}
     onPointerDown={event => {
       if (!event.isPrimary || event.button !== 0) return;
@@ -53,7 +56,7 @@ export function usePlanningResize() {
     onLostPointerCapture={event => finish(event, false)}
     onKeyDown={event => {
       const step = event.shiftKey ? 48 : 16;
-      const value = event.key === "ArrowLeft" ? width - step : event.key === "ArrowRight" ? width + step
+      const value = event.key === "ArrowLeft" ? width - step * direction : event.key === "ArrowRight" ? width + step * direction
         : event.key === "Home" ? planningMinWidth : event.key === "End" ? max : undefined;
       if (value === undefined) return;
       event.preventDefault();

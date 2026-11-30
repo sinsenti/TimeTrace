@@ -7,6 +7,7 @@ import "./agenda-navigation.css";
 declare global {
   function getUserSettings(): CalendarPreferences & CalendarTimePreferences & CalendarColorPreferences & {
     appearance: "light" | "dark"; lightTheme: string; totalsVisible: boolean; calendarDensity: number;
+    hideLeftSidebar: boolean | string; lastHideLeftSidebar: boolean; enableVimMotions: boolean;
   };
   function applyAppearance(): void;
   function setAppearancePreference(key: "appearance" | "lightTheme", value: string): void;

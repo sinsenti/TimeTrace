@@ -12,10 +12,18 @@ import { clearTaskHold, createPlanningTask, markScheduled, planningPlanHeld, pla
   readTaskHold, saveSlotPlan, type PlanningTask } from "./planning-api";
 import type { SlotRecordingSeed } from "../work-recording";
 import { taskPaint, type CalendarColorPreferences } from "./colors";
+import { localDay } from "../local-day";
+import { planningDateCue, planningOpen } from "./planning-cues";
+import { StatusTabEditor, useCalendarStatusTabs } from "./status-tabs";
+import { TaskEditor } from "../tasks/editor";
+import { CompletionDialog } from "../tasks/completion";
+import type { Policy } from "../tasks/api";
+import "../tasks/page.css";
 
 const stackedPlanning = "(max-width: 50rem)";
 
 const statusKey = "timetrace_calendar_preview_planning_status";
+const filterKey = "timetrace_calendar_planning_filters";
 type PlanningFilter = Filter & { title: string };
 const estimateOperators = { "": "Any estimate", lt: "Less than", lte: "At most", eq: "Exactly", gte: "At least" };
 function normalizedFilter(raw: Partial<PlanningFilter> | null, status: string): PlanningFilter {
@@ -34,8 +42,9 @@ function initialPlanningFilter(): PlanningFilter {
   try {
     status = localStorage.getItem("timetrace_dashboard_status_filter") || status;
     const preview = localStorage.getItem(statusKey);
-    const saved = normalizedFilter(JSON.parse(localStorage.getItem("timetrace_dashboard_custom_filter") || "null"), status);
-    return { ...saved, status: preview || saved.status };
+    const saved = normalizedFilter(JSON.parse(localStorage.getItem("timetrace_dashboard_custom_filter") || "null"), preview || status);
+    const stored = JSON.parse(localStorage.getItem(filterKey) || "null");
+    return stored ? normalizedFilter(stored, preview || saved.status) : { ...saved, status: preview || saved.status };
   } catch { return normalizedFilter(null, status); }
 }
 function scopedPlanningFilter(value: string | undefined, fallback: PlanningFilter) {
@@ -45,7 +54,7 @@ function scopedPlanningFilter(value: string | undefined, fallback: PlanningFilte
 }
 
 type Captured = { launcher: HTMLButtonElement; owner: CalendarContext };
-type Intent = Captured & ({ mode: "task" } | { mode: "slot"; task: PlanningTask; droppedStart?: string });
+type Intent = Captured & ({ mode: "task"; taskId?: string; recover?: boolean } | { mode: "slot"; task: PlanningTask; droppedStart?: string });
 export type PlanningDrop = (card: HTMLElement, date: Date) => void;
 type Dialog = { launcher: HTMLButtonElement; close: () => void };
 
@@ -193,7 +202,7 @@ export function CalendarTaskCreator({ launcher, close, statuses, created, return
   return <PlanDialog launcher={launcher} title="Create planning task" cancel={cancel}>
     {saved ? <>
       <p role="status">{returnTo ? <>Task created. <a href={taskDetailHref(saved.id, returnTo)}>{saved.title}</a></>
-        : <>Task created and attached to the draft. The time is not saved yet.</>}</p>
+        : <>Task created and attached to the draft. The selected time is not saved yet.</>}</p>
       <button type="button" onClick={close}>Done</button>
     </> : broken ? <>
       <p role="alert">Task safety storage is unavailable or unreadable. No new task can be sent.</p>
@@ -223,7 +232,7 @@ export function CalendarTaskCreator({ launcher, close, statuses, created, return
     </div> : <form onSubmit={submit}>
       <fieldset disabled={pending}>
         <label>Task title<input required value={title} onChange={event => setTitle(event.currentTarget.value)} /></label>
-        {!returnTo && <p>This saves a task, not time. The task remains saved if you cancel the time draft.</p>}
+        {!returnTo && <p>This does not save the selected time. The task stays saved if you cancel this draft. Hourly title syntax can create a separate plan.</p>}
         <p>Title syntax such as [25m], #tag or an hourly quick-add keeps its normal meaning.</p>
         <label>Description<textarea value={description} onChange={event => setDescription(event.currentTarget.value)} /></label>
         <label>Default tags<input value={tags} onChange={event => setTags(event.currentTarget.value)} /></label>
@@ -250,16 +259,18 @@ export function CalendarTaskCreator({ launcher, close, statuses, created, return
   </PlanDialog>;
 }
 
-export function CalendarPlanning({ context, colors, tasksRead, updateFilters, recordingBlocked, record, planSaved, tasksChanged, canDrop, drop, taskVersion }: {
+export function CalendarPlanning({ context, colors, tasksRead, updateFilters, recordingBlocked, record, planSaved, tasksChanged, canDrop, drop, taskVersion, settings, newTaskRequest }: {
   colors: CalendarColorPreferences; tasksRead: (status: string, rows: PlanningTask[]) => void;
   context: CalendarContext; updateFilters: (value: string) => void; recordingBlocked: boolean;
   record: (capture: Captured, seed: SlotRecordingSeed) => void;
   planSaved: (owner: CalendarContext, plan: SavedPlan) => void; tasksChanged: () => void;
   canDrop: boolean; drop: RefObject<PlanningDrop | null>; taskVersion: number;
+  newTaskRequest: number;
+  settings: Pick<ReturnType<typeof getUserSettings>, "hideLeftSidebar" | "lastHideLeftSidebar">;
 }) {
   const [stacked, setStacked] = useState(() => matchMedia(stackedPlanning).matches);
   const [choice, setChoice] = useState<boolean>();
-  const open = choice ?? (Boolean(context.planning) || !stacked);
+  const open = choice ?? planningOpen(settings.hideLeftSidebar, settings.lastHideLeftSidebar, stacked, Boolean(context.planning));
   const [started, setStarted] = useState(open);
   const panel = useRef<HTMLDetailsElement>(null);
   const [defaults] = useState(initialPlanningFilter);
@@ -267,6 +278,22 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
   const returnTo = calendarHref(previewRoutes.calendar.preview, { ...context, planning: JSON.stringify(filter) });
   const [version, setVersion] = useState(0);
   const [intent, setIntent] = useState<Intent>();
+  const [policy, setPolicy] = useState<Policy>();
+  const [notice, setNotice] = useState("");
+  function taskChanged(message?: string, completion?: Policy | null) {
+    setPolicy(completion ?? undefined);
+    if (message) {
+      setNotice(message);
+      setVersion(n => n + 1);
+      tasksChanged();
+    }
+    close();
+  }
+  function create(launcher: HTMLButtonElement) {
+    let recover = false;
+    try { recover = Boolean(readTaskHold()); } catch { recover = true; }
+    setIntent({ launcher, owner: context, mode: "task", recover });
+  }
   const summary = useRef<HTMLElement>(null);
   useEffect(() => {
     const media = matchMedia(stackedPlanning);
@@ -280,6 +307,7 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
     return () => media.removeEventListener("change", change);
   }, []);
   useEffect(() => { if (open) setStarted(true); }, [open]);
+  useEffect(() => { if (newTaskRequest) setChoice(true); }, [newTaskRequest]);
   useEffect(() => { if (context.planning) setChoice(undefined); }, [context.planning]);
   const close = () => {
     setIntent(undefined);
@@ -288,37 +316,56 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
     });
   };
   return <details id="calendar-planning" className="panel calendar-planning" ref={panel} open={open} onToggle={event => {
-    if (event.currentTarget.open !== open) setChoice(event.currentTarget.open);
+    const next = event.currentTarget.open;
+    if (next === open) return;
+    setChoice(next);
+    // Stacked layout stays a disclosure; only desktop interaction sets its remembered visibility.
+    if (!stacked) {
+      const current = getUserSettings();
+      try { saveUserSettings({ ...current, hideLeftSidebar: "auto", lastHideLeftSidebar: !next }); } catch { /* Local choice still applies. */ }
+    }
   }}>
     <summary ref={summary}>Planning tasks</summary>
-    {(open || started) && <PlanningCards {...{ filter, returnTo, colors, tasksRead, canDrop, drop }} version={version + taskVersion} refresh={() => setVersion(n => n + 1)} change={next => {
+    {notice && <p role="status">{notice}</p>}
+    {(open || started) && <PlanningCards {...{ filter, returnTo, colors, tasksRead, canDrop, drop }} version={version + taskVersion} newTaskRequest={newTaskRequest} refresh={() => setVersion(n => n + 1)} change={next => {
       updateFilters(JSON.stringify(next));
-      if (next.status !== filter.status) {
-        try { localStorage.setItem(statusKey, next.status); } catch { /* URL still owns the scoped filter. */ }
-      }
-    }} create={launcher => setIntent({ launcher, owner: context, mode: "task" })}
+      try {
+        localStorage.setItem(statusKey, next.status);
+        localStorage.setItem(filterKey, JSON.stringify(next));
+      } catch { /* URL still owns the scoped filter. */ }
+    }} create={create}
+      editTask={(taskId, launcher) => setIntent({ launcher, owner: context, mode: "task", taskId })}
       choose={(task, launcher, date) => {
         if (!intent) setIntent({ launcher, owner: context, mode: "slot", task, droppedStart: date?.toISOString() });
       }}
-      dialog={statuses => intent?.mode === "task" ? <CalendarTaskCreator launcher={intent.launcher} close={close} statuses={statuses} returnTo={returnTo}
-        created={() => { setVersion(n => n + 1); tasksChanged(); }} /> : intent?.mode === "slot" ? <SlotOwner {...intent} close={close}
+      dialog={statuses => intent?.mode === "task" ? intent.recover
+        ? <CalendarTaskCreator launcher={intent.launcher} close={close} statuses={statuses} returnTo={returnTo}
+            created={() => { setVersion(n => n + 1); tasksChanged(); }} />
+        : <TaskEditor id={intent.taskId} statuses={statuses.map(name => ({ name }))} guardDraft create={createPlanningTask} finish={taskChanged} />
+        : intent?.mode === "slot" ? <SlotOwner {...intent} close={close}
         recordingBlocked={recordingBlocked} saved={plan => planSaved(intent.owner, plan)} statusRead={() => setVersion(n => n + 1)}
         record={seed => { setIntent(undefined); record(intent, seed); }} /> : null} />}
+    {policy && <CompletionDialog policy={policy} finish={taskChanged} />}
   </details>;
 }
 
-function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, change, create, choose, dialog, canDrop, drop }: {
+function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, change, create, choose, dialog, canDrop, drop, newTaskRequest, editTask }: {
   filter: PlanningFilter; version: number; returnTo: string; colors: CalendarColorPreferences; refresh: () => void;
   tasksRead: (status: string, rows: PlanningTask[]) => void;
   change: (filter: PlanningFilter) => void; create: (launcher: HTMLButtonElement) => void;
+  editTask: (taskId: string, launcher: HTMLButtonElement) => void;
   choose: (task: PlanningTask, launcher: HTMLButtonElement, date?: Date) => void;
   dialog: (statuses: string[]) => React.ReactNode; canDrop: boolean; drop: RefObject<PlanningDrop | null>;
+  newTaskRequest: number;
 }) {
   const { status } = filter;
   const tasks = useRead(planningTasks, JSON.stringify([status, version]));
   const statuses = useRead(planningStatuses, "calendar-planning");
   const names = statuses.read.status === "ready" ? statuses.read.data : [];
   const choices = new Map([["all", "All"], ["hide_completed", "Active"], ...names.map(name => [name, name] as const)]);
+  const { chosen, save: saveTabs, warning: tabWarning } = useCalendarStatusTabs();
+  const visibleTabs = chosen ?? [...choices.keys()];
+  const [tabLauncher, setTabLauncher] = useState<HTMLButtonElement | null>(null);
   if (!choices.has(status)) choices.set(status, `${status} (unavailable)`);
   const [lastReady, retain] = useState<{ status: string; rows: PlanningTask[] }>();
   const fresh = tasks.read.status === "ready" ? tasks.read.data : undefined;
@@ -337,6 +384,14 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
     </select></label>;
   const byId = new Map((fresh ?? previous ?? []).map(task => [task.id, task]));
   const cardList = useRef<HTMLUListElement>(null);
+  const newTaskButton = useRef<HTMLButtonElement>(null);
+  const lastRequest = useRef(0);
+  useEffect(() => {
+    if (newTaskRequest > lastRequest.current) {
+      lastRequest.current = newTaskRequest;
+      if (newTaskButton.current) create(newTaskButton.current);
+    }
+  }, [newTaskRequest, create]);
   useEffect(() => {
     if (!canDrop || !cardList.current) return;
     const draggable = new Draggable(cardList.current, {
@@ -356,12 +411,16 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
     <div className="calendar-planning-tools">
       <input type="search" aria-label="Find a planning task" placeholder="Find a task…" value={filter.title}
         onChange={event => change({ ...filter, title: event.currentTarget.value })} />
-      <button type="button" onClick={event => create(event.currentTarget)}>+ Task</button>
+      <button ref={newTaskButton} type="button" onClick={event => create(event.currentTarget)}>+ Task</button>
     </div>
     <div className="calendar-status-tabs" role="group" aria-label="Planning status">
-      {[...choices].map(([id, label]) => <button key={id} type="button" aria-pressed={status === id}
-        onClick={() => { if (status !== id) change({ ...filter, status: id }); }}>{label}</button>)}
+      {visibleTabs.map(id => <button key={id} type="button" aria-pressed={status === id}
+        onClick={() => { if (status !== id) change({ ...filter, status: id }); }}>{choices.get(id) ?? `${id} (unavailable)`}</button>)}
+      {!visibleTabs.includes(status) && <span>Filter: {choices.get(status) ?? status}</span>}
+      <button type="button" disabled={statuses.read.status !== "ready"} onClick={event => setTabLauncher(event.currentTarget)}>Customize tabs</button>
     </div>
+    {tabLauncher && <StatusTabEditor launcher={tabLauncher} close={() => setTabLauncher(null)} choices={choices}
+      selected={visibleTabs} save={saveTabs} warning={tabWarning} />}
     <details className="calendar-planning-options">
       <summary>Advanced planning filters</summary>
       <button type="button" onClick={refresh}>Refresh tasks</button>
@@ -383,6 +442,7 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
       : <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "task" : "tasks"}` : "No matching planning tasks."}</p>}
     <ul className="calendar-task-cards" ref={cardList}>{rows.map(task => {
       const paint = taskPaint(task, colors);
+      const due = planningDateCue(task.due_date, task.next_occurrence_date || task.assigned_date, localDay());
       return <li key={task.id} data-task-id={task.id} className={paint ? "calendar-task-painted" : undefined}
         style={paint && { backgroundColor: paint.background, color: paint.ink }}>
         <div>
@@ -399,7 +459,8 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
           </a></span>}
           {task.tags && <span className="calendar-task-caption">{task.tags}</span>}
           {task.is_recurring && <span className="calendar-task-caption">Recurring task</span>}
-          {(task.next_occurrence_date || task.assigned_date) && <span className="calendar-task-caption">Target: {task.next_occurrence_date || task.assigned_date}</span>}
+          {due && <span className="calendar-task-chip calendar-task-date" data-urgent={due.urgent || undefined} title={due.detail}>{due.label}</span>}
+          {task.attachments?.trim() && <span className="calendar-task-chip calendar-task-date">Attachments</span>}
         </div>
         <div className="calendar-task-footer">
           {task.category && <span className="calendar-task-chip">{task.category}</span>}
@@ -407,6 +468,7 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
           {task.priority !== "-" && <span className="calendar-task-chip">{task.priority}</span>}
           <button type="button" aria-label={`Schedule ${task.title}`} data-calendar-schedule disabled={!fresh}
             onClick={event => choose(task, event.currentTarget)}>Schedule</button>
+          <button type="button" aria-label={`Edit ${task.title}`} disabled={!fresh} onClick={event => editTask(task.id, event.currentTarget)}>Edit</button>
         </div>
       </li>;
     })}</ul>

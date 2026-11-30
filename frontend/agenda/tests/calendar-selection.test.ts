@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calendarDraftForRange } from "../src/calendar/selection.ts";
+import { calendarDraftForRange, calendarMonthSlot, shiftCalendarWallDays } from "../src/calendar/selection.ts";
+
+test("Month creates a morning slot and shifts entries by local calendar days", () => {
+  const day = new Date(2026, 11, 19);
+  const { start, end } = calendarMonthSlot(day, 30);
+  assert.equal(start.getDate(), 19);
+  assert.equal(start.getHours(), 9);
+  assert.equal(+end - +start, 30 * 60_000);
+  const next = shiftCalendarWallDays(end, 1);
+  assert.equal(next.getDate(), 20);
+  assert.equal(next.getHours(), end.getHours());
+  assert.equal(next.getMinutes(), end.getMinutes());
+});
 
 test("a Calendar selection opens a recording only when its entire range has elapsed", () => {
   const start = new Date("2026-12-17T09:00:00Z");

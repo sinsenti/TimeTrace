@@ -7,6 +7,7 @@ import type { CalendarPosition } from "./data";
 import { deleteLegacy, legacyRecurring, updateLegacy, updateSchedule, type DeleteScope, type EditableEntry, type LegacyEntry } from "./mutations";
 
 import type { ProposedTime } from "./entry-gesture";
+import { CalendarTagsField, CalendarTimeControls, submitCalendarDraft } from "./draft-fields";
 
 export type WriteReview = { row: EditableEntry; attempt: string; message: string };
 type Failed = (review: WriteReview) => void;
@@ -121,13 +122,14 @@ export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, sa
       <p>Discard unsaved changes?</p>
       <button type="button" autoFocus onClick={() => setDiscard(false)}>Keep editing</button>
       <button type="button" onClick={close}>Discard changes</button>
-    </div> : <form onSubmit={submit}>
+    </div> : <form onSubmit={submit} onKeyDown={submitCalendarDraft}>
       <fieldset disabled={pending}>
         <div className="plan-times">
           <PlanTimeField label="Start" value={start} change={value => { setStart(value); setScope("only_this"); }} />
           <label>End<input type="datetime-local" step="1" required={!legacy || Boolean(row.end_time)} value={end}
             onChange={e => { setEnd(e.currentTarget.value); setScope("only_this"); }} /></label>
         </div>
+        <CalendarTimeControls start={start} end={end} update={(from, to) => { setStart(from); setEnd(to); setScope("only_this"); }} />
         {scopeUnknown && <ScopeUnavailable failed={read.status === "failed"} retry={retry} />}
         {scopedResize && <fieldset className="plan-scope">
           <legend>Duration change scope</legend>
@@ -140,7 +142,8 @@ export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, sa
           <p>Task: <strong>{task.title}</strong></p>
           <button type="button" aria-expanded={picker} onClick={() => setPicker(value => !value)}>Change task association</button>
           {picker && <LegacyTaskPicker choose={(id, title) => { setTask({ id, title }); setScope("only_this"); }} />}
-          <label>Tags<input value={tags} onChange={event => { setTags(event.currentTarget.value); setScope("only_this"); }} /></label>
+          <CalendarTagsField value={tags} known={row.tags.split(/\s+/).filter(Boolean)}
+            change={value => { setTags(value); setScope("only_this"); }} />
           <label>Notes<textarea value={notes} onChange={event => { setNotes(event.currentTarget.value); setScope("only_this"); }} /></label>
         </>}
       </fieldset>
