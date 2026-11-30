@@ -69,7 +69,9 @@ async function probeCalendarWrites(phase) {
       await click('Cancel');
       check(writes.length === 0, 'Cancel created a plan');
       await click('Plan session');
-      await click('Choose a task');
+      await wait(() => document.activeElement?.matches('dialog[open] [data-draft-task-search]'), 'New plan did not focus task search');
+      await wait(() => document.querySelector('dialog[open] [aria-label="Suggested tasks"] button'), 'Missing initial task suggestions');
+      check(!document.querySelector('dialog[open] .calendar-time-shortcuts')?.open, 'Time adjustments are not collapsed');
       set('Find a task', task.title);
       await click(taskButton);
       set('Tags', '#calendar111');

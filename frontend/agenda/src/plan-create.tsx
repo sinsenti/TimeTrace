@@ -7,6 +7,7 @@ import { localDay } from "./local-day";
 import { readDay } from "./reads";
 import { useRead } from "./use-read";
 import { CalendarTagsField, CalendarTimeControls, readCalendarTaskTags, submitCalendarDraft } from "./calendar/draft-fields";
+import { findCalendarDraftTasks } from "./calendar/draft-task-suggestions";
 
 type CreateAttempt = {
   raw: string;
@@ -28,12 +29,12 @@ declare const planCreateSafety: {
 
 export function planCreatePending() { return planCreateSafety.pending(); }
 
-function TaskPicker({ select }: { select: (task: { id: string; title: string }) => void }) {
+function TaskPicker({ select, suggest = false }: { select: (task: { id: string; title: string }) => void; suggest?: boolean }) {
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  const { read, retry } = useRead(findPlanTasks, query.trim(), 200);
+  const { read, retry } = useRead(suggest ? findCalendarDraftTasks : findPlanTasks, query.trim(), 200);
   return <div className="plan-picker">
-    <label>Find a task<input ref={search} type="search" value={query} maxLength={200} onChange={e => setQuery(e.target.value)} /></label>
+    <label>Find a task<input data-draft-task-search ref={search} type="search" value={query} maxLength={200} onChange={e => setQuery(e.target.value)} /></label>
     {read.status === "loading" && <p role="status">Loading tasks…</p>}
     {read.status === "failed" && <p role="alert">Could not load tasks. <button type="button" onClick={event => {
       // Move focus before Retry disappears; the response does not own focus.
@@ -41,7 +42,7 @@ function TaskPicker({ select }: { select: (task: { id: string; title: string }) 
       retry();
     }}>Retry tasks</button></p>}
     {read.status === "ready" && (read.data.suggestions.length === 0 ? <p>No matching tasks.</p> :
-      <ul aria-label="Tasks for this plan">{read.data.suggestions.map(task => <li key={task.id}>
+      <ul aria-label={suggest && !query.trim() ? "Suggested tasks" : "Tasks for this plan"}>{read.data.suggestions.map(task => <li key={task.id}>
         <button type="button" onClick={() => select(task)}>
           {task.title}{task.parent_title && ` · ${task.parent_title}`} · {task.id.slice(-8)}
         </button>
@@ -81,7 +82,7 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
   const [notes, setNotes] = useState("");
   const [tags, setTags] = useState(initialTags);
   const [task, setTask] = useState(initialTask);
-  const [chooseTask, setChooseTask] = useState(false);
+  const [chooseTask, setChooseTask] = useState(Boolean(createDraftTask));
   const [loadingTags, setLoadingTags] = useState(false);
   const taskToggle = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
@@ -172,7 +173,8 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
     finally { lock.current = false; setPending(false); }
   }
 
-  return <PlanDialog title={options?.title ?? "Plan session"} launcher={launcher} cancel={cancel}>
+  return <PlanDialog title={options?.title ?? "Plan session"} launcher={launcher} cancel={cancel}
+    initialFocus={createDraftTask && !options ? "[data-draft-task-search]" : undefined}>
     {initialHold.broken ? <>
       <p role="alert">Plan-create safety storage is unavailable or unreadable. No new plan can be saved.</p>
       <button type="button" onClick={close}>Close</button>
@@ -215,7 +217,7 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
               setTask(value); setChooseTask(false);
             })}>Create and attach task</button>}
           </div>
-          {chooseTask && <TaskPicker select={async value => {
+          {chooseTask && <TaskPicker suggest={Boolean(createDraftTask)} select={async value => {
             if (loadingTags) return;
             if (createDraftTask && !tags.trim()) {
               setLoadingTags(true);

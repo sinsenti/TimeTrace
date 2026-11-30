@@ -27,7 +27,7 @@ type Action = "edit" | "extend" | "remove" | "record";
 type Selection = { row: CalendarEntry; title: string; taskTitle: string };
 type NativeSelection = Selection & { row: Exclude<CalendarEntry, { provider_backed: true }> };
 type ButtonIntent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
-  { action: "create"; minutes: number; interval?: { start: string; end: string } } | { action: "record-new"; slot?: SlotRecordingSeed } |
+  { action: "create"; minutes: number; interval?: { start: string; end: string } } | { action: "record-new"; slot?: SlotRecordingSeed; suggestTasksOnOpen?: boolean } |
   ({ action: Exclude<Action, "edit"> } & NativeSelection)
 );
 type Intent = ButtonIntent | ({ owner: CalendarContext; launcher: HTMLElement; action: "edit"; proposal?: ProposedTime } & NativeSelection)
@@ -138,7 +138,8 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       const plan = "row" in intent && intent.row.kind === "scheduled_session" ? intent.row : undefined;
       editor = <ManualRecording day={plan ? localDay(new Date(plan.start_time)) : owner.date} plan={plan}
         title={"title" in intent ? intent.title : undefined} slot={"slot" in intent ? intent.slot : undefined}
-        createDraftTask={createDraftTask} onClose={close} onSaved={row => recordingSaved(row, intent)}
+        createDraftTask={createDraftTask} suggestTasksOnOpen={intent.action === "record-new" && intent.suggestTasksOnOpen}
+        onClose={close} onSaved={row => recordingSaved(row, intent)}
         journalChanged={() => journalChanged(n => n + 1)} />;
     }
     if ("row" in intent && intent.row.kind !== "recorded_work") {
@@ -242,7 +243,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       // A grid selection has no button of its own. Give both dialogs a stable return point.
       launcher.focus({ preventScroll: true });
       if (draft.kind === "record") {
-        setIntent({ owner: context, launcher, action: "record-new",
+        setIntent({ owner: context, launcher, action: "record-new", suggestTasksOnOpen: true,
           slot: { ...draft.interval, task: { id: null, title: "Unassigned" }, tags: "" } });
       } else {
         setIntent({ owner: context, launcher, action: "create", minutes: slotMinutes, interval: draft.interval });

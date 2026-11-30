@@ -81,7 +81,9 @@ snapshot.
 - If Vim shortcuts are enabled in Browser Preferences, focus the grid (not a form control) for
   **h/j/k/l** cursor movement, **v** visual select, **i/s/Enter** draft, **o/O** adjacent draft,
   **e/c** edit, **x** removal review, **a** task, **t** today, **d/w/m** view, **gt/gT** navigation.
-  Calendar plan and edit forms support quick time adjustments, tag suggestions and **Ctrl+Enter**.
+  Calendar plan and edit forms support collapsed **Time adjustments**, tag suggestions and **Ctrl+Enter**.
+  Calendar plan dialogs and recordings opened from a range focus task search immediately; suggestions
+  don't assign a task until selected.
   For recorded work the shortcut requests a preview and does not skip approval. Selecting an
   existing task fills its default tags only while the tag field is blank.
 - One typed `GET /agenda` per range/retry uses local midnight boundaries converted to UTC with

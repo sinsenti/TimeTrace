@@ -27,17 +27,27 @@ export function CalendarTimeControls({ start, end, update }: {
   const valid = duration > 0;
   const display = (instant: number) => planInputTime(new Date(instant).toISOString());
   const adjust = (minutes: number) => update(display(from + minutes * 60_000), display(until + minutes * 60_000));
-  return <div className="plan-actions calendar-time-shortcuts" aria-label="Quick time adjustments">
-    <button type="button" onClick={() => {
-      const now = Math.floor(Date.now() / 60_000) * 60_000;
-      update(display(now), display(now + (valid ? duration : 15) * 60_000));
-    }}>Start now</button>
-    {[-15, 15].map(delta => <button type="button" key={delta} disabled={!valid} onClick={() => adjust(delta)}>
-      Move {delta < 0 ? "−" : "+"}15 min</button>)}
-    {[-30, -15, 15, 30].map(delta => <button type="button" key={delta} disabled={!valid || duration + delta <= 0}
-      onClick={() => update(start, display(until + delta * 60_000))}>End {delta < 0 ? "−" : "+"}{Math.abs(delta)} min</button>)}
-    {valid && <span>{Math.round(duration * 10) / 10} min</span>}
-  </div>;
+  const signed = (delta: number) => `${delta < 0 ? "−" : "+"}${Math.abs(delta)}`;
+  return <details className="calendar-time-shortcuts">
+    <summary>Time adjustments{valid && <span> · {Math.round(duration * 10) / 10} min</span>}</summary>
+    <div className="calendar-time-shortcut-groups">
+      <button type="button" onClick={() => {
+        const now = Math.floor(Date.now() / 60_000) * 60_000;
+        update(display(now), display(now + (valid ? duration : 15) * 60_000));
+      }}>Start now</button>
+      <div role="group" aria-label="Move interval">
+        <span aria-hidden="true">Move (min)</span>
+        {[-15, 15].map(delta => <button type="button" key={delta} disabled={!valid}
+          aria-label={`Move interval ${signed(delta)} minutes`} onClick={() => adjust(delta)}>{signed(delta)}</button>)}
+      </div>
+      <div role="group" aria-label="Change duration">
+        <span aria-hidden="true">Duration (min)</span>
+        {[-30, -15, 15, 30].map(delta => <button type="button" key={delta} disabled={!valid || duration + delta <= 0}
+          aria-label={`Change duration by ${signed(delta)} minutes`}
+          onClick={() => update(start, display(until + delta * 60_000))}>{signed(delta)}</button>)}
+      </div>
+    </div>
+  </details>;
 }
 
 export async function readCalendarTaskTags(id: string) {

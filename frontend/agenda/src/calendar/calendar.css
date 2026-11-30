@@ -121,6 +121,18 @@
 .calendar-task-painted button:focus-visible { outline-color: #12131d !important; box-shadow: 0 0 0 2px #fff; }
 .calendar-task-painted button:disabled { opacity: .75; cursor: default; }
 .calendar-checked-tasks { max-height: 12rem; overflow: auto; }
+.calendar-time-shortcuts { margin-block: .35rem .65rem; }
+.calendar-time-shortcuts > summary {
+  cursor: pointer; align-content: center; min-height: 44px; width: fit-content; padding-inline: .25rem;
+  color: var(--accent); font-size: .85rem; font-weight: 650;
+}
+.calendar-time-shortcuts > summary span { color: var(--muted); font-weight: 500; }
+.calendar-time-shortcut-groups, .calendar-time-shortcut-groups > div {
+  display: flex; flex-wrap: wrap; gap: .3rem; align-items: center;
+}
+.calendar-time-shortcut-groups > div { padding: .2rem .35rem; border: 1px solid var(--line); border-radius: .5rem; }
+.calendar-time-shortcut-groups span { color: var(--muted); font-size: .75rem; }
+.calendar-time-shortcut-groups button { min-width: 44px; min-height: 44px; padding-inline: .4rem; }
 .calendar-planning .plan-dialog select { max-width: 100%; }
 .calendar-range dialog.calendar-details {
   margin: auto; padding: clamp(.85rem, 3vw, 1.5rem);

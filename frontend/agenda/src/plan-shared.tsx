@@ -3,22 +3,24 @@ import { planInterval } from "./plan-times";
 import type { SavedPlan } from "./plan-api";
 import "./plan.css";
 
-export function PlanDialog({ title, launcher, cancel, children }: {
-  title: string; launcher: HTMLElement; cancel: () => void; children: ReactNode;
+export function PlanDialog({ title, launcher, cancel, initialFocus, children }: {
+  title: string; launcher: HTMLElement; cancel: () => void; initialFocus?: string; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
   useEffect(() => {
-    dialog.current?.showModal();
-    heading.current?.focus();
+    const node = dialog.current;
+    node?.showModal();
+    const target = initialFocus ? node?.querySelector<HTMLElement>(initialFocus) : undefined;
+    (target ?? heading.current)?.focus();
     return () => {
       requestAnimationFrame(() => {
         if (launcher.isConnected && !launcher.matches(":disabled")) launcher.focus();
         else (document.getElementById("details-title") ?? document.getElementById("calendar-entry-title"))?.focus();
       });
     };
-  }, [launcher]);
+  }, [launcher, initialFocus]);
   // A pending or replacement view can disable or remove the focused control.
   useLayoutEffect(() => {
     const node = dialog.current;

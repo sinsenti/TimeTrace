@@ -17,8 +17,8 @@ export function WorkInterval({ start, end, timeZone }: { start: string; end?: st
     {end ? <time dateTime={end}>{workTime(end, timeZone)}</time> : "End unknown"}</>;
 }
 
-export function WorkDialog({ title, onClose, blocking = false, protectDraft = false, confirmDraftOnEscape = false, children }: {
-  title: string; onClose: () => void; blocking?: boolean; protectDraft?: boolean; confirmDraftOnEscape?: boolean; children: ReactNode;
+export function WorkDialog({ title, onClose, blocking = false, protectDraft = false, confirmDraftOnEscape = false, initialFocus, children }: {
+  title: string; onClose: () => void; blocking?: boolean; protectDraft?: boolean; confirmDraftOnEscape?: boolean; initialFocus?: string; children: ReactNode;
 }) {
   const heading = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -40,11 +40,12 @@ export function WorkDialog({ title, onClose, blocking = false, protectDraft = fa
     const node = dialog.current;
     const target = document.activeElement;
     node?.showModal();
+    if (initialFocus) node?.querySelector<HTMLElement>(initialFocus)?.focus();
     return () => {
       if (node?.open) node.close();
       if (target instanceof HTMLElement && target.isConnected) target.focus({ preventScroll: true });
     };
-  }, []);
+  }, [initialFocus]);
   useEffect(() => {
     if (!blocking && !protectDraft) return;
     const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };

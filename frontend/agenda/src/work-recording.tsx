@@ -4,6 +4,7 @@ import { localDay } from "./local-day";
 import type { CreateDraftTask } from "./plan-create";
 import { CalendarTagsField, readCalendarTaskTags, submitCalendarDraft } from "./calendar/draft-fields";
 import { needsCalendarRecordingReview } from "./calendar/recording-review";
+import { findCalendarDraftTasks } from "./calendar/draft-task-suggestions";
 import { planEndpoint, planInputTime } from "./plan-times";
 import { legacyUiEnabled } from "./preview-routes";
 import { useRead } from "./use-read";
@@ -64,17 +65,17 @@ export function useAgendaWork(day: string) {
   };
 }
 
-function TaskPicker({ choose }: { choose: (task: { id: string | null; title: string }) => void }) {
+function TaskPicker({ choose, suggest = false }: { choose: (task: { id: string | null; title: string }) => void; suggest?: boolean }) {
   const [query, setQuery] = useState("");
-  const { read, retry } = useRead(workApi.findTasks, query.trim(), 200);
+  const { read, retry } = useRead(suggest ? findCalendarDraftTasks : workApi.findTasks, query.trim(), 200);
   return <div>
-    <label>Find a task for this entry<input type="search" value={query} maxLength={200}
+    <label>Find a task for this entry<input data-draft-task-search type="search" value={query} maxLength={200}
       onChange={(event) => setQuery(event.target.value)} /></label>
     <button type="button" onClick={() => choose({ id: null, title: "Unassigned" })}>Choose unassigned work</button>
-    {query.trim() && read.status === "loading" && <p role="status">Loading matching tasks…</p>}
+    {(suggest || query.trim()) && read.status === "loading" && <p role="status">Loading matching tasks…</p>}
     {read.status === "failed" && <p role="alert">Could not load tasks. <button type="button" onClick={retry}>Retry task search</button></p>}
     {read.status === "ready" && read.data && (read.data.suggestions.length ?
-      <ul aria-label="Task choices">{read.data.suggestions.map((task) =>
+      <ul aria-label={suggest && !query.trim() ? "Suggested tasks" : "Task choices"}>{read.data.suggestions.map((task) =>
         <li key={task.id}><button type="button" onClick={() => choose({ id: task.id, title: task.title })}>
           {task.title}{task.parent_title ? ` · ${task.parent_title}` : ""} · {task.id.slice(-8)}
         </button></li>)}</ul> : <p role="status">No matching tasks.</p>)}
@@ -133,8 +134,8 @@ function instant(value: string) {
   return date.toISOString();
 }
 
-export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged, createDraftTask }: Capture & {
-  onClose: () => void; onSaved: OnSaved; journalChanged: () => void; createDraftTask?: CreateDraftTask;
+export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged, createDraftTask, suggestTasksOnOpen = false }: Capture & {
+  onClose: () => void; onSaved: OnSaved; journalChanged: () => void; createDraftTask?: CreateDraftTask; suggestTasksOnOpen?: boolean;
 }) {
   const [context, setContext] = useState(plan);
   const { status: googleStatus, refresh: refreshGoogle } = useGoogle();
@@ -154,6 +155,7 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
   const [error, setError] = useState("");
   const [refreshPlan, setRefreshPlan] = useState(false);
   const [loadingTags, setLoadingTags] = useState(false);
+  const [showTaskChoices, setShowTaskChoices] = useState(suggestTasksOnOpen);
   const requirements = useId();
   const lock = useRef(false);
   const compact = Boolean(createDraftTask);
@@ -250,7 +252,7 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
     return initial[field] !== fields[field];
   });
   const taskChoices = <>
-        <TaskPicker choose={async choice => {
+        <TaskPicker suggest={suggestTasksOnOpen} choose={async choice => {
           if (loadingTags) return;
           setTask(choice); setAttach(false); invalidate();
           if (createDraftTask && choice.id && !fields.tags.trim()) {
@@ -273,7 +275,8 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
     <label>Entry note<textarea value={fields.notes} onChange={(event) => { setFields({ ...fields, notes: event.target.value }); invalidate(); }} /></label>
   </>;
   return <WorkDialog title="Record actual work" blocking={busy === "save" || (compact && busy === "preview")}
-    protectDraft={dirty} confirmDraftOnEscape onClose={() => { if (!compact || !lock.current) onClose(); }}>
+    protectDraft={dirty} confirmDraftOnEscape initialFocus={suggestTasksOnOpen ? "[data-draft-task-search]:not(:disabled)" : undefined}
+    onClose={() => { if (!compact || !lock.current) onClose(); }}>
     <p id={requirements}>{compact ? "Save time you already worked." : "Record past work, with or without a task. Scheduling and task status are separate."}</p>
     <form onSubmit={preview} onKeyDown={createDraftTask ? submitCalendarDraft : undefined}>
       <fieldset disabled={Boolean(busy) || loadingTags || blocked} aria-describedby={requirements}>
@@ -290,7 +293,9 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
           <label key={key}>{label}<input type="datetime-local" value={fields[key]} step="1" required
             onChange={(event) => { setFields({ ...fields, [key]: event.target.value }); invalidate(); }} /></label>)}
         {compact ? <>
-          <details><summary>Task: <strong>{task.title}</strong></summary>{taskChoices}</details>
+          <details open={showTaskChoices} onToggle={event => setShowTaskChoices(event.currentTarget.open)}>
+            <summary>Task: <strong>{task.title}</strong></summary>{taskChoices}
+          </details>
           <details><summary>Tags and entry note</summary>{metadata}</details>
         </> : metadata}
         <button type="submit" disabled={(attach && refreshPlan) || Boolean(compact && approved)}>{compact ? "Save work" : "Preview recording"}</button>
