@@ -24,7 +24,7 @@ import { AgendaAssignment } from "./agenda-assignment";
 import { pageHref, previewRoutes } from "./preview-routes";
 import "./agenda-page.css";
 import { useGoogle } from "./google/state";
-import { GoogleDayEvents } from "./google/details";
+import { AgendaDayEvents } from "./google/details";
 import { isProviderPlan } from "./google/plan-types";
 import { GoogleWorkControls } from "./google/work-controls";
 import { GooglePlanControls } from "./google/plan-controls";
@@ -259,7 +259,7 @@ function App() {
         <p>In Task to time, use ↑/↓ to choose and Enter to start. Tab only moves focus. Close matches need an explicit choice.</p>
         <form method="dialog" className="app-dialog-actions"><button type="submit">Close</button></form>
       </dialog>
-      <GoogleDayEvents day={day} />
+      <AgendaDayEvents key={`all-day:${day}`} day={day} />
       <History key={day} day={day} dayRead={dayRead} planUpdate={planUpdate} holdPlanActions={holdPlanActions}
         selection={selection} setSelection={setSelection}
         workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan}

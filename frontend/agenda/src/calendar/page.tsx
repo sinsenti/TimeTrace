@@ -21,6 +21,7 @@ import { usePlanningResize } from "./planning-resize";
 import { useCalendarKeys, type Cursor } from "./keyboard";
 import type { PlanningTask } from "./planning-api";
 import { taskPaint, type TaskPaint } from "./colors";
+import { useLocalEvents } from "../all-day-events";
 import { useGoogleEventInspector, useGoogleEvents } from "../google/details";
 import { useGoogle } from "../google/state";
 import { isProviderPlan } from "../google/plan-types";
@@ -147,6 +148,7 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   const { read, retry } = useRead(readCalendar, readKey, 0, status?.connected ? revision : 0);
   const imports = useGoogleEvents(range.start, range.end);
   const googleEvents = imports.data?.events ?? [];
+  const local = useLocalEvents(range.start, range.end);
   const { dialog, inspectGoogle } = useGoogleEventInspector(googleEvents);
   const { placements, unavailable: liveUnavailable } = useCalendarLive();
   const rangeStart = dayWindow(range.start).start, rangeEnd = dayWindow(range.end).start;
@@ -167,14 +169,15 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     <p role="alert">Could not load the Calendar range.</p>
     <button type="button" aria-label="Retry Calendar range" onClick={() => { dateField.current?.focus(); retry(); }}>Retry</button>
   </div>;
-  const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, live, googleEvents, inspectGoogle, inspect(entry: string, from: HTMLElement) {
+  const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, live, googleEvents, inspectGoogle,
+    localEvents: local.events, inspectLocal: local.inspect, inspect(entry: string, from: HTMLElement) {
     launcher.current = from;
     keys.setCursor(undefined);
     update({ ...context, entry });
     requestAnimationFrame(() => heading.current?.focus());
   } };
   const changeFilter = (filter: CalendarFilter | null) => update({ ...context, filter, entry: null });
-  const hasEntries = rows.length > 0 || live.length > 0 || googleEvents.length > 0;
+  const hasEntries = rows.length > 0 || live.length > 0 || googleEvents.length > 0 || local.events.length > 0;
   const gestures = {
     allows: canGesture,
     canRemove: canDropToRemove,
@@ -191,7 +194,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     <div className="calendar-range-tools">
       <CalendarFilters rows={read.data.items} titles={titles} filter={context.filter} change={changeFilter} />
       <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
-        ? "No TimeTrace entries match this filter." : googleEvents.length ? "No TimeTrace entries in this Calendar range." : "No entries in this Calendar range."}</p>
+        ? "No timed entries match this filter." : googleEvents.length || local.events.length ? "No timed entries in this Calendar range." : "No entries in this Calendar range."}</p>
+      <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>
       {keys.enabled && keys.cursor && <span role="status" className="calendar-vim-mode">
         {keys.cursor.anchor ? "Visual" : "Normal"} · {detailedTime.format(keys.cursor.at)}
       </span>}
@@ -202,6 +206,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     {imports.error && <p role="alert">Could not load Google Calendar events.</p>}
     {googleEvents.length > 0 && context.filter && <p className="muted">Read-only Google events are shown independently of TimeTrace filters.</p>}
     {dialog}
+    {local.error}
+    {local.dialog}
     {liveUnavailable && <p role="status">Live timer placement unavailable. Saved schedule and totals are separate.</p>}
     {context.entry && <EntryDetails row={selected} titles={titles} heading={heading} entryControls={entryControls} close={() => {
       update({ ...context, entry: null });

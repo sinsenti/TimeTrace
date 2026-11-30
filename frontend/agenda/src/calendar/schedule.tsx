@@ -10,6 +10,7 @@ import { entryKind, entryTitle, type CalendarEntry, type CalendarTitles } from "
 import { legacyUiEnabled, previewRoutes } from "../preview-routes";
 import type { LivePlacement } from "./live";
 import type { TaskPaint } from "./colors";
+import { LocalEventList, type LocalEvent } from "../all-day-events";
 import type { GoogleEvent } from "../google/api";
 import { googleEventLabel, googleEventOnDay } from "../google/events";
 import { calendarGesture, type ProposedTime } from "./entry-gesture";
@@ -25,6 +26,7 @@ type ScheduleProps = {
   range: Range; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean; rows: CalendarEntry[]; titles: CalendarTitles; live: LivePlacement[];
   inspect: (entry: string, launcher: HTMLElement) => void;
   googleEvents: GoogleEvent[]; inspectGoogle: (id: string, launcher: HTMLElement) => void;
+  localEvents: LocalEvent[]; inspectLocal: (id: string, launcher: HTMLElement) => void;
 };
 
 export type CalendarEventGestures = {
@@ -45,7 +47,7 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
   inspect(entry, launcher);
 }
 
-export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, googleEvents, inspectGoogle,
+export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, googleEvents, inspectGoogle, localEvents, inspectLocal,
   taskPaints, dropTask, selectRange, gestures, scrollNow, cursor, keyboard }: ScheduleProps & {
   taskPaints: ReadonlyMap<string, TaskPaint>;
   dropTask?: (card: HTMLElement, date: Date) => void;
@@ -101,7 +103,7 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
   return <div className="calendar-grid" role="region" aria-label="Calendar grid" tabIndex={keyboard ? 0 : undefined} ref={grid}>
     <FullCalendar ref={calendar} key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
-      height="max(26rem, calc(100dvh - 10rem))" allDaySlot={googleEvents.some(row => row.kind === "google_all_day_event")} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
+      height="max(26rem, calc(100dvh - 10rem))" allDaySlot={localEvents.length > 0 || googleEvents.some(row => row.kind === "google_all_day_event")} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
       slotDuration={{ minutes: slotMinutes }} defaultTimedEventDuration={{ minutes: slotMinutes }} nowIndicator
       droppable={Boolean(dropTask)} dropAccept="[data-calendar-drag]"
       drop={({ draggedEl, date, allDay }) => {
@@ -149,7 +151,10 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       ...googleEvents.map(row => ({ id: `google:${row.id}`, title: row.title, url: "#google-event-details",
         allDay: row.kind === "google_all_day_event", start: row.start_date ?? row.start_time ?? undefined,
         end: row.end_date ?? row.end_time ?? undefined, editable: false,
-        extendedProps: { label: googleEventLabel(row), googleId: row.id }, classNames: ["calendar-event-google"] }))]}
+        extendedProps: { label: googleEventLabel(row), googleId: row.id }, classNames: ["calendar-event-google"] })),
+      ...localEvents.map(row => ({ id: `local:${row.id}`, title: row.title, url: "#local-event-details",
+        allDay: true, start: row.start_date, end: row.end_date, editable: false,
+        extendedProps: { label: "TimeTrace · All day", localId: row.id } }))]}
       eventContent={({ event, timeText }) => <span className="calendar-event-text">
         {timeText && <span>{timeText} · </span>}<strong>{event.title}</strong><br />{event.extendedProps.label}
         {event.extendedProps.caption && <><br />{event.extendedProps.caption}</>}
@@ -161,12 +166,15 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
         if (event.extendedProps.googleId) {
           jsEvent.preventDefault();
           inspectGoogle(event.extendedProps.googleId, el);
+        } else if (event.extendedProps.localId) {
+          jsEvent.preventDefault();
+          inspectLocal(event.extendedProps.localId, el);
         } else if (!event.extendedProps.live) openEntry(jsEvent, event.id, el, inspect);
       }} />
   </div>;
 }
 
-export function CalendarList({ range, context, rows, titles, live, inspect, googleEvents, inspectGoogle }: ScheduleProps) {
+export function CalendarList({ range, context, rows, titles, live, inspect, googleEvents, inspectGoogle, localEvents, inspectLocal }: ScheduleProps) {
   const intervals = rows.map(row => ({ row, start: Date.parse(row.start_time), end: Date.parse(row.end_time ?? row.start_time) }));
   const groups = [];
   for (let day = range.start; day < range.end; day = shiftDay(day, 1)) {
@@ -175,10 +183,13 @@ export function CalendarList({ range, context, rows, titles, live, inspect, goog
     const entries = intervals.filter(({ start, end }) => start < before && (start >= from || end > from));
     const timers = live.filter(row => Date.parse(row.start) < before && Date.parse(row.end) > from);
     const googleRows = googleEvents.filter(row => googleEventOnDay(row, day, shiftDay(day, 1)));
-    if (entries.length || timers.length || googleRows.length || context.view === "timeGridThreeDay") groups.push({ day, from, entries, timers, googleRows });
+    const localRows = localEvents.filter(row => row.start_date <= day && row.end_date > day);
+    if (entries.length || timers.length || googleRows.length || localRows.length || context.view === "timeGridThreeDay") {
+      groups.push({ day, from, entries, timers, googleRows, localRows });
+    }
   }
   return <div className="calendar-list" aria-label="Calendar entries by day">
-    {groups.map(({ day, from, entries, timers, googleRows }) => {
+    {groups.map(({ day, from, entries, timers, googleRows, localRows }) => {
       const list = (items: typeof entries) => <ul>{items.map(({ row, start, end }) => <li key={row.id}>
         <a href={entryHref(context, row.id)} aria-current={context.entry === row.id ? "true" : undefined}
           onClick={event => openEntry(event, row.id, event.currentTarget, inspect)}>
@@ -195,12 +206,13 @@ export function CalendarList({ range, context, rows, titles, live, inspect, goog
             <span>{timer.label} · {clock.format(new Date(timer.start))} – {clock.format(new Date(timer.end))}</span>
             <span>Open exact timer in {legacyUiEnabled() ? "current Agenda" : "Agenda"}</span></a>
         </li>)}</ul>}
+        <LocalEventList events={localRows} inspect={inspectLocal} />
         {googleRows.length > 0 && <ul>{googleRows.map(row => <li key={row.id}>
           <button type="button" className="google-list-event" onClick={event => inspectGoogle(row.id, event.currentTarget)}>
             <strong>{row.title}</strong><span>{row.start_date ? "All day" : row.start_time && clock.format(new Date(row.start_time))} · {googleEventLabel(row)}</span>
           </button>
         </li>)}</ul>}
-        {entries.length ? list(entries.slice(0, 4)) : !timers.length && !googleRows.length && <p className="muted">No entries on this date.</p>}
+        {entries.length ? list(entries.slice(0, 4)) : !timers.length && !googleRows.length && !localRows.length && <p className="muted">No entries on this date.</p>}
         {entries.length > 4 && <details>
           <summary>{entries.length - 4} more {entries.length === 5 ? "entry" : "entries"}</summary>
           {list(entries.slice(4))}

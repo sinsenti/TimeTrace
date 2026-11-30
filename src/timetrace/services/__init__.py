@@ -5,6 +5,7 @@ from timetrace.services.ai_insights_service import AIInsightsService
 from timetrace.services.ai_instruction_service import AIInstructionService
 from timetrace.services.ai_provider_service import AIProviderService, AISettingsService
 from timetrace.services.ai_tool_gateway import DbAIToolGateway
+from timetrace.services.all_day_event_service import AllDayEventService
 from timetrace.services.analytics_service import AnalyticsService
 from timetrace.services.dashboard_service import DashboardService
 from timetrace.services.focus_runtime import FocusRuntime
@@ -40,6 +41,7 @@ from timetrace.services.timer_focus_service import FocusEvaluator, TimerNotifica
 from timetrace.services.timer_service import TimerService
 
 __all__ = [
+    "AllDayEventService",
     "SavedCorrectionService",
     "StopReviewService",
     "TaskService",

@@ -93,7 +93,7 @@ def test_occurrence_migration_preserves_copied_pre_occurrence_database(tmp_path,
     with closing(sqlite3.connect(copy)) as target:
         assert target.execute("PRAGMA foreign_key_check").fetchall() == []
         assert target.execute("SELECT version_num FROM alembic_version").fetchall() == [
-            ("0033_goal_direction",)
+            ("0034_local_all_day_events",)
         ]
         assert target.execute("SELECT COUNT(*) FROM google_plan_series").fetchone() == (
             1 if old_revision == "0031_google_plan_series" else 0,
@@ -126,7 +126,7 @@ def test_occurrence_migration_fresh_chain_has_foreign_keys_and_default_policy(tm
     run_on(fresh, "-m", "alembic", "upgrade", "head")
     with closing(sqlite3.connect(fresh)) as db:
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0033_goal_direction",)
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0034_local_all_day_events",)
         db.execute(
             "INSERT INTO google_calendar_source (id,account_id,calendar_id,name,access_role,selected,stale) "
             "VALUES ('source','account','calendar','Plans','owner',0,0)"

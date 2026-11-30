@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from timetrace.interfaces.api.routers.ai import router as ai_router
+from timetrace.interfaces.api.routers.all_day_events import router as all_day_events_router
 from timetrace.interfaces.api.routers.analytics import router as analytics_router
 from timetrace.interfaces.api.routers.dashboards import router as dashboards_router
 from timetrace.interfaces.api.routers.goals import router as goals_router
@@ -34,3 +35,4 @@ api_router.include_router(analytics_router)
 api_router.include_router(dashboards_router)
 api_router.include_router(ai_router)
 api_router.include_router(google_calendar_router)
+api_router.include_router(all_day_events_router)
