@@ -80,8 +80,9 @@ snapshot.
   schedule saves directly; recurring or legacy edits still show the applicable scope and review.
   Moving the whole block opens the edit dialog. The grid shows saved times until the daemon
   acknowledges the change. **Save extension** saves once and closes the Calendar extension editor.
-  Entry details show same-day times with a single date and offset, and don't repeat an unchanged
-  original range. Recorded work and live timers are
+  Entry details put **Edit time** next to the compact current range. The original plan, tags,
+  notes, links and less-used actions such as **Extend current schedule** live under
+  **More details and actions**. Recorded work and live timers are
   not draggable. In Month, moving a timed entry preserves its local clock time; an empty day
   or task drop starts from a 09:00 draft, and a multi-day selection keeps the selected day boundaries.
   The inspector remains the non-drag alternative. Imported Google events are read-only, and

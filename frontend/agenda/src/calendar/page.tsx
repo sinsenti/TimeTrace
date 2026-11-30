@@ -74,6 +74,11 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const agenda = row && agendaHandoff(row);
+  const controls = row && entryControls({ row, title: entryTitle(row, titles),
+    taskTitle: row.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task" });
+  const original = row?.kind === "scheduled_session" && !isProviderPlan(row) ? row : null;
+  const hasMetadata = Boolean(original || row?.kind === "recorded_work" || row?.tags || row?.notes);
+  const hasMore = hasMetadata || Boolean(controls?.more || row?.task_id || agenda);
   useEffect(() => {
     const node = dialog.current;
     if (node && !node.open) node.showModal();
@@ -96,31 +101,40 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
     </div>
     {!row ? <p role="status">This entry is not visible in the current range and filter.</p> : <>
       <p><strong>{entryTitle(row, titles)}</strong> · {entryKind(row)}</p>
-      <dl className="calendar-entry-metadata">
-        <dt>{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</dt>
-        <dd>{interval(row.start_time, row.end_time)}</dd>
-        {row.kind === "scheduled_session" && !isProviderPlan(row) && <>
-          <dt>{row.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt>
-          <dd>{row.original_start === row.start_time && row.original_end === row.end_time
-            ? "Same as current" : interval(row.original_start, row.original_end)}</dd>
-        </>}
-        {row.kind === "recorded_work" && <>
-          <dt>Source</dt><dd>{row.provenance === "timer" ? "Timer" : "Manual recording"}</dd>
-          <dt>Plan link</dt><dd>{row.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</dd>
-        </>}
-        {row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
-        {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
-      </dl>
+      <div className="calendar-entry-time">
+        <div>
+          <span className="calendar-entry-time-label">{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</span>
+          <strong>{interval(row.start_time, row.end_time)}</strong>
+        </div>
+        {controls?.editTime}
+      </div>
       {row.kind === "legacy_uncertain" && <p>This entry is not confirmed recorded work.</p>}
-      {row.task_id && <p><a href={taskDetailHref(row.task_id, locationContext())} target="_blank" rel="noopener">Open exact Task details (new tab)</a></p>}
-      {entryControls({ row, title: entryTitle(row, titles), taskTitle: row.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task" })}
-      {agenda && <>
-        {!agenda.exact && <p>Agenda does not include this entry in its start-day view. The link opens the day without selecting it.</p>}
-        <a href={agenda.href} target="_blank" rel="noopener">
-          {!agenda.exact ? "Open this day in Agenda (new tab)" : row.kind === "scheduled_session" && row.task_id
-            ? "Start working on this plan in Agenda (new tab)" : "Open this entry in Agenda (new tab)"}
-        </a>
-      </>}
+      {controls?.primary}
+      {hasMore && <details className="calendar-entry-info" key={row.id}>
+        <summary>More details and actions</summary>
+        {hasMetadata && <dl className="calendar-entry-metadata">
+          {original && <>
+            <dt>{original.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt>
+            <dd>{original.original_start === original.start_time && original.original_end === original.end_time
+              ? "Same as current" : interval(original.original_start, original.original_end)}</dd>
+          </>}
+          {row.kind === "recorded_work" && <>
+            <dt>Source</dt><dd>{row.provenance === "timer" ? "Timer" : "Manual recording"}</dd>
+            <dt>Plan link</dt><dd>{row.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</dd>
+          </>}
+          {row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
+          {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
+        </dl>}
+        {controls?.more}
+        {row.task_id && <div><a href={taskDetailHref(row.task_id, locationContext())} target="_blank" rel="noopener">Open exact Task details (new tab)</a></div>}
+        {agenda && <>
+          {!agenda.exact && <p>Agenda does not include this entry in its start-day view. The link opens the day without selecting it.</p>}
+          <a href={agenda.href} target="_blank" rel="noopener">
+            {!agenda.exact ? "Open this day in Agenda (new tab)" : row.kind === "scheduled_session" && row.task_id
+              ? "Start working on this plan in Agenda (new tab)" : "Open this entry in Agenda (new tab)"}
+          </a>
+        </>}
+      </details>}
     </>}
   </dialog>;
 }

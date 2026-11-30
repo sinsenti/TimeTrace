@@ -194,8 +194,9 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
 
   function entryControls(selection: Selection) {
     const { row } = selection;
-    if (row.kind === "recorded_work") return <p>Recorded work is read-only in Calendar.</p>;
-    if ("provider_backed" in row) return <GooglePlanControls row={row} changed={id => change({ source: row.id, select: id, message: id ? "Google occurrence captured." : undefined })} />;
+    if (row.kind === "recorded_work") return { editTime: null, more: null, primary: <p>Recorded work is read-only in Calendar.</p> };
+    if ("provider_backed" in row) return { editTime: null, more: null,
+      primary: <GooglePlanControls row={row} changed={id => change({ source: row.id, select: id, message: id ? "Google occurrence captured." : undefined })} /> };
     const nativeRow: NativeSelection["row"] = row;
     const linked = googleLinked(row);
     const entryBlocked = reviews.some(review => entryIdentity(review.row) === entryIdentity(row));
@@ -209,20 +210,22 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       change({ source: row.id, clear: true });
       openTimers();
     }
-    return <>
-      {row.kind === "scheduled_session" && <GooglePlanControls row={row} disabled={blocked} changed={() => change({})} />}
-      <div className="plan-actions">
-        {!linked && button("edit", row.kind === "scheduled_session" ? "Edit current schedule" : "Edit legacy entry")}
-        {row.kind === "scheduled_session" && !linked && button("extend", "Extend current schedule")}
-        {row.kind === "scheduled_session" && row.task_id && <>
+    return {
+      editTime: linked ? null : button("edit", row.kind === "scheduled_session" ? "Edit time" : "Edit legacy entry"),
+      primary: <>
+        {row.kind === "scheduled_session" && <GooglePlanControls row={row} disabled={blocked} changed={() => change({})} />}
+        {row.kind === "scheduled_session" && row.task_id && <div className="plan-actions">
           <StartWorking plan={row} blocked={blocked} refresh={() => change({})}
             onAccepted={revealTimerRecovery} onUnconfirmed={revealTimerRecovery} />
           {button("record", "Record time from this plan", blocked || recordingBlocked)}
-        </>}
+        </div>}
+        {entryBlocked && <p>Review the earlier Calendar attempt before editing this entry again.</p>}
+      </>,
+      more: <div className="plan-actions">
+        {row.kind === "scheduled_session" && !linked && button("extend", "Extend current schedule")}
         {button("remove", row.kind === "scheduled_session" ? "Remove, delete or fit schedule" : "Delete legacy entry…")}
-      </div>
-      {entryBlocked && <p>Review the earlier Calendar attempt before editing this entry again.</p>}
-    </>;
+      </div>,
+    };
   }
 
   const createControls = <div className="plan-actions">

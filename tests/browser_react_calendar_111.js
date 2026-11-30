@@ -13,7 +13,12 @@ async function probeCalendarWrites(phase) {
   };
   const button = (label, root = activeDialog() ?? document) =>
     [...root.querySelectorAll('button')].find(el => !el.matches(':disabled') && (typeof label === 'string' ? el.textContent === label : label.test(el.textContent)));
-  const click = async label => (await wait(() => button(label), `Missing ${label}`)).click();
+  const click = async label => {
+    const target = await wait(() => button(label), `Missing ${label}`);
+    const more = target.closest('details.calendar-entry-info');
+    if (more && !more.open) more.querySelector('summary').click();
+    target.click();
+  };
   const text = (label, root = document.body) => Boolean(root?.textContent.includes(label));
   const entry = () => new URLSearchParams(location.search).get('entry');
   const set = (label, value) => {
@@ -140,6 +145,13 @@ async function probeCalendarWrites(phase) {
       check(+new Date(resized.end_time) === +new Date(plan.end_time) + slotMs * 2 &&
         resized.start_time === plan.start_time && resized.original_end === plan.original_end, 'Resize changed the wrong endpoints');
       await go(day, plan.id);
+      const timeRow = await wait(() => document.querySelector('#calendar-entry[open] .calendar-entry-time'), 'No compact time row');
+      const info = document.querySelector('#calendar-entry .calendar-entry-info');
+      check(button('Edit time', timeRow) && !info.open && !timeRow.textContent.includes('Original plan') &&
+        button('Extend current schedule')?.closest('details') === info, 'Time editor or secondary information is in the wrong place');
+      info.querySelector('summary').click();
+      check(info.open && text('Original plan', info), 'Original range is missing from the disclosure');
+      info.querySelector('summary').click();
       await click('Extend current schedule');
       const later = `${day}T13:00`;
       await setTime('Proposed current scheduled end', later);
@@ -225,7 +237,8 @@ async function probeCalendarWrites(phase) {
       const id = saved.searchParams.get('entry'), original = await point(id);
       await go(saved.searchParams.get('date'), id);
       await wait(() => text('Synthetic original plan', document.querySelector('.calendar-details') ?? document.createElement('div')), 'Missing fresh plan');
-      check(text('Same as current', document.querySelector('.calendar-entry-metadata')), 'Unchanged original was repeated');
+      check(!document.querySelector('.calendar-entry-info').open && text('Same as current', document.querySelector('.calendar-entry-metadata')),
+        'Original range should be tucked away when unchanged');
       const heading = document.getElementById('calendar-entry-title');
       heading.focus();
       heading.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }));
@@ -239,13 +252,13 @@ async function probeCalendarWrites(phase) {
       check(new URL(timerLink).searchParams.get('entry') === id, 'Lost exact timer handoff');
       check((await api('/timers')).timers.length === 0, 'Opening Calendar started a timer');
 
-      await click('Edit current schedule');
+      await click('Edit time');
       await setTime('Start', '2000-01-04T11:00');
       await setTime('End', '2000-01-04T12:00');
       await click('Cancel');
       await click('Discard changes');
       check((await point(id)).revision === original.revision, 'Discard changed a plan');
-      await click('Edit current schedule');
+      await click('Edit time');
       await setTime('Start', '2000-01-04T11:00');
       await setTime('End', '2000-01-04T12:00');
       await click('Save current schedule');
@@ -253,7 +266,7 @@ async function probeCalendarWrites(phase) {
       const moved = await point(id);
       check(moved.start_time === utc('2000-01-04T11:00').replace('.000Z', 'Z') && moved.original_end === original.original_end, 'Move lost original endpoints');
 
-      await click('Edit current schedule');
+      await click('Edit time');
       await setTime('End', '2000-01-04T13:00');
       const newer = await api(`/scheduled-sessions/${id}`, 'PUT', {start_time: moved.start_time, end_time: utc('2000-01-04T12:15'), expected_revision: moved.revision});
       await click('Save current schedule');
@@ -361,7 +374,7 @@ async function probeCalendarWrites(phase) {
       await go('2090-02-05');
       await go('2090-02-06', anchor(6));
       await wait(() => document.querySelector('.calendar-list'), 'No narrow list');
-      await click('Edit current schedule');
+      await click('Edit time');
       const localPlusHour = date => {
         const local = new Date(date);
         local.setMinutes(local.getMinutes() - local.getTimezoneOffset() + 60);

@@ -151,6 +151,19 @@
 }
 .calendar-details::backdrop { background: rgb(0 0 0 / .55); }
 .calendar-details h3 { scroll-margin-top: 1rem; }
+.calendar-entry-time {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .3rem .65rem; padding: .45rem .65rem; border: 1px solid var(--border); border-radius: .5rem;
+}
+.calendar-entry-time > div { min-width: 0; overflow-wrap: anywhere; }
+.calendar-entry-time-label { display: block; color: var(--muted); font-size: .75rem; }
+.calendar-entry-time strong { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.calendar-entry-time > button { flex: none; min-height: 36px; }
+.calendar-entry-info { margin-block: .2rem .35rem; }
+.calendar-entry-info > summary { cursor: pointer; min-height: 36px; align-content: center; font-size: .875rem; }
+@media (pointer: coarse) {
+  .calendar-entry-time > button, .calendar-entry-info > summary { min-height: 44px; }
+}
 .calendar-entry-metadata {
   display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr);
   gap: .35rem .7rem; margin-block: .6rem; font-size: .875rem;
