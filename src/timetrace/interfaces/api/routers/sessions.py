@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Literal, NotRequired, TypedDict
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -11,11 +11,13 @@ from timetrace.interfaces.api.schemas import (
     AgendaProjectedPlanRead,
     AgendaRead,
     AgendaRecordedWorkRead,
+    AnalyticsQueryResponse,
     LegacySessionRead,
     PlanRemovalRequest,
     RecordedWorkCreate,
     RecordedWorkCreated,
     RecordedWorkNoteUpdate,
+    RecordedWorkPreview,
     RecurrenceScope,
     ReflectionCreate,
     RetroSessionCreate,
@@ -44,7 +46,24 @@ def apply_plan_removal(plan_id: str, req: PlanRemovalRequest, db: DBSession = De
     return PlanRemovalService(db).apply(plan_id, req)
 
 
-@router.get("/recorded-work-progress")
+class PlanProgress(TypedDict):
+    fill: AnalyticsQueryResponse
+    inside: AnalyticsQueryResponse
+    outside: AnalyticsQueryResponse
+
+
+class RecordedWorkProgress(TypedDict):
+    measurement_at: datetime
+    cohort: str
+    recorded_task_time: AnalyticsQueryResponse
+    elapsed_recorded_time: AnalyticsQueryResponse
+    unassigned_recorded_time: AnalyticsQueryResponse
+    tasks: AnalyticsQueryResponse
+    original: NotRequired[PlanProgress]
+    current: NotRequired[PlanProgress]
+
+
+@router.get("/recorded-work-progress", response_model=RecordedWorkProgress)
 def recorded_work_progress(
     start_date: str,
     end_date: str,
@@ -54,7 +73,7 @@ def recorded_work_progress(
     return QueryService(db).recorded_progress(start_date, end_date, plan_ids)
 
 
-@router.post("/recorded-work/preview")
+@router.post("/recorded-work/preview", response_model=RecordedWorkPreview)
 def preview_recorded_work(req: RecordedWorkCreate, db: DBSession = Depends(get_session)):
     return SessionService(db).recorded_work_preview(req)
 
@@ -140,9 +159,12 @@ def list_agenda(
     start: datetime,
     end: datetime,
     legacy_cohort: Literal["overlap", "start"] = "overlap",
+    include_task_titles: bool = False,
     db: DBSession = Depends(get_session),
 ):
-    return SessionService(db).list_agenda(start, end, legacy_start_cohort=legacy_cohort == "start")
+    return SessionService(db).list_agenda(
+        start, end, legacy_start_cohort=legacy_cohort == "start", include_task_titles=include_task_titles
+    )
 
 
 @router.get(

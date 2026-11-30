@@ -6,9 +6,10 @@
  * hardcoded charts used.
  */
 
-async function inspectTagSessions(tag) {
+async function inspectTagSessions(tag, isCurrent = () => true) {
     try {
         const sessions = await api.get('/sessions') || [];
+        if (!isCurrent()) return;
         const filtered = sessions.filter(s => (s.tags || '').includes(tag));
 
         showDrilldownInspector(
@@ -19,9 +20,10 @@ async function inspectTagSessions(tag) {
     } catch (e) {}
 }
 
-async function inspectDaySessions(dateStr) {
+async function inspectDaySessions(dateStr, isCurrent = () => true) {
     try {
-        const summary = await api.get(`/revision/day-summary?date_str=${dateStr}`);
+        const summary = await api.get(`/revision/day-summary?date_str=${encodeURIComponent(dateStr)}`);
+        if (!isCurrent()) return;
         const sessions = summary ? summary.sessions : [];
 
         showDrilldownInspector(
@@ -38,11 +40,12 @@ const ESTIMATION_BUCKET_LABELS = {
     overestimated: 'Overestimated Tasks (<85%)'
 };
 
-async function inspectEstimationCategory(bucket) {
+async function inspectEstimationCategory(bucket, isCurrent = () => true) {
     try {
         const tasks = await api.get('/api/tasks?status=all') || [];
         const sessions = await api.get('/sessions') || [];
 
+        if (!isCurrent()) return;
         const taskSecs = {};
         sessions.forEach(s => {
             if (s.task_id) taskSecs[s.task_id] = (taskSecs[s.task_id] || 0) + (s.duration_seconds || 0);
@@ -64,13 +67,13 @@ async function inspectEstimationCategory(bucket) {
             ESTIMATION_BUCKET_LABELS[bucket] || bucket,
             `Displaying ${filteredTasks.length} tasks matching this estimation bucket`,
             filteredTasks.map(t => `
-                <div onclick="window.location.href='/task-inspector/${t.id}'" class="bg-[#0f1016] border border-[var(--border-muted)] hover:border-purple-500 p-3 rounded-lg flex justify-between items-center text-xs cursor-pointer transition">
+                <a href="/task-inspector/${encodeURIComponent(t.id)}" class="bg-[#0f1016] border border-[var(--border-muted)] hover:border-purple-500 p-3 rounded-lg flex justify-between items-center text-xs cursor-pointer transition">
                     <div>
-                        <span class="font-bold text-white block text-sm">${t.title}</span>
-                        <span class="text-slate-400">Est: ${t.estimated_minutes || 15}m | Tracked: ${((taskSecs[t.id] || 0) / 3600).toFixed(1)}h</span>
+                        <span class="font-bold text-white block text-sm">${escapeHtml(t.title)}</span>
+                        <span class="text-slate-400">Est: ${escapeHtml(t.estimated_minutes || 15)}m | Tracked: ${((taskSecs[t.id] || 0) / 3600).toFixed(1)}h</span>
                     </div>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-950 text-purple-300 border border-purple-800">${t.status}</span>
-                </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-950 text-purple-300 border border-purple-800">${escapeHtml(t.status)}</span>
+                </a>
             `).join('')
         );
     } catch (e) {}
@@ -87,8 +90,8 @@ function renderSessionDrilldownRow(s) {
                 <span class="text-purple-300 font-bold">${st}</span>
                 <span class="text-slate-400 font-bold">${durMins} mins</span>
             </div>
-            <div class="text-white font-bold text-sm">${taskTitle}</div>
-            ${s.notes && s.task ? `<div class="text-slate-300">${s.notes}</div>` : ''}
+            <div class="text-white font-bold text-sm">${escapeHtml(taskTitle)}</div>
+            ${s.notes && s.task ? `<div class="text-slate-300">${escapeHtml(s.notes)}</div>` : ''}
         </div>
     `;
 }

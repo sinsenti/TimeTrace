@@ -1,0 +1,223 @@
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPlan, findPlanTasks, PlanRequestError, type PlanDraft, type SavedPlan } from "./plan-api";
+import { PlanDialog, PlanSaved, PlanTimeField, usePlanDepartureGuard } from "./plan-shared";
+import { planEndpoint, planInputTime, planInterval } from "./plan-times";
+import { localDay } from "./local-day";
+import { readDay } from "./reads";
+import { useRead } from "./use-read";
+
+type CreateAttempt = {
+  raw: string;
+  intent: { start_time: string; end_time: string; task_id: string | null };
+};
+
+// Loaded on both Agenda pages, before their respective editors.
+declare const planCreateSafety: {
+  read(): CreateAttempt | null;
+  begin(fields: PlanDraft): CreateAttempt;
+  pending(attempt?: CreateAttempt): boolean;
+  settle(attempt: CreateAttempt): void;
+  clear(attempt: CreateAttempt): void;
+  acknowledges(saved: unknown, attempt: CreateAttempt): boolean;
+  rejected(status: number): boolean;
+  possibleMatches(rows: Awaited<ReturnType<typeof readDay>>["items"], attempt: CreateAttempt): SavedPlan[];
+  verificationMessage(matches: SavedPlan[]): string;
+};
+
+export function planCreatePending() { return planCreateSafety.pending(); }
+
+function TaskPicker({ select }: { select: (task: { id: string; title: string }) => void }) {
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const { read, retry } = useRead(findPlanTasks, query.trim(), 200);
+  return <div className="plan-picker">
+    <label>Find a task<input ref={search} type="search" value={query} maxLength={200} onChange={e => setQuery(e.target.value)} /></label>
+    {read.status === "loading" && <p role="status">Loading tasks…</p>}
+    {read.status === "failed" && <p role="alert">Could not load tasks. <button type="button" onClick={event => {
+      // Move focus before Retry disappears; the response does not own focus.
+      if (document.activeElement === event.currentTarget) search.current?.focus();
+      retry();
+    }}>Retry tasks</button></p>}
+    {read.status === "ready" && (read.data.suggestions.length === 0 ? <p>No matching tasks.</p> :
+      <ul aria-label="Tasks for this plan">{read.data.suggestions.map(task => <li key={task.id}>
+        <button type="button" onClick={() => select(task)}>
+          {task.title}{task.parent_title && ` · ${task.parent_title}`} · {task.id.slice(-8)}
+        </button>
+      </li>)}</ul>)}
+  </div>;
+}
+
+type PlanTask = { id: string; title: string };
+export type PlanAttachment = {
+  task?: PlanTask;
+  start: string;
+  end: string;
+  attach: (task?: PlanTask, fields?: { tags?: string; end?: string }) => void;
+};
+
+type CreateOptions = {
+  title: string;
+  seed: { start: string; end: string; tags: string; task: PlanTask };
+  attachment: (draft: PlanAttachment) => ReactNode;
+};
+
+export function PlanCreate({ day, launcher, close, acknowledge, options, defaultMinutes }: {
+  day: string; launcher: HTMLButtonElement; close: () => void; acknowledge: (saved?: SavedPlan) => void;
+  options?: CreateOptions;
+  defaultMinutes?: number;
+}) {
+  const initialStart = options?.seed.start ?? `${day}T09:00`;
+  const initialEnd = options?.seed.end ?? (defaultMinutes === undefined ? `${day}T10:00`
+    : planInputTime(new Date(+new Date(initialStart) + defaultMinutes * 60_000).toISOString()).slice(0, 16));
+  const initialTags = options?.seed.tags ?? "";
+  const initialTask = options?.seed.task;
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState(initialEnd);
+  const [notes, setNotes] = useState("");
+  const [tags, setTags] = useState(initialTags);
+  const [task, setTask] = useState(initialTask);
+  const [chooseTask, setChooseTask] = useState(false);
+  const taskToggle = useRef<HTMLButtonElement>(null);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState<SavedPlan>();
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [pending, setPending] = useState(false);
+  const lock = useRef(false);
+  const [initialHold] = useState(() => {
+    try { return { attempt: planCreateSafety.read(), broken: false }; }
+    catch { return { attempt: null, broken: true }; }
+  });
+  const [hold, setHold] = useState<CreateAttempt | null>(initialHold.attempt);
+  const [checked, setChecked] = useState<SavedPlan[] | null>(null);
+  const dirty = Boolean(notes || task?.id !== initialTask?.id || tags !== initialTags || start !== initialStart || end !== initialEnd);
+  function attach(next?: PlanTask, fields?: { tags?: string; end?: string }) {
+    setTask(next);
+    if (fields?.tags !== undefined) setTags(fields.tags);
+    if (fields?.end !== undefined) setEnd(fields.end);
+  }
+  usePlanDepartureGuard(pending || (dirty && !saved && !hold));
+
+  function cancel() {
+    if (lock.current) return;
+    if (confirmDiscard) setConfirmDiscard(false);
+    else if (dirty && !saved && !hold) setConfirmDiscard(true);
+    else close();
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (lock.current || planCreatePending() || hold || saved || confirmDiscard || initialHold.broken) return;
+    let draft: PlanDraft;
+    try {
+      draft = { start_time: planEndpoint(start), end_time: planEndpoint(end), task_id: task?.id ?? null, notes, tags };
+      if (Date.parse(draft.end_time) <= Date.parse(draft.start_time)) throw Error("End must be after Start.");
+    } catch (failure) {
+      setError((failure as Error).message || "Could not prepare the plan.");
+      return;
+    }
+    let attempt: CreateAttempt;
+    try { attempt = planCreateSafety.begin(draft); }
+    catch { setError("Could not save the safety hold. No plan was sent. Close and reopen Plan session to check for an earlier save."); return; }
+    lock.current = true;
+    setPending(true);
+    setError("");
+    let accepted: SavedPlan;
+    try {
+      try {
+        accepted = await createPlan(draft);
+        if (!planCreateSafety.acknowledges(accepted, attempt)) throw Error("Unrecognized created plan response.");
+      } finally {
+        planCreateSafety.settle(attempt);
+      }
+    } catch (failure) {
+      if (!(failure instanceof PlanRequestError) || !planCreateSafety.rejected(failure.status)) {
+        setHold(attempt);
+        setError("Save not confirmed. Check the scheduled day before starting another plan. The write will not be repeated.");
+      } else {
+        try { planCreateSafety.clear(attempt); setError(failure.message); }
+        catch {
+          setHold(attempt);
+          setError(`${failure.message} The plan-create safety hold could not be cleared.`);
+        }
+      }
+      return;
+    } finally {
+      lock.current = false;
+      setPending(false);
+    }
+    setSaved(accepted);
+    try { planCreateSafety.clear(attempt); }
+    catch { setError("Schedule saved, but its safety hold could not be cleared."); }
+    acknowledge(accepted);
+  }
+
+  async function check() {
+    if (!hold || lock.current || planCreateSafety.pending(hold)) return;
+    lock.current = true;
+    setPending(true);
+    setError("");
+    setChecked(null);
+    try {
+      const day = localDay(new Date(hold.intent.start_time));
+      const agenda = await readDay(day, new AbortController().signal);
+      setChecked(planCreateSafety.possibleMatches(agenda.items, hold));
+      acknowledge();
+    } catch { setError("Could not check the day. No write was sent."); }
+    finally { lock.current = false; setPending(false); }
+  }
+
+  return <PlanDialog title={options?.title ?? "Plan session"} launcher={launcher} cancel={cancel}>
+    {initialHold.broken ? <>
+      <p role="alert">Plan-create safety storage is unavailable or unreadable. No new plan can be saved.</p>
+      <button type="button" onClick={close}>Close</button>
+    </> : saved ? <PlanSaved saved={saved} message="Schedule saved." close={close} /> : hold ? <>
+      <p>An earlier save was not confirmed. Check the day for {planInterval(hold.intent.start_time, hold.intent.end_time)}.</p>
+      <div className="plan-actions">
+        <button type="button" disabled={pending} onClick={check}>Check scheduled day (read only)</button>
+        <button type="button" disabled={pending} onClick={close}>Close</button>
+      </div>
+      {checked && <>
+        <p role="status">{planCreateSafety.verificationMessage(checked)}</p>
+        {!!checked.length && <ul>{checked.map(row => <li key={row.id}>{row.id} · {planInterval(row.start_time, row.end_time)}{row.notes && ` · ${row.notes}`}</li>)}</ul>}
+        <button type="button" disabled={pending} onClick={() => {
+          if (lock.current || planCreateSafety.pending(hold)) return;
+          try { planCreateSafety.clear(hold); }
+          catch { setError("Could not clear this safety hold. Close and reopen Plan session to check the latest state."); return; }
+          close();
+        }}>Close and allow a new plan, not a retry</button>
+      </>}
+    </> : confirmDiscard ? <>
+      <p>Discard unsaved plan changes?</p>
+      <div className="plan-actions">
+        <button type="button" autoFocus onClick={() => setConfirmDiscard(false)}>Keep editing</button>
+        <button type="button" onClick={close}>Discard changes</button>
+      </div>
+    </> : <form onSubmit={save}>
+      <p>Scheduling time does not record work.</p>
+      <fieldset disabled={pending}>
+        <div className="plan-times">
+          <PlanTimeField label="Start" value={start} change={setStart} />
+          <PlanTimeField label="End" value={end} change={setEnd} />
+        </div>
+        {options ? options.attachment({ task, start, end, attach }) : <>
+          <div className="plan-actions">
+            <span>Task: {task?.title ?? "No task"}</span>
+            <button type="button" ref={taskToggle} aria-expanded={chooseTask} onClick={() => setChooseTask(value => !value)}>{chooseTask ? "Hide task search" : "Choose a task"}</button>
+            {task && <button type="button" onClick={() => setTask(undefined)}>Use no task</button>}
+          </div>
+          {chooseTask && <TaskPicker select={value => {
+            setTask(value); setChooseTask(false); taskToggle.current?.focus();
+          }} />}
+        </>}
+        <label>Tags<input value={tags} onChange={e => setTags(e.target.value)} /></label>
+        <label>Plan notes<textarea value={notes} onChange={e => setNotes(e.target.value)} /></label>
+        <div className="plan-actions">
+          <button type="submit">Add to schedule</button>
+          <button type="button" onClick={cancel}>Cancel</button>
+        </div>
+      </fieldset>
+    </form>}
+    {pending && <p role="status">{hold ? "Checking the scheduled day…" : "Saving schedule…"}</p>}
+    {error && <p role="alert">{error}</p>}
+  </PlanDialog>;
+}

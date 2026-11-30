@@ -9,7 +9,7 @@ const template = fs.readFileSync(path.join(js, '../../templates/revision.html'),
 const input = template.match(/<input id="task_inspector_search"[^>]+>/)[0];
 const handlers = Object.fromEntries(['onfocus', 'oninput'].map(name => [name, input.match(new RegExp(`${name}="([^"]+)"`))[1]]));
 
-function setup() {
+function setup(searchQuery = '') {
     const nodes = new Map(), events = new Map(), observers = [];
     function node(id) {
         const classes = new Set(['task_inspector_dropdown', 'rev_tab_task_inspector'].includes(id) ? ['hidden'] : []);
@@ -44,9 +44,10 @@ function setup() {
     let resolve, reject;
     let held = new Promise((yes, no) => { resolve = yes; reject = no; });
     const requests = [], errors = [];
-    const c = {MutationObserver: class {constructor(fn) {observers.push(fn);} observe() {}}, console: {error(...args) {errors.push(args.map(String).join(' '));}}, document: {createElement: () => node('inert-' + nodes.size), body: {appendChild(el) {nodes.set(el.id, el);}}, getElementById: id => nodes.get(id) || null,
+    if (searchQuery) node('day_review_date_input');
+    const c = {URLSearchParams, MutationObserver: class {constructor(fn) {observers.push(fn);} observe() {}}, console: {error(...args) {errors.push(args.map(String).join(' '));}}, document: {createElement: () => node('inert-' + nodes.size), body: {appendChild(el) {nodes.set(el.id, el);}}, getElementById: id => nodes.get(id) || null,
         addEventListener: (name, fn) => {if (!events.has(name)) events.set(name, []); events.get(name).push(fn);}},
-        window: {addEventListener() {}, history: {pushState() {}}, location: {hash: '#sessions'}},
+        window: {addEventListener() {}, history: {pushState() {}}, location: {hash: searchQuery ? '' : '#sessions', search: searchQuery}},
         getUserSettings: () => ({enableSessionReview: true}), escapeHtml: x => String(x ?? ''),
         api: {get: url => {
             requests.push(url);
@@ -55,12 +56,12 @@ function setup() {
                 task_review: {difficulty: 3, blockers: 'saved blockers'}, custom_ratings: []});
             return held;
         }},
-        loadAllSessionsReview() {}, localDayToday: () => '', loadRatingDefinitionsList() {}};
+        loadAllSessionsReview() {}, localDayToday: () => '2026-01-09', loadRatingDefinitionsList() {}};
     vm.createContext(c);
     for (const file of ['task_knowledge.js', 'ratings_config.js', 'task_postmortem.js', 'task_inspector.js', 'revision_nav.js'])
         vm.runInContext(fs.readFileSync(path.join(js, file), 'utf8'), c, {filename: file});
     events.get('DOMContentLoaded').forEach(fn => fn());
-    c.switchRevisionTab('task_inspector');
+    if (!searchQuery) c.switchRevisionTab('task_inspector');
     const search = nodes.get('task_inspector_search'), dropdown = nodes.get('task_inspector_dropdown');
     function event(name, value = search.value) {
         search.value = value;
@@ -79,6 +80,15 @@ function matching(h) {
     assert.equal(h.dropdown.classList.contains('hidden'), false, 'matching suggestions must be visible');
     assert.ok(h.dropdown.innerHTML.includes('Rating18 synthetic task'));
 }
+
+test('Revision exact context loads the requested date and task on startup', async () => {
+    const requested = captured[0].id;
+    const h = setup(`?tab=tasks&date=2000-10-29&task=${requested}`);
+    await h.release();
+    assert.equal(h.nodes.get('day_review_date_input').value, '2000-10-29');
+    assert.ok(h.requests.includes(`/api/tasks/${requested}/stats`), 'exact query task is read');
+    assert.equal(h.nodes.get('rev_tab_task_inspector').classList.contains('hidden'), false);
+});
 
 test('cold focus and typed search become selectable after captured metadata arrives', async () => {
     const h = setup();

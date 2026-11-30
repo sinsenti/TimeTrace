@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
 from timetrace import __version__
@@ -16,6 +16,7 @@ from timetrace.core.idle_detector import get_idle_seconds
 from timetrace.db.session import engine, init_db
 from timetrace.interfaces.api.routers import api_router
 from timetrace.interfaces.api.routers.web import router as web_router
+from timetrace.interfaces.api.routers.web import web_page_redirect
 from timetrace.services.timer_service import TimerService
 
 logging.basicConfig(
@@ -85,6 +86,7 @@ def create_daemon_app(*, notification_adapter=None, focus_runtime_factory=None) 
         enabled=settings.native_notifications_enabled
     )
     app.state.focus_runtime_factory = focus_runtime_factory or FocusRuntime
+    app.state.legacy_ui_enabled = settings.legacy_ui_enabled
 
     # Same-origin only. The dashboard, CLI and TUI all talk to this daemon on its own
     # host:port, so a wildcard bought nothing and -- now that the statistics page can run
@@ -163,8 +165,8 @@ def create_daemon_app(*, notification_adapter=None, focus_runtime_factory=None) 
     app.include_router(api_router)
 
     @app.get("/")
-    def root_redirect():
-        return RedirectResponse(url="/dashboard")
+    def root_redirect(request: Request):
+        return web_page_redirect(request, "/dashboard" if app.state.legacy_ui_enabled else "/calendar-preview")
 
     @app.get("/health")
     def health_check():

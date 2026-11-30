@@ -12,6 +12,12 @@ from timetrace.interfaces.api.schemas import SessionCreate, SessionUpdate, TaskC
 from timetrace.services import AnalyticsService, SessionService, TaskService, analytics_service
 
 
+def test_agenda_export_advertises_the_markdown_wire_format(client):
+    response = client.get("/openapi.json").json()["paths"]["/api/agenda/export"]["get"]["responses"]["200"]
+    assert response["content"] == {"text/markdown": {"schema": {"type": "string"}}}
+    assert response["headers"]["Content-Disposition"]["schema"] == {"type": "string"}
+
+
 @pytest.mark.parametrize(
     ("mode", "heading"),
     [

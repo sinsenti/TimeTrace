@@ -1,0 +1,198 @@
+import { useEffect, useState } from "react";
+import type { MouseEvent } from "react";
+import { PreviewNavigation } from "../preview-navigation";
+import { legacyUiEnabled, pageHref, previewLinks, previewRoutes } from "../preview-routes";
+import { localDay, parseLocalDay } from "../local-day";
+import { dashboardPreference, getContext, type Widget } from "./data";
+import { BoardNameEditor, useReportManagement, type ReportIntent } from "./report-management";
+import { ReportDialog } from "./report-dialog";
+import { WidgetEditor } from "./widget-editor";
+import { DashboardWidgets, widgetTitle } from "./widgets";
+import "./statistics.css";
+
+const route = previewRoutes.statistics;
+
+export default function StatisticsPage() {
+  const [address, setAddress] = useState(() => location.search);
+  const [remembered, setRemembered] = useState(() => localStorage.getItem(dashboardPreference));
+  const [context, setContext] = useState(getContext);
+  const [intent, setIntent] = useState<ReportIntent>();
+  const [dirty, setDirty] = useState(false);
+  const params = new URLSearchParams(address);
+  const requested = params.get("dashboard");
+  const inspection = params.has("widget") || params.has("inspect")
+    ? { widget: params.get("widget"), target: params.get("inspect") } : undefined;
+  const dayParam = parseLocalDay(params.get("date"));
+  const day = dayParam ?? localDay();
+
+  const manager = useReportManagement({ requested, remembered, adopt }, closeEditor);
+  const { active, board, list, listFailed, detailFailed, notice, phase, reload, write, blocked, uncertain, forget } = manager;
+
+  useEffect(() => {
+    const onPop = () => {
+      const id = new URLSearchParams(location.search).get("dashboard");
+      if (id) forget(id);
+      setAddress(location.search);
+    };
+    const sync = () => setContext(previous => {
+      const next = getContext();
+      return previous.first_day_of_week === next.first_day_of_week && previous.timezone === next.timezone ? previous : next;
+    });
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("storage", sync);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, [forget]);
+  useEffect(() => {
+    if (!dirty && !uncertain && phase !== "saving") return;
+    function protect(event: BeforeUnloadEvent) { event.preventDefault(); event.returnValue = ""; }
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [dirty, uncertain, phase]);
+  useEffect(() => {
+    if (active) localStorage.setItem(dashboardPreference, active.id);
+  }, [active]);
+
+  function dashboardHref(id: string) {
+    return pageHref(route.preview, { ...(dayParam ? { date: day } : {}), dashboard: id });
+  }
+  function adopt(id: string): void {
+    // Preserve the implicit selection for Back navigation rather than resolving it
+    // against a different remembered dashboard.
+    if (!requested && active) history.replaceState(null, "", dashboardHref(active.id));
+    history.pushState(null, "", dashboardHref(id));
+    setRemembered(id);
+    setAddress(location.search);
+  }
+  function closeEditor() {
+    const launcher = intent?.launcher;
+    setIntent(undefined);
+    setDirty(false);
+    if (launcher) requestAnimationFrame(() => {
+      if (!launcher.isConnected) (document.getElementById("statistics-dashboard-title") ?? document.getElementById("statistics-new-dashboard"))?.focus();
+    });
+  }
+  function openEditor(launcher: HTMLElement, kind: "create-board" | "rename-board" | "remove-board" | "reset-board" | "create-widget" | "update-widget" | "remove-widget", widget?: Widget, preset = false) {
+    if (blocked || intent) return;
+    manager.beginEditor();
+    const owner = { launcher, selected: active?.id };
+    if (kind === "create-board") setIntent({ ...owner, kind });
+    else if (active && board) {
+      if (kind === "create-widget") setIntent({ ...owner, kind, board, preset });
+      else if (kind === "update-widget" || kind === "remove-widget") {
+        if (widget) setIntent({ ...owner, kind, board, widget });
+      } else setIntent({ ...owner, kind, board });
+    }
+  }
+  const start = (kind: Parameters<typeof openEditor>[1], preset = false) => (event: MouseEvent<HTMLButtonElement>) => openEditor(event.currentTarget, kind, undefined, preset);
+  function move(widget: Widget, step: number) {
+    if (!board || blocked || intent) return;
+    const ids = board.widgets?.map(row => row.id) ?? [];
+    const from = ids.indexOf(widget.id);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    ids.splice(from, 1);
+    ids.splice(to, 0, widget.id);
+    void write({ kind: "reorder", board: board.id, order: ids });
+  }
+  const fallbackId = active?.id ?? requested;
+  const fallback = pageHref(route.current, { ...(dayParam && { date: day }), ...(fallbackId && { dashboard: fallbackId }),
+    ...(requested && active?.id === requested && inspection?.widget && inspection.target &&
+      board?.widgets?.some(row => row.id === inspection.widget) && { widget: inspection.widget, inspect: inspection.target }) });
+  const feedback = <>
+    {phase && <p role="status">{phase === "saving" ? "Saving report change…" : "Reading saved reports…"}</p>}
+    {notice && <p role={["rejected", "uncertain", "read-failed"].includes(notice.kind) ? "alert" : "status"}>{notice.text}
+      {["rejected", "uncertain", "read-failed"].includes(notice.kind) && <> <button type="button" disabled={!!phase} onClick={() => void reload()}>Refresh saved reports</button></>}</p>}
+  </>;
+  const changedSelection = intent && intent.selected !== active?.id;
+  const editorStatus = <>{feedback}{changedSelection && <p role="alert">Dashboard selection changed. Return to the original selection or cancel; this draft has not been retargeted.</p>}</>;
+  const editorBlocked = blocked || !!changedSelection || notice?.kind === "review";
+  // Acknowledge and inspect after an uncertain write before opening a fresh editor.
+  const close = () => { closeEditor(); };
+  const busy = !!phase;
+  return <>
+    <PreviewNavigation page="statistics" fallback={fallback} links={previewLinks("statistics", day)} />
+    <main className="statistics-preview">
+      <header className="statistics-dashboard-header" aria-label="Dashboard controls">
+        <div>
+          <p className="statistics-eyebrow">Statistics · Widget canvas</p>
+          <h2 id="statistics-dashboard-title" tabIndex={-1}>{board?.name ?? active?.name ?? "Saved dashboards"}</h2>
+          <p className="statistics-note">Saved queries, independent ranges and comparisons.</p>
+        </div>
+        {active && <div className="report-actions statistics-canvas-actions">
+          {board && <>
+            <button type="button" className="statistics-builder-action" disabled={blocked} onClick={start("create-widget", true)}>Performed time preset</button>
+            <button type="button" className="statistics-builder-action" aria-label="Add widget" disabled={blocked} onClick={start("create-widget")}><span aria-hidden="true">+ </span>Add widget</button>
+            <button type="button" aria-label="Rename dashboard" disabled={blocked} onClick={start("rename-board")}>Rename</button>
+            {board.is_seeded && <button type="button" disabled={blocked} onClick={start("reset-board")}>Reset Overview</button>}
+            <button type="button" className="statistics-danger" aria-label="Delete dashboard" disabled={blocked} onClick={start("remove-board")}>Delete</button>
+          </>}
+          <button type="button" className="statistics-primary" disabled={busy} onClick={() => { setContext(getContext()); void reload(); }}>Refresh</button>
+        </div>}
+      </header>
+      {listFailed && <p role="alert">Could not load dashboards. <button disabled={busy} onClick={() => void reload()}>Retry dashboards</button></p>}
+      {!listFailed && !list && <p role="status">Loading dashboards…</p>}
+      {list && <div className="statistics-tab-strip">
+        <nav className="statistics-tabs" aria-label="Saved dashboards">
+          {list.map(row => <a key={row.id} href={dashboardHref(row.id)} aria-current={row.id === active?.id ? "page" : undefined}
+            onClick={event => {
+              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+              event.preventDefault();
+              if (row.id !== active?.id) { forget(row.id); adopt(row.id); }
+            }}>{row.name}</a>)}
+        </nav>
+        <button type="button" id="statistics-new-dashboard" aria-label="New dashboard" disabled={blocked} onClick={start("create-board")}>+ Dashboard</button>
+      </div>}
+      {!intent && feedback}
+      {list && !active && <p role="status">
+        {requested ? "That saved dashboard is no longer available. Choose another dashboard." : "No saved dashboards."}
+        {" "}<button disabled={busy} onClick={() => void reload()}>Refresh dashboard list</button>
+      </p>}
+      {active && <section aria-labelledby="statistics-dashboard-title">
+        <p className="statistics-note statistics-canvas-context">Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Session buckets use the local start day.{legacyUiEnabled() && <> <a href={fallback}>Open current Statistics</a>.</>}</p>
+        {!board && (detailFailed === active.id ? <p role="alert">Could not load this dashboard. <button disabled={busy} onClick={() => void reload()}>Retry dashboard</button></p> : <p role="status">Loading dashboard…</p>)}
+        {board && <DashboardWidgets key={`${board.id}:${JSON.stringify(context)}`} widgets={board.widgets ?? []} context={context} day={dayParam}
+          inspection={requested && board.id === requested ? inspection : inspection && { widget: null, target: null }}
+          controls={(widget, i, count) => <div className="report-actions statistics-widget-actions" role="group" aria-label={`Manage ${widgetTitle(widget)}`}>
+            <button type="button" aria-disabled={blocked || i === 0} aria-label={`Move ${widgetTitle(widget)} earlier`} title="Move earlier" onClick={() => move(widget, -1)}><span aria-hidden="true">↑</span></button>
+            <button type="button" aria-disabled={blocked || i === count - 1} aria-label={`Move ${widgetTitle(widget)} later`} title="Move later" onClick={() => move(widget, 1)}><span aria-hidden="true">↓</span></button>
+            <button type="button" disabled={blocked} aria-label={`Edit ${widgetTitle(widget)}`} onClick={event => openEditor(event.currentTarget, "update-widget", widget)}>Edit</button>
+            <button type="button" className="statistics-danger" disabled={blocked} aria-label={`Remove ${widgetTitle(widget)}`} title="Remove widget" onClick={event => openEditor(event.currentTarget, "remove-widget", widget)}><span aria-hidden="true">×</span></button>
+          </div>} />}
+      </section>}
+    </main>
+    {intent && ((intent.kind === "create-widget" || intent.kind === "update-widget") ?
+      <WidgetEditor widget={intent.kind === "update-widget" ? intent.widget : undefined} preset={intent.kind === "create-widget" && intent.preset}
+        context={context} launcher={intent.launcher} close={close} busy={busy} blocked={editorBlocked} status={editorStatus} onDirty={setDirty}
+        save={input => void write(intent.kind === "update-widget"
+          ? { kind: "update-widget", board: intent.board.id, widget: intent.widget.id, input }
+          : { kind: "create-widget", board: intent.board.id, input }, true)} />
+      : intent.kind === "create-board" || intent.kind === "rename-board" ?
+        <BoardNameEditor intent={intent} busy={busy} blocked={editorBlocked} close={close} status={editorStatus} onDirty={setDirty}
+          save={name => void write(intent.kind === "rename-board" && intent.board
+            ? { kind: "rename-board", board: intent.board.id, name } : { kind: "create-board", name }, true)} />
+        : <ReportDialog title={intent.kind === "reset-board" ? "Reset Overview?" : intent.kind === "remove-board" ? "Delete dashboard?" : "Remove widget?"}
+          launcher={intent.launcher} close={close} busy={busy} dirty={false}>
+          {cancel => <>
+            <div className="statistics-editor-body">
+              <p>{intent.kind === "reset-board" ? "Replace this dashboard’s widgets with the default Overview set?"
+                : intent.kind === "remove-widget" ? `Remove “${widgetTitle(intent.widget)}” from this dashboard?`
+                  : `Delete “${intent.board?.name}” and all of its widgets?`}</p>
+              {editorStatus}
+            </div>
+            <div className="report-actions statistics-editor-footer">
+              <button type="button" data-initial-focus disabled={busy} onClick={cancel}>Cancel</button>
+              <button type="button" className="statistics-danger" disabled={editorBlocked} onClick={() => {
+                if (!intent.board) return;
+                if (intent.kind === "remove-widget") void write({ kind: "remove-widget", board: intent.board.id, widget: intent.widget.id }, true);
+                else if (intent.kind === "remove-board" || intent.kind === "reset-board") void write({ kind: intent.kind, board: intent.board.id }, true);
+              }}>{intent.kind === "reset-board" ? "Reset widgets" : intent.kind === "remove-widget" ? "Remove widget" : "Delete dashboard"}</button>
+            </div>
+          </>}
+        </ReportDialog>)}
+  </>;
+}

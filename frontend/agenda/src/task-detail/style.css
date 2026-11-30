@@ -1,0 +1,75 @@
+.td-root {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(.75rem, 2vw, 1.5rem);
+  display: grid;
+  gap: .75rem;
+  overflow-wrap: anywhere;
+  font-size: .8125rem;
+}
+.td-root > *, .td-fields > *, .td-date-fields > *, .td-core-fields > *, .td-accounting > *, .td-summary-header > * { min-width: 0; }
+.td-panel { padding: clamp(.75rem, 2vw, 1.15rem); margin: 0; border-color: var(--line); border-radius: .65rem; }
+.td-inline .td-panel { background: var(--bg-inset, var(--bg-main)); }
+.td-panel h2 { margin-top: 0; font-size: 1rem; }
+.td-properties h2 { padding-bottom: .55rem; margin-bottom: .65rem; border-bottom: 1px solid var(--border); }
+.td-summary-header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: .4rem .85rem;
+  padding-bottom: .7rem; border-bottom: 1px solid var(--border);
+}
+.td-summary-header h2 { margin: 0; font-size: clamp(1.25rem, 2vw, 1.5rem); font-weight: 800; }
+.td-kicker { margin: 0 0 .2rem; color: var(--muted); font-size: .6875rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.td-badges { display: flex; flex-wrap: wrap; gap: .35rem; }
+.td-badge {
+  display: inline-flex; align-items: center; gap: .35rem;
+  padding: .2rem .55rem; border: 1px solid var(--border); border-radius: .5rem;
+  color: inherit; font-size: .75rem; font-weight: 750;
+}
+.td-status-dot { width: .6rem; height: .6rem; flex: 0 0 .6rem; border-radius: 50%; }
+.td-priority { text-transform: uppercase; background: var(--selected); border-color: transparent; }
+.td-accounting, .td-fields, .td-date-fields, .td-core-fields { display: grid; gap: .7rem; }
+.td-accounting, .td-core-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.td-accounting dt, .td-panel label:not(.td-check) { color: var(--muted); font-size: .75rem; font-weight: 600; }
+.td-accounting dd { margin: .1rem 0 0; color: inherit; font-weight: 750; }
+.td-accounting .td-logged { color: var(--accent); }
+.td-progress { display: block; width: 100%; height: .625rem; margin-top: .75rem; accent-color: var(--accent-primary, var(--accent)); }
+.td-summary-context, .td-accounting-note { color: var(--muted); font-size: .75rem; }
+.td-accounting-note { margin: 0; }
+.td-return a { display: inline-flex; align-items: center; min-height: 44px; }
+.td-root > .td-context-actions { margin: 0; }
+.td-context-actions > a { margin-inline-end: .3rem; }
+.td-root .td-primary { background: var(--accent-primary, #7e22ce); color: var(--text-on-accent, #fff); border-color: transparent; }
+.td-root .td-primary:hover:not(:disabled) { filter: brightness(.9); }
+.td-root .td-danger { color: var(--error); }
+.td-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.td-date-fields { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.td-wide { grid-column: 1 / -1; }
+.td-panel label:not(.td-check), .td-fields label:not(.td-check) { display: grid; gap: .3rem; }
+.td-fields input:not([type=checkbox]), .td-fields select, .td-fields textarea { width: 100%; min-width: 0; }
+.td-panel :is(select, textarea), .td-panel input:not([type=checkbox]) {
+  font: inherit; color: inherit; background: var(--panel);
+  border: 1px solid var(--border); border-radius: .45rem; padding: .4rem .6rem;
+}
+.td-panel textarea { resize: vertical; }
+.td-fields input:not([type=checkbox]), .td-panel select, .td-panel .td-actions :is(button,a), .td-context-actions :is(button,a) { min-height: 44px; }
+.td-property-actions { padding-top: .75rem; border-top: 1px solid var(--line); }
+.td-actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; margin-block: .65rem; }
+.td-actions a { display: inline-flex; align-items: center; }
+.td-check { display: flex; gap: .55rem; align-items: center; min-height: 2.5rem; }
+.td-check input { width: 1.2rem; height: 1.2rem; flex: none; }
+.td-tree, .td-history { list-style: none; padding-inline-start: 0; }
+.td-tree .td-tree { padding-inline-start: min(.65rem, 2vw); border-inline-start: 1px solid var(--border-muted); }
+.td-tree li, .td-history li, .td-field-group { padding: .5rem; margin: .4rem 0; border: 1px solid var(--border-muted); border-radius: .4rem; }
+.td-note { white-space: pre-wrap; }
+.td-sr { width: 1px; height: 1px; overflow: hidden; position: absolute; clip-path: inset(50%); }
+@media (min-width: 48rem) {
+  .td-accounting, .td-core-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 48rem) and (pointer: fine) {
+  .td-return a, .td-root :is(.td-panel, .td-context-actions) :is(button, select, input:not([type=checkbox]), .td-actions a) { min-height: 34px; }
+}
+@media (max-width: 620px) {
+  .td-fields, .td-date-fields { grid-template-columns: minmax(0, 1fr); }
+  .td-subtask-completion { grid-column: 1 / -1; }
+  .td-tree .td-tree { padding-inline-start: 0; }
+  .td-tree li { padding-inline: .3rem; }
+}

@@ -1,0 +1,141 @@
+# React web preview
+
+The [React web UI](https://github.com/sinsenti/TimeTrace/issues/109) uses one FastAPI daemon,
+one database and one timer authority. It is the default, with Calendar at `/calendar-preview`
+and Agenda at `/agenda-preview`. Old URLs such as `/dashboard` and `/agenda-view` redirect to
+React with their query context. The internal `-preview` suffix and asset directory names did
+not change at cutover. Links between pages open ordinary tabs so the originating page's
+selection or unsaved inputs stay where they are.
+
+Build the frontend before running the web UI. Without the bundle, React routes return a build
+instruction page rather than falling back to the old UI. See [React default and rollback](react-ui-cutover.md)
+for the temporary `TIMETRACE_LEGACY_UI_ENABLED=true` rollback, legacy-only UI limitations and verification boundaries.
+References to the current page or side-by-side screenshots below describe the rollback/comparison mode.
+
+## Adding a page
+
+Use the existing [build and generated API workflow](react-agenda-preview.md#build-and-run-locally)
+in `frontend/agenda/`. The folder and `/static/react-agenda/` asset path retain their existing names.
+Add an explicit `*-preview` route in `interfaces/api/routers/web.py` using `serve_preview` and the
+legacy counterpart as its unbuilt fallback in rollback mode; don't add a wildcard that captures daemon resources. Register the path and label in `frontend/agenda/src/preview-routes.ts`, and
+add the page's lazy entry to `src/main.tsx`. These files are routing, not owners of page workflows.
+Use `PreviewNavigation` and preserve the page's deep-link parameters in the fallback URL. Use
+`previewLinks` for standard destinations with page-specific context overrides when needed.
+
+The generated same-origin client is in `src/reads.ts`; build on root-daemon response types, not a
+parallel browser model of domain rules. For bounded reads see `src/use-read.ts` and Calendar's
+keyed range boundary; keep state owned by the route or the captured request. Timer controls must
+reuse the [Agenda timer workspace and operation recovery](react-agenda-preview.md#timer-write-boundary),
+not create a new writer or use navigation to start, resume or replay an operation. Calendar does not
+mount the regular Calendar's shared timer strip: it has no equivalent read-only controls to place
+there. The preview only places live fragments and links out to the exact timer in current Agenda.
+
+## Calendar read slice ([#110](https://github.com/sinsenti/TimeTrace/issues/110))
+
+- URL context is `date` (browser local calendar date), `view` (`timeGridDay`, `timeGridThreeDay`,
+  `timeGridWeek`, `dayGridMonth`), `tag` **or** `task` (including `__none__`), and optional exact
+  `entry` (UUID or `virt:` occurrence ID). Current `/dashboard` understands date, view, filter and a
+  read-only inspector for an exact visible entry. Inspector links open the exact entry on its
+  local start day in the other preview when that entry belongs to the destination's day cohort.
+  For an imported zero-duration entry exactly at local midnight, Calendar offers an Agenda **day**
+  link, not a broken exact link: Agenda uses overlap, and the legacy exact GET lacks a typed kind.
+  The Agenda plan inspector also offers a labeled current Calendar link with the same day and task
+  filter. Browser settings supply starting/remembered view, week start, slot/default duration and
+  current-hour scrolling. Scrolling does not replace the selected date.
+  Back/Forward restores the preview URL context.
+- Day is one local date. Like current Calendar, 3 Day shows the chosen date and the next two dates,
+  stepping one day at a time. Week uses the
+  configured week start, and Month shows the six-week grid including adjacent dates. The desktop
+  grid offers an equivalent list layout; narrower screens use the list without horizontal panning.
+  Desktop opens the planning rail by default beside the grid, with the Calendar views and date
+  controls above the schedule. At stacked widths the planning disclosure starts closed unless a
+  link restores a planning scope. The grid uses the Browser preference for hour height. Planning
+  cards use the current task palette, and the grid uses the same hue for an exact task known to
+  the planning read; unknown/taskless entries keep their kind styling instead of guessing a hue.
+  Dense overlapping entries remain reachable via the grid overflow or the list disclosures.
+- One typed `GET /agenda` per range/retry uses local midnight boundaries converted to UTC with
+  `legacy_cohort=start&include_task_titles=true`. As in current Calendar, plans and live
+  projections overlap the range while recorded and uncertain legacy rows are selected by start.
+  This differs intentionally from Agenda's overlap read and is not a totals or reporting cohort.
+  Filtering uses exact entry tags (including the `#general` default) or task IDs from that bounded
+  snapshot. The inspector presents full saved intervals, not screen-clipped fragments. Calendar totals
+  separately use the same bounded `/sessions` compatibility rows as current Calendar, with the full
+  start-in-range durations and overlapping tag breakdowns. Typed schedule rows and unsaved timer
+  time never substitute for those rows. The actionable totals filter the schedule, not the total.
+- `src/calendar/context.ts` owns navigation and the bounded window; `data.ts` owns the read adapter;
+  `schedule.tsx` owns the grid/list display; `page.tsx` owns filters and the inspector. See the
+  [Calendar write workflow inventory](react-calendar-writes.md) for editing and recurrence scopes.
+  A read-only `/timers` observer places unfinished fragments and links to the exact timer in current
+  Agenda; it sends no timer operation and never bridges gaps. Uncertain history is never labeled
+  recorded work, and a projection's original plan is provisional.
+
+### Verification recipe
+
+Build the preview and start the real root FastAPI app at `127.0.0.1:18221` with an absolute,
+private scratch `TIMETRACE_DB_FILE` set before imports. Seed through the API. Use a day with a
+moved persisted plan, a separately recorded interval, an uncertain legacy row, a cross-midnight
+plan and a cross-midnight record that started before the day; also seed a future projection and a
+busy day with many overlapping entries. Inspect original/current endpoints and compare the same
+filtered date via the explicit current Calendar fallback. Follow the Agenda link and check the
+entry identity. Repeat with 390px Orca mobile emulation and exercise the collapsed busy list.
+
+`tests/browser_react_calendar_110.js` is a manual Orca `eval` probe, not a generic fixture loader.
+Its fixed fixture uses browser zone `Europe/Warsaw`, historical normal day `2026-10-25`, one
+additional plan on `2026-10-26`, a midnight zero-duration Markdown import and separate plan on
+`2026-10-27`, 110 plans and 110 recorded intervals on `2026-10-28`, and empty day `2026-10-29`.
+Seed an entry confined to `2026-10-24` to check exclusion from the anchor-first three-day view.
+The probe specifies the fixture's exact labels, tags and IDs.
+It deliberately holds one real range response and substitutes one failing HTTP response at the
+browser fetch boundary. Physical devices, other engines, screen reader and release validation
+are separate from width emulation and the scoped tests. For shell and layout parity regressions,
+`tests/browser_react_visual_parity_122.js` checks the desktop grid and 390px list in Orca against an
+isolated `18249` daemon and a visible task-linked saved plan. It checks the planning defaults and
+matching card/event paint, and opens and cancels the inspector/export without mutating the fixture.
+
+## Editing Statistics and exporting Calendar Markdown ([#115](https://github.com/sinsenti/TimeTrace/issues/115))
+
+- `/stats-preview` manages persisted dashboards and widgets: name, add, edit, ordered move buttons,
+  remove, and reset the seeded Overview. Dashboard order has no controls in current Statistics;
+  the preview does not expose the API's internal dashboard position field. Reset/removal confirm the
+  affected board or widget. Move earlier/later is the keyboard and touch alternative to legacy drag.
+- Structured editing uses live query capabilities, the existing performed-time preset, exact filter
+  inputs, widget-local date ranges/baselines, and recorded-work plan options. Legacy-inclusive stored
+  session metrics include uncertain history (including in-scope future legacy rows), not typed plans
+  or live timers, and are labeled separately from explicit recorded-work metrics. Query preview reads the
+  daemon with the displayed timezone/week start; no recomputation or client-side sandbox. SQL mode and
+  schema reference appear only when the daemon advertises SQL enabled. A disabled or unreadable saved
+  SQL definition is retained rather than replaced. Supported saved Overview charts open their exact
+  day/tag/estimate group in React. The inspection states the shipped detail cohort and retains the
+  labeled exact-group current Statistics fallback. Missing or removed groups are not retargeted.
+- A mutation is captured against its original dashboard; selection changes do not retarget a draft.
+  Confirmed responses update the owning view. A rejected draft stays editable; an unacknowledged write
+  holds further changes until a read-only refresh succeeds. Check saved state before starting another
+  change; no blind replay or exactly-once guarantee. Dirty Cancel/Escape offers Keep editing or Discard.
+- **Calendar** owns the existing six-mode Markdown briefing (`sessions`, `tasks_short`, `tasks_full`,
+  `habits`, `all`, `all_date_range`). The range is inclusive UTC **session start** dates, independent of
+  Calendar date/view/filter; either bound may be blank, and task/habit definitions remain unfiltered.
+  Preview uses the same endpoint as `/dashboard`; Copy and Download use only the current successful
+  response, with unchanged `timetrace_export_<mode>.md` filenames and raw download bytes. Generated-at
+  metadata naturally varies across requests. Statistics has no dashboard export. Agenda's separate
+  history export and the CLI Markdown import/export are unchanged.
+
+The manual probes `tests/browser_react_reports_115.js` and `tests/browser_react_markdown_115.js` target a
+synthetic loopback daemon on port 18244 (see [isolated development](development.md#isolated-development)).
+The report probe needs the opt-in SQL flag, one task-linked session on 2026-11-24 lasting 60 minutes,
+and one on 2026-11-22 lasting 30 minutes. Run report probes serially on the same fixture because they
+reset Overview. The export probe uses those plus UTC boundary sessions and
+unfiltered task/habit definitions with the exact synthetic labels in the probe. Run export on both
+`/calendar-preview` and `/dashboard`. Boundary interception is limited to labeled failures and
+capture of generated bytes; browser emulation is not physical-device or assistive-technology evidence.
+
+## Midnight control contrast ([#122](https://github.com/sinsenti/TimeTrace/issues/122))
+
+Statistics primary actions and the selected Revision tab use the current Midnight violet fill;
+Habit card Save keeps its current green fill. These roles don't replace the shared accent.
+Build the preview and run `node --test tests/browser_react_midnight_roles_122.cjs` with
+Playwright/Chromium available (`PW` and `CHROME` can point to local installs). Use a disposable
+daemon on `127.0.0.1:18260` with
+`TIMETRACE_DB_FILE` set before startup to an absolute `visual-parity/final-contrast-18260.*/demo.sqlite`
+path. Seed exactly one checkbox habit and one numeric habit; the daemon supplies Overview. The
+probe blocks writes, checks both emulated widths, and checks that Refined light and Nord dark keep
+their existing fills.

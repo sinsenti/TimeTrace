@@ -53,11 +53,10 @@ function createHistoryExportController(api) {
 }
 if (typeof module !== 'undefined') module.exports = {createHistoryExportController};
 
-if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', () => {
-    const launch = document.getElementById('history-export-open');
-    if (!launch) return;
+/** Mount the existing export workflow using the owning screen's day and filters. */
+function mountHistoryExport(launch, { readScope, scopeInputs = [], extraClass = '' }) {
     const element = (tag, text = '') => { const node = document.createElement(tag); node.textContent = text; return node; };
-    const dialog = element('dialog'); dialog.id = 'history-export-dialog'; dialog.className = 'app-dialog app-dialog-wide';
+    const dialog = element('dialog'); dialog.id = 'history-export-dialog'; dialog.className = `app-dialog app-dialog-wide ${extraClass}`.trim();
     dialog.setAttribute('aria-labelledby', 'history-export-title'); dialog.setAttribute('role', 'dialog');
     const heading = element('h2', 'Saved history export'); heading.id = 'history-export-title';
     const status = element('p'); status.setAttribute('role', 'status');
@@ -94,9 +93,9 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
     }
     function configure() {
         ++readGeneration;
+        const { title, tag, note } = readScope();
         controller.configure({start_date:from.value,end_date:to.value,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,
-            title:document.getElementById('agenda-search').value.trim(),tag:document.getElementById('agenda-filter-tag').value.trim(),
-            note:document.getElementById('agenda-filter-note').value.trim(),include_uncertain:legacy.checked});
+            title:title.trim(),tag:tag.trim(),note:note.trim(),include_uncertain:legacy.checked});
         eligible = []; list.textContent = ''; paint(); status.textContent = 'Selection cleared. Load eligible start-day rows or preview all filtered matches.';
     }
     function showRows(rows) {
@@ -159,18 +158,46 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
     dialog.append(heading, element('p', 'Export saved history as a read-only report, not a backup. Choose dates, then preview all filtered matches or select eligible rows.'),
         fields, toolbar, status, list, label('Report format',format), label('Preview',output), details, footer);
     document.body.append(dialog);
-    launch.addEventListener('click', () => { from.value = to.value = document.getElementById('agenda-date').value; configure(); opened = true; dialog.showModal(); close.focus(); });
+    function open() {
+        from.value = to.value = readScope().day;
+        configure(); opened = true; dialog.showModal(); close.focus();
+    }
+    launch.addEventListener('click', open);
     for (const input of [from,to,legacy]) input.addEventListener('change',configure);
     format.addEventListener('change',paint);
     dialog.addEventListener('cancel', event => { event.preventDefault(); finish(); });
     dialog.addEventListener('close', () => { if (!dialog.open) finish(); });
-    for (const id of ['agenda-date','agenda-search','agenda-filter-tag','agenda-filter-note']) document.getElementById(id).addEventListener('input',configure);
-    for (const event of ['timetrace:timer-mutated','timetrace:history-mutated']) window.addEventListener(event, change => {
+    for (const input of scopeInputs) input.addEventListener('input',configure);
+    const changes = ['timetrace:timer-mutated','timetrace:history-mutated'];
+    function invalidate(change) {
+        if (!opened) return;
         ++readGeneration;
         if(change.detail?.correction) {
             controller.corrected(change.detail.correction);
             eligible=[]; list.textContent='';
         } else controller.invalidate();
         paint(); status.textContent = controller.state().error || 'Work changed; regenerate explicitly from retained selected IDs. Start-day dates may have changed; review the date cohort before previewing.';
+    }
+    for (const event of changes) window.addEventListener(event, invalidate);
+    return {
+        invalidate: () => invalidate({}),
+        dispose() {
+            opened = false; ++readGeneration; controller.close();
+            launch.removeEventListener('click', open);
+            for (const input of scopeInputs) input.removeEventListener('input', configure);
+            for (const event of changes) window.removeEventListener(event, invalidate);
+            dialog.remove();
+        },
+    };
+}
+
+if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', () => {
+    const launch = document.getElementById('history-export-open');
+    if (!launch) return;
+    const [date, title, tag, note] = ['agenda-date','agenda-search','agenda-filter-tag','agenda-filter-note']
+        .map(id => document.getElementById(id));
+    mountHistoryExport(launch, {
+        readScope: () => ({day:date.value,title:title.value,tag:tag.value,note:note.value}),
+        scopeInputs: [date,title,tag,note],
     });
 });

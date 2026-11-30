@@ -39,7 +39,7 @@ const agendaPage = (() => {
         return el;
     };
     const clear = el => { el.textContent = ''; };
-    let rows = [], owner = null, generation = 0, createPending = false, unconfirmedCreate = null;
+    let rows = [], owner = null, generation = 0, workCreatePending = false, unconfirmedWork = null;
     const entryParams = new URLSearchParams(window.location?.search || '');
     let requestedEntry = entryParams.get('entry');
     let activeDate = /^\d{4}-\d{2}-\d{2}$/.test(entryParams.get('date') || '')
@@ -185,9 +185,10 @@ const agendaPage = (() => {
             requestedEntry = null;
             if (row) open(row);
         }
+        syncPreviewLink();
         ledger(); discovery();
         const taskFailed = taskKnowledge.state().failed;
-        get('retry').hidden = !rangeFailed && !taskFailed && !unconfirmedCreate;
+        get('retry').hidden = !rangeFailed && !taskFailed && !unconfirmedWork;
         get('status').textContent = rangeFailed ? 'Could not refresh the day. Showing last known entries, if any.'
             : taskFailed ? 'Could not load tasks. Refresh to retry.'
             : rows.length ? '' : 'No scheduled sessions, recorded work, or legacy entries for this day.';
@@ -206,9 +207,9 @@ const agendaPage = (() => {
             get('retry').hidden = false;
         }
         if (owner?.refreshSavedWorkNote) void owner.refreshSavedWorkNote();
-        if (unconfirmedCreate) {
-            if (!rangeFailed && unconfirmedCreate.day === activeDate) unconfirmedCreate.checked = true;
-            get('status').textContent += ` A create was not confirmed. Check the ledger for ${unconfirmedCreate.day} before starting another entry.`;
+        if (unconfirmedWork) {
+            if (!rangeFailed && unconfirmedWork.day === activeDate) unconfirmedWork.checked = true;
+            get('status').textContent += ` A recording was not confirmed. Check the ledger for ${unconfirmedWork.day} before recording another entry.`;
         }
     }
 
@@ -389,10 +390,91 @@ const agendaPage = (() => {
         }
     });
 
+    function planCreateHold() {
+        try { return planCreateSafety.read(); }
+        catch (_) { return {broken:true}; } // Fail closed for plan creates only.
+    }
+    let displayedHold;
+    function showPlanCreateHold(hold = planCreateHold()) {
+        const root = get('plan-create-hold');
+        const pending = planCreateSafety.pending();
+        const identity = pending ? true : hold ? hold.raw ?? false : null;
+        if (displayedHold === identity) return;
+        displayedHold = identity;
+        clear(root);
+        root.hidden = !(pending || hold);
+        get('new').setAttribute('aria-disabled', String(pending || Boolean(hold)));
+        if (root.hidden) return;
+        const status = make('p', '');
+        status.setAttribute('role', 'status');
+        root.append(status);
+        if (pending) {
+            status.textContent = 'Saving plan…';
+            return;
+        }
+        if (hold.broken) {
+            status.textContent = 'Plan-create safety storage is unavailable or unreadable. No new plan can be saved.';
+            return;
+        }
+        const {start_time, end_time} = hold.intent;
+        const day = localDay(start_time);
+        status.textContent = `An earlier plan save was not confirmed. Check the day for ${interval(start_time, end_time)}.`;
+        const check = make('button', 'Check scheduled day (read only)');
+        const reset = make('button', 'Close and allow a new plan, not a retry');
+        check.type = reset.type = 'button';
+        reset.hidden = true;
+        const matches = make('ul', '');
+        matches.hidden = true;
+        const link = make('a', 'Verify in React Agenda');
+        link.href = `/agenda-preview?${new URLSearchParams({date:day})}`;
+        check.addEventListener('click', async () => {
+            if (check.disabled || planCreateSafety.pending(hold)) return;
+            check.disabled = true;
+            reset.hidden = matches.hidden = true;
+            clear(matches);
+            status.textContent = 'Checking the scheduled day…';
+            try {
+                const [start, end] = localDayBounds(day);
+                const query = new URLSearchParams({start:start.toISOString(), end:end.toISOString()});
+                const agenda = await api.request(`/agenda?${query}`, {method:'GET', cache:'no-store'});
+                const possible = planCreateSafety.possibleMatches(agenda.items, hold);
+                status.textContent = planCreateSafety.verificationMessage(possible);
+                for (const row of possible) matches.append(make('li', `${row.id} · ${interval(row.start_time, row.end_time)}${row.notes ? ` · ${row.notes}` : ''}`));
+                matches.hidden = !possible.length;
+                reset.hidden = false;
+            } catch (_) { status.textContent = 'Could not check the day. No write was sent.'; }
+            finally { check.disabled = false; }
+        });
+        reset.addEventListener('click', () => {
+            if (reset.hidden || check.disabled || planCreateSafety.pending(hold)) return;
+            try { planCreateSafety.clear(hold); }
+            catch (_) { status.textContent = 'Could not clear this safety hold.'; return; }
+            showPlanCreateHold(); controls();
+            get('new').focus();
+        });
+        root.append(check, link, matches, reset);
+    }
+    window.addEventListener('pageshow', () => { showPlanCreateHold(); controls(); });
+
     const saveUnavailable = () => Boolean(owner?.pending || owner?.extensionPending || owner?.removalPending || owner?.blocked || owner?.row?.kind === 'recorded_work' ||
-        (!owner?.row && (createPending || unconfirmedCreate)));
+        (!owner?.row && (owner?.work ? workCreatePending || unconfirmedWork : planCreateSafety.pending() || planCreateHold())));
+
+    function syncPreviewLink() {
+        const link = get('preview-link');
+        if (!link) return;
+        const query = new URLSearchParams({date: activeDate});
+        const entry = owner?.row?.id || requestedEntry;
+        const timer = window.multipleTimers ? window.multipleTimers.snapshot().selectedTimerId : entryParams.get('timer');
+        if (entry) query.set('entry', entry);
+        if (timer) query.set('timer', timer);
+        const href = `/agenda-preview?${query}`;
+        if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+    }
+    syncPreviewLink();
+    window.addEventListener('timetrace:timer-state', syncPreviewLink);
 
     function controls() {
+        syncPreviewLink();
         const row = owner?.row;
         get('form').hidden = !owner || Boolean(row && row.kind !== 'scheduled_session' && !owner.retainedWorkDraft);
         get('attachment').hidden = !owner?.work || !owner?.context;
@@ -463,7 +545,9 @@ const agendaPage = (() => {
     async function save(event) {
         event.preventDefault();
         const draft = owner;
-        if (!draft || get('form').hidden || saveUnavailable()) return;
+        if (!draft || get('form').hidden) return;
+        if (!draft.row && !draft.work && (planCreateSafety.pending() || planCreateHold())) { showPlanCreateHold(); controls(); return; }
+        if (saveUnavailable()) return;
         const submitted = values();
         const row = draft.row;
         const endpoint = (key, stored) => row && submitted[key] === draft.baseline[key] ? row[stored] : new Date(submitted[key]).toISOString();
@@ -481,29 +565,55 @@ const agendaPage = (() => {
             if (draft.context.is_virtual) payload.expected_projection_revision = draft.context.projection_revision;
             else payload.expected_plan_revision = draft.context.revision;
         }
+        let attempt = null;
+        if (!row && !draft.work) {
+            try { attempt = planCreateSafety.begin(payload); }
+            catch {
+                showPlanCreateHold(); controls();
+                get('edit-status').textContent = 'Could not save the safety hold. No plan was sent.';
+                return;
+            }
+        }
         draft.pending = true;
-        createPending = !row || createPending;
+        if (draft.work && !row) workCreatePending = true;
+        if (attempt) showPlanCreateHold();
         controls();
         get('edit-status').textContent = 'Saving entry…';
-        let saved;
+        let saved, clearFailed = false;
+        const clearAttempt = () => {
+            try { planCreateSafety.clear(attempt); }
+            catch { clearFailed = true; }
+            showPlanCreateHold();
+        };
         try {
-            saved = draft.work ? await api.saveRecordedWork(payload) : await api.saveScheduledSession(row, payload);
+            try {
+                saved = draft.work ? await api.saveRecordedWork(payload) : await api.saveScheduledSession(row, payload);
+                if (attempt && !planCreateSafety.acknowledges(saved, attempt)) throw Error('Missing plan acknowledgement.');
+            } finally {
+                if (attempt) planCreateSafety.settle(attempt);
+            }
         } catch (err) {
-            const uncertain = !err.status || err.status >= 500;
+            const uncertain = attempt ? !planCreateSafety.rejected(err.status) : !err.status || err.status >= 500;
+            if (attempt && !uncertain) clearAttempt();
+            if (attempt && uncertain) showPlanCreateHold();
             draft.blocked = uncertain || err.status === 409;
-            if (uncertain && !row) unconfirmedCreate = { day: localDay(payload.start_time), checked: false };
+            if (uncertain && draft.work && !row) unconfirmedWork = { day: localDay(payload.start_time), checked: false };
             if (draft === owner) {
-                get('edit-status').textContent = uncertain ? 'Save not confirmed. Check the saved entry or refresh the ledger; do not repeat this write.'
+                get('edit-status').textContent = uncertain ? (attempt
+                    ? 'Save not confirmed. Check the scheduled day before starting a new plan; this write will not be repeated.'
+                    : 'Save not confirmed. Check the saved entry or refresh the ledger; do not repeat this write.')
                     : err.status === 409 ? 'Plan association or schedule changed on the server. Review saved times before editing again.' : err.message;
+                if (clearFailed) get('edit-status').textContent += ' The plan-create safety hold could not be cleared.';
                 if (draft.blocked && (row || draft.context)) void review();
             }
             if (draft.blocked) void refresh();
             return;
         } finally {
             draft.pending = false;
-            if (!row) createPending = false;
+            if (draft.work && !row) workCreatePending = false;
             controls();
         }
+        if (attempt) clearAttempt();
         window.dispatchEvent(new CustomEvent('timetrace:history-mutated', {detail:{}}));
         generation++; // Any pre-acknowledgement range response is obsolete.
         rows = rows.filter(item => item.id !== (row?.id || saved.id));
@@ -521,6 +631,7 @@ const agendaPage = (() => {
             details(saved);
             controls();
             get('edit-status').textContent = draft.work ? 'Recorded work saved.' : 'Schedule saved.';
+            if (clearFailed) get('edit-status').textContent += ' Its safety hold could not be cleared.';
             if (draft.retainedWorkDraft) get('edit-status').textContent += ' Later input is retained read-only, not saved. Start an explicit new entry to record more work.';
             for (const warning of saved.warnings || []) get('edit-status').textContent += ` Same-task overlap: ${warning.overlap_seconds} seconds with records ${warning.record_ids.join(', ')}. Both raw entries retained.`;
         }
@@ -538,26 +649,18 @@ const agendaPage = (() => {
         void refresh();
     });
     get('new').addEventListener('click', async () => {
+        if (planCreateSafety.pending() || planCreateHold()) { showPlanCreateHold(); return; }
         if (!await switchAllowed()) return;
-        if (unconfirmedCreate) {
-            if (!unconfirmedCreate.checked) {
-                get('status').textContent = `Check ${unconfirmedCreate.day} with Refresh agenda before starting another entry.`;
-                return;
-            }
-            const captured = unconfirmedCreate;
-            if (!await window.appDialogs.confirm({title:'New plan, not a retry?', message:'Only start a new plan after checking that the unconfirmed plan does not already exist. Start a new plan?'})) return;
-            if (unconfirmedCreate !== captured || createPending) return;
-            unconfirmedCreate = null;
-        }
+        if (planCreateSafety.pending() || planCreateHold()) { showPlanCreateHold(); return; }
         open(null, true, true);
     });
     get('record').addEventListener('click', async () => {
         if (!await switchAllowed()) return;
-        if (unconfirmedCreate) {
-            const captured = unconfirmedCreate;
+        if (unconfirmedWork) {
+            const captured = unconfirmedWork;
             if (!captured.checked || !await window.appDialogs.confirm({title:'New work entry?', message:'Inspect the ledger first. Start an explicitly new work entry, not a retry?'})) return;
-            if (unconfirmedCreate !== captured || createPending) return;
-            unconfirmedCreate = null;
+            if (unconfirmedWork !== captured || workCreatePending) return;
+            unconfirmedWork = null;
         }
         const context = owner?.row?.kind === 'scheduled_session' ? owner.row : null;
         open(null, true, true, true, context);
@@ -574,7 +677,8 @@ const agendaPage = (() => {
     });
     get('form').addEventListener('submit', save);
     window.addEventListener('beforeunload', event => {
-        if (createPending || owner?.pending || (owner && !get('form').hidden && JSON.stringify(values()) !== JSON.stringify(owner.baseline))) {
+        if (workCreatePending || planCreateSafety.pending() || owner?.pending ||
+            (owner && !get('form').hidden && JSON.stringify(values()) !== JSON.stringify(owner.baseline))) {
             event.preventDefault();
             event.returnValue = '';
         }

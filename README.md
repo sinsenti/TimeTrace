@@ -30,8 +30,8 @@
 | **Daemon Engine** | FastAPI + Uvicorn (Port 8002) |
 | **Database** | SQLite (`~/.timetrace/timetrace.db`) + SQLModel |
 | **CLI Framework** | Typer + HTTPX |
-| **Web UI** | FullCalendar.js + Tailwind CSS + Chart.js |
-| **Frontend API Layer** | Centralized `ApiClient` |
+| **Web UI** | React + TypeScript, Vite build, served by FastAPI |
+| **Frontend API Layer** | Generated TypeScript client and shared browser controllers |
 
 ---
 
@@ -44,6 +44,8 @@ git clone https://github.com/sinsenti/TimeTrace.git
 cd TimeTrace
 
 uv sync
+# Required for the web UI (Node 22.18+ and npm); skip for CLI/API only.
+(cd frontend/agenda && npm ci && npm run build)
 
 ```
 
@@ -59,7 +61,7 @@ use the [isolated development setup](docs/development.md#isolated-development) i
 
 ### 3. Usage Modes
 
-* **Web Dashboard**: Open `http://127.0.0.1:8002/` in your browser.
+* **Web Dashboard**: Open `http://127.0.0.1:8002/` in your browser. React is the default; see [rollback and setup](docs/react-ui-cutover.md).
 * **Timer Status**: Run `uv run timetrace` in a new terminal tab.
 * **CLI Commands**: Use subcommands like `uv run timetrace start -t "#programming"` or `uv run timetrace summary`.
 

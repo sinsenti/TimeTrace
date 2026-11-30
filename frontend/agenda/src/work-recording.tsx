@@ -1,0 +1,274 @@
+import { type FormEvent, useEffect, useId, useState } from "react";
+import type { components } from "./api.generated";
+import { localDay } from "./local-day";
+import { planEndpoint, planInputTime } from "./plan-times";
+import { legacyUiEnabled } from "./preview-routes";
+import { useRead } from "./use-read";
+import type { TimerResult } from "./timer-workspace";
+import { type PlanRow, type RecordingDraft, type RecordingPreview, type WorkRow, WorkHttpError, workApi } from "./work-api";
+import { WorkDialog, WorkInterval, localWorkInput, workError } from "./work-fields";
+
+export type SlotRecordingSeed = { task: { id: string; title: string }; start: string; end: string; tags: string };
+type Capture = { day: string; plan?: PlanRow; title?: string; slot?: SlotRecordingSeed };
+type RecordingAck = WorkRow & Partial<Pick<components["schemas"]["RecordedWorkCreated"], "warnings">>;
+type OnSaved = (row: RecordingAck) => void;
+export type WorkUpdate = { message: string; id: string | null; focus?: boolean };
+
+export function useAgendaWork(day: string) {
+  const [recording, setRecording] = useState<Capture>();
+  const [update, setUpdate] = useState<WorkUpdate>();
+  const [, setJournalVersion] = useState(0);
+  let recordingBlocked: boolean;
+  try { recordingBlocked = Boolean(workApi.recordingAttempt()); } catch { recordingBlocked = true; }
+
+  useEffect(() => {
+    function recovered(event: Event) {
+      const result = (event as CustomEvent<TimerResult & { correction?: { changed_work_ids?: string[] } }>).detail;
+      if (result?.timer?.state === "stopped" && result.timer.discarded) {
+        setUpdate({ message: "Timer discarded. No new intervals were recorded.", id: null, focus: false });
+      } else if (result?.timer?.state === "stopped" && result.recorded_work_ids) {
+        const count = result.recorded_work_ids.length;
+        setUpdate({
+          message: count ? `Stop confirmed. Saved ${count} recorded ${count === 1 ? "interval" : "intervals"}.` :
+            "Stop confirmed. No new intervals were recorded.",
+          id: null,
+          focus: false,
+        });
+      } else if (result?.correction?.changed_work_ids?.length) {
+        setUpdate({ message: "Saved work correction acknowledged.", id: null, focus: false });
+      }
+    }
+    window.addEventListener("timetrace:timer-mutated", recovered);
+    return () => window.removeEventListener("timetrace:timer-mutated", recovered);
+  }, []);
+
+  const changed = (message: string, id: string | null) => setUpdate({ message, id });
+  function recordingSaved(row: RecordingAck) {
+    const startDay = localDay(new Date(row.start_time));
+    const warnings = row.warnings?.map((entry) => {
+      const ids = entry.record_ids.map((id) => id.slice(-8)).join(", ");
+      return ` Same-task overlap: ${entry.overlap_seconds} seconds with ${ids}. Both raw entries retained.`;
+    }).join("") ?? "";
+    changed(`Recorded work saved. Start date: ${startDay}.${warnings}`, row.id);
+  }
+  return {
+    update, changed, recording, recordingSaved, recordingBlocked,
+    journalChanged: () => setJournalVersion((version) => version + 1),
+    openRecording: () => { if (!recordingBlocked) setRecording({ day }); },
+    closeRecording: () => setRecording(undefined),
+    recordFromPlan: recordingBlocked ? undefined : (plan: PlanRow, title: string) => setRecording({ day, plan, title }),
+  };
+}
+
+function TaskPicker({ choose }: { choose: (task: { id: string | null; title: string }) => void }) {
+  const [query, setQuery] = useState("");
+  const { read, retry } = useRead(workApi.findTasks, query.trim(), 200);
+  return <div>
+    <label>Find a task for this entry<input type="search" value={query} maxLength={200}
+      onChange={(event) => setQuery(event.target.value)} /></label>
+    <button type="button" onClick={() => choose({ id: null, title: "Unassigned" })}>Choose unassigned work</button>
+    {query.trim() && read.status === "loading" && <p role="status">Loading matching tasks…</p>}
+    {read.status === "failed" && <p role="alert">Could not load tasks. <button type="button" onClick={retry}>Retry task search</button></p>}
+    {read.status === "ready" && read.data && (read.data.suggestions.length ?
+      <ul aria-label="Task choices">{read.data.suggestions.map((task) =>
+        <li key={task.id}><button type="button" onClick={() => choose({ id: task.id, title: task.title })}>
+          {task.title}{task.parent_title ? ` · ${task.parent_title}` : ""} · {task.id.slice(-8)}
+        </button></li>)}</ul> : <p role="status">No matching tasks.</p>)}
+  </div>;
+}
+
+export function ManualRecordingRecovery({ changed, onSaved }: { changed: () => void; onSaved: OnSaved }) {
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  let attempt;
+  try { attempt = workApi.recordingAttempt(); }
+  catch { return <p role="alert">Recording safety storage is unavailable. Manual recording is blocked.</p>; }
+  if (!attempt) return status ? <p role="status">{status}</p> : null;
+  const { payload } = attempt;
+  async function check() {
+    setBusy(true);
+    try {
+      const saved = await workApi.recoverRecording();
+      if (!saved) setStatus("No finalized receipt. Keep this operation and check again; do not record it again.");
+      else {
+        setStatus("Recording confirmed from its saved receipt.");
+        changed();
+        onSaved(saved);
+      }
+    } catch (error) { setStatus(`Could not check recording: ${workError(error)} Recovery remains read-only.`); }
+    finally { setBusy(false); }
+  }
+  return <div className="work-notice">
+    <p>Manual recording not confirmed: <WorkInterval start={payload.start_time} end={payload.end_time} />.
+      Refresh and navigation do not replay it.</p>
+    {payload.operation_id ? <button type="button" disabled={busy} onClick={check}>Check recording operation (read only)</button>
+      : legacyUiEnabled() ? <a href="/agenda-view">Review the unconfirmed legacy recording in the current Agenda</a>
+        : <p role="alert">This pending recording was made in the old UI. Do not record it again. Use legacy rollback mode to review it.</p>}
+    {status && <p role="status">{status}</p>}
+  </div>;
+}
+
+function initialTimes(day: string) {
+  const now = Date.now();
+  const end = `${day}T10:00`;
+  if (new Date(end).getTime() < now) return { start: `${day}T09:00`, end };
+  return { start: "", end: "" };
+}
+
+function planNeedsReview(error: unknown) {
+  return error instanceof WorkHttpError &&
+    (error.status === 404 || /plan|projection|association/.test(error.code ?? ""));
+}
+
+function instant(value: string) {
+  const date = new Date(value);
+  const local = localWorkInput(value);
+  if (!Number.isFinite(date.getTime()) || !local.startsWith(value)) throw new Error("Choose a valid local date and time.");
+  return date.toISOString();
+}
+
+export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged }: Capture & {
+  onClose: () => void; onSaved: OnSaved; journalChanged: () => void;
+}) {
+  const [context, setContext] = useState(plan);
+  const [task, setTask] = useState<{ id: string | null; title: string }>(slot?.task ??
+    { id: plan?.task_id ?? null, title: plan?.task_id ? title ?? "Selected plan task" : "Unassigned" });
+  const [attach, setAttach] = useState(false);
+  const [initial] = useState(() => ({ ...(slot ? { start: planInputTime(slot.start), end: planInputTime(slot.end) }
+    : initialTimes(day)), tags: slot?.tags ?? "", notes: "" }));
+  const [fields, setFields] = useState(initial);
+  const [approved, setApproved] = useState<{ draft: RecordingDraft; preview: RecordingPreview }>();
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState<"preview" | "save" | "plan">();
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [refreshPlan, setRefreshPlan] = useState(false);
+  const requirements = useId();
+  let blocked = false;
+  try { blocked = Boolean(workApi.recordingAttempt()); } catch { blocked = true; }
+
+  function invalidate() {
+    setApproved(undefined);
+    setConsent(false);
+    setStatus("Review the current draft before saving.");
+    setError("");
+  }
+
+  async function preview(event: FormEvent) {
+    event.preventDefault();
+    if (busy || blocked || (attach && refreshPlan)) return;
+    invalidate();
+    setBusy("preview");
+    try {
+      const start_time = slot ? planEndpoint(fields.start, slot.start) : instant(fields.start);
+      const end_time = slot ? planEndpoint(fields.end, slot.end) : instant(fields.end);
+      if (Date.parse(end_time) <= Date.parse(start_time)) throw new Error("Choose an end after the start.");
+      const draft: RecordingDraft = { start_time, end_time, task_id: task.id, tags: fields.tags, notes: fields.notes };
+      if (attach && context && context.task_id && context.task_id === task.id) {
+        draft.scheduled_session_id = context.id;
+        if (context.is_virtual) draft.expected_projection_revision = context.projection_revision;
+        else draft.expected_plan_revision = context.revision;
+      }
+      const result = await workApi.previewRecording(draft);
+      setApproved({ draft, preview: result });
+      setStatus("Review the full interval, association and existing work before saving.");
+    } catch (reason) {
+      setError(workError(reason));
+      if (attach && planNeedsReview(reason)) setRefreshPlan(true);
+      setStatus("");
+    } finally { setBusy(undefined); }
+  }
+
+  async function reviewPlan() {
+    if (!context || busy) return;
+    invalidate();
+    setBusy("plan");
+    try {
+      setContext(await workApi.readPlan(context.id));
+      setAttach(false);
+      setRefreshPlan(false);
+      setStatus("Latest plan loaded. Review it and explicitly select attachment again if eligible.");
+    } catch (reason) { setError(workError(reason)); }
+    finally { setBusy(undefined); }
+  }
+
+  async function save() {
+    if (busy || blocked || !approved || (approved.preview.duplicate_warning && !consent)) return;
+    setBusy("save");
+    setError("");
+    setStatus("Saving recorded work…");
+    const { draft, preview } = approved;
+    try {
+      const saved = await workApi.record({ ...draft, operation_id: crypto.randomUUID(),
+        consent_token: preview.consent_token, acknowledge_existing_work: consent });
+      onSaved(saved);
+      onClose();
+    } catch (reason) {
+      let uncertain = true;
+      try { uncertain = Boolean(workApi.recordingAttempt()); } catch { /* Fail closed. */ }
+      setApproved(undefined);
+      setConsent(false);
+      setStatus("");
+      setError(uncertain ? "Recording not confirmed. Close this draft and check recording status; do not repeat the write."
+        : `${workError(reason)} Your draft is retained. Request a fresh preview before saving.`);
+      if (attach && planNeedsReview(reason)) setRefreshPlan(true);
+    } finally {
+      setBusy(undefined);
+      journalChanged();
+    }
+  }
+
+  const dirty = attach || task.id !== (slot?.task.id ?? plan?.task_id ?? null) || Object.keys(initial).some((key) => {
+    const field = key as keyof typeof initial;
+    return initial[field] !== fields[field];
+  });
+  return <WorkDialog title="Record actual work" blocking={busy === "save"} protectDraft={dirty} confirmDraftOnEscape onClose={onClose}>
+    <p id={requirements}>Record past work, with or without a task. Scheduling and task status are separate.</p>
+    <form onSubmit={preview}>
+      <fieldset disabled={Boolean(busy) || blocked} aria-describedby={requirements}>
+        <p>Task: <strong>{task.title}</strong></p>
+        {slot && <p>No scheduled session will be linked.</p>}
+        <TaskPicker choose={(choice) => { setTask(choice); setAttach(false); invalidate(); }} />
+        {context && <div className="work-preview">
+          <p>Selected plan: {title ?? context.id} · <WorkInterval start={context.start_time} end={context.end_time} /></p>
+          <label className="work-check"><input type="checkbox" checked={attach}
+            disabled={!task.id || task.id !== context.task_id}
+            onChange={(event) => { setAttach(event.target.checked); invalidate(); }} /> Attach the entire interval to this plan</label>
+          <p>Attachment is optional and requires the same assigned task. Time outside the schedule is included in the link.</p>
+          {refreshPlan && <button type="button" onClick={reviewPlan}>Review latest plan</button>}
+        </div>}
+        {([['start', 'Recorded start'], ['end', 'Recorded end']] as const).map(([key, label]) =>
+          <label key={key}>{label}<input type="datetime-local" value={fields[key]} step="1" required
+            onChange={(event) => { setFields({ ...fields, [key]: event.target.value }); invalidate(); }} /></label>)}
+        <label>Tags<input value={fields.tags} onChange={(event) => { setFields({ ...fields, tags: event.target.value }); invalidate(); }} /></label>
+        <label>Entry note<textarea value={fields.notes} onChange={(event) => { setFields({ ...fields, notes: event.target.value }); invalidate(); }} /></label>
+        <button type="submit" disabled={attach && refreshPlan}>Preview recording</button>
+      </fieldset>
+    </form>
+    {status && <p role="status">{status}</p>}
+    {error && <p role="alert">{error}</p>}
+    {approved && <section className="work-preview" aria-label="Recording preview">
+      <h3>Full recorded interval</h3>
+      <p><WorkInterval start={approved.preview.start_time} end={approved.preview.end_time} /></p>
+      {approved.preview.plan ? <>
+        <p>Explicitly linked to the selected plan, including any work outside this schedule.</p>
+        <p>Original plan: <WorkInterval start={approved.preview.plan.original_start} end={approved.preview.plan.original_end} /></p>
+        <p>Current schedule: <WorkInterval start={approved.preview.plan.start_time} end={approved.preview.plan.end_time} /></p>
+      </> : <p>No plan will be linked.</p>}
+      {approved.preview.existing_work.length > 0 && <ul aria-label="Existing linked or overlapping work">
+        {approved.preview.existing_work.map((row) => <li key={row.id}>
+          <WorkInterval start={row.start_time} end={row.end_time} /> · {row.id.slice(-8)}{row.notes ? ` · ${row.notes}` : ""}
+        </li>)}
+      </ul>}
+      {approved.preview.duplicate_warning && <label className="work-check"><input type="checkbox" checked={consent}
+        disabled={Boolean(busy)} onChange={(event) => setConsent(event.target.checked)} />
+        I reviewed the existing work and want to add this interval.</label>}
+    </section>}
+    <div className="work-editor-actions">
+      <button type="button" disabled={busy === "save"} onClick={onClose}>{blocked ? "Close to check recording" : "Discard draft"}</button>
+      {approved && <button type="button" onClick={save} disabled={Boolean(busy) || blocked || (approved.preview.duplicate_warning && !consent)}>
+        {approved.preview.plan ? "Save linked recorded work" : "Save recorded work"}
+      </button>}
+    </div>
+  </WorkDialog>;
+}

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>React {{ page }} preview not built</title>
+    {% include "components/favicon.html" %}
+</head>
+<body>
+    <main>
+        <h1>React {{ page }} preview not built</h1>
+        <p>To make the React UI available, run <code>npm ci</code> and <code>npm run build</code>
+            in <code>frontend/agenda</code> in the source checkout.</p>
+        {% if fallback %}
+        <p><a href="{{ fallback }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">Back to current {{ page }}</a></p>
+        {% endif %}
+    </main>
+</body>
+</html>

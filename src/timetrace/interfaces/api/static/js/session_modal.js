@@ -248,7 +248,7 @@ function setSessionSavePending(owner, pending) {
     if (sessionModalOwner !== owner) return;
     for (const id of ['session_modal_save_btn', 'session_modal_delete_btn', 'session_modal_start_now_btn', 'session_modal_new_task_btn']) {
         const button = document.getElementById(id);
-        if (button) button.disabled = pending || (id === 'session_modal_save_btn' && Boolean(owner.blocked));
+        if (button) button.disabled = pending || Boolean(owner.readOnly) || (id === 'session_modal_save_btn' && Boolean(owner.blocked));
     }
     const modal = document.getElementById('session_modal');
     if (modal) modal.setAttribute('aria-busy', String(pending));
@@ -262,6 +262,7 @@ function beginSessionModal(calendarLauncher = null) {
     closeSessionModal(false);
     const metadata = document.getElementById('session_modal_metadata');
     if (metadata) metadata.inert = false;
+    if (modal?.dataset) delete modal.dataset.exactEntry;
     const choice = document.getElementById('session_modal_intent');
     if (choice) choice.disabled = false;
     sessionModalOwner = { launcher, calendarLauncher: Boolean(calendarLauncher) };
@@ -306,9 +307,9 @@ function sessionModalFeedback(message) {
     if (feedback) feedback.textContent = message;
 }
 
-function showSessionModalPlan(row) {
+function showSessionModalPlan(row, readOnly = false) {
     document.getElementById('session_modal_metadata')?.classList.toggle('hidden', Boolean(row));
-    document.getElementById('session_modal_times')?.classList.toggle('hidden', row?.kind === 'recorded_work');
+    document.getElementById('session_modal_times')?.classList.toggle('hidden', readOnly || row?.kind === 'recorded_work');
     const detail = document.getElementById('session_modal_plan_detail');
     if (!detail) return;
     detail.classList.toggle('hidden', !row);
@@ -318,7 +319,7 @@ function showSessionModalPlan(row) {
     const fields = row.kind === 'scheduled_session' ? [
         [row.is_virtual ? 'Original plan (provisional)' : 'Original plan', interval(row.original_start, row.original_end)],
         ['Current schedule', interval(row.start_time, row.end_time)],
-    ] : [['Recorded work', interval(row.start_time, row.end_time)]];
+    ] : [[row.kind === 'recorded_work' ? 'Recorded work' : 'Uncertain legacy history', interval(row.start_time, row.end_time)]];
     fields.push(['Task', row.task_id ? taskKnowledge.get(row.task_id)?.title || 'Task unavailable' : 'No task'],
         ['Tags', row.tags || 'None'], ['Notes', row.notes || 'None']);
     for (const [label, value] of fields) {
@@ -332,9 +333,10 @@ function showSessionModalPlan(row) {
     link.href = `/agenda-view?${new URLSearchParams({date:day, entry:row.id})}`;
     link.textContent = 'Open this entry in Agenda';
     detail.appendChild(link);
-    sessionModalFeedback(row.kind === 'recorded_work' ? 'Recorded work is read-only here.'
+    sessionModalFeedback(readOnly ? 'Exact Calendar entry · read-only. No changes were made.'
+        : row.kind === 'recorded_work' ? 'Recorded work is read-only here.'
         : 'Only the current schedule is editable. Record time explicitly adds work; Remove schedule preserves saved work.');
-    if (row.kind === 'scheduled_session') mountCalendarPlanActions(detail, row);
+    if (!readOnly && row.kind === 'scheduled_session') mountCalendarPlanActions(detail, row);
 }
 
 function mountCalendarPlanActions(detail, row) {
@@ -429,7 +431,7 @@ async function reviewSessionModalSchedule(owner, id) {
     }
 }
 
-function openEditSessionModal(sessionId, launcher = null, recordedSession = null) {
+function openEditSessionModal(sessionId, launcher = null, recordedSession = null, { readOnly = false } = {}) {
     const session = recordedSession?.id === sessionId ? recordedSession
         : (typeof calendarSessionRows === 'function' ? calendarSessionRows().find(s => s.id === sessionId) : null)
             || (typeof allSessions !== 'undefined' ? allSessions.find(s => s.id === sessionId) : null);
@@ -439,18 +441,20 @@ function openEditSessionModal(sessionId, launcher = null, recordedSession = null
     owner.session = session;
     owner.intent = session.kind === 'scheduled_session' ? 'schedule' : 'legacy';
     updateSessionSaveLabel();
-    owner.blocked = session.kind === 'recorded_work';
-    const typed = owner.intent === 'schedule' || owner.blocked;
+    owner.readOnly = readOnly;
+    owner.blocked = readOnly || session.kind === 'recorded_work';
+    const typed = owner.intent === 'schedule' || session.kind === 'recorded_work';
     document.getElementById('session_modal_intent_choice')?.classList.add('hidden');
 
     document.getElementById('edit_session_id').value = session.id;
     const titleEl = document.getElementById('session_modal_title');
-    if (titleEl) titleEl.innerText = typed ? (owner.blocked ? 'Recorded work' : 'Edit current schedule') : 'Edit Legacy Session';
+    if (titleEl) titleEl.innerText = readOnly ? 'Exact Calendar entry'
+        : typed ? (owner.blocked ? 'Recorded work' : 'Edit current schedule') : 'Edit Legacy Session';
 
     document.getElementById('session_modal_start_now_btn').classList.toggle('hidden',
-        session.kind !== 'scheduled_session' || !session.task_id);
+        readOnly || session.kind !== 'scheduled_session' || !session.task_id);
     const deleteBtn = document.getElementById('session_modal_delete_btn');
-    if (deleteBtn) deleteBtn.classList.toggle('hidden', typed);
+    if (deleteBtn) deleteBtn.classList.toggle('hidden', typed || readOnly);
 
     const taskDropdown = document.getElementById('task_suggestions_dropdown');
     if (taskDropdown) taskDropdown.classList.add('hidden');
@@ -473,13 +477,16 @@ function openEditSessionModal(sessionId, launcher = null, recordedSession = null
     document.getElementById('session_modal_notes').value = session.notes || "";
 
     updateSessionModalDurationBadge();
-    document.getElementById('session_modal').classList.remove('hidden');
+    const modal = document.getElementById('session_modal');
+    modal.classList.remove('hidden');
+    if (readOnly) modal.dataset.exactEntry = session.id;
     if (typeof rememberSettingsDraft === 'function') rememberSettingsDraft('session_modal', sessionModalDraftFields);
 
     owner.timeBaseline = [document.getElementById('session_modal_start').value, document.getElementById('session_modal_end').value];
-    showSessionModalPlan(typed ? session : null);
+    showSessionModalPlan(typed || readOnly ? session : null, readOnly);
     setSessionSavePending(owner, false);
-    if (!owner.blocked) scheduleSessionModalFocus(typed ? 'session_modal_start' : 'session_modal_notes');
+    if (readOnly) modal.querySelector('[aria-label="Close Session"]')?.focus();
+    else if (!owner.blocked) scheduleSessionModalFocus(typed ? 'session_modal_start' : 'session_modal_notes');
 }
 
 function openCreateSessionModal(startDate, endDate, taskId = null, taskTitle = "", intent = "legacy") {

@@ -283,6 +283,15 @@ class RecordedWorkCreate(ScheduledSessionCreate):
     expected_projection_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 
+class RecordedWorkPreview(BaseModel):
+    consent_token: str
+    plan: ScheduledSessionRead | AgendaProjectedPlanRead | None
+    start_time: datetime
+    end_time: datetime
+    existing_work: list[AgendaRecordedWorkRead]
+    duplicate_warning: bool
+
+
 class RecordedWorkWarning(BaseModel):
     code: Literal["same_task_overlap"] = "same_task_overlap"
     record_ids: list[str]
@@ -298,6 +307,26 @@ class AgendaRead(BaseModel):
     items: list[ScheduledSessionRead | AgendaProjectedPlanRead | AgendaLegacyRead | AgendaRecordedWorkRead]
     measurement_at: datetime
     basis: Literal["current"] = "current"
+    task_titles: dict[str, str] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class TaskLauncherSuggestionRead(BaseModel):
+    id: str
+    title: str
+    parent_title: str | None
+    priority: str | None
+    completed: bool
+    match_kind: Literal["exact", "prefix", "contains", "fuzzy", "default"]
+    recorded_hours: float
+    scheduled_state: Literal["now", "soon"] | None
+    scheduled_start: str | None
+
+
+class TaskLauncherRead(BaseModel):
+    suggestions: list[TaskLauncherSuggestionRead]
+    measurement_at: str
+    timezone: str
+    warnings: list[str]
 
 
 class TimerStartRequest(LegacySessionRequest):

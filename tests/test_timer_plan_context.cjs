@@ -5,8 +5,8 @@ const {createTimerController, renderTimerWorkspaceCard, renderTimerStripStatus} 
 const plan = {id:'explicit-plan',task_id:'task',kind:'scheduled_session',start_time:'2026-01-02T09:00:00Z',end_time:'2026-01-02T10:00:00Z'};
 const timer = {id:'timer',revision:1,task_id:'task',task_title:'Read <notes>',state:'paused',scheduled_session_id:plan.id};
 const tick = () => new Promise(resolve=>setImmediate(resolve));
-function controller(get, post = async()=>{throw Error('No write expected');}) {
-    return createTimerController({api:{get,post},storage:{getItem:()=>null,setItem(){},removeItem(){}},onState(){},operationId:()=> 'fixed-op'});
+function controller(get, post = async()=>{throw Error('No write expected');}, options = {}) {
+    return createTimerController({api:{get,post},storage:{getItem:()=>null,setItem(){},removeItem(){}},onState(){},operationId:()=> 'fixed-op',...options});
 }
 
 test('explicit plan context reads the timer association only; task-only timers never infer a link', async()=>{
@@ -49,7 +49,8 @@ test('unknown write recovery and plan display do not replay a write or change se
     const calls=[];let fail=false;
     const control=controller(async path=>{
         calls.push(['GET',path]);
-        if(path==='/operations/fixed-op')return {status:'finalized',result:{operation_id:'fixed-op',timer}};
+        if(path==='/operations/fixed-op')return {status:'finalized',result:{operation_id:'fixed-op',timer,selected_existing:true,
+            information:[{code:'association_not_changed',requested:'different-plan',current:plan.id}]}};
         if(path==='/timers'){if(fail)throw Error('read failed');return {timers:[timer]};}
         return plan;
     },async(path,payload)=>{calls.push(['POST',path,payload]);fail=true;throw Error('lost response');});
@@ -62,6 +63,21 @@ test('unknown write recovery and plan display do not replay a write or change se
     assert.equal(control.snapshot().timers[0].scheduled_session_id,plan.id);
     fail=false;await control.refresh();await tick();
     assert.equal(control.snapshot().planContext.plan.id,plan.id);
+    assert.match(control.snapshot().message,/association and paused\/frozen state were not changed/);
+});
+
+test('refreshing the same linked plan preserves its context until a read confirms an updated or unavailable schedule',async()=>{
+    let finish,fail;
+    const control=controller(path=>path==='/timers'?Promise.resolve({timers:[timer]}):new Promise((resolve,reject)=>{finish=resolve;fail=reject;}),
+        undefined,{keepPlanContextDuringRefresh:true});
+    await control.refresh();finish(plan);await tick();
+    await control.refresh();
+    assert.equal(control.snapshot().planContext.plan.end_time,'2026-01-02T10:00:00Z');
+    finish({...plan,end_time:'2026-01-02T11:00:00Z'});await tick();
+    assert.equal(control.snapshot().planContext.plan.end_time,'2026-01-02T11:00:00Z');
+    await control.refresh();fail(Error('not found'));await tick();
+    assert.equal(control.snapshot().planContext.status,'unavailable');
+    assert.equal(control.snapshot().planContext.plan,undefined);
 });
 
 class Element {

@@ -1,6 +1,7 @@
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from itertools import batched
 from typing import Any, Literal
 
 from sqlalchemy import case, insert, literal, or_, update
@@ -795,7 +796,9 @@ class SessionService:
         )
         return items
 
-    def list_agenda(self, start: datetime, end: datetime, *, legacy_start_cohort: bool = False) -> AgendaRead:
+    def list_agenda(
+        self, start: datetime, end: datetime, *, legacy_start_cohort: bool = False, include_task_titles: bool = False
+    ) -> AgendaRead:
         start, end = self._planning_bounds(start, end)
         measurement_at = datetime.now(UTC)
         with sqlite_read_snapshot(self.db) as reader:
@@ -816,8 +819,17 @@ class SessionService:
                         seen.add(row.id)
             else:
                 items.extend(agenda._read_agenda_session(row) for row in agenda._overlapping_session_rows(start, end))
+            titles = None
+            if include_task_titles:
+                # Resolve only the task identities in this day, inside the same read snapshot.
+                task_ids = {item.task_id for item in items if item.task_id is not None}
+                titles = {
+                    task_id: title
+                    for batch in batched(task_ids, 500, strict=False)
+                    for task_id, title in reader.exec(select(Task.id, Task.title).where(Task.id.in_(batch)))
+                }
         items.sort(key=lambda item: (item.start_time, item.id))
-        return AgendaRead(items=items, measurement_at=measurement_at)
+        return AgendaRead(items=items, measurement_at=measurement_at, task_titles=titles)
 
     def get_agenda_occurrence(
         self, occurrence_id: str

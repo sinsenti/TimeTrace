@@ -89,6 +89,24 @@ function createTaskLauncher({api,startTask,onState=()=>{},available=()=>true,val
         },
     };
 }
+function createTimerTaskLauncher({api, control, ...options}) {
+    const available=()=>canStartTaskFromTimerState(control.snapshot())&&(options.available?.()??true);
+    return createTaskLauncher({...options,api,available,timerSelection:()=>control.snapshot().selectionGeneration,
+        validateTask:async(task,includeCompleted)=>{
+            const current=await api.get(`/api/tasks/${encodeURIComponent(task.id)}`);
+            if(current.id!==task.id||current.title!==task.title)return false;
+            if(!includeCompleted){const statuses=await api.get('/api/tasks/statuses');const status=statuses.find(s=>s.name===current.status);if(status?status.is_completed:['done','completed'].includes((current.status||'').toLowerCase()))return false;}
+            if(!available())throw Error('Finish the current timer request before starting another.');
+            return true;
+        },
+        startTask:(payload,hooks)=>{
+            const previous=control.snapshot().receipt?.payload?.operation_id;
+            const saving=control.start(payload,hooks.onAcknowledged,{preservePage:true,selectionGeneration:hooks.selectionGeneration});
+            const receipt=control.snapshot().receipt;if(receipt?.url==='/timers'&&receipt.payload?.operation_id!==previous)hooks.onSubmitted(receipt.payload.operation_id);
+            return saving;
+        },
+    });
+}
 let taskLauncherSequence=0;
 function mountTaskLauncher(root,control,{input=root.querySelector('[data-launcher-input]'),startButton=root.querySelector('[data-launcher-start]'),onSuggestions=null,view='suggested',prioritySelect=null,resultsRoot=null,onDetails=null,filterOnly=false}={}) {
     const doc=root.ownerDocument,uid=`task-launcher-${++taskLauncherSequence}`;
@@ -171,21 +189,7 @@ function mountTaskLauncher(root,control,{input=root.querySelector('[data-launche
         if(prioritySelect)prioritySelect.value=s.priority;
         renderResults(s);onSuggestions?.(s);
     }
-    model=createTaskLauncher({api,view,filterOnly,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,available,onState:render,pauseWhenIdle:()=>document.querySelector('[data-timer-idle]')?.checked,timerSelection:()=>control.snapshot().selectionGeneration,
-        validateTask:async(task,includeCompleted)=>{
-            const current=await api.get(`/api/tasks/${encodeURIComponent(task.id)}`);
-            if(current.id!==task.id||current.title!==task.title)return false;
-            if(!includeCompleted){const statuses=await api.get('/api/tasks/statuses');const status=statuses.find(s=>s.name===current.status);if(status?status.is_completed:['done','completed'].includes((current.status||'').toLowerCase()))return false;}
-            if(!available())throw Error('Finish the current timer request before starting another.');
-            return true;
-        },
-        startTask:(payload,hooks)=>{
-            const previous=control.snapshot().receipt?.payload?.operation_id;
-            const saving=control.start(payload,hooks.onAcknowledged,{preservePage:true,selectionGeneration:hooks.selectionGeneration});
-            const receipt=control.snapshot().receipt;if(receipt?.url==='/timers'&&receipt.payload?.operation_id!==previous)hooks.onSubmitted(receipt.payload.operation_id);
-            return saving;
-        },
-    });
+    model=createTimerTaskLauncher({api,control,view,filterOnly,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,onState:render,pauseWhenIdle:()=>document.querySelector('[data-timer-idle]')?.checked});
     input.addEventListener('focus',()=>{if(!model.snapshot().open)void model.focus();});input.addEventListener('pointerdown',()=>{if(!model.snapshot().open)void model.focus();});input.addEventListener('input',()=>void model.input(input.value));
     input.addEventListener('keydown',event=>{if(model.key(event)!==false)event.preventDefault();});
     check.addEventListener('change',()=>void model.includeCompleted(check.checked));
@@ -197,4 +201,4 @@ function mountTaskLauncher(root,control,{input=root.querySelector('[data-launche
     render(model.snapshot());
     return {model,sync:()=>render(model.snapshot()),start:()=>model.start({explicitButton:true}),activate};
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={createTaskLauncher,mountTaskLauncher,canStartTaskFromTimerState};
+if(typeof module!=='undefined'&&module.exports)module.exports={createTaskLauncher,createTimerTaskLauncher,mountTaskLauncher,canStartTaskFromTimerState};

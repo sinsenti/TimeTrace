@@ -4,7 +4,13 @@ function createCurrentNoteDraft(timer, control) {
     const state = () => ({value,pending,dirty:value !== (baseline.notes || ''),baseline,editGeneration});
     return {state,
         input: next => { if (value !== next) editGeneration++; value = next; },
-        adopt: next => { if (!state().dirty && !pending) { baseline = next; value = next.notes || ''; } },
+        adopt: next => {
+            const receipt = control.snapshot().receipt;
+            const unsettled = receipt?.outcome === 'uncertain' &&
+                receipt.url === `/timers/${encodeURIComponent(baseline.id)}/note`;
+            // Typing back to the old text is still a later edit during a lost ACK.
+            if (!unsettled && !state().dirty && !pending) { baseline = next; value = next.notes || ''; }
+        },
         reload: next => { editGeneration++; baseline = next; value = next.notes || ''; },
         async save() {
             if (pending || !state().dirty) return false;
@@ -17,7 +23,8 @@ function createCurrentNoteDraft(timer, control) {
                     expected_note_segment_id:captured.state === 'paused' ? captured.manual_pause_note_segment_id || null : null,
                     new_notes:submitted
                 }, result => {
-                    baseline = result.timer;
+                    // Settle only the original baseline. Any later typing stays in value.
+                    if (baseline === captured) baseline = result.timer;
                     // Release mutation ownership at ACK, not after the display read.
                     acknowledged = true; pending = false;
                 });

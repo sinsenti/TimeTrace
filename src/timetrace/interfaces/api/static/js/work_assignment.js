@@ -1,6 +1,7 @@
 /** Optional post-save assignment owns a journal separate from the acknowledged Stop. */
 function createWorkAssignmentController({api,storage,onState,operationId=()=>crypto.randomUUID()}) {
     const key='timetrace_work_assignment_v1';
+    const assignedMessage='Saved work assigned. Refresh reads cannot repeat this assignment.';
     let prompt=null,journal=null,queued=[],pending=false,targetRead=null,message='',blocked=false,generation=0;
     try { const saved=JSON.parse(storage.getItem(key)||'null'); prompt=saved?.prompt||null;journal=saved?.journal||null;queued=saved?.queued||[]; }
     catch (_) {blocked=true;message='Assignment safety storage unavailable. Saved work remains taskless.';}
@@ -14,12 +15,14 @@ function createWorkAssignmentController({api,storage,onState,operationId=()=>cry
             queued.push({operation_id:result.operation_id,saved_taskless_work:result.saved_taskless_work.map(w=>({...w}))});persist();message='Another Stop is saved. Its separate assignment choices are queued, not added to this manifest.';publish();return true;
         }
         prompt={stop_id:result.operation_id,works:result.saved_taskless_work.map(w=>({...w})),selected_ids:result.saved_taskless_work.map(w=>w.id),destination:{kind:'existing',task_id:''},hidden:false};
+        // Only a prior batch's settled success expires when a different manifest opens.
+        if(journal?.outcome==='acknowledged'&&message.startsWith(assignedMessage))message='';
         journal=null;persist();publish();return true;
     }
     function acknowledge(result) {
         if(result?.operation_id!==journal?.payload?.operation_id) throw Error('Unrecognized assignment acknowledgement');
         journal.outcome='acknowledged';journal.result=result;
-        prompt.hidden=true;message='Saved work assigned. Refresh reads cannot repeat this assignment.'+(queued.length?' Other saved Stop batches are queued; dismiss to show the next explicit batch.':'');
+        prompt.hidden=true;message=assignedMessage+(queued.length?' Other saved Stop batches are queued; dismiss to show the next explicit batch.':'');
         persist();publish();
         if(typeof window!=='undefined') window.dispatchEvent(new CustomEvent('timetrace:timer-mutated',{detail:result}));
     }
@@ -79,9 +82,7 @@ function createWorkAssignmentController({api,storage,onState,operationId=()=>cry
     };
 }
 if(typeof module!=='undefined')module.exports={createWorkAssignmentController};
-if(typeof document!=='undefined') document.addEventListener('DOMContentLoaded',()=>{
-    const root=document.querySelector('[data-work-assignment]');if(!root)return;
-    document.querySelector('main')?.before(root);
+function mountWorkAssignment(root,{api,storage}) {
     let shown=null,leaveTaskless;const selected=new Set();
     const status=document.createElement('p');status.setAttribute('role','status');
     const body=document.createElement('div');root.append(status,body);
@@ -126,6 +127,14 @@ if(typeof document!=='undefined') document.addEventListener('DOMContentLoaded',(
         recovery.hidden=!state.prompt.hidden&&state.journal?.outcome!=='uncertain';
         recovery.querySelector('button').disabled=state.pending||state.journal?.outcome!=='uncertain';
     }
-    const controller=createWorkAssignmentController({api,storage:sessionStorage,onState:render});window.workAssignment=controller;render(controller.snapshot());
-    window.addEventListener('timetrace:timer-mutated',event=>controller.offer(event.detail));
+    const controller=createWorkAssignmentController({api,storage,onState:render});render(controller.snapshot());
+    const offer=event=>controller.offer(event.detail);
+    window.addEventListener('timetrace:timer-mutated',offer);
+    return {controller,unmount(){window.removeEventListener('timetrace:timer-mutated',offer);root.replaceChildren();}};
+}
+
+if(typeof document!=='undefined') document.addEventListener('DOMContentLoaded',()=>{
+    const root=document.querySelector('[data-work-assignment]');if(!root)return;
+    document.querySelector('main')?.before(root);
+    window.workAssignment=mountWorkAssignment(root,{api,storage:sessionStorage}).controller;
 });

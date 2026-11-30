@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="/static/images/favicon.png">
+    <link vite-ignore rel="stylesheet" href="/static/css/appearance.css?v=ui72-rc1">
+    <link vite-ignore rel="stylesheet" href="/static/css/app_dialogs.css">
+    <script vite-ignore src="/static/js/settings.js?v=ui72-rc1"></script>
+    <script>applyAppearance();</script>
+    <title>TimeTrace</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>JavaScript is required to use TimeTrace.</noscript>
+    <!-- Use the same timer writer, launcher and quick-adjustment sources as the current Agenda.
+         Load before the module (Vite moves its built entry to the head). -->
+    <script vite-ignore src="/static/js/app_dialogs.js?v=ui72-rc2"></script>
+    <script vite-ignore src="/static/js/multiple_timers.js?v=receipt-checkpoints92"></script>
+    <script vite-ignore src="/static/js/task_launcher.js"></script>
+    <script vite-ignore src="/static/js/timer_corrections.js"></script>
+    <script vite-ignore src="/static/js/stop_review.js?v=agenda89"></script>
+    <script vite-ignore src="/static/js/current_note_editor.js?v=note-recovery92"></script>
+    <script vite-ignore src="/static/js/workspace_history.js"></script>
+    <script vite-ignore src="/static/js/workspace_pins.js"></script>
+    <script vite-ignore src="/static/js/workspace_summary.js?v=unassigned68-1"></script>
+    <script vite-ignore src="/static/js/api_client.js"></script>
+    <script vite-ignore src="/static/js/history_export.js?v=ledger92"></script>
+    <script vite-ignore src="/static/js/timer_focus.js?v=focus-offers92"></script>
+    <script vite-ignore src="/static/js/work_assignment.js?v=assignment-status92"></script>
+    <script vite-ignore src="/static/js/plan_create_safety.js?v=live-plan-create92"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -19,7 +19,11 @@ document.addEventListener('DOMContentLoaded', () => {
 function setupTaskViewSelector() {
     const selector = document.getElementById('task_view_selector');
     if (!selector) return;
-    selector.value = getUserSettings().taskView;
+    const context = window.location?.search ? new URLSearchParams(window.location.search) : null;
+    const view = context?.get("view");
+    selector.value = ["kanban", "grouped", "outline"].includes(view) ? view : getUserSettings().taskView;
+    const search = document.getElementById("tasks_search");
+    if (search && context?.has("q")) search.value = context.get("q");
     selectedTaskView = selector.value;
     showTaskViewAvailability(selector.value);
 }
@@ -84,6 +88,13 @@ function destroyKanbanSorting() {
 }
 
 function renderCurrentTaskView() {
+    const preview = document.getElementById("tasks_preview_link");
+    if (preview?.tagName === "A") {
+        const context = new URLSearchParams({view: selectedTaskView});
+        const q = document.getElementById("tasks_search")?.value;
+        if (q) context.set("q", q);
+        preview.href = `/tasks-preview?${context}`;
+    }
     const container = document.getElementById('kanban_columns_container');
     if (!container) return;
     const restoreFocus = container.contains?.(document.activeElement);

@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { dayWindow, localDay, parseLocalDay, shiftDay } from "../local-day";
+import { PreviewNavigation } from "../preview-navigation";
+import { previewLinks, previewRoutes } from "../preview-routes";
+import { useRead } from "../use-read";
+import { locationContext, taskDetailHref } from "../task-detail/context";
+import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, calendarTags, matchesCalendarFilter,
+  moveCalendarDate, viewLabels, type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
+import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
+import { CalendarGrid, CalendarList } from "./schedule";
+import { CalendarTotals } from "./totals";
+import { useCalendarLive } from "./live";
+import { agendaHandoff } from "./handoff";
+import { useCalendarActions, type CalendarChange } from "./actions";
+import { CalendarMarkdownExport } from "./markdown-export";
+import { CalendarPlanning } from "./planning";
+import type { PlanningTask } from "./planning-api";
+import { taskPaint, type TaskPaint } from "./colors";
+import "./calendar.css";
+
+declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
+
+const rangeDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const monthDate = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+const detailedTime = new Intl.DateTimeFormat(undefined, {
+  year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
+});
+const calendarPath = previewRoutes.calendar.preview;
+const noon = (day: string) => new Date(`${day}T12:00:00`);
+const interval = (start: string, end: string | null) =>
+  `${detailedTime.format(new Date(start))} – ${end ? detailedTime.format(new Date(end)) : "End unknown"}`;
+
+function CalendarFilters({ rows, titles, filter, change }: {
+  rows: CalendarEntry[]; titles: CalendarTitles; filter: CalendarFilter | null; change: (filter: CalendarFilter | null) => void;
+}) {
+  const tags = [...new Set(rows.flatMap(row => calendarTags(row.tags)))].sort();
+  const tasks = new Map(rows.map(row => {
+    const id = row.task_id || "__none__";
+    return [id, row.task_id ? titles?.[id] ?? `Task unavailable · ${id.slice(-8)}` : "Direct Session Log"] as const;
+  }));
+  if (filter?.type === "task" && !tasks.has(filter.value)) {
+    tasks.set(filter.value, filter.value === "__none__" ? "Direct Session Log" : `Task · ${filter.value.slice(-8)}`);
+  }
+  if (filter?.type === "tag" && !tags.includes(filter.value)) tags.unshift(filter.value);
+  const tagField = useRef<HTMLSelectElement>(null), taskField = useRef<HTMLSelectElement>(null);
+  const changeTo = (type: CalendarFilter["type"], value: string) => change(value ? { type, value } : null);
+  return <div className="calendar-filters" role="group" aria-label="Filter schedule">
+    <label>Tag<select ref={tagField} value={filter?.type === "tag" ? filter.value : ""} onChange={e => changeTo("tag", e.currentTarget.value)}>
+      <option value="">All tags</option>
+      {tags.map(tag => <option key={tag}>{tag}</option>)}
+    </select></label>
+    <label>Task<select ref={taskField} value={filter?.type === "task" ? filter.value : ""} onChange={e => changeTo("task", e.currentTarget.value)}>
+      <option value="">All tasks</option>
+      {[...tasks].sort((a, b) => a[1].localeCompare(b[1])).map(([id, title]) => <option value={id} key={id}>{title}</option>)}
+    </select></label>
+    {filter && <button type="button" onClick={() => {
+      (filter.type === "tag" ? tagField : taskField).current?.focus();
+      change(null);
+    }}>Clear filter</button>}
+  </div>;
+}
+
+function EntryDetails({ row, titles, close, heading, entryControls }: {
+  row?: CalendarEntry; titles: CalendarTitles; close: () => void; heading: React.Ref<HTMLHeadingElement>;
+  entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
+}) {
+  const agenda = row && agendaHandoff(row);
+  return <section className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title">
+    <div className="section-heading">
+      <h3 id="calendar-entry-title" ref={heading} tabIndex={-1}>Entry details</h3>
+      <button type="button" onClick={close}>Close details</button>
+    </div>
+    {!row ? <p role="status">This entry is not visible in the current range and filter.</p> : <>
+      <p><strong>{entryTitle(row, titles)}</strong> · {entryKind(row)}</p>
+      <dl>
+        <dt>{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</dt>
+        <dd>{interval(row.start_time, row.end_time)}</dd>
+        {row.kind === "scheduled_session" && <>
+          <dt>{row.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt>
+          <dd>{interval(row.original_start, row.original_end)}</dd>
+        </>}
+        {row.kind === "recorded_work" && <>
+          <dt>Source</dt><dd>{row.provenance === "timer" ? "Timer" : "Manual recording"}</dd>
+          <dt>Plan link</dt><dd>{row.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</dd>
+        </>}
+        {row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
+        {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
+      </dl>
+      {row.kind === "legacy_uncertain" && <p>This entry is not confirmed recorded work.</p>}
+      {row.task_id && <p><a href={taskDetailHref(row.task_id, locationContext())} target="_blank" rel="noopener">Open exact Task details (new tab)</a></p>}
+      {entryControls({ row, title: entryTitle(row, titles), taskTitle: row.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task" })}
+      {agenda && <>
+        {!agenda.exact && <p>Agenda does not include this entry in its start-day view. The link opens the day without selecting it.</p>}
+        <a href={agenda.href} target="_blank" rel="noopener">
+          {!agenda.exact ? "Open this day in Agenda (new tab)" : row.kind === "scheduled_session" && row.task_id
+            ? "Start working on this plan in Agenda (new tab)" : "Open this entry in Agenda (new tab)"}
+        </a>
+      </>}
+    </>}
+  </section>;
+}
+
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls, taskPaints }: {
+  range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
+  update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
+  narrow: boolean; listLayout: boolean; toggleLayout: () => void; readVersion: number;
+  taskPaints: ReadonlyMap<string, TaskPaint>;
+  entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
+}) {
+  const readKey = calendarReadKey(range, readVersion);
+  const { read, retry } = useRead(readCalendar, readKey);
+  const { placements, unavailable: liveUnavailable } = useCalendarLive();
+  const rangeStart = dayWindow(range.start).start, rangeEnd = dayWindow(range.end).start;
+  const live = placements.filter(row => Date.parse(row.start) < Date.parse(rangeEnd) && Date.parse(row.end) > Date.parse(rangeStart));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const launcher = useRef<HTMLElement | null>(null);
+  const entries = read.status === "ready" ? read.data.items : null;
+  const rows = useMemo(() => entries?.filter(row => matchesCalendarFilter(row, context.filter)) ?? [], [entries, context.filter]);
+  const titles = read.status === "ready" ? read.data.task_titles : undefined;
+  const selected = rows.find(row => row.id === context.entry);
+  const useList = narrow || listLayout;
+
+  if (read.status === "loading") return <p role="status">Loading schedule…</p>;
+  if (read.status === "failed") return <div className="read-error">
+    <p role="alert">Could not load the Calendar range.</p>
+    <button type="button" aria-label="Retry Calendar range" onClick={() => { dateField.current?.focus(); retry(); }}>Retry</button>
+  </div>;
+  const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect(entry: string, from: HTMLElement) {
+    launcher.current = from;
+    update({ ...context, entry });
+    requestAnimationFrame(() => heading.current?.focus());
+  } };
+  const changeFilter = (filter: CalendarFilter | null) => update({ ...context, filter, entry: null });
+  const hasEntries = rows.length > 0 || live.length > 0;
+  return <>
+    <div className="calendar-range-tools">
+      <CalendarTotals {...{ readKey, context, titles }} change={changeFilter} />
+      <CalendarFilters rows={read.data.items} titles={titles} filter={context.filter} change={changeFilter} />
+      <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
+        ? "No entries match this filter." : "No entries in this Calendar range."}</p>
+      {!narrow && hasEntries && <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
+        {listLayout ? "Show calendar grid" : "Show as list"}
+      </button>}
+    </div>
+    {liveUnavailable && <p role="status">Live timer placement unavailable. Saved schedule and totals are separate.</p>}
+    {context.entry && <EntryDetails row={selected} titles={titles} heading={heading} entryControls={entryControls} close={() => {
+      update({ ...context, entry: null });
+      requestAnimationFrame(() => (launcher.current?.isConnected ? launcher.current : dateField.current)?.focus());
+    }} />}
+    {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
+    {hasEntries && (useList ? <CalendarList {...scheduleProps} /> : <CalendarGrid {...scheduleProps} taskPaints={taskPaints} />)}
+  </>;
+}
+
+export default function CalendarPage() {
+  const [settings, setSettings] = useState(getUserSettings);
+  const firstDay = settings.firstDayOfWeek;
+  const slotMinutes = calendarSlotMinutes(settings);
+  const autoScroll = settings.autoScrollNow;
+  const [context, setContext] = useState(() => calendarContext(location.search, getUserSettings()));
+  const dateField = useRef<HTMLInputElement>(null);
+  const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 44rem)").matches);
+  const [listLayout, setListLayout] = useState(false);
+  const [readVersion, setReadVersion] = useState(0);
+  const [knownTaskColors, setKnownTaskColors] = useState(() => new Map<string, PlanningTask["color"]>());
+  const tasksRead = useCallback((status: string, rows: PlanningTask[]) => {
+    setKnownTaskColors(previous => {
+      const next = status === "all" ? new Map<string, PlanningTask["color"]>() : new Map(previous);
+      for (const row of rows) next.set(row.id, row.color);
+      return next;
+    });
+  }, []);
+  const taskPaints = useMemo(() => {
+    const result = new Map<string, TaskPaint>();
+    for (const [id, color] of knownTaskColors) {
+      const paint = taskPaint({ id, color }, settings);
+      if (paint) result.set(id, paint);
+    }
+    return result;
+  }, [knownTaskColors, settings]);
+  const [notice, setNotice] = useState<Pick<CalendarChange, "message" | "saved">>();
+  const actions = useCalendarActions(context, slotMinutes, committed, () => dateField.current?.focus({ preventScroll: true }));
+
+  function committed({ message, saved, source, owner, clear, select }: CalendarChange) {
+    // Apply a replacement only to the current context. The write still belongs to
+    // the exact entry captured at launch, even if Back/Forward changed the viewport.
+    const current = calendarContext(location.search, getUserSettings());
+    const sameViewport = !owner || calendarHref(calendarPath, current) === calendarHref(calendarPath, owner);
+    const ownsSelection = source === null || current.entry === source;
+    if (sameViewport && ownsSelection && (saved || clear || select)) {
+      const entry = clear ? null : select ?? saved?.id ?? current.entry;
+      const next = { ...current, entry };
+      history.replaceState(null, "", calendarHref(calendarPath, next));
+      setContext(next);
+    }
+    if (message) setNotice({ message, saved });
+    setReadVersion(version => version + 1);
+  }
+  useEffect(() => {
+    const media = matchMedia("(max-width: 44rem)");
+    const change = () => setNarrow(media.matches);
+    media.addEventListener("change", change);
+    change(); // The viewport may have changed between the lazy render and this effect.
+    return () => media.removeEventListener("change", change);
+  }, []);
+  useEffect(() => {
+    function restore() {
+      const prefs = getUserSettings();
+      setSettings(prefs);
+      setContext(calendarContext(location.search, prefs));
+    }
+    function storage(event: StorageEvent) {
+      if (event.key === "timetrace_user_settings" || event.key === null) setSettings(getUserSettings());
+    }
+    history.replaceState(null, "", calendarHref(calendarPath, calendarContext(location.search, getUserSettings())));
+    window.addEventListener("popstate", restore);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener("storage", storage);
+    return () => {
+      window.removeEventListener("popstate", restore);
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener("storage", storage);
+    };
+  }, []);
+  function update(next: CalendarContext) {
+    const href = calendarHref(calendarPath, next);
+    if (`${location.pathname}${location.search}` !== href) history.pushState(null, "", href);
+    setContext(next);
+  }
+  function showDate(date: string) {
+    if (date !== context.date) update({ ...context, date, entry: null });
+  }
+  function showView(view: CalendarView) {
+    if (view === context.view) return;
+    try { saveUserSettings({ ...getUserSettings(), lastSelectedView: view }); } catch { /* The URL still owns the view. */ }
+    update({ ...context, view });
+  }
+  const range = calendarRange(context.date, context.view, firstDay);
+  const rangeLabel = context.view === "dayGridMonth" ? monthDate.format(noon(context.date)) :
+    rangeDate.formatRange(noon(range.start), noon(shiftDay(range.end, -1)));
+  return <main className="calendar-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
+    <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
+      links={previewLinks("calendar", context.date)} />
+    <div className="calendar-workspace">
+      <CalendarPlanning context={context} colors={settings} tasksRead={tasksRead} updateFilters={planning => {
+        const next = { ...context, planning };
+        history.replaceState(null, "", calendarHref(calendarPath, next));
+        setContext(next);
+      }} recordingBlocked={actions.recordingBlocked} record={actions.recordSlot}
+        planSaved={(owner, saved) => committed({ owner, saved, source: null, message: "Scheduled session saved." })}
+        tasksChanged={() => committed({})} />
+      <section className="calendar-range" aria-labelledby="calendar-range">
+        <div className="calendar-controls" role="group" aria-label="Calendar controls">
+          <div className="calendar-view-switch" role="group" aria-label="Calendar view">
+            {(Object.entries(viewLabels) as [CalendarView, string][]).map(([view, label]) =>
+              <button key={view} type="button" aria-pressed={context.view === view} onClick={() => showView(view)}>{label}</button>)}
+          </div>
+          <div className="calendar-date-switch" role="group" aria-label="Calendar date">
+            <button type="button" onClick={() => showDate(moveCalendarDate(context.date, context.view, -1, firstDay))}>Previous</button>
+            <button type="button" onClick={() => showDate(moveCalendarDate(context.date, context.view, 1, firstDay))}>Next</button>
+            <input type="date" aria-label="Local date" ref={dateField} value={context.date} onChange={event => {
+              const day = parseLocalDay(event.currentTarget.value);
+              if (day) showDate(day);
+            }} />
+          </div>
+          <button type="button" onClick={() => showDate(localDay())}>Today</button>
+          <h2 id="calendar-range" className={context.view === "timeGridDay" ? "preview-visually-hidden" : undefined}>{rangeLabel}</h2>
+          <div className="calendar-primary-actions">
+            {actions.createControls}
+            <CalendarMarkdownExport />
+          </div>
+        </div>
+        {actions.recoveries}
+        {notice?.message && <p role="status">{notice.message}{notice.saved && <> {" "}
+          <a href={calendarHref(calendarPath, { date: localDay(new Date(notice.saved.start_time)), view: context.view,
+            entry: notice.saved.id, filter: matchesCalendarFilter(notice.saved, context.filter) ? context.filter : null })}>Open saved entry on its start date</a>
+        </>}</p>}
+        {/* A→B→A uses a new read owner, even if the first A settled before leaving. */}
+        <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, readVersion, taskPaints }}
+          entryControls={actions.entryControls} toggleLayout={() => setListLayout(value => !value)} />
+      </section>
+    </div>
+    {actions.editor}
+  </main>;
+}

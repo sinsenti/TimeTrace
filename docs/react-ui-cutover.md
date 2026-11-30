@@ -1,0 +1,43 @@
+# React default and legacy UI rollback
+
+React is the default web UI when the daemon starts. Calendar opens at `/calendar-preview`;
+old page URLs redirect to the matching React page, including date/filter context and exact task
+IDs. The `-preview` suffix is retained for existing links; it does not indicate opt-in in this
+mode. HTTP APIs, CLI commands, database schema, and timer/receipt persistence are not changed.
+
+## Build the web assets
+
+Use an editable source checkout and Node 22.18+ with npm:
+
+```bash
+uv sync
+(cd frontend/agenda && npm ci && npm run build)
+uv run timetrace daemon
+```
+
+Build before restarting a normal web daemon during cutover, and reload any already-open legacy tabs.
+The built files are served by FastAPI;
+no Node server is needed. A source/packaging install without the bundle returns a 503 build
+instruction page without redirecting into legacy. The CLI and API still work. The build output is
+not checked into Git; anyone packaging the web app must supply the built static files.
+
+## Temporary rollback
+
+Start the same daemon with `TIMETRACE_LEGACY_UI_ENABLED=true` to explicitly re-enable the old
+pages and opt-in comparison links. Set it to `false` or unset it on the next restart to return
+to React-only mode. This switch does not copy or migrate the data or clear any pending operation.
+An unconfirmed legacy recording without a receipt still requires the old review UI: do not start
+another save or clear its protection simply because the new display is available. Resolve pending
+legacy-only work before cutover, or use the rollback switch to review it safely afterward.
+
+The legacy Assistant and AI/provider **settings UI**, and any unported old-page-only workflows
+(such as editing saved Calendar filter tabs in the old UI), are not reachable in the default
+React-only mode. Their code and existing configuration are retained. This is not deletion of the
+old frontend. React still uses shared browser assets for settings, timer operations, and recovery.
+[Permanent cleanup](https://github.com/sinsenti/TimeTrace/issues/123) requires a separate explicit
+owner request, independent of disabling the pages.
+
+The owner chose to switch the default before the remaining physical iPhone Safari, Android Chrome
+and assistive-technology validation. [Those checks](https://github.com/sinsenti/TimeTrace/issues/93)
+are still outstanding and do not count as passed. This is not production hosting, cross-device
+release or offline-sync verification.

@@ -63,6 +63,16 @@ function createFocusController({control,api,notifications=typeof Notification===
         }
     };
 }
+const timerFocusResume = [['resume_work', 'Resume work']];
+const timerFocusOffers = new Map([
+    ['work_due', {label:'Focus period complete', actions:[['take_break', 'Take break'], ['keep_working', 'Keep working']]}],
+    ['break_due', {label:'Break complete', actions:timerFocusResume}],
+    ['break', {label:'On a break', actions:timerFocusResume}],
+]);
+const timerFocusOffer = timer => timerFocusOffers.get(timer.focus?.phase);
+const timerFocusNoticeTitle = kind => kind === 'two_hour' ? 'Two-hour timer warning'
+    : kind === 'break_due' ? 'Break complete' : 'Focus period complete';
+
 function renderFocusAlerts(root,focus,control) {
     const document=root.ownerDocument,state=control.snapshot(),status=focus.snapshot();root.replaceChildren();
     const node=(tag,text)=>{const element=document.createElement(tag);element.textContent=text;return element;};
@@ -72,15 +82,14 @@ function renderFocusAlerts(root,focus,control) {
         if(timer.identity_started_at_provenance==='prospective_unknown_history'){
             const details=node('details','');details.append(node('summary',`${timer.task_title||'Unassigned timer'} · Legacy warning history`),node('p','The two-hour warning uses a prospective anchor established when focus state was initialized. Earlier creation history is unknown; this is not a known two-hour lifetime total. Pauses after that anchor are included.'));root.append(details);
         }
-        const phase=timer.focus?.phase;if(!['work_due','break_due','break'].includes(phase))continue;
-        const card=node('div',`${timer.task_title||'Unassigned timer'} · ${phase==='work_due'?'Focus period complete':phase==='break_due'?'Break complete':'On a break'}`);
-        if(phase==='work_due')for(const [action,label] of [['take_break','Take break'],['keep_working','Keep working']])card.append(button(label,()=>focus.action(action,timer.id),blocked||timer.state==='frozen'));
-        else card.append(button('Resume work',()=>focus.action('resume_work',timer.id),blocked||timer.state==='frozen'));
+        const offer=timerFocusOffer(timer);if(!offer)continue;
+        const card=node('div',`${timer.task_title||'Unassigned timer'} · ${offer.label}`);
+        for(const [action,label] of offer.actions)card.append(button(label,()=>focus.action(action,timer.id),blocked||timer.state==='frozen'));
         root.append(card);
     }
     for(const notice of status.notices.filter(n=>!n.acknowledged&&n.status!=='cancelled')){
         const timer=state.timers.find(t=>t.id===notice.timer_id),label=timer?.task_title||'Unassigned timer';
-        const card=node('p',`${notice.kind==='two_hour'?'Two-hour timer warning':notice.kind==='break_due'?'Break complete':'Focus period complete'} · ${label} · ${notice.status}${notice.status==='unknown'?' (delivery uncertain; no automatic retry)':''}`);
+        const card=node('p',`${timerFocusNoticeTitle(notice.kind)} · ${label} · ${notice.status}${notice.status==='unknown'?' (delivery uncertain; no automatic retry)':''}`);
         card.append(button('Dismiss notice',async()=>{await focus.acknowledge(notice.id);await focus.refreshNotices();renderFocusAlerts(root,focus,control);}));root.append(card);
     }
     if(status.deliveryMessage)root.append(node('p',status.deliveryMessage));root.hidden=root.children.length===0;

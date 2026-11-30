@@ -3,6 +3,33 @@
  */
 
 let restoringCalendarContext = false;
+let calendarEntryPending;
+
+function restoreExactCalendarEntry(visible, failed = false) {
+    if (calendarEntryPending === undefined) {
+        calendarEntryPending = new URLSearchParams(window.location?.search).get('entry');
+    }
+    if (!calendarEntryPending) return;
+    const status = document.getElementById('calendar_exact_entry_status');
+    if (failed) {
+        if (status) status.textContent = 'Could not verify the requested entry. Refresh the Calendar to retry.';
+        return;
+    }
+    const id = calendarEntryPending;
+    calendarEntryPending = null;
+    const row = visible.find(item => item.id === id && ['scheduled_session', 'recorded_work', 'legacy_uncertain'].includes(item.kind));
+    if (!row) {
+        if (status) status.textContent = 'The exact Calendar entry is unavailable in this date range and filter.';
+        return;
+    }
+    const modal = document.getElementById('session_modal');
+    if (!modal?.classList.contains('hidden')) {
+        if (status) status.textContent = 'Close the current editor and refresh to inspect the exact Calendar entry.';
+        return;
+    }
+    if (status) status.textContent = '';
+    openEditSessionModal(row.id, document.getElementById('calendar_exact_entry_status'), row, {readOnly: true});
+}
 
 function syncCalendarContext(replace = false) {
     if (restoringCalendarContext || typeof calendar === 'undefined' || !calendar || !window.location?.href) return;
@@ -11,20 +38,31 @@ function syncCalendarContext(replace = false) {
     const localDay = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     url.searchParams.set('date', localDay);
     url.searchParams.set('view', calendar.view.type);
-    url.searchParams.delete('tag');
-    url.searchParams.delete('task');
-    if (typeof breakdownFilter !== 'undefined' && breakdownFilter) {
-        url.searchParams.set(breakdownFilter.type, breakdownFilter.value);
+    const filter = typeof breakdownFilter !== 'undefined' ? breakdownFilter : null;
+    for (const type of ['tag', 'task']) {
+        if (filter?.type === type) url.searchParams.set(type, filter.value);
+        else url.searchParams.delete(type);
     }
     if (url.href !== window.location.href) {
         if (replace) history.replaceState(null, '', url);
-        else history.pushState(null, '', url);
+        else {
+            url.searchParams.delete('entry');
+            calendarEntryPending = null;
+            const status = document.getElementById('calendar_exact_entry_status');
+            if (status) status.textContent = '';
+            history.pushState(null, '', url);
+        }
     }
 }
 
 function restoreCalendarContext() {
     if (typeof calendar === 'undefined' || !calendar) return;
     const params = new URLSearchParams(window.location.search);
+    calendarEntryPending = params.get('entry');
+    const exactStatus = document.getElementById('calendar_exact_entry_status');
+    if (exactStatus) exactStatus.textContent = '';
+    const modal = document.getElementById('session_modal');
+    if (modal?.dataset?.exactEntry && !modal.classList.contains('hidden')) closeSessionModal(false);
     const tag = params.get('tag');
     const task = params.get('task');
     breakdownFilter = tag ? { type: 'tag', value: tag } : task ? { type: 'task', value: task } : null;
@@ -355,11 +393,15 @@ async function fetchCalendarEvents(fetchInfo, successCallback, failureCallback) 
         const visible = typeof sessionMatchesBreakdownFilter === 'function' ? rows.filter(sessionMatchesBreakdownFilter) : rows;
         successCallback(visible.map(formatCalEventFromSession));
         if (!current()) return;
+        if (typeof URLSearchParams !== 'undefined' && typeof window !== 'undefined') restoreExactCalendarEntry(visible);
         if (typeof fetchRangeTotals === 'function') fetchRangeTotals();
         if (typeof updateDocumentTitle === 'function') updateDocumentTitle();
         taskKnowledge.viewResult('calendar', Array.isArray(legacy.value));
     } catch (err) {
-        if (current()) taskKnowledge.viewResult('calendar', false);
+        if (current()) {
+            if (typeof URLSearchParams !== 'undefined' && typeof window !== 'undefined') restoreExactCalendarEntry([], true);
+            taskKnowledge.viewResult('calendar', false);
+        }
         failureCallback(err);
     }
 }

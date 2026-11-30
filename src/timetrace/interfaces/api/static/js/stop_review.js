@@ -1,5 +1,5 @@
 /** Stop approvals use only server preview policies and the shared durable timer journal. */
-async function mountStopReview({document, control, id, launcher = document.activeElement, returnFocus = () => null}) {
+async function mountStopReview({document, control, id, launcher = document.activeElement, returnFocus = () => null, timerLabel}) {
     const timer = control.snapshot().timers.find(t => t.id === id);
     if (!timer?.stop_review) return null;
     const previousFocus = launcher;
@@ -15,14 +15,16 @@ async function mountStopReview({document, control, id, launcher = document.activ
         if (closed || (pending && !authoritative)) return;
         const ownedFocus = dialog.contains(document.activeElement);
         closed = true; generation++; dialog.close(); dialog.remove();
-        if (ownedFocus) (previousFocus?.isConnected ? previousFocus : returnFocus())?.focus();
+        if (ownedFocus) (previousFocus?.isConnected && !previousFocus.disabled ? previousFocus : returnFocus())?.focus();
     }
     cancel.addEventListener('click', () => close());
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
     dialog.addEventListener('close', () => close());
     dialog.addEventListener('keydown', event => event.stopPropagation());
     const explanation = make('p', 'This timer is paused. Decision time is excluded. Cancel or Escape leaves it paused; nothing is discarded. Other timers are unchanged.');
-    dialog.append(heading, explanation, status, body, cancel);
+    dialog.append(heading);
+    if (timerLabel) dialog.append(make('p', timerLabel));
+    dialog.append(explanation, status, body, cancel);
     document.body.append(dialog); dialog.showModal(); cancel.focus();
     // Manifest work is naive DB UTC; typed plans/actual segments already carry an offset.
     const date = value => new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value) ? value : `${value}Z`).toLocaleString();
@@ -80,7 +82,23 @@ async function mountStopReview({document, control, id, launcher = document.activ
                         else {
                             status.textContent = control.snapshot().message || 'Not confirmed. Inspect the saved operation; never repeat an uncertain write.';
                             const read = make('button', 'Check operation (read only)'); read.type = 'button';
-                            read.addEventListener('click', async () => { await control.recover(); status.textContent = control.snapshot().message || 'Status read. Close and reopen Stop to review the current timer.'; });
+                            read.addEventListener('click', async () => {
+                                const operationId = control.snapshot().receipt?.payload?.operation_id;
+                                read.disabled = true;
+                                await control.recover();
+                                if (closed) return;
+                                const {message, lastResult} = control.snapshot();
+                                if (operationId && lastResult?.operation_id === operationId) {
+                                    const count = lastResult.recorded_work_ids?.length || 0;
+                                    status.textContent = lastResult.timer?.state === 'running' ? 'Continue timing confirmed.' :
+                                        count ? `Stop confirmed. Saved ${count} recorded ${count === 1 ? 'interval' : 'intervals'}.` :
+                                            'Stop confirmed. No new intervals were recorded.';
+                                    explanation.textContent = 'The daemon confirmed this operation. No write was repeated.';
+                                } else {
+                                    read.disabled = false;
+                                    status.textContent = message || 'Status read. Close and reopen Stop to review the current timer.';
+                                }
+                            });
                             body.append(read);
                         }
                     } catch (err) { if (!closed) status.textContent = `Not confirmed: ${err.message}. Use timer operation recovery; no automatic retry.`; }

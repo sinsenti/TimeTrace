@@ -16,11 +16,13 @@ live tracker; use the [successor mapping](agents/github-migration.md), not old l
 
 Current entry points and implementations include:
 
-- [Kanban, Grouped and Outline](../src/timetrace/interfaces/api/templates/tasks.html), including the
-  retained inspector; Grouped/Outline no longer fall back to Kanban as unfinished slices.
-- [Tabbed Settings](../src/timetrace/interfaces/api/routers/web.py) at `/settings` (Browser),
-  `/settings/ai` (AI) and `/settings?category=providers`; the shared
-  [navbar](../src/timetrace/interfaces/api/templates/components/navbar.html) targets `/settings`.
+- [React web UI](react-web-preview.md) at `/agenda-preview` and `/calendar-preview` is the default.
+  Build it with Node/npm before using the web UI; the API and CLI still need only Python.
+  [Cutover and explicit legacy rollback](react-ui-cutover.md) describes compatibility aliases and limits.
+- [React Tasks](react-tasks-preview.md) includes Kanban, Grouped and Outline with scoped scheduling
+  and the retained task inspector.
+- [Browser Preferences](react-preferences-preview.md) is available through `/settings`. The old
+  AI/provider settings pages are only available in explicit legacy rollback mode.
 - [Persisted dashboards](../src/timetrace/services/dashboard_service.py), optional SQL widgets,
   [Performed time by day](../src/timetrace/core/dashboard_seeds.py) and the
   [guarded SQL Settings departure](../specs/sql-widget-settings-departure.md).

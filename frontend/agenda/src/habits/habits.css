@@ -1,0 +1,122 @@
+/* Compact card and action rhythm from the current Habit Cards workspace. */
+.habits-preview {
+  --habit-divider: var(--line);
+  --habit-action: #066145;
+  max-width: 1440px;
+  padding: .85rem clamp(.75rem, 2.2vw, 2rem) 1.25rem;
+  overflow-wrap: anywhere;
+}
+.habits-preview section[hidden] { display: none; }
+.habits-preview h2, .habits-preview h3, .habits-preview h4 { margin: 0; }
+.habits-preview h2 { font-size: 1.05rem; line-height: 1.35; }
+.habits-preview section > h2 + p { margin-top: .2rem; color: var(--muted); font-size: .8rem; }
+.habits-preview summary { cursor: pointer; min-height: 44px; align-content: center; }
+.habits-preview button[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); }
+.habits-preview button:disabled, .habits-preview button[aria-disabled="true"] { cursor: not-allowed; opacity: .65; }
+.habit-preview-toolbar, .habit-preview-row, .habit-preview-actions, .habit-week-nav,
+.habit-entry-footer, .habit-entry-actions, .habit-load-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .35rem;
+}
+.habit-preview-toolbar, .habit-preview-row { justify-content: space-between; }
+.habit-preview-actions { margin-top: .5rem; }
+.habit-preview-toolbar .habit-preview-actions {
+  margin: 0; gap: .25rem; padding: 3px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
+}
+.habit-preview-toolbar button {
+  border: 1px solid transparent; border-radius: 5px; background: transparent; font-size: .76rem; font-weight: 700;
+}
+.habit-preview-toolbar button[aria-pressed="true"], .habits-preview .habit-create {
+  background: var(--habit-action); border-color: var(--habit-action); color: white;
+}
+.habit-preview-toolbar .habit-create { border-radius: 8px; }
+.habit-load-row { gap: .25rem .75rem; margin-block: .65rem .8rem; color: var(--muted); font-size: .78rem; }
+.habit-load-row p { margin: 0; }
+.habit-load-row details p { max-width: 68ch; margin-top: .3rem; }
+.habit-preview-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: .8rem; margin-top: 1rem;
+}
+.habit-preview-card {
+  display: flex; flex-direction: column; gap: .35rem; min-width: 0; background: var(--panel);
+  border: 1px solid var(--habit-divider); border-radius: 11px; box-shadow: 0 1px 2px rgb(0 0 0 / .07); padding: .8rem .85rem .7rem;
+}
+.habit-preview-card h3 { font-size: .98rem; font-weight: 700; }
+.habit-preview-card p { margin: 0; }
+.habit-preview-color { display: inline-block; inline-size: .55rem; block-size: .55rem; border-radius: 50%; margin-inline-end: .55rem; }
+.habit-card-meta { color: var(--muted); font-size: .73rem; }
+.habit-preview-card button { padding: .32rem .55rem; font-size: .76rem; line-height: 1.2; }
+.habit-preview-card .habit-quiet { min-width: 44px; border-color: transparent; background: transparent; color: var(--muted); }
+.habit-week-nav { margin-top: .15rem; }
+.habit-week-nav button { min-width: 44px; border-color: var(--habit-divider); font-weight: 650; }
+.habit-week-nav .habit-today { background: var(--selected); }
+.habit-preview-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .28rem; }
+.habit-preview-week button {
+  display: grid; place-items: center; gap: .08rem; min-width: 0; min-height: 59px; position: relative;
+  padding: .3rem .1rem .27rem; background: var(--bg-main); border-color: transparent; border-radius: 8px;
+}
+.habit-preview-week button[data-unknown] { border: 1px dashed var(--border); }
+.habit-preview-week button[aria-pressed="true"]::after {
+  position: absolute; inset: auto 0 2px; width: 13px; height: 2px; margin-inline: auto;
+  border-radius: 9px; background: var(--accent); content: "";
+}
+.habit-preview-week small { font-size: .64rem; line-height: 1.2; color: var(--muted); }
+.habit-preview-week strong { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.habit-selected-result { display: flex; flex-wrap: wrap; gap: .15rem .5rem; color: var(--muted); font-size: .76rem; }
+.habit-selected-result time, .habit-selected-result strong { color: var(--text-main); font-weight: 650; }
+.habit-selected-result strong { margin-inline-start: auto; }
+.habit-history-warning { padding: .35rem .5rem; border-inline-start: 2px solid var(--accent); background: var(--selected); font-size: .76rem; }
+.habit-entry-editor { display: grid; gap: .35rem; font-size: .76rem; }
+.habit-entry-editor > p { color: var(--muted); }
+.habit-entry-editor > label { font-weight: 650; }
+.habit-entry-footer { gap: .42rem; }
+.habit-result-segment {
+  display: flex; flex: 1 1 225px; align-items: center; gap: .25rem; min-width: 0; padding: .2rem .35rem;
+  background: var(--bg-main); border: 1px solid var(--habit-divider); border-radius: 8px;
+}
+.habit-result-segment > span { color: var(--muted); font-size: .64rem; font-weight: 700; text-transform: uppercase; }
+.habit-result-segment button { flex: 1 1 0; min-width: 0; border-color: var(--habit-divider); font-weight: 650; }
+.habit-entry-actions { margin-inline-start: auto; }
+.habit-entry-actions .habit-save { color: white; background: var(--accent-primary, #456b55); border-color: transparent; font-weight: 700; }
+:root[data-appearance="dark"][data-theme="midnight"] .habits-preview .habit-entry-actions .habit-save { background: #456b55; }
+.habit-entry-actions .habit-clear { border-inline-start-color: var(--habit-divider); border-radius: 0; }
+.habits-preview label { display: grid; gap: .25rem; }
+.habit-preview-fields label { margin-top: .5rem; }
+.habits-preview input, .habits-preview select { min-width: 0; width: 100%; }
+.habits-preview select {
+  font: inherit; color: inherit; min-height: 44px; background: var(--panel);
+  border: 1px solid var(--border); border-radius: .45rem; padding: .45rem .5rem;
+}
+.habits-preview dialog {
+  color: inherit; background: var(--panel); border: 1px solid var(--border); border-radius: .75rem;
+  width: min(calc(100% - 1.5rem), 29rem); max-height: calc(100% - 1.5rem); padding: .85rem;
+}
+.habits-preview dialog::backdrop { background: rgb(0 0 0 / .56); }
+.habit-definition-actions { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: .7rem; }
+.habit-definition-delete { margin-inline-end: auto; color: var(--error); }
+.habit-preview-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem .6rem; }
+.habit-preview-inspector > h3 { margin-top: 1rem; }
+.habit-preview-inspector > .habit-preview-card { margin-top: .75rem; }
+.habit-preview-inspector dl > div { display: flex; justify-content: space-between; gap: .35rem .75rem; flex-wrap: wrap; }
+.habit-preview-inspector dd { margin: 0; }
+.habit-preview-shares { display: flex; height: 1.25rem; margin-top: .75rem; }
+.habit-preview-bars { display: flex; align-items: flex-end; gap: .15rem; height: 5rem; border-bottom: 1px solid var(--border); }
+.habit-preview-bars > span { flex: 1; background: var(--accent); }
+.habit-preview-trend { display: block; width: 100%; max-width: 38rem; }
+@media (min-width: 801px) and (pointer: fine) {
+  .habit-preview-toolbar button, .habit-load-row summary, .habit-load-row button,
+  .habit-preview-card button:not(.habit-preview-week button, dialog button) { min-height: 32px; }
+  .habit-week-nav button { min-width: 34px; }
+  .habit-entry-editor input { min-height: 34px; }
+}
+@media (max-width: 600px) {
+  .habit-result-segment { flex-basis: 100%; }
+  .habit-preview-toolbar .habit-preview-actions button { padding-inline: .5rem; }
+  .habit-preview-week small { font-size: .68rem; }
+  .habit-card-meta, .habit-entry-editor, .habit-preview-card button { font-size: .8125rem; }
+}
+@media (max-width: 410px) {
+  .habit-preview-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 360px) {
+  .habit-preview-fields { grid-template-columns: 1fr; }
+}

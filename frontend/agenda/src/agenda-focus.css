@@ -1,0 +1,6 @@
+.agenda-focus-card { padding: .5rem 0; border-block-end: 1px solid var(--line); }
+.agenda-focus-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .25rem; }
+.agenda-focus button, .agenda-focus details { margin-block: .25rem; }
+.agenda-assignment select { max-width: 100%; font: inherit; color: inherit; min-height: 44px; }
+.agenda-assignment input[type="checkbox"] { vertical-align: middle; }
+.agenda-assignment :is(button, select, input:not([type="checkbox"])) { margin: .2rem .35rem .2rem 0; }

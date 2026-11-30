@@ -415,7 +415,48 @@ def get_operation(operation_id: str, db: Session = Depends(get_session)):
     return MultipleTimerService(db).operation(operation_id)
 
 
-@router.get("/timers")
+class ActiveTimerGapRead(BaseModel):
+    """Stable read fields; keep the shared workspace's existing payload intact."""
+
+    model_config = ConfigDict(extra="allow")
+    id: str
+    decision: str | None
+    onset: str | None  # Sparse v1 files may lack a captured start.
+    return_at: str | None
+    boundary_source: str
+
+
+class ActiveStopReviewRead(BaseModel):
+    id: str
+    cutoff: str
+    was_running: bool
+    timer_revision: int
+
+
+class ActiveTimerRead(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    id: str
+    revision: int
+    state: Literal["running", "paused", "frozen"]
+    task_id: str | None
+    task_title: str | None
+    scheduled_session_id: str | None
+    elapsed_seconds: float
+    remaining_seconds: float | None
+    pause_when_idle: bool
+    idle_gaps: list[ActiveTimerGapRead]
+    stop_review: ActiveStopReviewRead | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class ActiveTimerListRead(BaseModel):
+    revision: int
+    observed_at: str
+    timers: list[ActiveTimerRead]
+    idle_detection_enabled: bool
+    idle_threshold_seconds: int
+
+
+@router.get("/timers", response_model=ActiveTimerListRead)
 def list_timers(db: Session = Depends(get_session)):
     return MultipleTimerService(db).list_timers()
 

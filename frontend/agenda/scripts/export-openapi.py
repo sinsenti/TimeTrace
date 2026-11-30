@@ -1,0 +1,119 @@
+"""Export the preview's daemon operations and their referenced models."""
+
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+
+def export():
+    with TemporaryDirectory(prefix="timetrace-openapi-") as directory:
+        # App imports initialize settings and timer state. Never use ambient user paths.
+        os.environ["TIMETRACE_DB_FILE"] = str(Path(directory) / "openapi.db")
+        os.environ["TIMETRACE_TIMER_STATE_FILE"] = str(Path(directory) / "active_timer.json")
+        from timetrace.main import create_daemon_app
+
+        schema = create_daemon_app().openapi()
+
+    operations = {
+        "/agenda": ("get",),
+        "/habits": ("get", "post"),
+        "/habits/{habit_id}": ("put", "delete"),
+        "/habits/{habit_id}/log": ("post",),
+        "/habits/{habit_id}/stats": ("get",),
+        "/weekly-review": ("get",),
+        "/api/dashboards": ("get", "post"),
+        "/api/dashboards/{dashboard_id}": ("get", "put", "delete"),
+        "/api/dashboards/{dashboard_id}/reset": ("post",),
+        "/api/dashboards/{dashboard_id}/widgets": ("post",),
+        "/api/dashboards/{dashboard_id}/widgets/{widget_id}": ("put", "delete"),
+        "/api/dashboards/{dashboard_id}/widgets/reorder": ("post",),
+        "/analytics/capabilities": ("get",),
+        "/analytics/query": ("post",),
+        "/analytics/sql": ("post",),
+        "/analytics/sql/schema": ("get",),
+        "/api/agenda/export": ("get",),
+        "/api/tasks/launcher": ("get",),
+        "/api/tasks": ("get", "post"),
+        "/api/tasks/{task_id}": ("get", "put", "delete"),
+        "/api/tasks/{task_id}/tree": ("get",),
+        "/api/tasks/{task_id}/stats": ("get",),
+        "/api/tasks/{task_id}/clear-scheduled-sessions": ("post",),
+        "/api/tasks/statuses": ("get", "post"),
+        "/api/tasks/statuses/{status_id}": ("put", "delete"),
+        "/api/tasks/completed": ("delete",),
+        "/api/task-reviews": ("post",),
+        "/timers": ("get", "post"),
+        "/timers/{timer_id}/{action}": ("post",),
+        "/timers/{timer_id}/discard": ("post",),
+        "/timers/{timer_id}/focus-action": ("post",),
+        "/timers/{timer_id}/focus-settings": ("post",),
+        "/timer-focus/defaults": ("get", "post"),
+        "/timer-focus/initialize": ("post",),
+        "/timer-notifications/capability": ("get",),
+        "/goals": ("get", "post"),
+        "/goals/{goal_id}": ("put",),
+        "/goal-reporting-context": ("get", "put"),
+        "/timers/{timer_id}/stop-review": ("post",),
+        "/timers/{timer_id}/stop-preview": ("post",),
+        "/timers/{timer_id}/stop-commit": ("post",),
+        "/operations/{operation_id}": ("get",),
+        "/idle/toggle": ("post",),
+        "/scheduled-sessions": ("post",),
+        "/scheduled-sessions/{plan_id}": ("get", "put"),
+        "/agenda/occurrences/{occurrence_id}": ("get",),
+        "/scheduled-sessions/{plan_id}/extend": ("post",),
+        "/scheduled-sessions/{plan_id}/removal-preview": ("get",),
+        "/scheduled-sessions/{plan_id}/removal": ("post",),
+        "/timers/correction-initialize": ("post",),
+        "/timers/{timer_id}/correction-preview": ("post",),
+        "/timers/{timer_id}/correction": ("post",),
+        "/recorded-work-progress": ("get",),
+        "/recorded-work": ("post",),
+        "/recorded-work/preview": ("post",),
+        "/recorded-work/{work_id}": ("get", "delete"),
+        "/recorded-work/{work_id}/note": ("patch",),
+        "/recorded-work/{work_id}/correction-preview": ("post",),
+        "/recorded-work/{work_id}/correction": ("post",),
+        "/revision/day-history": ("get",),
+        "/revision/day-summary": ("get",),
+        "/revision/day-review": ("post",),
+        "/rating-definitions": ("get", "post"),
+        "/rating-definitions/{def_id}": ("put", "delete"),
+        "/rating-entries": ("get", "post", "delete"),
+        "/sessions": ("get",),
+        "/sessions/{session_id}": ("get", "put", "delete"),
+    }
+    paths = {
+        path: {method: schema["paths"][path][method] for method in methods} for path, methods in operations.items()
+    }
+    models = {}
+
+    def visit(node):
+        if isinstance(node, dict):
+            if "$ref" in node:
+                prefix = "#/components/schemas/"
+                ref = node["$ref"]
+                if not ref.startswith(prefix):
+                    raise ValueError(f"Unexpected OpenAPI reference: {ref}")
+                name = ref.removeprefix(prefix)
+                if name not in models:
+                    models[name] = schema["components"]["schemas"][name]
+                    visit(models[name])
+            for value in node.values():
+                visit(value)
+        elif isinstance(node, list):
+            for value in node:
+                visit(value)
+
+    visit(paths)
+    return {
+        "openapi": schema["openapi"],
+        "info": schema["info"],
+        "paths": paths,
+        "components": {"schemas": models},
+    }
+
+
+if __name__ == "__main__":
+    print(json.dumps(export(), sort_keys=True))

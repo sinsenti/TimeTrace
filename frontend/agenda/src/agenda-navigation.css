@@ -1,0 +1,75 @@
+/* Give the bar the root's available width, excluding a classic vertical scrollbar. */
+#root { container-type: inline-size; }
+main:has(> .agenda-navigation) { padding-block-start: 0; }
+.agenda-navigation { margin-block-end: .75rem; }
+.preview-app-bar {
+  inline-size: 100cqi;
+  margin-inline: calc(50% - 50cqi);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--nav-bg, var(--bg-header));
+  color: var(--nav-text, var(--text-main));
+  font-size: 12px;
+}
+.preview-brand { font-size: 16px; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; }
+.preview-brand small { font-size: 10px; margin-inline-start: .25em; letter-spacing: 0; font-weight: 600; }
+.preview-app-bar :is(nav, .preview-utilities, .agenda-appearance) { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.preview-app-bar nav > :is(a, [aria-current]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.preview-app-bar nav > [aria-current] {
+  background: var(--nav-selected, #303347);
+  color: var(--nav-selected-text, #fff);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+@media (hover: hover) { .preview-app-bar nav > a:hover { text-decoration: underline; } }
+.preview-app-bar .preview-utilities { margin-inline-start: auto; gap: 4px 8px; min-width: 0; }
+.preview-app-bar .masthead { margin: 0; }
+.preview-app-bar :is(.agenda-appearance button, .agenda-appearance select, .masthead a) {
+  font: inherit;
+  min-height: 32px;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 4px 9px;
+  background: var(--bg-card);
+  color: var(--text-main);
+}
+.preview-app-bar .masthead a { text-decoration: none; }
+@media (hover: hover) { .preview-app-bar .masthead a:hover { text-decoration: underline; } }
+:root[data-appearance="light"][data-light-theme="stone"] .preview-app-bar nav a:focus-visible {
+  outline-color: #eff5df !important;
+}
+.agenda-navigation .preview-page-title { margin: .75rem 0 0; font-size: 1.125rem; }
+.preview-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 50rem) {
+  .preview-app-bar { padding-inline: 12px; }
+  .preview-app-bar nav { flex-basis: 100%; }
+  .preview-app-bar .preview-utilities { margin-inline-start: 0; }
+}
+@media (max-width: 50rem), (pointer: coarse) {
+  .preview-app-bar :is(nav > :is(a, [aria-current]), .agenda-appearance button, .agenda-appearance select, .masthead a) {
+    min-height: 44px;
+  }
+}

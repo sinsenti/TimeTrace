@@ -1015,6 +1015,8 @@ class MultipleTimerService:
                     "operation_id": operation_id,
                     "recorded_work_ids": [s["recorded_work_id"] for s in work],
                 }
+                if timer is not None:
+                    result["timer_store_revision"] = after["revision"]
                 if action in ("stop", "stop_commit"):
                     result["saved_taskless_work"] = [
                         {

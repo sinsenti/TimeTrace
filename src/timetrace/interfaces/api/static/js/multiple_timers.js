@@ -1,5 +1,5 @@
 /** Targeted shared timers. Receipted writes are journaled before HTTP; refresh retries are reads. */
-function createTimerController({api, storage, onState, operationId = () => crypto.randomUUID(), confirmDiscard = null, noteDraftVersion = () => 0}) {
+function createTimerController({api, storage, onState, operationId = () => crypto.randomUUID(), confirmDiscard = null, noteDraftVersion = () => 0, preserveRecoverySelection = false, keepPlanContextDuringRefresh = false}) {
     const key = 'timetrace_timer_v2_operation';
     let timers = [], revision = null, receipt = null, pending = false, fresh = false, message = '', lastResult = null;
     let informationNotice = '', readGeneration = 0, selectedTimerId = null, selectionGeneration = 0, writeGeneration = 0;
@@ -14,7 +14,49 @@ function createTimerController({api, storage, onState, operationId = () => crypt
     catch (_) { message = 'Timer safety storage unavailable; writes are blocked.'; receipt = {outcome:'storage'}; }
     try { selectedTimerId = storage.getItem('timetrace_timer_selected') || null; } catch (_) { /* Display preference only. */ }
     let observedAt = null, discardPrompt = false;
+    // A retry/recovery in this page still belongs to the original UI intent, not
+    // to whichever selection happened to be current when recovery was clicked.
+    let selectionOwner = null, noteOwner = null;
+    const isNote = operation => /^\/timers\/[^/]+\/note$/.test(operation.url);
+    function matchesNote(operation, result) {
+        const timer = result?.timer, payload = operation.payload;
+        return result?.operation_id === payload.operation_id && timer?.id &&
+            operation.url === `/timers/${encodeURIComponent(timer.id)}/note` &&
+            timer.revision === payload.expected_revision + 1 && timer.notes === payload.new_notes &&
+            (payload.expected_note_segment_id
+                ? timer.state === 'paused' && timer.manual_pause_note_segment_id === payload.expected_note_segment_id
+                : timer.state === 'running');
+    }
+    function acknowledgeNote(operation, result) {
+        if (noteOwner?.operation !== operation) return;
+        const {acknowledge} = noteOwner;
+        noteOwner = null;
+        acknowledge(result);
+    }
+    let statusReads = 0, statusReadsAtIntent = 0;
+    // A reloaded journal has no live selection owner. Recover its state without
+    // opting the user into a different timer than the restored selection.
+    const ownedSelection = fallback => !preserveRecoverySelection ? fallback
+        : selectionOwner?.receipt === receipt ? selectionOwner.generation : -1;
     let planContext = {status:'none'}, planReadKey = null;
+    const describeInformation = result => (result?.information || []).map(i => i.code === 'association_not_changed'
+        ? 'Selected existing timer; its association and paused/frozen state were not changed.'
+        : i.code === 'scheduled_session_ended' ? 'This plan has ended. Work will be recorded without extending it.' : i.code).join(' ');
+    function adoptAcknowledgedTimer({timer, timer_store_revision:checkpoint} = {}) {
+        if (!timer) return false;
+        const current = timers.find(t => t.id === timer.id);
+        // A receipt describes the operation's checkpoint, not necessarily the
+        // latest timer. At equal revisions keep the display read's measurements.
+        if (current && current.revision >= timer.revision) return true;
+        // A later list may already omit a since-stopped timer. Do not resurrect
+        // it from a historical receipt; the next GET resolves any uncertainty.
+        if (!current && (Number.isInteger(checkpoint)
+            ? revision !== null && revision >= checkpoint
+            : statusReads > statusReadsAtIntent)) return false;
+        observedAt = null;
+        timers = [...timers.filter(t => t.id !== timer.id), timer].filter(t => t.state !== 'stopped');
+        return timer.state !== 'stopped';
+    }
     function syncPlanContext() {
         const timer = timers.find(t => t.id === selectedTimerId);
         if (!timer?.scheduled_session_id) {
@@ -27,7 +69,10 @@ function createTimerController({api, storage, onState, operationId = () => crypt
         const statusGeneration = readGeneration;
         const key = JSON.stringify([timer.id,timer.revision,timer.scheduled_session_id,selectionGeneration,statusGeneration]);
         if (key === planReadKey) return;
-        planReadKey = key; planContext = {...identity,status:'loading'};
+        planReadKey = key;
+        // Keep controls and focus stable through background refreshes of the same selection.
+        if (!keepPlanContextDuringRefresh || planContext.status !== 'ready' || planContext.timer_id !== timer.id ||
+            planContext.scheduled_session_id !== timer.scheduled_session_id) planContext = {...identity,status:'loading'};
         // A plan read is display-only. It cannot select, resume, attach or recover a write.
         void (async () => {
             try {
@@ -57,6 +102,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
             const data = await api.get('/timers');
             if (generation !== readGeneration) return null;
             if (!Array.isArray(data?.timers)) throw Error('Unknown timer response');
+            statusReads++;
             timers = data.timers; revision = data.revision; fresh = true; observedAt = data.observed_at;
             if (!timers.some(timer => timer.id === selectedTimerId)) selectedTimerId = timers[0]?.id || null;
             if (receipt?.outcome === 'legacy' && !storage.getItem('timetrace_timer_receipt')) receipt = null;
@@ -81,11 +127,14 @@ function createTimerController({api, storage, onState, operationId = () => crypt
         ++readGeneration; // Pre-write reads must never restore obsolete timer/gap state.
         pending = true; publish();
         let acknowledged = false;
-        const selectionAtStart = selectionAtIntent ?? selectionGeneration;
+        const selectionAtStart = retry ? ownedSelection(selectionGeneration) : selectionAtIntent ?? selectionGeneration;
         try {
             if (!retry) {
                 informationNotice = ''; message = '';
                 receipt = {url, payload: JSON.parse(JSON.stringify({...payload, operation_id: operationId()})), outcome:'uncertain',...(preservePage?{preserve_page:true}:{})};
+                statusReadsAtIntent = statusReads;
+                noteOwner = isNote(receipt) && onAcknowledged ? {operation:receipt, acknowledge:onAcknowledged} : null;
+                if (preserveRecoverySelection) selectionOwner = {receipt, generation:selectionAtStart};
                 try { storage.setItem(key, JSON.stringify(receipt)); }
                 catch (_) { receipt = {outcome:'storage'}; message = 'Safety storage unavailable; no write sent.'; return false; }
             }
@@ -102,7 +151,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                         if (ownership !== writeGeneration) return false;
                         if (receipt?.outcome === 'acknowledged') return true;
                         if (lookup.status === 404) {
-                            storage.removeItem(key); receipt = null;
+                            storage.removeItem(key); receipt = null; noteOwner = null;
                             informationNotice = error.message || 'Timer action refused. Refresh and choose again.';
                             message = informationNotice;
                             return false;
@@ -113,28 +162,27 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 if (receipt?.outcome === 'acknowledged') return true;
                 message = /\/(discard|stop-review|stop-commit)$/.test(receipt.url) ? 'Outcome uncertain. Check saved operation status; recovery is read-only.' : 'Outcome uncertain. Check operation status or explicitly retry the same operation.'; return false;
             }
-            if (result?.operation_id !== receipt.payload.operation_id || (receipt.url.endsWith('/discard') &&
+            if (result?.operation_id !== receipt.payload.operation_id || (isNote(receipt) && !matchesNote(receipt, result)) ||
+                (receipt.url.endsWith('/discard') &&
                 (!result.timer?.discarded || result.timer.state !== 'stopped' || receipt.url !== `/timers/${encodeURIComponent(result.timer.id)}/discard`))) {
                 message = 'Unrecognized acknowledgement. Check operation status.'; return false;
             }
             ++readGeneration;
-            observedAt = null;
             receipt.outcome = 'acknowledged';
             lastResult = result;
-            if (selectResult && !receipt.url.endsWith('/correction') && result.timer && result.timer.state !== 'stopped' && selectionAtStart === selectionGeneration) {
+            const present = adoptAcknowledgedTimer(result);
+            if (selectResult && present && !receipt.url.endsWith('/correction') && result.timer.state !== 'stopped' && selectionAtStart === selectionGeneration) {
                 selectedTimerId = result.timer.id;
                 try {storage.setItem('timetrace_timer_selected',selectedTimerId);}catch(_){/* Non-authoritative display preference. */}
             }
             try { storage.setItem(key, JSON.stringify(receipt)); } catch (_) { /* The original fixed request remains retry-safe. */ }
-            if (result.timer) timers = [...timers.filter(t => t.id !== result.timer.id), result.timer].filter(t => t.state !== 'stopped');
-            message = (result.information || []).map(i => i.code === 'association_not_changed'
-                ? 'Selected existing timer; its association and paused/frozen state were not changed.'
-                : i.code === 'scheduled_session_ended' ? 'This plan has ended. Work will be recorded without extending it.' : i.code).join(' ');
+            message = describeInformation(result);
             informationNotice = message;
             // ACK is a writer checkpoint, not a status read. Release the request phase
             // and notify owners before a display GET can fail or remain pending forever.
             acknowledged = true; pending = false; fresh = false;
-            if (onAcknowledged) onAcknowledged(result);
+            if (isNote(receipt)) acknowledgeNote(receipt, result);
+            else if (onAcknowledged) onAcknowledged(result);
             publish();
             if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('timetrace:timer-mutated', {detail:result}));
             void refresh();
@@ -150,20 +198,32 @@ function createTimerController({api, storage, onState, operationId = () => crypt
             if (receipt !== recovering || pending) return;
             if (receipt.outcome === 'acknowledged' && receipt.url.endsWith('/correction')) return refresh();
             if (result.status === 'finalized') {
+                if (isNote(recovering) && !matchesNote(recovering, result.result)) {
+                    message = 'Entry note not confirmed by operation status. Saved request retained.'; publish(); return;
+                }
                 if (recovering.url.endsWith('/discard') && (result.result?.operation_id !== recovering.payload.operation_id ||
                     !result.result?.timer?.discarded || result.result.timer.state !== 'stopped' ||
                     recovering.url !== `/timers/${encodeURIComponent(result.result.timer.id)}/discard`)) {
                     message = 'Discard not confirmed by operation status. Saved request retained.'; publish(); return;
                 }
                 ++readGeneration;
-                observedAt = null;
                 lastResult = result.result;
-                if (lastResult?.correction) { informationNotice = 'Saved correction acknowledged from authoritative operation status; subsequent recovery retries are reads only.'; message = informationNotice; }
-                if (!recovering.url.endsWith('/correction') && lastResult?.timer && lastResult.timer.state !== 'stopped' && selectionGeneration === 0) selectedTimerId = lastResult.timer.id;
+                const present = adoptAcknowledgedTimer(lastResult || undefined);
+                informationNotice = lastResult?.correction
+                    ? 'Saved correction acknowledged from authoritative operation status; subsequent recovery retries are reads only.'
+                    : describeInformation(lastResult);
+                message = informationNotice;
+                if (present && !recovering.url.endsWith('/correction') && lastResult.timer.state !== 'stopped' && selectionGeneration === ownedSelection(0)) {
+                    selectedTimerId = lastResult.timer.id;
+                    if (preserveRecoverySelection) {
+                        try { storage.setItem('timetrace_timer_selected', selectedTimerId); } catch (_) { /* Display preference only. */ }
+                    }
+                }
                 receipt.outcome = 'acknowledged';
                 try { storage.setItem(key, JSON.stringify(receipt)); } catch (_) { /* Retain the original journal, as for a direct ACK. */ }
-                if (lastResult?.timer) timers = [...timers.filter(t => t.id !== lastResult.timer.id), lastResult.timer].filter(t => t.state !== 'stopped');
-                fresh = false; publish();
+                fresh = false;
+                acknowledgeNote(recovering, lastResult);
+                publish();
                 if (typeof window !== 'undefined' && lastResult) window.dispatchEvent(new CustomEvent('timetrace:timer-mutated', {detail:lastResult}));
                 void refresh();
             } else { message = /\/(discard|stop-review|stop-commit)$/.test(recovering.url) ? 'Operation needs daemon reconciliation. Keep the saved operation and check status again; no write will be replayed.' : 'Operation needs reconciliation. Retry the same operation to finish recovery.'; publish(); }

@@ -1,0 +1,6498 @@
+// Generated from the FastAPI daemon. Run npm run generate; do not edit.
+
+export interface paths {
+    "/agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Agenda */
+        get: operations["list_agenda_agenda_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agenda/occurrences/{occurrence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agenda Occurrence */
+        get: operations["get_agenda_occurrence_agenda_occurrences__occurrence_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analytics Capabilities */
+        get: operations["get_analytics_capabilities_analytics_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Analytics Query */
+        post: operations["run_analytics_query_analytics_query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/sql": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Analytics Sql
+         * @description Run a read-only SQL widget query. Sandbox: see `core/sql_guard.py`.
+         *
+         *     Disabled unless `TIMETRACE_SQL_WIDGETS_ENABLED` is set; the service raises
+         *     `ValidationError` (HTTP 400) when it is off.
+         */
+        post: operations["run_analytics_sql_analytics_sql_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/sql/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analytics Sql Schema */
+        get: operations["get_analytics_sql_schema_analytics_sql_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agenda/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Agenda Briefing
+         * @description Exports structured, scannable Markdown briefing logs without decorative icons.
+         */
+        get: operations["export_agenda_briefing_api_agenda_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Dashboards */
+        get: operations["list_dashboards_api_dashboards_get"];
+        put?: never;
+        /** Create Dashboard */
+        post: operations["create_dashboard_api_dashboards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dashboard */
+        get: operations["get_dashboard_api_dashboards__dashboard_id__get"];
+        /** Update Dashboard */
+        put: operations["update_dashboard_api_dashboards__dashboard_id__put"];
+        post?: never;
+        /** Delete Dashboard */
+        delete: operations["delete_dashboard_api_dashboards__dashboard_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Dashboard */
+        post: operations["reset_dashboard_api_dashboards__dashboard_id__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}/widgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Widget */
+        post: operations["create_widget_api_dashboards__dashboard_id__widgets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}/widgets/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reorder Widgets */
+        post: operations["reorder_widgets_api_dashboards__dashboard_id__widgets_reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}/widgets/{widget_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Widget */
+        put: operations["update_widget_api_dashboards__dashboard_id__widgets__widget_id__put"];
+        post?: never;
+        /** Delete Widget */
+        delete: operations["delete_widget_api_dashboards__dashboard_id__widgets__widget_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/task-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Or Update Task Review */
+        post: operations["create_or_update_task_review_api_task_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tasks */
+        get: operations["list_tasks_api_tasks_get"];
+        put?: never;
+        /** Create Task */
+        post: operations["create_task_api_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/completed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Completed Tasks */
+        delete: operations["delete_completed_tasks_api_tasks_completed_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/launcher": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Task Launcher */
+        get: operations["task_launcher_api_tasks_launcher_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/statuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Task Statuses */
+        get: operations["list_task_statuses_api_tasks_statuses_get"];
+        put?: never;
+        /** Create Task Status */
+        post: operations["create_task_status_api_tasks_statuses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/statuses/{status_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Task Status */
+        put: operations["update_task_status_api_tasks_statuses__status_id__put"];
+        post?: never;
+        /** Delete Task Status */
+        delete: operations["delete_task_status_api_tasks_statuses__status_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task By Id */
+        get: operations["get_task_by_id_api_tasks__task_id__get"];
+        /** Update Task */
+        put: operations["update_task_api_tasks__task_id__put"];
+        post?: never;
+        /** Delete Task */
+        delete: operations["delete_task_api_tasks__task_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/clear-scheduled-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear Scheduled Sessions */
+        post: operations["clear_scheduled_sessions_api_tasks__task_id__clear_scheduled_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Statistics */
+        get: operations["get_task_statistics_api_tasks__task_id__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Tree */
+        get: operations["get_task_tree_api_tasks__task_id__tree_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goal-reporting-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reporting Context */
+        get: operations["reporting_context_goal_reporting_context_get"];
+        /** Change Reporting Context */
+        put: operations["change_reporting_context_goal_reporting_context_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Goals */
+        get: operations["read_goals_goals_get"];
+        put?: never;
+        /** Create Goal */
+        post: operations["create_goal_goals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goals/{goal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit Goal */
+        put: operations["edit_goal_goals__goal_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/habits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Habits */
+        get: operations["list_habits_habits_get"];
+        put?: never;
+        /** Create Habit */
+        post: operations["create_habit_habits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/habits/{habit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Habit */
+        put: operations["update_habit_habits__habit_id__put"];
+        post?: never;
+        /** Delete Habit */
+        delete: operations["delete_habit_habits__habit_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/habits/{habit_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log Habit Progress */
+        post: operations["log_habit_progress_habits__habit_id__log_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/habits/{habit_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Habit Stats */
+        get: operations["get_habit_stats_habits__habit_id__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/idle/toggle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Toggle Idle Detection */
+        post: operations["toggle_idle_detection_idle_toggle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operations/{operation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Operation */
+        get: operations["get_operation_operations__operation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rating-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rating Definitions */
+        get: operations["list_rating_definitions_rating_definitions_get"];
+        put?: never;
+        /** Create Rating Definition */
+        post: operations["create_rating_definition_rating_definitions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rating-definitions/{def_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Rating Definition */
+        put: operations["update_rating_definition_rating_definitions__def_id__put"];
+        post?: never;
+        /** Delete Rating Definition */
+        delete: operations["delete_rating_definition_rating_definitions__def_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rating-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rating Entries */
+        get: operations["get_rating_entries_rating_entries_get"];
+        put?: never;
+        /** Create Rating Entry */
+        post: operations["create_rating_entry_rating_entries_post"];
+        /** Delete Rating Entries */
+        delete: operations["delete_rating_entries_rating_entries_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Recorded Work */
+        post: operations["create_recorded_work_recorded_work_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recorded Work Progress */
+        get: operations["recorded_work_progress_recorded_work_progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Recorded Work */
+        post: operations["preview_recorded_work_recorded_work_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/{work_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recorded Work */
+        get: operations["get_recorded_work_recorded_work__work_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Recorded Work */
+        delete: operations["delete_recorded_work_recorded_work__work_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/{work_id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saved Commit */
+        post: operations["saved_commit_recorded_work__work_id__correction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/{work_id}/correction-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saved Preview */
+        post: operations["saved_preview_recorded_work__work_id__correction_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/{work_id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Work Note */
+        patch: operations["update_work_note_recorded_work__work_id__note_patch"];
+        trace?: never;
+    };
+    "/revision/day-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Day History Overview */
+        get: operations["get_day_history_overview_revision_day_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/revision/day-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Day Review */
+        post: operations["save_day_review_revision_day_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/revision/day-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Day Summary */
+        get: operations["get_day_summary_revision_day_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scheduled-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Scheduled Session */
+        post: operations["create_scheduled_session_scheduled_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scheduled-sessions/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Scheduled Session */
+        get: operations["get_scheduled_session_scheduled_sessions__plan_id__get"];
+        /** Update Scheduled Session */
+        put: operations["update_scheduled_session_scheduled_sessions__plan_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scheduled-sessions/{plan_id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extend Scheduled Session */
+        post: operations["extend_scheduled_session_scheduled_sessions__plan_id__extend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scheduled-sessions/{plan_id}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Plan Removal */
+        post: operations["apply_plan_removal_scheduled_sessions__plan_id__removal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scheduled-sessions/{plan_id}/removal-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Plan Removal */
+        get: operations["preview_plan_removal_scheduled_sessions__plan_id__removal_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["list_sessions_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session By Id */
+        get: operations["get_session_by_id_sessions__session_id__get"];
+        /** Update Session */
+        put: operations["update_session_sessions__session_id__put"];
+        post?: never;
+        /** Delete Session */
+        delete: operations["delete_session_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timer-focus/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Focus Defaults */
+        get: operations["focus_defaults_timer_focus_defaults_get"];
+        put?: never;
+        /** Set Focus Defaults */
+        post: operations["set_focus_defaults_timer_focus_defaults_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timer-focus/initialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Focus Initialize */
+        post: operations["focus_initialize_timer_focus_initialize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timer-notifications/capability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notification Capability */
+        get: operations["notification_capability_timer_notifications_capability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Timers */
+        get: operations["list_timers_timers_get"];
+        put?: never;
+        /** Start Timer */
+        post: operations["start_timer_timers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/correction-initialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correction Initialize */
+        post: operations["correction_initialize_timers_correction_initialize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correction Commit */
+        post: operations["correction_commit_timers__timer_id__correction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/correction-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correction Preview */
+        post: operations["correction_preview_timers__timer_id__correction_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard Timer */
+        post: operations["discard_timer_timers__timer_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/focus-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Focus Action */
+        post: operations["focus_action_timers__timer_id__focus_action_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/focus-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Focus Settings */
+        post: operations["focus_settings_timers__timer_id__focus_settings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/stop-commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Commit */
+        post: operations["stop_commit_timers__timer_id__stop_commit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/stop-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Preview */
+        post: operations["stop_preview_timers__timer_id__stop_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/stop-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Review */
+        post: operations["stop_review_timers__timer_id__stop_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timers/{timer_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mutate Timer */
+        post: operations["mutate_timer_timers__timer_id___action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/weekly-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weekly Review */
+        get: operations["weekly_review_weekly_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        /** ActiveStopReviewRead */
+        ActiveStopReviewRead: {
+            /** Cutoff */
+            cutoff: string;
+            /** Id */
+            id: string;
+            /** Timer Revision */
+            timer_revision: number;
+            /** Was Running */
+            was_running: boolean;
+        };
+        /**
+         * ActiveTimerGapRead
+         * @description Stable read fields; keep the shared workspace's existing payload intact.
+         */
+        ActiveTimerGapRead: {
+            /** Boundary Source */
+            boundary_source: string;
+            /** Decision */
+            decision: string | null;
+            /** Id */
+            id: string;
+            /** Onset */
+            onset: string | null;
+            /** Return At */
+            return_at: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** ActiveTimerListRead */
+        ActiveTimerListRead: {
+            /** Idle Detection Enabled */
+            idle_detection_enabled: boolean;
+            /** Idle Threshold Seconds */
+            idle_threshold_seconds: number;
+            /** Observed At */
+            observed_at: string;
+            /** Revision */
+            revision: number;
+            /** Timers */
+            timers: components["schemas"]["ActiveTimerRead"][];
+        };
+        /** ActiveTimerRead */
+        ActiveTimerRead: {
+            /** Elapsed Seconds */
+            elapsed_seconds: number;
+            /** Id */
+            id: string;
+            /** Idle Gaps */
+            idle_gaps: components["schemas"]["ActiveTimerGapRead"][];
+            /** Pause When Idle */
+            pause_when_idle: boolean;
+            /** Remaining Seconds */
+            remaining_seconds: number | null;
+            /** Revision */
+            revision: number;
+            /** Scheduled Session Id */
+            scheduled_session_id: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "paused" | "frozen";
+            stop_review?: components["schemas"]["ActiveStopReviewRead"] | null;
+            /** Task Id */
+            task_id: string | null;
+            /** Task Title */
+            task_title: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** AgendaLegacyRead */
+        AgendaLegacyRead: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Extended Properties Json */
+            extended_properties_json: string;
+            /** External Provider */
+            external_provider: string | null;
+            /** External Sync Id */
+            external_sync_id: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Virtual
+             * @default false
+             * @constant
+             */
+            is_virtual: false;
+            /**
+             * Kind
+             * @default legacy_uncertain
+             * @constant
+             */
+            kind: "legacy_uncertain";
+            /** Notes */
+            notes: string | null;
+            /** Occurrence Start */
+            occurrence_start?: string | null;
+            /** Review Skipped */
+            review_skipped: boolean;
+            /** Revision */
+            revision: number;
+            /** Series Task Id */
+            series_task_id?: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            /** Task Id */
+            task_id: string | null;
+            /** Timezone */
+            timezone: string;
+        };
+        /** AgendaProjectedPlanRead */
+        AgendaProjectedPlanRead: {
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Id */
+            id: string;
+            /**
+             * Is Virtual
+             * @default true
+             * @constant
+             */
+            is_virtual: true;
+            /**
+             * Kind
+             * @default scheduled_session
+             * @constant
+             */
+            kind: "scheduled_session";
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Occurrence Start
+             * Format: date-time
+             */
+            occurrence_start: string;
+            /**
+             * Original End
+             * Format: date-time
+             */
+            original_end: string;
+            /**
+             * Original Start
+             * Format: date-time
+             */
+            original_start: string;
+            /** Projection Revision */
+            projection_revision: string;
+            /**
+             * Review Skipped
+             * @default false
+             */
+            review_skipped: boolean;
+            /** Series Task Id */
+            series_task_id: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            /** Task Id */
+            task_id: string;
+            /** Task Title */
+            task_title: string;
+        };
+        /** AgendaRead */
+        AgendaRead: {
+            /**
+             * Basis
+             * @default current
+             * @constant
+             */
+            basis: "current";
+            /** Items */
+            items: (components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | components["schemas"]["AgendaLegacyRead"] | components["schemas"]["AgendaRecordedWorkRead"])[];
+            /**
+             * Measurement At
+             * Format: date-time
+             */
+            measurement_at: string;
+            /** Task Titles */
+            task_titles?: {
+                [key: string]: string;
+            } | null;
+        };
+        /** AgendaRecordedWorkRead */
+        AgendaRecordedWorkRead: {
+            /** Correction Lineage */
+            correction_lineage?: {
+                [key: string]: unknown;
+            } | null;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Extended Properties Json */
+            extended_properties_json: string;
+            /** External Provider */
+            external_provider: string | null;
+            /** External Sync Id */
+            external_sync_id: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Virtual
+             * @default false
+             * @constant
+             */
+            is_virtual: false;
+            /**
+             * Kind
+             * @default recorded_work
+             * @constant
+             */
+            kind: "recorded_work";
+            /** Notes */
+            notes: string | null;
+            /** Occurrence Start */
+            occurrence_start?: string | null;
+            /**
+             * Provenance
+             * @enum {string}
+             */
+            provenance: "manual" | "timer";
+            /** Review Skipped */
+            review_skipped: boolean;
+            /** Revision */
+            revision: number;
+            /** Scheduled Session Id */
+            scheduled_session_id: string | null;
+            /** Series Task Id */
+            series_task_id?: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            /** Task Id */
+            task_id: string | null;
+            /** Timer Id */
+            timer_id?: string | null;
+            /** Timer Segment Id */
+            timer_segment_id?: string | null;
+            /** Timezone */
+            timezone: string;
+        };
+        /**
+         * AnalyticsQuery
+         * @description A saved widget IS one of these. Nothing client-specific belongs in here.
+         */
+        AnalyticsQuery: {
+            /** @default bar */
+            chart: components["schemas"]["ChartType"];
+            comparison?: components["schemas"]["ComparisonSpec"] | null;
+            date_range?: components["schemas"]["DateRange"];
+            /**
+             * Fill Gaps
+             * @default false
+             */
+            fill_gaps: boolean;
+            /** Filters */
+            filters?: components["schemas"]["QueryFilter"][];
+            /** Group By */
+            group_by?: components["schemas"]["Dimension"][];
+            /**
+             * Limit
+             * @default 200
+             */
+            limit: number;
+            measure: components["schemas"]["Measure"];
+            /** Plan Basis */
+            plan_basis?: string | null;
+            /** Plan Ids */
+            plan_ids?: string[];
+            /** @default value_desc */
+            sort: components["schemas"]["SortKey"];
+            source: components["schemas"]["QuerySource"];
+            /** @default fan_out */
+            tag_attribution: components["schemas"]["TagAttribution"];
+        };
+        /** AnalyticsQueryRequest */
+        AnalyticsQueryRequest: {
+            /** First Day Of Week */
+            first_day_of_week?: number | null;
+            query: components["schemas"]["AnalyticsQuery"];
+            /** Timezone */
+            timezone?: string | null;
+        };
+        /** AnalyticsQueryResponse */
+        AnalyticsQueryResponse: {
+            /** Columns */
+            columns: components["schemas"]["ColumnSpec"][];
+            comparison?: components["schemas"]["ComparisonMeta"] | null;
+            /** Comparison Total */
+            comparison_total?: number | null;
+            meta: components["schemas"]["QueryMeta"];
+            /** Row Count */
+            row_count: number;
+            /** Rows */
+            rows: components["schemas"]["QueryRow"][];
+            /** Total */
+            total: number | null;
+        };
+        /** CapabilityDimension */
+        CapabilityDimension: {
+            /** Label */
+            label: string;
+            value: components["schemas"]["Dimension"];
+        };
+        /** CapabilityFilterField */
+        CapabilityFilterField: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** CapabilityMeasure */
+        CapabilityMeasure: {
+            /** Capabilities */
+            capabilities?: {
+                [key: string]: unknown;
+            } | null;
+            /** Label */
+            label: string;
+            /** Unit */
+            unit: string;
+            value: components["schemas"]["Measure"];
+        };
+        /**
+         * ChartType
+         * @enum {string}
+         */
+        ChartType: "tile" | "bar" | "line" | "doughnut" | "stacked_bar" | "table";
+        /** ClearScheduledSessionsRequest */
+        ClearScheduledSessionsRequest: {
+            /**
+             * Include Subtasks
+             * @default false
+             */
+            include_subtasks: boolean;
+            /** Session Ids */
+            session_ids?: string[] | null;
+        };
+        /** ClearScheduledSessionsResponse */
+        ClearScheduledSessionsResponse: {
+            /** Deleted Count */
+            deleted_count: number;
+            /** Deleted Session Ids */
+            deleted_session_ids: string[];
+        };
+        /** ColumnSpec */
+        ColumnSpec: {
+            dimension?: components["schemas"]["Dimension"] | null;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "dimension" | "measure";
+            /** Label */
+            label: string;
+            measure?: components["schemas"]["Measure"] | null;
+            /** Unit */
+            unit?: ("hours" | "minutes" | "count" | "percent" | "score") | null;
+        };
+        /** ComparisonMeta */
+        ComparisonMeta: {
+            /**
+             * Alignment
+             * @enum {string}
+             */
+            alignment: "scalar" | "by_key" | "positional";
+            /**
+             * Dropped Keys
+             * @default 0
+             */
+            dropped_keys: number;
+            /** Label */
+            label: string;
+            mode: components["schemas"]["ComparisonMode"];
+            /** Range End Utc */
+            range_end_utc: string | null;
+            /** Range Start Utc */
+            range_start_utc: string | null;
+        };
+        /**
+         * ComparisonMode
+         * @enum {string}
+         */
+        ComparisonMode: "none" | "previous_period" | "same_period_last_year" | "custom";
+        /**
+         * ComparisonSpec
+         * @description Per-widget baseline period (statistics dashboards, slice 4).
+         *
+         *     Dates are LOCAL `YYYY-MM-DD`, like `DateRange` -- the comparison window is resolved on
+         *     local calendar dates and only then converted to UTC, so a DST boundary inside the shifted
+         *     window cannot slide session buckets by an hour.
+         */
+        ComparisonSpec: {
+            /** End Date */
+            end_date?: string | null;
+            /** @default none */
+            mode: components["schemas"]["ComparisonMode"];
+            /** Start Date */
+            start_date?: string | null;
+        };
+        /** CompletionPolicyPrompt */
+        CompletionPolicyPrompt: {
+            /** Reason */
+            reason: string;
+            /** Scheduled Seconds */
+            scheduled_seconds: number;
+            /** Scheduled Sessions */
+            scheduled_sessions: components["schemas"]["ScheduledSessionInfo"][];
+            /**
+             * Subtask Protected Plan Count
+             * @default 0
+             */
+            subtask_protected_plan_count: number;
+            /** Subtask Scheduled Count */
+            subtask_scheduled_count: number;
+            /** Task Id */
+            task_id: string;
+            /** Task Title */
+            task_title: string;
+        };
+        /** CorrectionBufferedTarget */
+        CorrectionBufferedTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "buffered";
+            /** Segment Id */
+            segment_id: string;
+        };
+        /** CorrectionCommitRequest */
+        CorrectionCommitRequest: {
+            /** Operation Id */
+            operation_id: string;
+            /** Preview */
+            preview: components["schemas"]["CorrectionEnvelope"] | components["schemas"]["DatedCorrectionEnvelope"] | components["schemas"]["ExclusionEnvelope"] | components["schemas"]["SavedCorrectionEnvelope"];
+        };
+        /** CorrectionEnvelope */
+        CorrectionEnvelope: {
+            /**
+             * Action
+             * @constant
+             */
+            action: "step_start";
+            after: components["schemas"]["CorrectionInterval"];
+            before: components["schemas"]["CorrectionInterval"];
+            /** Cutoff */
+            cutoff: string;
+            /** Dependency Digest */
+            dependency_digest: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            request: components["schemas"]["CorrectionPreviewRequest"];
+            /** Resource */
+            resource: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Signature */
+            signature: string;
+            /** Timer Revision */
+            timer_revision: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** CorrectionExclude */
+        CorrectionExclude: {
+            /** End Local Datetime */
+            end_local_datetime: string;
+            /** End Offset Seconds */
+            end_offset_seconds: number;
+            /** End Utc */
+            end_utc: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "exclude";
+            /** Start Local Datetime */
+            start_local_datetime: string;
+            /** Start Offset Seconds */
+            start_offset_seconds: number;
+            /** Start Utc */
+            start_utc: string;
+            /** Timezone */
+            timezone: string;
+        };
+        /** CorrectionFragment */
+        CorrectionFragment: {
+            /** End Utc */
+            end_utc: string;
+            /** Running */
+            running: boolean;
+            /** Segment Id */
+            segment_id: string;
+            /** Source Segment Id */
+            source_segment_id: string;
+            /** Start Utc */
+            start_utc: string;
+        };
+        /** CorrectionInitializeRequest */
+        CorrectionInitializeRequest: {
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** CorrectionInterval */
+        CorrectionInterval: {
+            /** End Utc */
+            end_utc: string;
+            /** Start Utc */
+            start_utc: string;
+        };
+        /** CorrectionPresentation */
+        CorrectionPresentation: {
+            /** After Duration Seconds */
+            after_duration_seconds: string;
+            /** After Local */
+            after_local: string;
+            /** After Local Day */
+            after_local_day: string;
+            /** Before Duration Seconds */
+            before_duration_seconds: string;
+            /** Before Local */
+            before_local: string;
+            /** Before Local Day */
+            before_local_day: string;
+            /**
+             * Day Rebucket
+             * @enum {string}
+             */
+            day_rebucket: "True" | "False";
+            /** Timezone */
+            timezone: string;
+        };
+        /**
+         * CorrectionPreviewRequest
+         * @description Strict explicit target/change request; old step dumps gain no defaults.
+         */
+        CorrectionPreviewRequest: {
+            /** Change */
+            change: components["schemas"]["CorrectionStartStep"] | components["schemas"]["CorrectionSetStart"] | components["schemas"]["CorrectionExclude"];
+            /** Target */
+            target: components["schemas"]["CorrectionRunningTarget"] | components["schemas"]["CorrectionBufferedTarget"] | components["schemas"]["CorrectionSavedTarget"] | components["schemas"]["CorrectionSelection"];
+        };
+        /** CorrectionRunningTarget */
+        CorrectionRunningTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "running";
+            /** Segment Id */
+            segment_id: string;
+        };
+        /** CorrectionSavedTarget */
+        CorrectionSavedTarget: {
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "saved";
+            /** Work Id */
+            work_id: string;
+        };
+        /** CorrectionSelection */
+        CorrectionSelection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "selection";
+            /** Targets */
+            targets: (components["schemas"]["CorrectionRunningTarget"] | components["schemas"]["CorrectionBufferedTarget"] | components["schemas"]["CorrectionSavedTarget"])[];
+        };
+        /** CorrectionSetStart */
+        CorrectionSetStart: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "set_start";
+            /** Local Datetime */
+            local_datetime: string;
+            /** Offset Seconds */
+            offset_seconds: number;
+            /** Start Utc */
+            start_utc: string;
+            /** Timezone */
+            timezone: string;
+        };
+        /** CorrectionStartStep */
+        CorrectionStartStep: {
+            /** Credited Delta Seconds */
+            credited_delta_seconds: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "step_start";
+        };
+        /** DashboardCreate */
+        DashboardCreate: {
+            /** Name */
+            name: string;
+        };
+        /** DashboardDetailRead */
+        DashboardDetailRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Is Seeded */
+            is_seeded: boolean;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Slug */
+            slug: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Widget Count
+             * @default 0
+             */
+            widget_count: number;
+            /**
+             * Widgets
+             * @default []
+             */
+            widgets: components["schemas"]["WidgetRead"][];
+        };
+        /** DashboardRead */
+        DashboardRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Is Seeded */
+            is_seeded: boolean;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Slug */
+            slug: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Widget Count
+             * @default 0
+             */
+            widget_count: number;
+        };
+        /** DashboardUpdate */
+        DashboardUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Position */
+            position?: number | null;
+        };
+        /** DateRange */
+        DateRange: {
+            /** End Date */
+            end_date?: string | null;
+            /** @default all_time */
+            preset: components["schemas"]["RangePreset"];
+            /** Start Date */
+            start_date?: string | null;
+        };
+        /** DatedCorrectionEnvelope */
+        DatedCorrectionEnvelope: {
+            /**
+             * Action
+             * @constant
+             */
+            action: "set_start";
+            after: components["schemas"]["CorrectionInterval"];
+            before: components["schemas"]["CorrectionInterval"];
+            /** Cutoff */
+            cutoff: string;
+            /** Dependency Digest */
+            dependency_digest: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            presentation: components["schemas"]["CorrectionPresentation"];
+            request: components["schemas"]["CorrectionPreviewRequest"];
+            /** Resource */
+            resource: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Signature */
+            signature: string;
+            /** Timer Revision */
+            timer_revision: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** DayReview */
+        DayReview: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Date Str */
+            date_str: string;
+            /** Friction */
+            friction?: string | null;
+            /** Highlights */
+            highlights?: string | null;
+            /** Id */
+            id?: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Rating
+             * @default 3
+             */
+            rating: number;
+            /**
+             * Review Skipped
+             * @default false
+             */
+            review_skipped: boolean;
+        };
+        /**
+         * DayReviewCreate
+         * @description A day review addressed by its local calendar date.
+         *
+         *     The date is deliberately a strict local ``YYYY-MM-DD`` value rather than a datetime or a
+         *     database UUID: it is the natural key used by the revision UI and by AI draft staleness
+         *     checks. Text limits keep both the API and the AI proposal path on the same contract.
+         */
+        DayReviewCreate: {
+            /** Date Str */
+            date_str: string;
+            /**
+             * Friction
+             * @default
+             */
+            friction: string | null;
+            /**
+             * Highlights
+             * @default
+             */
+            highlights: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string | null;
+            /**
+             * Rating
+             * @default 3
+             */
+            rating: number | null;
+            /**
+             * Review Skipped
+             * @default false
+             */
+            review_skipped: boolean | null;
+        };
+        /**
+         * Dimension
+         * @enum {string}
+         */
+        Dimension: "plan_id" | "day" | "week" | "month" | "hour_of_day" | "weekday" | "tag" | "category" | "task" | "status" | "priority" | "habit" | "rating_type" | "estimation_bucket";
+        /** DiscardTimerRequest */
+        DiscardTimerRequest: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** ExclusionEnvelope */
+        ExclusionEnvelope: {
+            /**
+             * Action
+             * @constant
+             */
+            action: "exclude";
+            /** After */
+            after: components["schemas"]["CorrectionFragment"][];
+            /** Already Uncredited Seconds */
+            already_uncredited_seconds: number;
+            /** Before */
+            before: components["schemas"]["CorrectionFragment"][];
+            /** Cutoff */
+            cutoff: string;
+            /** Dependency Digest */
+            dependency_digest: string;
+            /** Removed Seconds */
+            removed_seconds: number;
+            request: components["schemas"]["CorrectionPreviewRequest"];
+            /** Resource */
+            resource: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Signature */
+            signature: string;
+            /** Timer Revision */
+            timer_revision: number;
+            /** Unselected Covered Seconds */
+            unselected_covered_seconds: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * FilterField
+         * @enum {string}
+         */
+        FilterField: "day" | "week" | "month" | "hour_of_day" | "weekday" | "tag" | "category" | "task" | "status" | "priority" | "habit" | "rating_type" | "estimation_bucket" | "notes" | "task_parent" | "has_task" | "duration_seconds" | "session_time_relative" | "provenance" | "rating_score";
+        /**
+         * FilterOp
+         * @enum {string}
+         */
+        FilterOp: "eq" | "neq" | "in" | "not_in" | "contains" | "gt" | "gte" | "lt" | "lte" | "is_null" | "is_not_null";
+        /** FocusActionRequest */
+        FocusActionRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "take_break" | "keep_working" | "resume_work";
+            /** Expected Generation */
+            expected_generation: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** FocusDefaultsRequest */
+        FocusDefaultsRequest: {
+            /**
+             * Behavior
+             * @enum {string}
+             */
+            behavior: "notify_only" | "automatic_break";
+            /** Break Minutes */
+            break_minutes: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Sound Enabled */
+            sound_enabled: boolean;
+            /** Work Minutes */
+            work_minutes: number;
+        };
+        /** FocusInitializeRequest */
+        FocusInitializeRequest: {
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** FocusSettingsRequest */
+        FocusSettingsRequest: {
+            /**
+             * Behavior
+             * @enum {string}
+             */
+            behavior: "notify_only" | "automatic_break";
+            /** Break Minutes */
+            break_minutes: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Work Minutes */
+            work_minutes: number;
+        };
+        /** GoalCreate */
+        GoalCreate: {
+            /**
+             * Cadence
+             * @enum {string}
+             */
+            cadence: "day" | "week" | "total";
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** First Day Of Week */
+            first_day_of_week?: number | null;
+            /**
+             * Include Descendants
+             * @default false
+             */
+            include_descendants: boolean;
+            /** Operation Id */
+            operation_id: string;
+            /**
+             * Owner Kind
+             * @enum {string}
+             */
+            owner_kind: "global" | "task";
+            /** Start Date */
+            start_date?: string | null;
+            /** Target Seconds */
+            target_seconds: number;
+            /** Task Id */
+            task_id?: string | null;
+            /** Timezone */
+            timezone?: string | null;
+        };
+        /** GoalEdit */
+        GoalEdit: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Include Descendants
+             * @default false
+             */
+            include_descendants: boolean;
+            /** Operation Id */
+            operation_id: string;
+            /** Start Date */
+            start_date?: string | null;
+            /** Target Seconds */
+            target_seconds: number;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Habit */
+        Habit: {
+            /**
+             * Color
+             * @default #10b981
+             */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Frequency
+             * @default Every day
+             */
+            frequency: string;
+            /**
+             * Habit Type
+             * @default boolean
+             */
+            habit_type: string;
+            /** Id */
+            id?: string;
+            /** Name */
+            name: string;
+            /** Reminder Time */
+            reminder_time?: string | null;
+            /**
+             * Target Value
+             * @default 1
+             */
+            target_value: number;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+        };
+        /** HabitCreate */
+        HabitCreate: {
+            /**
+             * Color
+             * @default #10b981
+             */
+            color: string;
+            /**
+             * Frequency
+             * @default Every day
+             */
+            frequency: string;
+            /**
+             * Habit Type
+             * @default boolean
+             */
+            habit_type: string;
+            /** Name */
+            name: string;
+            /** Reminder Time */
+            reminder_time?: string | null;
+            /**
+             * Target Value
+             * @default 1
+             */
+            target_value: number;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+        };
+        /** HabitLogRequest */
+        HabitLogRequest: {
+            /** Date Str */
+            date_str: string;
+            /** Delta Value */
+            delta_value?: number | null;
+            /** Set Value */
+            set_value?: number | null;
+            /** Status */
+            status?: string | null;
+        };
+        /** HabitUpdate */
+        HabitUpdate: {
+            /** Color */
+            color?: string | null;
+            /** Frequency */
+            frequency?: string | null;
+            /** Habit Type */
+            habit_type?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Reminder Time */
+            reminder_time?: string | null;
+            /** Target Value */
+            target_value?: number | null;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** IdleToggleRequest */
+        IdleToggleRequest: {
+            /** Enabled */
+            enabled?: boolean | null;
+        };
+        /**
+         * LegacySessionRead
+         * @description The pre-Agenda row shape; never expose storage-only fields to legacy editors.
+         */
+        LegacySessionRead: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Extended Properties Json */
+            extended_properties_json: string;
+            /** External Provider */
+            external_provider: string | null;
+            /** External Sync Id */
+            external_sync_id: string | null;
+            /** Id */
+            id: string;
+            /** Notes */
+            notes: string | null;
+            /** Review Skipped */
+            review_skipped: boolean;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            /** Task Id */
+            task_id: string | null;
+            /** Timezone */
+            timezone: string;
+        };
+        /**
+         * Measure
+         * @enum {string}
+         */
+        Measure: "inside_scheduled_task_time" | "outside_scheduled_task_time" | "plan_fill" | "summed_recorded_work" | "recorded_task_time" | "elapsed_recorded_time" | "unassigned_recorded_time" | "sum_duration" | "session_count" | "avg_session_length" | "task_count" | "completion_rate" | "avg_rating" | "habit_completion_rate" | "estimation_accuracy" | "sum_estimated_duration";
+        /** PlanProgress */
+        PlanProgress: {
+            fill: components["schemas"]["AnalyticsQueryResponse"];
+            inside: components["schemas"]["AnalyticsQueryResponse"];
+            outside: components["schemas"]["AnalyticsQueryResponse"];
+        };
+        /** PlanRemovalRequest */
+        PlanRemovalRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "delete_everything" | "squeeze" | "remove_schedule";
+            /** Consent Token */
+            consent_token: string;
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** QueryCapabilitiesResponse */
+        QueryCapabilitiesResponse: {
+            /** Sources */
+            sources: components["schemas"]["SourceCapabilities"][];
+            /**
+             * Sql Enabled
+             * @default false
+             */
+            sql_enabled: boolean;
+        };
+        /** QueryFilter */
+        QueryFilter: {
+            field: components["schemas"]["FilterField"];
+            /** @default eq */
+            op: components["schemas"]["FilterOp"];
+            /** Values */
+            values?: (string | number | boolean)[];
+        };
+        /** QueryMeta */
+        QueryMeta: {
+            /** Attributed Total Seconds */
+            attributed_total_seconds?: number | null;
+            /** Basis */
+            basis?: string | null;
+            /** Cohort */
+            cohort?: string | null;
+            /** Cohort Count */
+            cohort_count?: number | null;
+            /** Cohort Predicate */
+            cohort_predicate?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** First Day Of Week */
+            first_day_of_week: number;
+            /** Measurement At */
+            measurement_at?: string | null;
+            /** Non Additive */
+            non_additive?: boolean | null;
+            /** Physical Cohort Seconds */
+            physical_cohort_seconds?: number | null;
+            /** Range End Utc */
+            range_end_utc: string | null;
+            /** Range Start Utc */
+            range_start_utc: string | null;
+            tag_attribution: components["schemas"]["TagAttribution"];
+            /** Timezone */
+            timezone: string;
+            /** Totals Overlap */
+            totals_overlap: boolean;
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /** QueryRow */
+        QueryRow: {
+            /** Comparison Value */
+            comparison_value?: number | null;
+            /** Count */
+            count: number;
+            /** Delta */
+            delta?: number | null;
+            /** Delta Pct */
+            delta_pct?: number | null;
+            /** Keys */
+            keys: string[];
+            /** Labels */
+            labels: string[];
+            /** Physical Cohort Seconds */
+            physical_cohort_seconds?: number | null;
+            /** Value */
+            value: number | null;
+            /** Value Seconds */
+            value_seconds?: number | null;
+        };
+        /**
+         * QuerySource
+         * @enum {string}
+         */
+        QuerySource: "recorded_work" | "sessions" | "tasks" | "habit_logs" | "day_reviews" | "rating_entries";
+        /**
+         * RangePreset
+         * @enum {string}
+         */
+        RangePreset: "all_time" | "today" | "yesterday" | "last_7_days" | "last_14_days" | "last_30_days" | "this_week" | "this_month" | "custom";
+        /** RatingDefinition */
+        RatingDefinition: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id?: string;
+            /**
+             * Is Required
+             * @default false
+             */
+            is_required: boolean;
+            /**
+             * Max Score
+             * @default 10
+             */
+            max_score: number;
+            /**
+             * Min Score
+             * @default 1
+             */
+            min_score: number;
+            /** Name */
+            name: string;
+            /**
+             * Target Type
+             * @default session
+             */
+            target_type: string;
+        };
+        /** RatingDefinitionCreate */
+        RatingDefinitionCreate: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Is Required
+             * @default false
+             */
+            is_required: boolean;
+            /**
+             * Max Score
+             * @default 10
+             */
+            max_score: number;
+            /**
+             * Min Score
+             * @default 1
+             */
+            min_score: number;
+            /** Name */
+            name: string;
+            /**
+             * Target Type
+             * @default session
+             */
+            target_type: string;
+        };
+        /** RatingDefinitionUpdate */
+        RatingDefinitionUpdate: {
+            /** Description */
+            description?: string | null;
+            /** Is Required */
+            is_required?: boolean | null;
+            /** Max Score */
+            max_score?: number | null;
+            /** Min Score */
+            min_score?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Target Type */
+            target_type?: string | null;
+        };
+        /** RatingEntry */
+        RatingEntry: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean;
+            /** Id */
+            id?: string;
+            /** Notes */
+            notes?: string | null;
+            /** Rating Definition Id */
+            rating_definition_id: string;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number | null;
+            /** Target Id */
+            target_id: string;
+            /** Target Type */
+            target_type: string;
+        };
+        /** RatingEntryCreate */
+        RatingEntryCreate: {
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean | null;
+            /** Notes */
+            notes?: string | null;
+            /** Rating Definition Id */
+            rating_definition_id: string;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number | null;
+            /** Target Id */
+            target_id: string;
+            /** Target Type */
+            target_type: string;
+        };
+        /**
+         * RecordedWorkCreate
+         * @description Explicit manual work; legacy session input deliberately stays separate.
+         */
+        RecordedWorkCreate: {
+            /**
+             * Acknowledge Existing Work
+             * @default false
+             */
+            acknowledge_existing_work: boolean;
+            /** Consent Token */
+            consent_token?: string | null;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Expected Plan Revision */
+            expected_plan_revision?: number | null;
+            /** Expected Projection Revision */
+            expected_projection_revision?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Operation Id */
+            operation_id?: string | null;
+            /** Scheduled Session Id */
+            scheduled_session_id?: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /** RecordedWorkCreated */
+        RecordedWorkCreated: {
+            /** Correction Lineage */
+            correction_lineage?: {
+                [key: string]: unknown;
+            } | null;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Extended Properties Json */
+            extended_properties_json: string;
+            /** External Provider */
+            external_provider: string | null;
+            /** External Sync Id */
+            external_sync_id: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Virtual
+             * @default false
+             * @constant
+             */
+            is_virtual: false;
+            /**
+             * Kind
+             * @default recorded_work
+             * @constant
+             */
+            kind: "recorded_work";
+            linked_plan?: components["schemas"]["ScheduledSessionRead"] | null;
+            /** Notes */
+            notes: string | null;
+            /** Occurrence Start */
+            occurrence_start?: string | null;
+            /**
+             * Provenance
+             * @enum {string}
+             */
+            provenance: "manual" | "timer";
+            /** Review Skipped */
+            review_skipped: boolean;
+            /** Revision */
+            revision: number;
+            /** Scheduled Session Id */
+            scheduled_session_id: string | null;
+            /** Series Task Id */
+            series_task_id?: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            /** Task Id */
+            task_id: string | null;
+            /** Timer Id */
+            timer_id?: string | null;
+            /** Timer Segment Id */
+            timer_segment_id?: string | null;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: components["schemas"]["RecordedWorkWarning"][];
+        };
+        /** RecordedWorkNoteUpdate */
+        RecordedWorkNoteUpdate: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Notes */
+            notes: string;
+        };
+        /** RecordedWorkPreview */
+        RecordedWorkPreview: {
+            /** Consent Token */
+            consent_token: string;
+            /** Duplicate Warning */
+            duplicate_warning: boolean;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Existing Work */
+            existing_work: components["schemas"]["AgendaRecordedWorkRead"][];
+            /** Plan */
+            plan: components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+        };
+        /** RecordedWorkProgress */
+        RecordedWorkProgress: {
+            /** Cohort */
+            cohort: string;
+            current?: components["schemas"]["PlanProgress"];
+            elapsed_recorded_time: components["schemas"]["AnalyticsQueryResponse"];
+            /**
+             * Measurement At
+             * Format: date-time
+             */
+            measurement_at: string;
+            original?: components["schemas"]["PlanProgress"];
+            recorded_task_time: components["schemas"]["AnalyticsQueryResponse"];
+            tasks: components["schemas"]["AnalyticsQueryResponse"];
+            unassigned_recorded_time: components["schemas"]["AnalyticsQueryResponse"];
+        };
+        /** RecordedWorkWarning */
+        RecordedWorkWarning: {
+            /**
+             * Code
+             * @default same_task_overlap
+             * @constant
+             */
+            code: "same_task_overlap";
+            /** Overlap Seconds */
+            overlap_seconds: number;
+            /** Record Ids */
+            record_ids: string[];
+        };
+        /** ReportingContextEdit */
+        ReportingContextEdit: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** First Day Of Week */
+            first_day_of_week: number;
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** SavedCommitRequest */
+        SavedCommitRequest: {
+            /** Operation Id */
+            operation_id: string;
+            preview: components["schemas"]["SavedCorrectionEnvelope"];
+        };
+        /** SavedCorrectionEnvelope */
+        SavedCorrectionEnvelope: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "step_start" | "set_start" | "exclude";
+            /** Cutoff */
+            cutoff: string;
+            /** Dependency Digest */
+            dependency_digest: string;
+            /** Plan */
+            plan: components["schemas"]["CorrectionEnvelope"] | components["schemas"]["DatedCorrectionEnvelope"] | components["schemas"]["ExclusionEnvelope"];
+            request: components["schemas"]["CorrectionPreviewRequest"];
+            /** Resource */
+            resource: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Signature */
+            signature: string;
+            /** Timer State */
+            timer_state: ("running" | "paused" | "stopped") | null;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** SavedPreviewRequest */
+        SavedPreviewRequest: {
+            /** Change */
+            change: components["schemas"]["CorrectionStartStep"] | components["schemas"]["CorrectionSetStart"] | components["schemas"]["CorrectionExclude"];
+            target: components["schemas"]["CorrectionSavedTarget"];
+        };
+        /** ScheduledOccurrenceUpdate */
+        ScheduledOccurrenceUpdate: {
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Expected Projection Revision */
+            expected_projection_revision: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+        };
+        /** ScheduledSessionCreate */
+        ScheduledSessionCreate: {
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /** ScheduledSessionExtension */
+        ScheduledSessionExtension: {
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Expected Projection Revision */
+            expected_projection_revision?: string | null;
+            /** Expected Revision */
+            expected_revision?: number | null;
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** ScheduledSessionInfo */
+        ScheduledSessionInfo: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @default legacy_uncertain
+             * @enum {string}
+             */
+            kind: "legacy_uncertain" | "scheduled_session";
+            /** Notes */
+            notes: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+        };
+        /** ScheduledSessionRead */
+        ScheduledSessionRead: {
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Id */
+            id: string;
+            /**
+             * Is Virtual
+             * @default false
+             * @constant
+             */
+            is_virtual: false;
+            /**
+             * Kind
+             * @default scheduled_session
+             * @constant
+             */
+            kind: "scheduled_session";
+            /** Notes */
+            notes?: string | null;
+            /** Occurrence Start */
+            occurrence_start?: string | null;
+            /**
+             * Original End
+             * Format: date-time
+             */
+            original_end: string;
+            /**
+             * Original Start
+             * Format: date-time
+             */
+            original_start: string;
+            /** Revision */
+            revision: number;
+            /** Series Task Id */
+            series_task_id?: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /** ScheduledSessionUpdate */
+        ScheduledSessionUpdate: {
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+        };
+        /** SessionUpdate */
+        SessionUpdate: {
+            /** End Time */
+            end_time?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Review Skipped */
+            review_skipped?: boolean | null;
+            /** Start Time */
+            start_time?: string | null;
+            /** Tags */
+            tags?: string | null;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /**
+         * SortKey
+         * @enum {string}
+         */
+        SortKey: "value_desc" | "value_asc" | "dimension_asc" | "dimension_desc";
+        /** SourceCapabilities */
+        SourceCapabilities: {
+            /** Dimensions */
+            dimensions: components["schemas"]["CapabilityDimension"][];
+            /** Filter Fields */
+            filter_fields: components["schemas"]["CapabilityFilterField"][];
+            /** Measures */
+            measures: components["schemas"]["CapabilityMeasure"][];
+            source: components["schemas"]["QuerySource"];
+        };
+        /** SqlQueryResponse */
+        SqlQueryResponse: {
+            /** Columns */
+            columns: string[];
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Row Count */
+            row_count: number;
+            /** Rows */
+            rows: unknown[][];
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /** SqlSchemaColumn */
+        SqlSchemaColumn: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+        };
+        /** SqlSchemaResponse */
+        SqlSchemaResponse: {
+            /** Tables */
+            tables: components["schemas"]["SqlSchemaTable"][];
+        };
+        /** SqlSchemaTable */
+        SqlSchemaTable: {
+            /** Columns */
+            columns: components["schemas"]["SqlSchemaColumn"][];
+            /** Name */
+            name: string;
+        };
+        /**
+         * SqlWidgetQuery
+         * @description A SQL-mode widget's saved definition. See `core/sql_guard.py` for the sandbox.
+         */
+        SqlWidgetQuery: {
+            /** @default table */
+            chart: components["schemas"]["ChartType"];
+            /** Label Column */
+            label_column?: string | null;
+            /**
+             * Limit
+             * @default 200
+             */
+            limit: number;
+            /** Sql */
+            sql: string;
+            /** Value Column */
+            value_column?: string | null;
+        };
+        /** SqlWidgetSpec */
+        SqlWidgetSpec: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "sql";
+            sql: components["schemas"]["SqlWidgetQuery"];
+        };
+        /** StartTimer */
+        StartTimer: {
+            /** Expected Plan Revision */
+            expected_plan_revision?: number | null;
+            /** Expected Projection Revision */
+            expected_projection_revision?: string | null;
+            /**
+             * Mode
+             * @default flowtime
+             */
+            mode: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Operation Id */
+            operation_id: string;
+            /**
+             * Pause When Idle
+             * @default true
+             */
+            pause_when_idle: boolean;
+            /** Scheduled Session Id */
+            scheduled_session_id?: string | null;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Target Minutes */
+            target_minutes?: number | null;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /** StopCommitRequest */
+        StopCommitRequest: {
+            /** Consent Token */
+            consent_token: string;
+            /** Expected Plan Revision */
+            expected_plan_revision?: number | null;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Operation Id */
+            operation_id: string;
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy: "actual" | "continue" | "fit" | "split" | "scheduled";
+            /** Review Id */
+            review_id: string;
+            /** Scheduled Session Id */
+            scheduled_session_id?: string | null;
+        };
+        /** StopPreviewRequest */
+        StopPreviewRequest: {
+            /** Expected Plan Revision */
+            expected_plan_revision?: number | null;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Review Id */
+            review_id: string;
+            /** Scheduled Session Id */
+            scheduled_session_id?: string | null;
+        };
+        /** StopReviewRequest */
+        StopReviewRequest: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** StructuredWidgetSpec */
+        StructuredWidgetSpec: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "structured";
+            query: components["schemas"]["AnalyticsQuery"];
+        };
+        /**
+         * TagAttribution
+         * @enum {string}
+         */
+        TagAttribution: "fan_out" | "split_evenly";
+        /** Task */
+        Task: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /**
+             * Attachments
+             * @default
+             */
+            attachments: string | null;
+            /**
+             * Category
+             * @default work
+             */
+            category: string;
+            /**
+             * Color
+             * @default auto
+             */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Estimated Minutes
+             * @default 15
+             */
+            estimated_minutes: number | null;
+            /** Id */
+            id?: string;
+            /**
+             * Is Recurring
+             * @default false
+             */
+            is_recurring: boolean;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Priority
+             * @default -
+             */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /**
+             * Requires Session Review
+             * @default true
+             */
+            requires_session_review: boolean;
+            /**
+             * Status
+             * @default To Do
+             */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Title */
+            title: string;
+        };
+        /** TaskCreate */
+        TaskCreate: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /**
+             * Attachments
+             * @default
+             */
+            attachments: string | null;
+            /**
+             * Category
+             * @default work
+             */
+            category: string;
+            /**
+             * Color
+             * @default auto
+             */
+            color: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Estimated Minutes
+             * @default 15
+             */
+            estimated_minutes: number | null;
+            /**
+             * Is Recurring
+             * @default false
+             */
+            is_recurring: boolean;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Priority
+             * @default -
+             */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /**
+             * Requires Session Review
+             * @default true
+             */
+            requires_session_review: boolean;
+            /**
+             * Status
+             * @default To Do
+             */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /**
+             * Tags
+             * @default
+             */
+            tags: string;
+            /** Title */
+            title: string;
+        };
+        /** TaskLauncherRead */
+        TaskLauncherRead: {
+            /** Measurement At */
+            measurement_at: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["TaskLauncherSuggestionRead"][];
+            /** Timezone */
+            timezone: string;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** TaskLauncherSuggestionRead */
+        TaskLauncherSuggestionRead: {
+            /** Completed */
+            completed: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Match Kind
+             * @enum {string}
+             */
+            match_kind: "exact" | "prefix" | "contains" | "fuzzy" | "default";
+            /** Parent Title */
+            parent_title: string | null;
+            /** Priority */
+            priority: string | null;
+            /** Recorded Hours */
+            recorded_hours: number;
+            /** Scheduled Start */
+            scheduled_start: string | null;
+            /** Scheduled State */
+            scheduled_state: ("now" | "soon") | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * TaskReadResponse
+         * @description Read shape for a task, including derived display-only values.
+         *
+         *     `next_occurrence_date` is computed from the RRULE for recurring tasks (owner decision Q1:
+         *     the Target Day badge follows the next projected occurrence). It is never stored, and
+         *     `assigned_date` now always reports the real DB column -- the old implementation overwrote
+         *     `assigned_date` in memory, so the API reported a value the database did not hold.
+         */
+        TaskReadResponse: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /** Attachments */
+            attachments?: string | null;
+            /** Category */
+            category: string;
+            /** Color */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Id */
+            id: string;
+            /** Is Recurring */
+            is_recurring: boolean;
+            /** Next Occurrence Date */
+            next_occurrence_date?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Priority */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /** Requires Session Review */
+            requires_session_review: boolean;
+            /** Status */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /** Tags */
+            tags: string;
+            /** Title */
+            title: string;
+        };
+        /** TaskReview */
+        TaskReview: {
+            /** Blockers */
+            blockers?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Difficulty
+             * @default 3
+             */
+            difficulty: number;
+            /** Id */
+            id?: string;
+            /** Key Takeaways */
+            key_takeaways?: string | null;
+            /** Task Id */
+            task_id: string;
+            /** What Went Well */
+            what_went_well?: string | null;
+        };
+        /** TaskReviewCreate */
+        TaskReviewCreate: {
+            /**
+             * Blockers
+             * @default
+             */
+            blockers: string | null;
+            /**
+             * Difficulty
+             * @default 3
+             */
+            difficulty: number | null;
+            /**
+             * Key Takeaways
+             * @default
+             */
+            key_takeaways: string | null;
+            /** Task Id */
+            task_id: string;
+            /**
+             * What Went Well
+             * @default
+             */
+            what_went_well: string | null;
+        };
+        /** TaskStatus */
+        TaskStatus: {
+            /**
+             * Color
+             * @default #7c3aed
+             */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Id */
+            id?: string;
+            /**
+             * Is Completed
+             * @default false
+             */
+            is_completed: boolean;
+            /**
+             * Is Hide By Default
+             * @default false
+             */
+            is_hide_by_default: boolean;
+            /**
+             * Is Scheduled Trigger
+             * @default false
+             */
+            is_scheduled_trigger: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+        };
+        /** TaskStatusCreate */
+        TaskStatusCreate: {
+            /**
+             * Color
+             * @default #7c3aed
+             */
+            color: string;
+            /**
+             * Is Completed
+             * @default false
+             */
+            is_completed: boolean;
+            /**
+             * Is Hide By Default
+             * @default false
+             */
+            is_hide_by_default: boolean;
+            /**
+             * Is Scheduled Trigger
+             * @default false
+             */
+            is_scheduled_trigger: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+        };
+        /** TaskStatusUpdate */
+        TaskStatusUpdate: {
+            /** Color */
+            color?: string | null;
+            /** Is Completed */
+            is_completed?: boolean | null;
+            /** Is Hide By Default */
+            is_hide_by_default?: boolean | null;
+            /** Is Scheduled Trigger */
+            is_scheduled_trigger?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Position */
+            position?: number | null;
+        };
+        /** TaskUpdate */
+        TaskUpdate: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /**
+             * Attachments
+             * @default
+             */
+            attachments: string | null;
+            /** Category */
+            category?: string | null;
+            /** Color */
+            color?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Is Recurring */
+            is_recurring?: boolean | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Priority */
+            priority?: string | null;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /** Requires Session Review */
+            requires_session_review?: boolean | null;
+            /** Status */
+            status?: string | null;
+            /** Status Id */
+            status_id?: string | null;
+            /** Tags */
+            tags?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** TaskWithPolicyResponse */
+        TaskWithPolicyResponse: {
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /** Attachments */
+            attachments?: string | null;
+            /** Category */
+            category: string;
+            /** Color */
+            color: string;
+            completion_policy?: components["schemas"]["CompletionPolicyPrompt"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Id */
+            id: string;
+            /** Is Recurring */
+            is_recurring: boolean;
+            /** Next Occurrence Date */
+            next_occurrence_date?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Priority */
+            priority: string;
+            /** Recurrence Dtstart */
+            recurrence_dtstart?: string | null;
+            /** Recurrence Duration Minutes */
+            recurrence_duration_minutes?: number | null;
+            /** Recurrence Rrule */
+            recurrence_rrule?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /** Recurrence Timezone */
+            recurrence_timezone?: string | null;
+            /** Requires Session Review */
+            requires_session_review: boolean;
+            /** Status */
+            status: string;
+            /** Status Id */
+            status_id?: string | null;
+            /** Tags */
+            tags: string;
+            /** Title */
+            title: string;
+        };
+        /** TimerMutation */
+        TimerMutation: {
+            /** Decision */
+            decision?: string | null;
+            /** Expected Note Segment Id */
+            expected_note_segment_id?: string | null;
+            /** Expected Revision */
+            expected_revision?: number | null;
+            /** Gap Id */
+            gap_id?: string | null;
+            /**
+             * New Notes
+             * @default
+             */
+            new_notes: string;
+            /**
+             * New Tags
+             * @default
+             */
+            new_tags: string;
+            /** Operation Id */
+            operation_id: string;
+            /** Pause When Idle */
+            pause_when_idle?: boolean | null;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
+        /** WidgetCreate */
+        WidgetCreate: {
+            /** Spec */
+            spec: components["schemas"]["StructuredWidgetSpec"] | components["schemas"]["SqlWidgetSpec"];
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default half
+             * @enum {string}
+             */
+            width: "half" | "full";
+        };
+        /** WidgetRead */
+        WidgetRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dashboard Id */
+            dashboard_id: string;
+            /** Id */
+            id: string;
+            /** Position */
+            position: number;
+            /** Seed Key */
+            seed_key?: string | null;
+            /** Spec */
+            spec?: (components["schemas"]["StructuredWidgetSpec"] | components["schemas"]["SqlWidgetSpec"]) | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Width
+             * @enum {string}
+             */
+            width: "half" | "full";
+        };
+        /** WidgetReorderRequest */
+        WidgetReorderRequest: {
+            /** Widget Ids */
+            widget_ids: string[];
+        };
+        /** WidgetUpdate */
+        WidgetUpdate: {
+            /** Spec */
+            spec?: (components["schemas"]["StructuredWidgetSpec"] | components["schemas"]["SqlWidgetSpec"]) | null;
+            /** Title */
+            title?: string | null;
+            /** Width */
+            width?: ("half" | "full") | null;
+        };
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    list_agenda_agenda_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                legacy_cohort?: "overlap" | "start";
+                include_task_titles?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agenda_occurrence_agenda_occurrences__occurrence_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                occurrence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"] | components["schemas"]["AgendaLegacyRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_analytics_capabilities_analytics_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryCapabilitiesResponse"];
+                };
+            };
+        };
+    };
+    run_analytics_query_analytics_query_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsQueryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_analytics_sql_analytics_sql_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SqlWidgetQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SqlQueryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_analytics_sql_schema_analytics_sql_schema_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SqlSchemaResponse"];
+                };
+            };
+        };
+    };
+    export_agenda_briefing_api_agenda_export_get: {
+        parameters: {
+            query?: {
+                /** @description Export mode: 'sessions', 'tasks_short', 'tasks_full', 'habits', 'all', 'all_date_range' */
+                mode?: string;
+                /** @description Optional YYYY-MM-DD start filter */
+                start_date?: string | null;
+                /** @description Optional YYYY-MM-DD end filter */
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_dashboards_api_dashboards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardRead"][];
+                };
+            };
+        };
+    };
+    create_dashboard_api_dashboards_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_api_dashboards__dashboard_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_dashboard_api_dashboards__dashboard_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_dashboard_api_dashboards__dashboard_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_dashboard_api_dashboards__dashboard_id__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_widget_api_dashboards__dashboard_id__widgets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_widgets_api_dashboards__dashboard_id__widgets_reorder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetReorderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_widget_api_dashboards__dashboard_id__widgets__widget_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+                widget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_widget_api_dashboards__dashboard_id__widgets__widget_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+                widget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_or_update_task_review_api_task_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskReviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tasks_api_tasks_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                category?: string | null;
+                assigned_date?: string | null;
+                due_before?: string | null;
+                sort?: string | null;
+                title_contains?: string | null;
+                tag_contains?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskReadResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_task_api_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_completed_tasks_api_tasks_completed_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    task_launcher_api_tasks_launcher_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                include_completed?: boolean;
+                timezone?: string | null;
+                tag_contains?: string;
+                view?: "suggested" | "priority";
+                priority?: "all" | "high" | "medium" | "low" | "none";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskLauncherRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_task_statuses_api_tasks_statuses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskStatus"][];
+                };
+            };
+        };
+    };
+    create_task_status_api_tasks_statuses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskStatusCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_status_api_tasks_statuses__status_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                status_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_task_status_api_tasks_statuses__status_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                status_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_by_id_api_tasks__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_api_tasks__task_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskWithPolicyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_task_api_tasks__task_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_scheduled_sessions_api_tasks__task_id__clear_scheduled_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearScheduledSessionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearScheduledSessionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_statistics_api_tasks__task_id__stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_tree_api_tasks__task_id__tree_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reporting_context_goal_reporting_context_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    change_reporting_context_goal_reporting_context_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportingContextEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_goals_goals_get: {
+        parameters: {
+            query?: {
+                period_start?: string | null;
+                include_disabled?: boolean;
+                context_revision?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_goal_goals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_goal_goals__goal_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_habits_habits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    create_habit_habits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Habit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_habit_habits__habit_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Habit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_habit_habits__habit_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_habit_progress_habits__habit_id__log_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitLogRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_habit_stats_habits__habit_id__stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                habit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    toggle_idle_detection_idle_toggle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdleToggleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_operation_operations__operation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rating_definitions_rating_definitions_get: {
+        parameters: {
+            query?: {
+                target_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingDefinition"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_rating_definition_rating_definitions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingDefinitionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingDefinition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_rating_definition_rating_definitions__def_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                def_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingDefinitionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingDefinition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rating_definition_rating_definitions__def_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                def_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rating_entries_rating_entries_get: {
+        parameters: {
+            query: {
+                target_type: string;
+                target_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_rating_entry_rating_entries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rating_entries_rating_entries_delete: {
+        parameters: {
+            query: {
+                target_type: string;
+                target_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_recorded_work_recorded_work_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordedWorkCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordedWorkCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recorded_work_progress_recorded_work_progress_get: {
+        parameters: {
+            query: {
+                start_date: string;
+                end_date: string;
+                plan_ids?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordedWorkProgress"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_recorded_work_recorded_work_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordedWorkCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordedWorkPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recorded_work_recorded_work__work_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaRecordedWorkRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_recorded_work_recorded_work__work_id__delete: {
+        parameters: {
+            query: {
+                expected_revision: number;
+            };
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_commit_recorded_work__work_id__correction_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_preview_recorded_work__work_id__correction_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_work_note_recorded_work__work_id__note_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordedWorkNoteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaRecordedWorkRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_day_history_overview_revision_day_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    save_day_review_revision_day_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DayReviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_day_summary_revision_day_summary_get: {
+        parameters: {
+            query: {
+                /** @description YYYY-MM-DD */
+                date_str: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_scheduled_session_scheduled_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledSessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledSessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scheduled_session_scheduled_sessions__plan_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledSessionRead"] | components["schemas"]["AgendaProjectedPlanRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_scheduled_session_scheduled_sessions__plan_id__put: {
+        parameters: {
+            query?: {
+                scope?: "only_this" | "all_future";
+            };
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledSessionUpdate"] | components["schemas"]["ScheduledOccurrenceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledSessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extend_scheduled_session_scheduled_sessions__plan_id__extend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledSessionExtension"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledSessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_plan_removal_scheduled_sessions__plan_id__removal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRemovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_plan_removal_scheduled_sessions__plan_id__removal_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_sessions_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                /** @description Include projected occurrences of recurring tasks */
+                include_virtual?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_by_id_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_session_sessions__session_id__put: {
+        parameters: {
+            query?: {
+                /** @description 'only_this' or 'all_future' */
+                scope?: "only_this" | "all_future";
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacySessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_session_sessions__session_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Deletion scope: 'only_this', 'following', 'all' */
+                scope?: "only_this" | "following" | "all";
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    focus_defaults_timer_focus_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    set_focus_defaults_timer_focus_defaults_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusDefaultsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    focus_initialize_timer_focus_initialize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusInitializeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notification_capability_timer_notifications_capability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_timers_timers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveTimerListRead"];
+                };
+            };
+        };
+    };
+    start_timer_timers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartTimer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correction_initialize_timers_correction_initialize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionInitializeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correction_commit_timers__timer_id__correction_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correction_preview_timers__timer_id__correction_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_timer_timers__timer_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardTimerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    focus_action_timers__timer_id__focus_action_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    focus_settings_timers__timer_id__focus_settings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_commit_timers__timer_id__stop_commit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_preview_timers__timer_id__stop_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_review_timers__timer_id__stop_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mutate_timer_timers__timer_id___action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+                action: "pause" | "resume" | "stop" | "split" | "resolve" | "note" | "idle_preference";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimerMutation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    weekly_review_weekly_review_get: {
+        parameters: {
+            query?: {
+                week_start?: string | null;
+                timezone?: string | null;
+                first_day_of_week?: number | null;
+                context_revision?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+}
