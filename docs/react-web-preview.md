@@ -81,9 +81,11 @@ snapshot.
   Moving the whole block opens the edit dialog. The grid shows saved times until the daemon
   acknowledges the change. **Save extension** saves once and closes the Calendar extension editor.
   Entry details put **Edit time** beside the current range and open a two-row Start/End editor.
-  The task name links to Task details. Saved local plans can change the session description
-  in place; changing the assigned task is restricted to non-series plans without linked work
-  or unfinished timers. The original plan, tags, and less-used actions live under
+  Saved local plans show the editable task name and session description immediately. The task
+  field searches existing tasks and shows the selected task’s estimate, tags and priority.
+  **Save details** saves the changed fields together. Reassignment is restricted to non-series
+  plans without linked work or unfinished timers. The Task details link, original plan, tags,
+  and less-used actions live under
   **More details and actions**. Recorded work and live timers are
   not draggable. In Month, moving a timed entry preserves its local clock time; an empty day
   or task drop starts from a 09:00 draft, and a multi-day selection keeps the selected day boundaries.

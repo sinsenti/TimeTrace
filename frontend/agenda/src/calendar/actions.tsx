@@ -24,7 +24,6 @@ import { useRead } from "../use-read";
 import { calendarDraftForRange } from "./selection";
 import type { ProposedTime } from "./entry-gesture";
 import { needsGoogleEdit } from "./google-gesture";
-import { PlanDetailsEditor } from "./plan-details-editor";
 
 type Action = "edit" | "extend" | "remove" | "record";
 type Selection = { row: CalendarEntry; title: string; taskTitle: string };
@@ -233,8 +232,8 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       editTime: linked ? null : button("edit", row.kind === "scheduled_session" ? "Edit time" : "Edit legacy entry"),
       detailsBusy: savingDetails,
       details: googleStatus && row.kind === "scheduled_session" && !row.is_virtual && !linked
-        ? <PlanDetailsEditor key={`edit-details:${row.id}`} plan={row} taskTitle={selection.taskTitle} blocked={blocked} busy={savingDetails}
-          save={patch => savePlanDetails(row, patch)} /> : null,
+        ? { plan: row, taskTitle: selection.taskTitle, blocked, busy: savingDetails,
+          save: (patch: PlanMetadataPatch) => savePlanDetails(row, patch) } : null,
       primary: <>
         {row.kind === "scheduled_session" && <GooglePlanControls row={row} disabled={blocked} changed={() => change({})} />}
         {row.kind === "scheduled_session" && row.task_id && <div className="plan-actions">

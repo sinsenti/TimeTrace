@@ -25,6 +25,7 @@ import { useGoogleEventInspector, useGoogleEvents } from "../google/details";
 import { useGoogle } from "../google/state";
 import { isProviderPlan } from "../google/plan-types";
 import { calendarIntervalFormatter } from "./interval-display";
+import { PlanDetailsEditor } from "./plan-details-editor";
 import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
@@ -82,6 +83,13 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   const extraNotes = !controls?.details && row?.notes;
   const hasMetadata = Boolean(original || row?.kind === "recorded_work" || row?.tags || extraNotes);
   const hasMore = hasMetadata || Boolean(controls?.more || row?.task_id || agenda);
+  const timeRow = row && <div className="calendar-entry-time">
+    <div>
+      <span className="calendar-entry-time-label">{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</span>
+      <strong>{interval(row.start_time, row.end_time)}</strong>
+    </div>
+    {controls?.editTime}
+  </div>;
   useEffect(() => {
     const node = dialog.current;
     if (node && !node.open) node.showModal();
@@ -104,18 +112,15 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
     </div>
     {!row ? <p role="status">This entry is not visible in the current range and filter.</p> : <>
       <p className="calendar-entry-title-line">
-        {taskHref && title === taskTitle ? <a href={taskHref} target="_blank" rel="noopener"><strong>{taskTitle}</strong></a> : <strong>{title}</strong>}
+        {controls?.details ? original?.title && original.title !== taskTitle && <strong>{original.title}</strong>
+          : taskHref && title === taskTitle ? <a href={taskHref} target="_blank" rel="noopener"><strong>{taskTitle}</strong></a> : <strong>{title}</strong>}
         <span className="muted">{entryKind(row)}</span>
       </p>
-      {taskHref && title !== taskTitle && <p className="calendar-entry-task-link">Task: <a href={taskHref} target="_blank" rel="noopener">{taskTitle}</a></p>}
-      <div className="calendar-entry-time">
-        <div>
-          <span className="calendar-entry-time-label">{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</span>
-          <strong>{interval(row.start_time, row.end_time)}</strong>
-        </div>
-        {controls?.editTime}
-      </div>
-      {controls?.details}
+      {!controls?.details && taskHref && title !== taskTitle &&
+        <p className="calendar-entry-task-link">Task: <a href={taskHref} target="_blank" rel="noopener">{taskTitle}</a></p>}
+      {controls?.details
+        ? <PlanDetailsEditor key={`edit-details:${row.id}`} {...controls.details}>{timeRow}</PlanDetailsEditor>
+        : timeRow}
       {row.kind === "legacy_uncertain" && <p>This entry is not confirmed recorded work.</p>}
       {controls?.primary}
       {hasMore && <details className="calendar-entry-info" key={row.id}>

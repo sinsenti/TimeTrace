@@ -4,7 +4,7 @@ import type { components, paths } from "./api.generated";
 export type SavedPlan = components["schemas"]["ScheduledSessionRead"];
 export type Plan = SavedPlan | components["schemas"]["AgendaProjectedPlanRead"];
 export type PlanDraft = components["schemas"]["ScheduledSessionCreate"];
-export type PlanMetadataPatch = { notes: string } | { task_id: string | null };
+export type PlanMetadataPatch = { notes?: string; task_id?: string | null };
 export type PlanRemovalRequest = components["schemas"]["PlanRemovalRequest"];
 export type PlanRemovalAction = PlanRemovalRequest["action"];
 export const removalActions = ["remove_schedule", "delete_everything", "squeeze"] as const satisfies readonly PlanRemovalAction[];
@@ -78,8 +78,7 @@ export async function updatePlanMetadata(plan: SavedPlan, patch: PlanMetadataPat
   const saved = await writePlan(plan, plan.start_time, plan.end_time, "only_this", patch);
   if (saved.start_time !== plan.start_time || saved.end_time !== plan.end_time ||
       saved.original_start !== plan.original_start || saved.original_end !== plan.original_end || saved.tags !== plan.tags ||
-      ("notes" in patch ? saved.notes !== patch.notes || saved.task_id !== plan.task_id
-        : saved.task_id !== patch.task_id || saved.notes !== plan.notes)) {
+      saved.notes !== (patch.notes ?? plan.notes) || saved.task_id !== ("task_id" in patch ? patch.task_id : plan.task_id)) {
     throw Error("Schedule acknowledgement did not match the detail edit.");
   }
   return saved;
