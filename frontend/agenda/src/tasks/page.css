@@ -167,6 +167,20 @@
 .tasks-fields { display: grid; gap: .6rem; }
 .tasks-dialog fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: .45rem; }
 .tasks-dialog textarea { resize: vertical; min-height: 5rem; }
+.task-editor-dialog[open] { display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 1.5rem); }
+.task-editor-dialog > h2 { flex: none; margin: 0 0 .65rem; }
+.task-editor-content, .task-editor-form { display: flex; flex-direction: column; min-height: 0; }
+.task-editor-scroll { overflow: auto; overscroll-behavior: contain; padding: 2px; }
+.task-editor-form .task-editor-basics { border: 0; padding: 0; }
+.task-editor-dialog .task-editor-example { margin: 0; font-size: .82rem; }
+.task-editor-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .55rem; }
+.task-editor-section { border: 1px solid var(--border); border-radius: .45rem; }
+.task-editor-section > summary { align-content: center; min-height: 44px; padding-inline: .65rem; cursor: pointer; }
+.task-editor-section > fieldset { border: 0; padding: .2rem .65rem .65rem; }
+.task-editor-footer { flex: none; border-top: 1px solid var(--border); padding-top: .65rem; margin-top: .65rem; }
+.task-editor-footer .tasks-actions { justify-content: flex-end; }
+.task-editor-footer .tasks-actions button { min-height: 44px; }
+.task-editor-footer [role=alert] { max-height: 4rem; overflow: auto; }
 .tasks-fields .tasks-check { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
 .tasks-check input { flex: none; min-height: auto; width: 1.2rem; height: 1.2rem; }
 .tasks-status-row { margin: .75rem 0; border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
