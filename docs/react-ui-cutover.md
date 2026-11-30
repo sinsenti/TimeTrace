@@ -7,13 +7,17 @@ mode. HTTP APIs, CLI commands, database schema, and timer/receipt persistence ar
 
 ## Build the web assets
 
-Use an editable source checkout and Node 22.18+ with npm:
+Use an editable source checkout, `uv`, and Node 22.18+ with npm:
 
 ```bash
-uv sync
-(cd frontend/agenda && npm ci && npm run build)
-uv run timetrace daemon
+./scripts/start-local.sh
 ```
+
+This installs the locked dependencies, builds the React UI, and starts the daemon in the foreground.
+It loads the checkout's gitignored `.env` automatically. An explicit `UV_ENV_FILE` selects a different
+file, and existing shell variables still take precedence. If the bundle is already built,
+`uv run timetrace daemon` skips rebuilding it; pass `--env-file .env` to `uv run` to load credentials
+when bypassing the launcher.
 
 Build before restarting a normal web daemon during cutover, and reload any already-open legacy tabs.
 The built files are served by FastAPI;
