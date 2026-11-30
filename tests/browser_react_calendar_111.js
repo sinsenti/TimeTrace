@@ -67,7 +67,7 @@ async function probeCalendarWrites(phase) {
     const card = await wait(() => scheduledCard(id), 'Missing scheduled grid card');
     const scroller = card.closest('.fc-scroller');
     scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 100;
-    await new Promise(resolve => requestAnimationFrame(resolve));
+    await new Promise(resolve => setTimeout(resolve, 50));
     const from = card.getBoundingClientRect();
     const [targetX, targetY] = await wait(() => [...rail.querySelectorAll('.calendar-task-cards li[data-task-id]')]
       .map(tile => {
@@ -87,6 +87,7 @@ async function probeCalendarWrites(phase) {
     send(source, 'mousemove', x - 12, y);
     send(destination, 'mousemove', targetX, targetY);
     send(destination, 'mouseup', targetX, targetY);
+    if (!confirmLabel) return;
     await wait(() => button(confirmLabel), 'Rail drop did not open removal review');
     await wait(() => scheduledCard(id) && getComputedStyle(scheduledCard(id)).visibility === 'hidden',
       'Dropped schedule still visible behind the confirmation');
@@ -96,17 +97,21 @@ async function probeCalendarWrites(phase) {
     if (phase === 'schedule-only') {
       const task = await api('/api/tasks', 'POST', {title: `Schedule only ${crypto.randomUUID().slice(0, 8)}`});
       const day = '2092-07-14';
+      if (new URLSearchParams(location.search).get('date') === day) await go('2092-07-13');
       const plan = await api('/scheduled-sessions', 'POST', {
         task_id: task.id, start_time: utc(`${day}T08:30`), end_time: utc(`${day}T09:00`),
       });
       await go(day);
-      await dragScheduleToRail(plan.id, 'Remove scheduled time');
-      check(!text('recorded work', activeDialog()) && !text('recorded entries', activeDialog()), 'Unlinked removal mentions nonexistent work');
-      check(writes.length === 0, 'Drop sent a write before confirmation');
-      await click('Remove scheduled time');
-      await wait(() => text('Schedule removed.', activeDialog()), 'Removal not acknowledged');
-      check(!text('Recorded work was kept.', activeDialog()), 'Unlinked removal receipt mentions nonexistent work');
-      await click('Done');
+      let showedDialog = false;
+      const dialogs = new MutationObserver(() => { showedDialog ||= Boolean(activeDialog()); });
+      dialogs.observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['open']});
+      try {
+        await dragScheduleToRail(plan.id, null);
+        await wait(() => text('Schedule removed.', document.querySelector('.calendar-range')), 'Drop did not remove the plain schedule');
+        check(!showedDialog && !activeDialog(), 'Unlinked drop should not open a dialog');
+        check(writes.length === 1 && writes[0] === `POST /scheduled-sessions/${plan.id}/removal`, 'Drop must remove only the exact plan once');
+        check(!text('Recorded work was kept.'), 'Unlinked removal receipt mentions nonexistent work');
+      } finally { dialogs.disconnect(); }
       await wait(() => !scheduledCard(plan.id), 'Removed plan still rendered');
       check((await realFetch(`/scheduled-sessions/${plan.id}`)).status === 404 && (await api(`/api/tasks/${task.id}`)).id === task.id,
         'Schedule removal did not preserve the exact task');

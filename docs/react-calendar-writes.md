@@ -46,9 +46,11 @@ use a personal DB, change the daemon's idle policy, or call a provider. The manu
 `tests/browser_react_calendar_111.js` Orca probe seeds only synthetic records through the root
 API. Run `desktop` on a desktop tab, then reload the same URL in that tab and run `recover`.
 The extension loss probe drops only the browser acknowledgement *after* a successful commit;
-recovery must not repeat the write. The rail-drop probe drops onto a task card and checks
-that the schedule is hidden while confirmation is open and restored by Cancel. Neither
-sends a write. Confirmed removal detaches rather than deletes both work records.
+recovery must not repeat the write. The linked-work rail-drop probe checks that the
+schedule is hidden while confirmation is open and restored by Cancel; neither sends a write.
+Confirmed removal detaches rather than deletes both work records. The `schedule-only`
+phase checks that dropping a plain local plan removes it with one reviewed API write, no
+dialog, and no change to the task.
 Run `mobile` in a separate 390px Orca mobile-emulation tab (with coarse pointer). The probe uses
 fixed past and future local-day fixtures and checks actual HTTP read-back, not component state.
 `tests/browser_react_calendar_planning_111.js` adds real `desktop` and `mobile` modes for the planning

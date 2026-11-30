@@ -86,6 +86,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
   const [, journalChanged] = useState(0);
   const planHold = usePlanSafetyHold();
   const planBlocked = Boolean(planHold.operation || planHold.error);
+  const railRemovalId = intent?.action === "remove-schedule" ? intent.row.id : undefined;
   let recordingBlocked: boolean;
   try { recordingBlocked = Boolean(workApi.recordingAttempt()); } catch { recordingBlocked = true; }
 
@@ -151,7 +152,8 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       if (action === "extend" && row.kind === "scheduled_session") editor = <PlanExtension launcher={intent.launcher} close={close} plan={row} title={title}
         acknowledge={acknowledge} refresh={() => change({})} />;
       if (action === "remove-schedule" && row.kind === "scheduled_session") editor = <PlanRemoval launcher={intent.launcher}
-        close={close} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} onlySchedule />;
+        close={close} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} onlySchedule
+        autoFailure={message => { change({ owner, message }); close(); }} />;
       if (action === "remove") editor = row.kind === "scheduled_session"
         ? <PlanRemoval launcher={intent.launcher} close={close} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} />
         : <LegacyRemoval launcher={intent.launcher} close={close} {...{ row, title, hold }} removed={scope => change({ owner, source,
@@ -175,7 +177,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
     const nativeRow: NativeSelection["row"] = row;
     const linked = googleLinked(row);
     const entryBlocked = reviews.some(review => entryIdentity(review.row) === entryIdentity(row));
-    const blocked = blockedEntry(row);
+    const blocked = blockedEntry(row) || Boolean(railRemovalId);
     function button(action: Action, label: string, disabled = blocked) {
       return <button type="button" disabled={disabled} onClick={event => {
         setIntent({ owner: context, launcher: event.currentTarget, action, ...selection, row: nativeRow });
@@ -202,15 +204,15 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
   }
 
   const createControls = <div className="plan-actions">
-    <button ref={planButton} type="button" onClick={event => {
+    <button ref={planButton} type="button" disabled={Boolean(railRemovalId)} onClick={event => {
       if (!planCreatePending()) setIntent({ owner: context, launcher: event.currentTarget, action: "create", minutes: slotMinutes });
     }}>Plan session</button>
-    <button type="button" disabled={recordingBlocked} onClick={event => setIntent({
+    <button type="button" disabled={recordingBlocked || Boolean(railRemovalId)} onClick={event => setIntent({
       owner: context, launcher: event.currentTarget, action: "record-new", suggestTasksOnOpen: true,
     })}>Record actual work</button>
   </div>;
   return { createControls,
-    railRemovalId: intent?.action === "remove-schedule" ? intent.row.id : undefined,
+    railRemovalId,
     editor: <>
     {editor}
     {intent && nestedTask && <CalendarTaskCreator launcher={nestedTask[0]} close={() => setNestedTask(undefined)}
@@ -218,7 +220,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
         if (task) nestedTask[1](task);
         tasksChanged(version => version + 1);
       }} />}
-    </>, recoveries, entryControls, recordingBlocked, taskVersion, planBlocked,
+    </>, recoveries, entryControls, recordingBlocked: recordingBlocked || Boolean(railRemovalId), taskVersion, planBlocked,
     canDropToRemove(row: CalendarEntry) {
       return !intent && row.kind === "scheduled_session" && !("provider_backed" in row) && !blockedEntry(row);
     },
@@ -252,6 +254,6 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       }
     },
     recordSlot(capture: Pick<ButtonIntent, "owner" | "launcher">, slot: SlotRecordingSeed) {
-      if (!recordingBlocked) setIntent({ ...capture, action: "record-new", slot });
+      if (!recordingBlocked && !railRemovalId) setIntent({ ...capture, action: "record-new", slot });
     } };
 }

@@ -1,8 +1,9 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { canAutoRemoveDroppedPlan } from "./calendar/drop-removal";
 import { previewRemoval, removalActions, removePlan, type Plan, type PlanRemovalAction } from "./plan-api";
 import { usePlanConfirmation, PlanConfirmationResult } from "./plan-confirmation";
 import type { PlanOperation, PlanOperationResult } from "./plan-operation";
-import { PlanDialog } from "./plan-shared";
+import { PlanDialog, usePlanDepartureGuard } from "./plan-shared";
 import { planInterval } from "./plan-times";
 import { useRead } from "./use-read";
 
@@ -21,12 +22,16 @@ function manifestInterval(start: string, end: string) {
   return planInterval(manifestUtc(start), manifestUtc(end));
 }
 
-export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh, onlySchedule = false }: {
-  plan: Plan; title: string; launcher: HTMLElement; close: () => void; onlySchedule?: boolean; acknowledge: (result: PlanOperationResult) => void; refresh: () => void;
+export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh, onlySchedule = false, autoFailure }: {
+  plan: Plan; title: string; launcher: HTMLElement; close: () => void; acknowledge: (result: PlanOperationResult) => void; refresh: () => void;
+  onlySchedule?: boolean; autoFailure?: (message: string) => void;
 }) {
   const load = useCallback((_: string, signal: AbortSignal) => previewRemoval(plan, signal), [plan]);
   const { read, retry } = useRead(load, plan.id);
   const confirmation = usePlanConfirmation(acknowledge);
+  const [requireReview, setRequireReview] = useState(false);
+  const automatic = Boolean(autoFailure && !requireReview && read.status === "ready" && canAutoRemoveDroppedPlan(plan, read.data));
+  usePlanDepartureGuard(Boolean(autoFailure && (read.status === "loading" || confirmation.pending)));
   function cancel() {
     if (confirmation.lock.current) return;
     if (confirmation.attempted && !confirmation.result) refresh();
@@ -40,6 +45,16 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
     void confirmation.apply(operation, () => removePlan(plan.id, payload));
   }
 
+  useEffect(() => {
+    if (!automatic) return;
+    if (confirmation.result) close();
+    else if (confirmation.error) autoFailure?.(confirmation.error);
+    else if (!confirmation.attempted) apply("remove_schedule");
+  });
+
+  if (automatic || (autoFailure && read.status === "loading" && !requireReview)) {
+    return <p role="status">{automatic ? "Removing scheduled time…" : "Checking scheduled time…"}</p>;
+  }
   const manifest = read.status === "ready" ? read.data.manifest : null;
   const hasLinkedWork = Boolean(manifest?.work.length);
   return <PlanDialog title={onlySchedule ? "Remove scheduled time?" : "Review scheduled session actions"} launcher={launcher} cancel={cancel}>
@@ -47,7 +62,7 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
       {read.status === "loading" && <p role="status">Loading exact affected records…</p>}
       {read.status === "failed" && <>
         <p role="alert">Could not read the exact ownership preview. No action was sent.</p>
-        <button type="button" onClick={retry}>Retry ownership preview</button>
+        <button type="button" onClick={() => { setRequireReview(true); retry(); }}>Retry ownership preview</button>
       </>}
       {read.status === "ready" && manifest && <>
         <h3>{title}</h3>

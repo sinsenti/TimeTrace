@@ -9,13 +9,14 @@ export type PlanRemovalAction = PlanRemovalRequest["action"];
 export const removalActions = ["remove_schedule", "delete_everything", "squeeze"] as const satisfies readonly PlanRemovalAction[];
 
 type ManifestInterval = { id: string; start_time: string; end_time: string | null; notes?: string | null };
-type RemovalPreview = {
+export type RemovalPreview = {
   google_effect?: { action: "preserve_google_copy" | "remove_linked_plans_copy"; calendar_name: string; enabled: boolean };
   consent_token: string;
   blocked: Record<PlanRemovalAction, string[]>;
   manifest: {
-    plan: ManifestInterval & { end_time: string; original_start: string; original_end: string };
+    plan: ManifestInterval & { end_time: string; original_start: string; original_end: string; revision?: number };
     work: ManifestInterval[];
+    google_publication?: unknown; google_occurrence?: unknown; google_work_publications?: unknown[];
     recurrence: unknown[]; lineage: unknown[]; ratings: unknown[]; drafts: unknown[]; unfinished_timers: unknown[];
   };
 };
