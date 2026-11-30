@@ -2,7 +2,7 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
-import type { MouseEvent } from "react";
+import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import type { EventClickArg } from "@fullcalendar/core";
 import { localDay, shiftDay } from "../local-day";
 import { calendarHref, calendarScrollTime, type CalendarContext } from "./context";
@@ -44,6 +44,22 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
   selectRange?: (start: Date, end: Date) => void;
   gestures?: CalendarEventGestures;
 }) {
+  const grid = useRef<HTMLDivElement>(null);
+  const calendar = useRef<FullCalendar>(null);
+  useLayoutEffect(() => {
+    const node = grid.current;
+    if (!node) return;
+    let width = node.clientWidth;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (width === node.clientWidth) return;
+      width = node.clientWidth;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => calendar.current?.getApi().updateSize());
+    });
+    observer.observe(node);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, []);
   const byId = new Map(rows.map(row => [row.id, row]));
   function propose({ event, el, revert }: { event: EventClickArg["event"]; el: HTMLElement; revert: () => void }) {
     const row = byId.get(event.id);
@@ -52,8 +68,8 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
     revert();
     if (row && proposal && gestures) gestures.preview(row, el, proposal);
   }
-  return <div className="calendar-grid" aria-label="Calendar grid">
-    <FullCalendar key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
+  return <div className="calendar-grid" aria-label="Calendar grid" ref={grid}>
+    <FullCalendar ref={calendar} key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
       height="max(26rem, calc(100dvh - 10rem))" allDaySlot={false} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
       slotDuration={{ minutes: slotMinutes }} defaultTimedEventDuration={{ minutes: slotMinutes }} nowIndicator

@@ -287,7 +287,7 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
       if (!intent?.launcher.isConnected || intent.launcher.disabled || !intent.launcher.getClientRects().length) summary.current?.focus();
     });
   };
-  return <details className="panel calendar-planning" ref={panel} open={open} onToggle={event => {
+  return <details id="calendar-planning" className="panel calendar-planning" ref={panel} open={open} onToggle={event => {
     if (event.currentTarget.open !== open) setChoice(event.currentTarget.open);
   }}>
     <summary ref={summary}>Planning tasks</summary>

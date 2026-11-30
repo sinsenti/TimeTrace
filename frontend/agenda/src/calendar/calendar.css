@@ -1,6 +1,14 @@
 .calendar-page { max-width: none; min-height: 100dvh; padding: 0; background: var(--bg-main); color: var(--text-main); }
 .calendar-page .agenda-navigation { margin: 0; }
-.calendar-workspace { display: grid; grid-template-columns: 16rem minmax(0, 1fr); }
+.calendar-workspace { display: grid; grid-template-columns: var(--planning-rail-width, 16rem) 7px minmax(0, 1fr); }
+.calendar-planning-resize {
+  position: relative; cursor: col-resize; touch-action: none; background: var(--bg-sidebar);
+}
+.calendar-planning-resize::after {
+  content: ""; position: absolute; inset: 0 3px; background: var(--line); pointer-events: none;
+}
+.calendar-planning-resize:is(:hover, :focus-visible, :active)::after { background: var(--accent); }
+.calendar-planning { min-width: 0; }
 .calendar-range { min-width: 0; }
 .calendar-controls, .calendar-range-tools {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px;
@@ -13,6 +21,17 @@
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0;
 }
 .calendar-controls .calendar-primary-actions { margin-inline-start: auto; }
+.calendar-more { position: relative; }
+.calendar-more > summary {
+  min-height: 32px; align-content: center; cursor: pointer; padding: 4px 8px;
+  border: 1px solid var(--border); border-radius: 7px; background: var(--panel); font-size: .75rem;
+}
+.calendar-more-actions {
+  position: absolute; inset-block-start: calc(100% + 4px); inset-inline-end: 0; z-index: 8;
+  display: grid; width: max-content; padding: .3rem;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 4px 18px rgb(0 0 0 / .18);
+}
 .calendar-controls :is(.calendar-view-switch, .calendar-date-switch) {
   padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
 }
@@ -27,7 +46,7 @@
 :root[data-appearance="light"] .calendar-controls .calendar-view-switch button[aria-pressed="true"] { color: #fff; }
 .calendar-range-tools > p[role="status"] { color: var(--muted); margin: 0; }
 .calendar-layout-toggle { margin-inline-start: auto; }
-.calendar-range > :is(p, .read-error, .plan-recovery, .calendar-details, .calendar-list) { margin-inline: 12px; }
+.calendar-range > :is(p, .read-error, .plan-recovery, .calendar-list) { margin-inline: 12px; }
 .calendar-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
 .calendar-range-tools .calendar-filters { align-items: center; }
 .calendar-range-tools .calendar-filters label { display: flex; align-items: center; }
@@ -90,7 +109,13 @@
 .calendar-task-painted button:disabled { opacity: .75; cursor: default; }
 .calendar-checked-tasks { max-height: 12rem; overflow: auto; }
 .calendar-planning .plan-dialog select { max-width: 100%; }
-.calendar-details { margin: .75rem 0; border-color: var(--accent); }
+.calendar-range > dialog.calendar-details {
+  margin: auto; padding: clamp(.85rem, 3vw, 1.5rem);
+  width: min(36rem, calc(100% - 1.25rem)); max-height: calc(100dvh - 1.25rem);
+  color: var(--text-main); background: var(--panel); border: 1px solid var(--border);
+  border-radius: .85rem; overflow: auto; overscroll-behavior: contain;
+}
+.calendar-details::backdrop { background: rgb(0 0 0 / .55); }
 .calendar-details h3 { scroll-margin-top: 1rem; }
 .calendar-details a { display: inline-flex; align-items: center; min-height: 44px; }
 .calendar-list { margin-top: .75rem; }
@@ -146,12 +171,14 @@
 .calendar-list summary { cursor: pointer; padding-top: .65rem; }
 @media (max-width: 50rem) {
   .calendar-workspace { grid-template-columns: minmax(0, 1fr); }
+  .calendar-planning-resize { display: none; }
+  .calendar-more-actions { inset-inline: 0 auto; }
   .calendar-workspace > .calendar-planning { border: 0; border-bottom: 1px solid var(--line); }
   .calendar-controls .calendar-primary-actions { margin-inline-start: 0; }
   .calendar-task-cards { max-height: 15rem; }
 }
 @media (max-width: 50rem), (pointer: coarse) {
-  .calendar-controls :is(button, input):not(dialog *), .calendar-range-tools > button, .calendar-planning > summary,
+  .calendar-controls :is(button, input):not(dialog *), .calendar-more > summary, .calendar-range-tools > button, .calendar-planning > summary,
   .calendar-totals summary, .calendar-range-tools .calendar-filters :is(button, select),
   .calendar-planning-tools :is(input, button), .calendar-status-tabs button, .calendar-planning-options summary,
   .calendar-task-footer button, .calendar-task-cards a { min-height: 44px; }

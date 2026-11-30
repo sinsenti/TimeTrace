@@ -94,7 +94,8 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
 
   function hold(review: WriteReview) {
     setReviews(current => [...current.filter(item => entryIdentity(item.row) !== entryIdentity(review.row)), review]);
-    change({});
+    // Leave unobstructed the recovery panel for the exact entry whose edit failed.
+    change({ source: review.row.id, clear: true });
   }
 
   function recordingSaved(row: Recording, current?: Intent) {

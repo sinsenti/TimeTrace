@@ -15,6 +15,7 @@ import { agendaHandoff } from "./handoff";
 import { useCalendarActions, type CalendarChange } from "./actions";
 import { CalendarMarkdownExport } from "./markdown-export";
 import { CalendarPlanning, type PlanningDrop } from "./planning";
+import { usePlanningResize } from "./planning-resize";
 import type { PlanningTask } from "./planning-api";
 import { taskPaint, type TaskPaint } from "./colors";
 import "./calendar.css";
@@ -65,10 +66,23 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   row?: CalendarEntry; titles: CalendarTitles; close: () => void; heading: React.Ref<HTMLHeadingElement>;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const agenda = row && agendaHandoff(row);
-  return <section className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title">
+  useEffect(() => {
+    const node = dialog.current;
+    if (node && !node.open) node.showModal();
+    return () => { if (node?.open) node.close(); };
+  }, []);
+  return <dialog ref={dialog} className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title"
+    onCancel={event => { event.preventDefault(); close(); }}
+    onKeyDown={event => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) close();
+    }}>
     <div className="section-heading">
-      <h3 id="calendar-entry-title" ref={heading} tabIndex={-1}>Entry details</h3>
+      <h3 id="calendar-entry-title" ref={heading} tabIndex={-1} autoFocus>Entry details</h3>
       <button type="button" onClick={close}>Close details</button>
     </div>
     {!row ? <p role="status">This entry is not visible in the current range and filter.</p> : <>
@@ -98,7 +112,7 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
         </a>
       </>}
     </>}
-  </section>;
+  </dialog>;
 }
 
 function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture }: {
@@ -174,6 +188,7 @@ export default function CalendarPage() {
   const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 44rem)").matches);
   const [listLayout, setListLayout] = useState(false);
   const planningDrop = useRef<PlanningDrop | null>(null);
+  const planningResize = usePlanningResize();
   const canDrop = !narrow && !listLayout && context.view !== "dayGridMonth";
   const [readVersion, setReadVersion] = useState(0);
   const [knownTaskColors, setKnownTaskColors] = useState(() => new Map<string, PlanningTask["color"]>());
@@ -255,7 +270,8 @@ export default function CalendarPage() {
   return <main className="calendar-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
       links={previewLinks("calendar", context.date)} />
-    <div className="calendar-workspace">
+    <div className="calendar-workspace" ref={planningResize.workspace}
+      style={{ "--planning-rail-width": `${planningResize.width}px` } as CSSProperties}>
       <CalendarPlanning canDrop={canDrop} drop={planningDrop} taskVersion={actions.taskVersion} context={context} colors={settings} tasksRead={tasksRead} updateFilters={planning => {
         const next = { ...context, planning };
         history.replaceState(null, "", calendarHref(calendarPath, next));
@@ -263,6 +279,7 @@ export default function CalendarPage() {
       }} recordingBlocked={actions.recordingBlocked} record={actions.recordSlot}
         planSaved={(owner, saved) => committed({ owner, saved, source: null, message: "Scheduled session saved." })}
         tasksChanged={() => committed({})} />
+      {planningResize.separator}
       <section className="calendar-range" aria-labelledby="calendar-range">
         <div className="calendar-controls" role="group" aria-label="Calendar controls">
           <div className="calendar-view-switch" role="group" aria-label="Calendar view">
@@ -281,7 +298,10 @@ export default function CalendarPage() {
           <h2 id="calendar-range" className={context.view === "timeGridDay" ? "preview-visually-hidden" : undefined}>{rangeLabel}</h2>
           <div className="calendar-primary-actions">
             {actions.createControls}
-            <CalendarMarkdownExport />
+            <details className="calendar-more">
+              <summary>More</summary>
+              <div className="calendar-more-actions"><CalendarMarkdownExport /></div>
+            </details>
           </div>
         </div>
         {actions.recoveries}

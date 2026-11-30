@@ -35,7 +35,8 @@ there. The preview only places live fragments and links out to the exact timer i
 - URL context is `date` (browser local calendar date), `view` (`timeGridDay`, `timeGridThreeDay`,
   `timeGridWeek`, `dayGridMonth`), `tag` **or** `task` (including `__none__`), and optional exact
   `entry` (UUID or `virt:` occurrence ID). Current `/dashboard` understands date, view, filter and a
-  read-only inspector for an exact visible entry. Inspector links open the exact entry on its
+  read-only inspector for an exact visible entry. In React, entry details open in a dialog; Escape
+  or **Close details** dismisses it. Inspector links open the exact entry on its
   local start day in the other preview when that entry belongs to the destination's day cohort.
   For an imported zero-duration entry exactly at local midnight, Calendar offers an Agenda **day**
   link, not a broken exact link: Agenda uses overlap, and the legacy exact GET lacks a typed kind.
@@ -48,7 +49,9 @@ there. The preview only places live fragments and links out to the exact timer i
   configured week start, and Month shows the six-week grid including adjacent dates. The desktop
   grid offers an equivalent list layout; narrower screens use the list without horizontal panning.
   Desktop opens the planning rail by default beside the grid, with the Calendar views and date
-  controls above the schedule. At stacked widths the planning disclosure starts closed unless a
+  controls above the schedule. Drag the rail divider, or focus it and use the arrow keys to
+  resize it. The browser remembers the width. Use **More → Export Markdown** from the Calendar
+  toolbar to open the export dialog. At stacked widths the planning disclosure starts closed unless a
   link restores a planning scope. The grid uses the Browser preference for hour height. Planning
   cards use the current task palette, and the grid uses the same hue for an exact task known to
   the planning read; unknown/taskless entries keep their kind styling instead of guessing a hue.
