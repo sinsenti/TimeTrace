@@ -188,6 +188,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/drafts/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Draft Batches */
+        get: operations["list_draft_batches_api_ai_drafts_batches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/drafts/batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Draft Batch */
+        get: operations["get_draft_batch_api_ai_drafts_batches__batch_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/drafts/batches/{batch_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Draft Batch */
+        post: operations["accept_draft_batch_api_ai_drafts_batches__batch_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/drafts/batches/{batch_id}/reapply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reapply Draft Batch */
+        post: operations["reapply_draft_batch_api_ai_drafts_batches__batch_id__reapply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/drafts/batches/{batch_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Draft Batch */
+        post: operations["reject_draft_batch_api_ai_drafts_batches__batch_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/drafts/batches/{batch_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Draft Batch */
+        post: operations["undo_draft_batch_api_ai_drafts_batches__batch_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/drafts/overlay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Drafts Overlay */
+        get: operations["get_drafts_overlay_api_ai_drafts_overlay_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/insights/weekly-review/current": {
         parameters: {
             query?: never;
@@ -202,6 +321,57 @@ export interface paths {
         get: operations["get_current_weekly_review_api_ai_insights_weekly_review_current_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/instruction-proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Instruction Proposal */
+        get: operations["get_instruction_proposal_api_ai_instruction_proposals__proposal_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/instruction-proposals/{proposal_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Instruction Proposal */
+        post: operations["accept_instruction_proposal_api_ai_instruction_proposals__proposal_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/instruction-proposals/{proposal_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Instruction Proposal */
+        post: operations["reject_instruction_proposal_api_ai_instruction_proposals__proposal_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1412,6 +1582,23 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AIApplyResult
+         * @description Shape of `AIDraftService.accept_items`/`reapply_batch`. Always 200 with per-item results
+         *     (spec S7 "apply always returns 200") -- `completion_policies` reuses the EXISTING
+         *     `CompletionPolicyPrompt` schema from the 2026-08-24 completion-policy feature, never
+         *     reinvented (spec S7 explicit).
+         */
+        AIApplyResult: {
+            /** Batch Id */
+            batch_id: string;
+            /** Batch Status */
+            batch_status: string;
+            /** Completion Policies */
+            completion_policies?: components["schemas"]["CompletionPolicyPrompt"][];
+            /** Items */
+            items: components["schemas"]["AIDraftItemResult"][];
+        };
+        /**
          * AIChatMessageRequest
          * @description Body for `POST /conversations/{id}/messages`. `stream=True` switches the response to
          *     `text/event-stream` (spec S7) -- the response shape returned by the router differs, this
@@ -1546,6 +1733,67 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /**
+         * AIDraftBatchActionResult
+         * @description Shape of `AIDraftService.reject_batch`/`undo_batch` (spec S7/S8).
+         */
+        AIDraftBatchActionResult: {
+            /** Batch Id */
+            batch_id: string;
+            /** Batch Status */
+            batch_status: string;
+            /** Items */
+            items: components["schemas"]["AIDraftItemResult"][];
+        };
+        /** AIDraftBatchDetailResponse */
+        AIDraftBatchDetailResponse: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Id */
+            id: string;
+            /** Intent */
+            intent?: string | null;
+            /** Item Count */
+            item_count: number;
+            /** Items */
+            items?: components["schemas"]["AIDraftItemResponse"][];
+            /** Model */
+            model?: string | null;
+            /** Provider */
+            provider?: string | null;
+            /** Request Text */
+            request_text?: string | null;
+            /** Source Message Id */
+            source_message_id?: string | null;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary?: string | null;
+            /** Undone At */
+            undone_at?: string | null;
+        };
+        /**
+         * AIDraftBatchItemsRequest
+         * @description Body for accept/undo/reapply -- omit `item_ids` to act on every item in the batch.
+         */
+        AIDraftBatchItemsRequest: {
+            /** Item Ids */
+            item_ids?: string[] | null;
+        };
+        /** AIDraftBatchRejectRequest */
+        AIDraftBatchRejectRequest: {
+            /** Item Ids */
+            item_ids?: string[] | null;
+            /** Reason */
+            reason?: string | null;
+        };
         /** AIDraftBatchResponse */
         AIDraftBatchResponse: {
             /** Conversation Id */
@@ -1577,6 +1825,171 @@ export interface components {
             summary?: string | null;
             /** Undone At */
             undone_at?: string | null;
+        };
+        /**
+         * AIDraftItemResponse
+         * @description `proposed`/`baseline`/`applied_before`/`applied_after` are the parsed JSON snapshots
+         *     (spec S4 item 6); `ui_kind`/`group_key` are read back out of `proposed` for badge display
+         *     (spec S6) rather than re-derived by the frontend. `is_stale` is computed at read time,
+         *     never stored (spec S4).
+         */
+        AIDraftItemResponse: {
+            /** Applied After */
+            applied_after?: {
+                [key: string]: unknown;
+            } | null;
+            /** Applied Before */
+            applied_before?: {
+                [key: string]: unknown;
+            } | null;
+            /** Applied Entity Id */
+            applied_entity_id?: string | null;
+            /** Baseline */
+            baseline?: {
+                [key: string]: unknown;
+            } | null;
+            /** Batch Id */
+            batch_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Display Title
+             * @default
+             */
+            display_title: string;
+            /** Entity Type */
+            entity_type: string;
+            /** Error */
+            error?: string | null;
+            /** Group Key */
+            group_key?: string | null;
+            /** Id */
+            id: string;
+            /** Is Stale */
+            is_stale: boolean;
+            /** Op */
+            op: string;
+            /** Position */
+            position: number;
+            /** Proposed */
+            proposed?: {
+                [key: string]: unknown;
+            };
+            /** Rationale */
+            rationale?: string | null;
+            /** Status */
+            status: string;
+            /** Target Id */
+            target_id?: string | null;
+            /** Ui Kind */
+            ui_kind?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AIDraftItemResult */
+        AIDraftItemResult: {
+            /** Applied Entity Id */
+            applied_entity_id?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Item Id */
+            item_id: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * AIDraftOverlayItemResponse
+         * @description The calendar draft layer (spec S7 `GET /drafts/overlay`). `display.*_local` and `day_key`
+         *     are server-computed local-day values -- the frontend must never slice `start_time[:10]`
+         *     (that buckets by UTC).
+         */
+        AIDraftOverlayItemResponse: {
+            /** Applied After */
+            applied_after?: {
+                [key: string]: unknown;
+            } | null;
+            /** Applied Before */
+            applied_before?: {
+                [key: string]: unknown;
+            } | null;
+            /** Applied Entity Id */
+            applied_entity_id?: string | null;
+            /** Baseline */
+            baseline?: {
+                [key: string]: unknown;
+            } | null;
+            /** Batch Id */
+            batch_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Day Key */
+            day_key: string;
+            /** Display */
+            display: {
+                [key: string]: unknown;
+            };
+            /**
+             * Display Title
+             * @default
+             */
+            display_title: string;
+            /** Entity Type */
+            entity_type: string;
+            /** Error */
+            error?: string | null;
+            /** Group Key */
+            group_key?: string | null;
+            /** Id */
+            id: string;
+            /** Is Stale */
+            is_stale: boolean;
+            /** Op */
+            op: string;
+            /** Position */
+            position: number;
+            /** Proposed */
+            proposed?: {
+                [key: string]: unknown;
+            };
+            /** Rationale */
+            rationale?: string | null;
+            /** Status */
+            status: string;
+            /** Target Id */
+            target_id?: string | null;
+            /** Ui Kind */
+            ui_kind?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AIInstructionProposalAcceptRequest */
+        AIInstructionProposalAcceptRequest: {
+            /** Instruction */
+            instruction?: string | null;
+        };
+        /** AIInstructionProposalActionResponse */
+        AIInstructionProposalActionResponse: {
+            /** Message */
+            message: string;
+            proposal: components["schemas"]["AIInstructionProposalResponse"];
+            settings?: components["schemas"]["AISettingsResponse"] | null;
+        };
+        /** AIInstructionProposalRejectRequest */
+        AIInstructionProposalRejectRequest: {
+            /** Reason */
+            reason?: string | null;
         };
         /** AIInstructionProposalResponse */
         AIInstructionProposalResponse: {
@@ -4895,6 +5308,242 @@ export interface operations {
             };
         };
     };
+    list_draft_batches_api_ai_drafts_batches_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIDraftBatchResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_draft_batch_api_ai_drafts_batches__batch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIDraftBatchDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_draft_batch_api_ai_drafts_batches__batch_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIDraftBatchItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIApplyResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reapply_draft_batch_api_ai_drafts_batches__batch_id__reapply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIDraftBatchItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIApplyResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_draft_batch_api_ai_drafts_batches__batch_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIDraftBatchRejectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIDraftBatchActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_draft_batch_api_ai_drafts_batches__batch_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIDraftBatchItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIDraftBatchActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drafts_overlay_api_ai_drafts_overlay_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIDraftOverlayItemResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_current_weekly_review_api_ai_insights_weekly_review_current_get: {
         parameters: {
             query?: {
@@ -4913,6 +5562,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_instruction_proposal_api_ai_instruction_proposals__proposal_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIInstructionProposalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_instruction_proposal_api_ai_instruction_proposals__proposal_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AIInstructionProposalAcceptRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIInstructionProposalActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_instruction_proposal_api_ai_instruction_proposals__proposal_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AIInstructionProposalRejectRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIInstructionProposalActionResponse"];
                 };
             };
             /** @description Validation Error */

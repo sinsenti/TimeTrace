@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { aiSettingsChanged } from "../assistant/review-events";
 import { aiData, type AI } from "../assistant/api";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { client } from "../reads";
@@ -37,6 +38,15 @@ function BehaviorForm({ initial }: { initial: Settings }) {
   const current = { ...base, ...changes };
   const dirty = Object.keys(changes).length > 0 || tags !== base.preferred_tags.join(", ");
   usePlanDepartureGuard(dirty || busy);
+  useEffect(() => {
+    if (dirty || busy) return; // A deliberate save checks edited fields against the latest settings.
+    const controller = new AbortController();
+    const refresh = () => { void readBehavior("settings", controller.signal).then(latest => {
+      if (!controller.signal.aborted) { setBase(latest); setTags(latest.preferred_tags.join(", ")); }
+    }, () => { if (!controller.signal.aborted) setMessage("Assistant settings changed. Reload to see the saved instructions."); }); };
+    window.addEventListener(aiSettingsChanged, refresh);
+    return () => { controller.abort(); window.removeEventListener(aiSettingsChanged, refresh); };
+  }, [dirty, busy]);
 
   function change<K extends keyof Changes>(key: K, value: Changes[K]) {
     setChanges(previous => {

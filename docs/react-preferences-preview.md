@@ -16,10 +16,20 @@ on the daemon.
   React pages in the same tab; no message text is stored in browser storage. The drawer uses
   saved chat history, streaming, and the local weekly insights read. **History** opens a list of
   conversations; rename, archive, and delete sit in the current conversation’s actions menu.
-  The transcript scrolls independently of the composer. Proposal and instruction
-  review actions and the Calendar overlay are not yet in React. Standalone AI Quick Add remains out.
-- Verify with `tests/browser_react_ai_preferences.js` on a disposable daemon with fake provider
-  tests and chat agent; exercise Behavior, Providers, chat, and same-tab navigation at phone width.
+  The transcript scrolls independently of the composer.
+- **Review** opens recent task, session, and day-review proposal batches. Inspect changes and
+  explicitly approve, reject, undo, or reapply an item or the eligible items in a batch.
+  The server owns staleness and mutation eligibility. Recheck an unconfirmed decision with a read;
+  it is never replayed automatically. Completion-policy prompts remain separate from approval.
+- A standing-instruction proposal can be edited, saved to custom instructions, or dismissed
+  in its conversation. A stale base cannot overwrite newer settings. A dirty settings form is
+  left untouched and will check for a conflict when next saved.
+- **Show proposal previews on Calendar** displays pending session proposals as separate, dashed,
+  non-draggable entries on the grid and list. Click a draft to review its exact item. Drafts are
+  not counted in totals or mixed into saved work. Standalone AI Quick Add remains out.
+- Verify with `tests/browser_react_ai_preferences.js` and `tests/browser_react_ai_review.js` on a
+  disposable daemon with a fake provider and chat agent. Exercise real approval, undo with a lost
+  acknowledgment, reapply, rejection, instruction save, and Calendar readback.
 
 ## Workflow parity inventory
 

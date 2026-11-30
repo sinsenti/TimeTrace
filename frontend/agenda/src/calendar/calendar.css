@@ -183,6 +183,15 @@
 .calendar-details .calendar-open-task {
   min-height: 28px; gap: .25rem; font-size: .8125rem; white-space: nowrap;
 }
+.calendar-ai-legend { font-size: .84rem; color: var(--muted); }
+.calendar-grid .calendar-event-ai-draft, .calendar-list .calendar-event-ai-draft {
+  color: var(--text-main); background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  border: 1px dashed var(--accent);
+}
+.calendar-grid .calendar-event-ai-draft .fc-event-main { color: inherit; }
+.calendar-event-ai-remove .calendar-event-text strong { text-decoration: line-through; }
+.calendar-ai-list-item { display: grid; gap: .2rem; text-align: start; width: 100%; }
+.calendar-ai-list-item span { font-size: .86rem; }
 .calendar-plan-details-editor { margin-block: .4rem; }
 .calendar-plan-details-editor fieldset { display: grid; gap: .55rem; border: 0; margin: 0; padding: 0; min-width: 0; }
 .calendar-plan-details-editor label { display: grid; gap: .25rem; font-size: .85rem; }

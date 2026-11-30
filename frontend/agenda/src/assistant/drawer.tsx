@@ -5,6 +5,9 @@ import { client } from "../reads";
 import { useRead } from "../use-read";
 import { aiData, type AI } from "./api";
 import { AssistantInsights } from "./insights";
+import { InstructionCard } from "./instructions";
+import { ProposalWorkspace } from "./proposals";
+import { aiReviewRequested, announceAIProposalChange, type ReviewTarget } from "./review-events";
 import { readAIEvents } from "./stream";
 import "./drawer.css";
 
@@ -26,6 +29,7 @@ export function AssistantDrawer() {
   const [mounted, setMounted] = useState(initial.open === true);
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 640px)").matches);
   const [selected, setSelected] = useState(typeof initial.selected === "string" ? initial.selected : "");
+  const [reviewRequest, setReviewRequest] = useState<ReviewTarget>();
   const launcher = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const restore = useRef(false);
@@ -66,8 +70,15 @@ export function AssistantDrawer() {
         setOpen(!open);
       }
     };
+    function review(event: Event) {
+      const target = (event as CustomEvent<ReviewTarget>).detail;
+      if (!target?.batch) return;
+      if (!open) focusOnOpen.current = true;
+      setMounted(true); setOpen(true); setReviewRequest({ ...target });
+    }
     window.addEventListener("keydown", keyboard);
-    return () => window.removeEventListener("keydown", keyboard);
+    window.addEventListener(aiReviewRequested, review);
+    return () => { window.removeEventListener("keydown", keyboard); window.removeEventListener(aiReviewRequested, review); };
   }, [open]);
 
   return <>
@@ -92,15 +103,18 @@ export function AssistantDrawer() {
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
       </header>
-      <AssistantWorkspace selected={selected} select={setSelected} />
+      <AssistantWorkspace selected={selected} select={setSelected} reviewRequest={reviewRequest} />
     </aside>, document.body)}
   </>;
 }
 
-function AssistantWorkspace({ selected, select }: { selected: string; select: (id: string) => void }) {
+function AssistantWorkspace({ selected, select, reviewRequest }: { selected: string; select: (id: string) => void; reviewRequest?: ReviewTarget }) {
   const { read, retry } = useRead(catalog, "conversations");
   const status = useRead(statusRead, "status");
-  const [view, setView] = useState<"chat" | "history" | "insights">("chat");
+  const [view, setView] = useState<"chat" | "history" | "insights" | "review">(reviewRequest ? "review" : "chat");
+  const [reviewTarget, setReviewTarget] = useState(reviewRequest);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const seenRequest = useRef(reviewRequest);
   const [archive, setArchive] = useState(false);
   const [conversation, setConversation] = useState<Conversation>();
   const [loadError, setLoadError] = useState(false);
@@ -114,7 +128,13 @@ function AssistantWorkspace({ selected, select }: { selected: string; select: (i
   const action = useRef(false);
   const bottom = useRef<HTMLDivElement>(null);
   const owned = conversation?.id === selected ? conversation : undefined;
-  usePlanDepartureGuard(pending || Object.values(drafts).some(text => Boolean(text.trim())) || rename !== undefined);
+  const locked = pending || reviewBusy;
+  usePlanDepartureGuard(locked || Object.values(drafts).some(text => Boolean(text.trim())) || rename !== undefined);
+  useEffect(() => {
+    if (locked || !reviewRequest || seenRequest.current === reviewRequest) return;
+    seenRequest.current = reviewRequest;
+    setReviewTarget(reviewRequest); setView("review");
+  }, [reviewRequest, locked]);
   useEffect(() => () => turn.current?.abort(), []);
   useEffect(() => {
     if (!selected) return;
@@ -137,7 +157,7 @@ function AssistantWorkspace({ selected, select }: { selected: string; select: (i
     select(id);
   }
   async function manage(operation: () => Promise<void>) {
-    if (action.current) return;
+    if (action.current || reviewBusy) return;
     action.current = true; setPending(true); setFeedback("");
     try { await operation(); }
     catch { setFeedback("The change could not be confirmed. Refresh conversations before retrying."); }
@@ -145,7 +165,7 @@ function AssistantWorkspace({ selected, select }: { selected: string; select: (i
   }
   async function send() {
     const text = drafts[selected]?.trim();
-    if (!owned || !text || action.current || owned.is_archived) return;
+    if (!owned || !text || action.current || reviewBusy || owned.is_archived) return;
     action.current = true; setPending(true); setFeedback("Waiting for the Assistant…"); setStreamText("");
     setDrafts(previous => ({ ...previous, [owned.id]: "" }));
     const controller = new AbortController(); turn.current = controller;
@@ -168,12 +188,13 @@ function AssistantWorkspace({ selected, select }: { selected: string; select: (i
         if (event.kind === "message_end") { completed = true; break; }
         if (event.kind === "error") { notice = "The Assistant could not finish. Check saved messages and your provider settings."; break; }
       }
-      if (completed) notice = proposed ? "Proposal saved for review. Approval controls are not yet in this preview." : "";
+      if (completed) notice = proposed ? "Proposal saved for your review. No changes were applied." : "";
       else if (controller.signal.aborted) notice = "Stopped waiting. Check saved messages before sending again.";
     } catch { if (controller.signal.aborted) notice = "Stopped waiting. Check saved messages before sending again."; }
     // Reconcile by reading only. A lost response must never submit the same prompt again.
     try { setConversation(await getConversation(owned.id)); setStreamText(""); setLoadError(false); }
     catch { setLoadError(true); notice = "Could not refresh saved messages. Refresh the conversation before sending again."; }
+    announceAIProposalChange(); // A partial turn may have persisted drafts without sending an event.
     setFeedback(notice); turn.current = null; action.current = false; setPending(false); retry(); status.retry();
   }
 
@@ -186,14 +207,16 @@ function AssistantWorkspace({ selected, select }: { selected: string; select: (i
   const recent = read.status === "ready" ? read.data.filter(row => archive || !row.is_archived || row.id === selected) : [];
   return <div className="assistant-workspace">
     <nav className="assistant-toolbar" aria-label="Assistant views">
-      <button className="assistant-new" type="button" disabled={pending || read.status !== "ready"} onClick={start}>
+      <button className="assistant-new" type="button" disabled={locked || read.status !== "ready"} onClick={start}>
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         New chat
       </button>
-      <button type="button" disabled={pending} onClick={() => setView(view === "history" ? "chat" : "history")} aria-pressed={view === "history"}>History</button>
-      <button type="button" disabled={pending} onClick={() => setView(view === "insights" ? "chat" : "insights")} aria-pressed={view === "insights"}>Insights</button>
+      <button type="button" disabled={locked} onClick={() => setView(view === "history" ? "chat" : "history")} aria-pressed={view === "history"}>History</button>
+      <button type="button" disabled={locked} onClick={() => setView(view === "insights" ? "chat" : "insights")} aria-pressed={view === "insights"}>Insights</button>
+      <button type="button" disabled={locked} onClick={() => setView(view === "review" ? "chat" : "review")} aria-pressed={view === "review"}>Review</button>
     </nav>
-    {view === "insights" ? <div className="assistant-content"><AssistantInsights /></div> : view === "history" ?
+    {view === "review" ? <div className="assistant-content"><ProposalWorkspace target={reviewTarget} choose={setReviewTarget} onBusy={setReviewBusy} /></div>
+      : view === "insights" ? <div className="assistant-content"><AssistantInsights /></div> : view === "history" ?
       <section className="assistant-content assistant-history" aria-labelledby="assistant-history-title">
         <div className="assistant-section-heading"><h3 id="assistant-history-title">Conversations</h3>
           <button type="button" onClick={() => setView("chat")}>Back to chat</button></div>
@@ -240,9 +263,15 @@ function AssistantWorkspace({ selected, select }: { selected: string; select: (i
       <div className="assistant-content assistant-messages" ref={bottom} tabIndex={0} aria-label="Saved messages">
         {messages.map(message => <section key={message.id} className={`assistant-message assistant-message-${message.role}`}>
           <strong>{message.role === "user" ? "You" : "Assistant"}</strong>
-          <p>{message.content}</p>{message.draft_batch_id && <p className="muted">This message has a saved proposal.</p>}
+          <p>{message.content}</p>{message.draft_batch_id && <button type="button" disabled={locked} onClick={() => {
+            setReviewTarget({ batch: message.draft_batch_id! }); setView("review");
+          }}>Review proposal</button>}
         </section>)}
         {streamText && <section className="assistant-message assistant-message-assistant"><strong>Assistant</strong><p>{streamText}</p></section>}
+        {(owned?.instruction_proposals ?? []).map(proposal => <InstructionCard key={proposal.id} proposal={proposal} disabled={locked}
+          busy={setReviewBusy} changed={next => setConversation(previous => previous?.id !== owned?.id || !previous ? previous : ({
+            ...previous, instruction_proposals: previous.instruction_proposals?.map(row => row.id === next.id ? next : row),
+          }))} />)}
         {!messages.length && !streamText && <div className="assistant-empty">
           <span className="assistant-mark" aria-hidden="true"><AssistantIcon /></span>
           {selected && !owned ? <p role="status">{loadError ? "Could not load this conversation." : "Loading conversation…"}</p> : <>
@@ -263,7 +292,7 @@ function AssistantWorkspace({ selected, select }: { selected: string; select: (i
             onChange={event => { const text = event.currentTarget.value; setDrafts(previous => ({ ...previous, [selected]: text })); }} /></label>
           <div className="assistant-composer-actions">
             {turn.current ? <button type="button" className="assistant-send" onClick={() => turn.current?.abort()}>Stop response</button> :
-              <button className="assistant-send" disabled={pending || loadError || !drafts[selected]?.trim() || !activeProvider}>Send</button>}
+              <button className="assistant-send" disabled={locked || loadError || !drafts[selected]?.trim() || !activeProvider}>Send</button>}
           </div>
         </form>}
       </div>

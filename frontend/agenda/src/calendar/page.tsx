@@ -8,6 +8,8 @@ import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, cale
   moveCalendarDate, viewLabels, type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
 import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
 import { CalendarGrid, CalendarList, type CalendarEventGestures } from "./schedule";
+import { useAIOverlay } from "./ai-overlay";
+import { aiAppliedChanged, useAIRevision } from "../assistant/review-events";
 import type { ProposedTime } from "./entry-gesture";
 import { CalendarTotals } from "./totals";
 import { useCalendarLive } from "./live";
@@ -179,6 +181,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   const { dialog, inspectGoogle } = useGoogleEventInspector(googleEvents);
   const { placements, unavailable: liveUnavailable } = useCalendarLive();
   const rangeStart = dayWindow(range.start).start, rangeEnd = dayWindow(range.end).start;
+  const overlay = useAIOverlay(rangeStart, rangeEnd);
+  const ghosts = overlay.read.status === "ready" ? overlay.read.data : [];
   const live = placements.filter(row => Date.parse(row.start) < Date.parse(rangeEnd) && Date.parse(row.end) > Date.parse(rangeStart));
   const heading = useRef<HTMLHeadingElement>(null);
   const launcher = useRef<HTMLElement | null>(null);
@@ -196,14 +200,14 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     <p role="alert">Could not load the Calendar range.</p>
     <button type="button" aria-label="Retry Calendar range" onClick={() => { dateField.current?.focus(); retry(); }}>Retry</button>
   </div>;
-  const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, live, googleEvents, inspectGoogle, inspect(entry: string, from: HTMLElement) {
+  const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, live, googleEvents, ghosts, inspectGoogle, inspect(entry: string, from: HTMLElement) {
     launcher.current = from;
     keys.setCursor(undefined);
     update({ ...context, entry });
     requestAnimationFrame(() => heading.current?.focus());
   } };
   const changeFilter = (filter: CalendarFilter | null) => update({ ...context, filter, entry: null });
-  const hasEntries = rows.length > 0 || live.length > 0 || googleEvents.length > 0;
+  const hasEntries = rows.length > 0 || live.length > 0 || googleEvents.length > 0 || ghosts.length > 0;
   const gestures = {
     allows: canGesture,
     canRemove: canDropToRemove,
@@ -229,6 +233,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
       </button>
     </div>
     {imports.error && <p role="alert">Could not load Google Calendar events.</p>}
+    {overlay.read.status === "failed" && <p role="status">Could not load AI draft previews. <button onClick={overlay.retry}>Retry drafts</button></p>}
+    {ghosts.length > 0 && <p className="calendar-ai-legend">AI drafts are not saved entries and do not count toward totals.</p>}
     {googleEvents.length > 0 && context.filter && <p className="muted">Read-only Google events are shown independently of TimeTrace filters.</p>}
     {dialog}
     {liveUnavailable && <p role="status">Live timer placement unavailable. Saved schedule and totals are separate.</p>}
@@ -261,6 +267,7 @@ function CalendarWorkspace() {
   const planningResize = usePlanningResize();
   const canDrop = !listLayout;
   const [readVersion, setReadVersion] = useState(0);
+  const aiVersion = useAIRevision(aiAppliedChanged);
   const [knownTaskColors, setKnownTaskColors] = useState(() => new Map<string, PlanningTask["color"]>());
   const tasksRead = useCallback((status: string, rows: PlanningTask[]) => {
     setKnownTaskColors(previous => {
@@ -353,7 +360,7 @@ function CalendarWorkspace() {
     <CalendarTimers holdPlanActions={actions.planBlocked} changed={() => committed({})} openRequest={openTimers} />
     <div className="calendar-workspace" ref={planningResize.workspace}
       style={{ "--planning-rail-width": `${planningResize.width}px` } as CSSProperties}>
-      <CalendarPlanning canDrop={canDrop} drop={planningDrop} taskVersion={actions.taskVersion} newTaskRequest={newTaskRequest} context={context} colors={settings} settings={settings} tasksRead={tasksRead} updateFilters={planning => {
+      <CalendarPlanning canDrop={canDrop} drop={planningDrop} taskVersion={actions.taskVersion + aiVersion} newTaskRequest={newTaskRequest} context={context} colors={settings} settings={settings} tasksRead={tasksRead} updateFilters={planning => {
         const next = { ...context, planning };
         history.replaceState(null, "", calendarHref(calendarPath, next));
         setContext(next);

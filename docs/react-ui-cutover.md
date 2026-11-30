@@ -35,8 +35,8 @@ another save or clear its protection simply because the new display is available
 legacy-only work before cutover, or use the rollback switch to review it safely afterward.
 
 React Preferences opens the existing AI behavior and provider settings at the old settings URLs.
-The React Assistant restores chat and insights, but proposal and instruction review, undo/reapply,
-and the Calendar draft overlay still require legacy rollback. Standalone AI Quick Add was not ported.
+The React Assistant supports chat, insights, proposal and instruction decisions, undo/reapply,
+and a separate Calendar overlay of pending session proposals. Standalone AI Quick Add was not ported.
 This is not deletion of the old frontend. React still uses shared browser assets for settings,
 timer operations, and recovery.
 [Permanent cleanup](https://github.com/sinsenti/TimeTrace/issues/123) requires a separate explicit

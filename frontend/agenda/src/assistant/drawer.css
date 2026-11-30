@@ -83,6 +83,25 @@
 .assistant-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .assistant-summary div { padding: .65rem; border-radius: .65rem; background: var(--assistant-tint); }
 .assistant-summary dd { margin: 0; font-weight: 700; }
+.assistant-review-list { padding: 0; list-style: none; }
+.assistant-review-list button { width: 100%; text-align: start; margin-bottom: .35rem; }
+.assistant-review-list small { display: block; color: var(--muted); }
+.assistant-review-list strong, .assistant-proposal-card { overflow-wrap: anywhere; }
+.assistant-proposal-card {
+  margin-block: .6rem; padding: .65rem .75rem; background: var(--assistant-tint);
+  border: 1px solid var(--assistant-line); border-radius: .6rem;
+}
+.assistant-proposal-heading { display: flex; justify-content: space-between; gap: .65rem; }
+.assistant-proposal-heading small { color: var(--muted); text-transform: capitalize; }
+.assistant-proposal-fields > div { display: grid; grid-template-columns: minmax(5rem, 1fr) 2fr; gap: .4rem; margin-block: .2rem; }
+.assistant-proposal-fields dd { margin: 0; white-space: pre-wrap; }
+.assistant-proposal-fields del { color: var(--muted); }
+.assistant-instruction-text { white-space: pre-wrap; }
+.assistant-proposal-card textarea {
+  display: block; width: 100%; resize: vertical; font: inherit; color: inherit;
+  background: var(--panel); border: 1px solid var(--border); border-radius: .4rem; padding: .4rem .55rem;
+}
+.assistant-review-notice { padding: .45rem .6rem; border-inline-start: 2px solid var(--accent); }
 @media (max-width: 640px) {
   .assistant-drawer:not([hidden]) { inset: 0; width: 100%; border: 0; border-radius: 0; }
 }

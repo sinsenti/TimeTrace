@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { aiAppliedChanged } from "../assistant/review-events";
 import { PreviewNavigation } from "../preview-navigation";
 import { legacyUiEnabled, previewLinks, previewRoutes } from "../preview-routes";
 import { localDay } from "../local-day";
@@ -113,10 +114,12 @@ export default function TasksPage() {
     const visibility = () => { if (document.visibilityState === "visible") readOnReturn(); };
     addEventListener("popstate", restore);
     addEventListener("pageshow", readOnReturn);
+    addEventListener(aiAppliedChanged, readOnReturn);
     document.addEventListener("visibilitychange", visibility);
     return () => {
       removeEventListener("popstate", restore);
       removeEventListener("pageshow", readOnReturn);
+      removeEventListener(aiAppliedChanged, readOnReturn);
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [readBoardAndDetails]);
