@@ -98,11 +98,13 @@ class AllDayEventService:
             payload = change.model_dump_json(exclude_unset=True, exclude={"confirmation"})
             token = sha256(f"{occurrence_id}:{payload}".encode()).hexdigest()
             if change.confirmation != token:
+                last_new = max(part.last_slot() or plan.preview_from for part in plan.segments)
                 return ChangeResult(
                     confirmation=token,
                     preview_from=plan.preview_from,
                     next_before=_preview_dates(series.segments, plan.preview_from),
                     next_after=_preview_dates(plan.segments, plan.preview_from),
+                    removed_later_starts=_preview_dates(series.segments, shift(last_new, 1), include_moves=False),
                     removed_exceptions=plan.removed_exceptions,
                 )
         condition = (LocalAllDayEvent.id == row.id, LocalAllDayEvent.revision == change.revision)
@@ -126,12 +128,15 @@ class AllDayEventService:
         return ChangeResult()
 
 
-def _preview_dates(segments: list[Segment], start: date) -> list[date]:
+def _preview_dates(segments: list[Segment], start: date, *, include_moves: bool = True) -> list[date]:
     """A bounded sample alongside the new repeat settings and all removed one-time edits."""
-    return sorted(
-        {
-            segment.fields(slot).start_date
-            for segment in segments
-            for slot in islice((day for day in segment.slots(start, date.max) if day not in segment.skips), 8)
-        }
-    )[:8]
+    dates = set()
+    for part in segments:
+        slots = (
+            slot
+            for slot in part.slots(start, date.max)
+            if slot not in part.skips
+            and (include_moves or slot not in part.overrides or part.overrides[slot].start_date is None)
+        )
+        dates.update(part.fields(slot).start_date for slot in islice(slots, 8))
+    return sorted(dates)[:8]

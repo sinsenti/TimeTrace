@@ -141,6 +141,8 @@ function EventDialog({ selection: { event, launcher, day }, close, refresh }: {
       <p>Repeat change from {review.preview.preview_from}. Review the dates before saving.</p>
       <p>Previous upcoming starts (up to 8): {review.preview.next_before?.join(", ") || "none"}</p>
       <p>New upcoming starts (up to 8): {review.preview.next_after?.join(", ") || "none"}</p>
+      {!!review.preview.removed_later_starts?.length &&
+        <p>Later occurrences that will be removed (up to 8): {review.preview.removed_later_starts.join(", ")}</p>}
       {!!review.preview.removed_exceptions?.length && <><p>One-time changes that will be removed:</p><ul>
         {review.preview.removed_exceptions.map((row, i) => <li key={i}>{row.title} · {row.start_date}</li>)}
       </ul></>}

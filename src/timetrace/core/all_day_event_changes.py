@@ -10,6 +10,7 @@ from timetrace.core.all_day_events import (
     EventFields,
     EventInput,
     EventModel,
+    OccurrenceOverride,
     Repeat,
     Segment,
     period,
@@ -46,6 +47,7 @@ class ChangeResult(EventModel):
     preview_from: date | None = None
     next_before: list[date] = Field(default_factory=list)
     next_after: list[date] = Field(default_factory=list)
+    removed_later_starts: list[date] = Field(default_factory=list)
     removed_exceptions: list[EventFields] = Field(default_factory=list)
 
 
@@ -70,16 +72,13 @@ def _change_one(segment: Segment, slot: date, detached: bool, change: EventChang
     if "start_date" in edits and "end_date" not in edits:
         values["end_date"] = shift(edits["start_date"], current.days)
     updated = EventFields.model_validate(values)
-    patch = {**overrides.get(slot, {})}
-    for key in ("title", "notes"):
-        if key in edits and getattr(updated, key) != getattr(current, key):
+    previous = overrides.get(slot)
+    patch = previous.model_dump(exclude_unset=True) if previous else {}
+    for key in ("title", "notes", "start_date", "days"):
+        if getattr(updated, key) != getattr(current, key):
             patch[key] = getattr(updated, key)
-    if updated.start_date != current.start_date:
-        patch["start_date"] = updated.start_date.isoformat()
-    if updated.days != current.days:
-        patch["days"] = str(updated.days)
     if patch:
-        overrides[slot] = patch
+        overrides[slot] = OccurrenceOverride.model_validate(patch)
 
 
 def _transfer(old: Segment, new: Segment, lower: date, new_boundary: date, truncating: bool) -> list[EventFields]:
@@ -92,25 +91,25 @@ def _transfer(old: Segment, new: Segment, lower: date, new_boundary: date, trunc
             return slot
         return period_start(new.anchor, base_index + period(old.anchor, slot, old.cadence) - offset, new.cadence)
 
-    for slot in old.skips:
-        if slot >= lower and (target := equivalent(slot)) is not None and new.contains(target):
-            new.skips.add(target)
-    for slot, patch in sorted(old.overrides.items()):
+    for slot in old.skips | old.unmatched_skips:
         if slot < lower:
             continue
-        target = equivalent(slot)
-        if target is not None and new.contains(target) and target not in new.overrides and target not in new.skips:
-            new.overrides[target] = patch
-        elif truncating:
-            removed.append(old.fields(slot))
-        elif "start_date" in patch:
-            new.detached[slot] = patch
-
-    for slot, patch in sorted(old.detached.items()):
-        if slot >= lower:
-            if truncating and not new.contains(slot):
-                removed.append(old.fields(slot, True))
-            else:
+        target = slot if slot in old.unmatched_skips else equivalent(slot)
+        if target is not None and new.contains(target) and target not in new.overrides:
+            new.skips.add(target)
+        else:
+            new.unmatched_skips.add(slot)
+    last = new.last_slot() if truncating else None
+    for detached, overrides in ((False, old.overrides), (True, old.detached)):
+        for slot, patch in sorted(overrides.items()):
+            if slot < lower:
+                continue
+            target = slot if detached else equivalent(slot)
+            if target is not None and new.contains(target) and target not in new.overrides and target not in new.skips:
+                new.overrides[target] = patch
+            elif truncating and (not new.base.repeat or target is not None and last is not None and target > last):
+                removed.append(old.fields(slot, detached))
+            elif patch.start_date is not None:
                 new.detached[slot] = patch
     return removed
 
@@ -139,7 +138,9 @@ def _shared_fields_change(
         tail = Segment(base=_change_base(segment.tail_at(boundary), edits, days), cutoff=segment.cutoff)
         _transfer(segment, tail, boundary, boundary, False)
     # Detached changes are scoped by original date, even in a gap before the next nominal slot.
-    tail.detached.update({key: patch for key, patch in segment.detached.items() if key >= slot})
+    transferred_from = boundary or date.max
+    tail.detached.update({key: patch for key, patch in segment.detached.items() if slot <= key < transferred_from})
+    tail.unmatched_skips.update(key for key in segment.unmatched_skips if slot <= key < transferred_from)
     return ChangePlan(_prefix(segments, index, slot) + [tail] + _updated_bases(segments[index + 1 :], edits, days))
 
 
@@ -149,7 +150,7 @@ def _updated_bases(segments: list[Segment], edits: dict, days: int | None) -> li
 
 def _prefix(segments: list[Segment], index: int, boundary: date) -> list[Segment]:
     segment = segments[index].before(boundary)
-    if boundary <= segment.anchor and not segment.detached:
+    if boundary <= segment.anchor and not (segment.detached or segment.unmatched_skips):
         return segments[:index]
     return [*segments[:index], segment]
 
@@ -201,20 +202,20 @@ def plan_change(segments: list[Segment], index: int, slot: date, detached: bool,
     )
     updated = Segment(base=base)
     old_repeat, new_repeat = nominal.repeat, base.repeat
-    truncating = (
-        "repeat" in edits
-        and old_repeat is not None
-        and (
-            new_repeat is None
-            or (new_repeat.count is not None and (old_repeat.count is None or new_repeat.count < old_repeat.count))
-            or (new_repeat.until is not None and (old_repeat.until is None or new_repeat.until < old_repeat.until))
-        )
-    )
     affected = segments if scope == "all" else segments[index:]
+    old_counts = [part.slot_count(boundary if i == 0 else part.anchor) for i, part in enumerate(affected)]
+    new_count = updated.slot_count(updated.anchor)
+    fewer_slots = new_count is not None and (
+        None in old_counts or new_count < sum(count for count in old_counts if count is not None)
+    )
+    ending_repeat = old_repeat is not None and new_repeat is None
+    same_pattern = new_repeat is not None and old_repeat is not None and new_repeat.frequency == old_repeat.frequency
+    truncating = ending_repeat or (fewer_slots and same_pattern)
+    preview_needed = ending_repeat or fewer_slots
     removed = []
     for position, old in enumerate(affected):
         lower = boundary if position == 0 else old.anchor
         equivalent_boundary = shifted if position == 0 else shift(shifted, (old.anchor - boundary).days)
         removed.extend(_transfer(old, updated, lower, equivalent_boundary, truncating))
     prefix = [] if scope == "all" else _prefix(segments, index, boundary)
-    return ChangePlan([*prefix, updated], removed, boundary if truncating else None)
+    return ChangePlan([*prefix, updated], removed, min(boundary, shifted) if preview_needed else None)

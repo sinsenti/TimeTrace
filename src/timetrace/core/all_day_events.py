@@ -1,5 +1,6 @@
 """Calendar-date recurrence for local informational events."""
 
+from bisect import bisect_left
 from datetime import date
 from typing import Literal
 
@@ -82,12 +83,20 @@ def period_start(anchor: date, index: int, frequency: str) -> date | None:
         return None
 
 
+class OccurrenceOverride(EventModel):
+    title: str | None = None
+    notes: str | None = None
+    start_date: date | None = None
+    days: int | None = Field(default=None, ge=1)
+
+
 class Segment(EventModel):
     base: EventInput
     cutoff: date | None = None  # Split/delete boundary, exclusive, keeps the original cadence.
-    overrides: dict[date, dict[str, str]] = Field(default_factory=dict)
+    overrides: dict[date, OccurrenceOverride] = Field(default_factory=dict)
     skips: set[date] = Field(default_factory=set)
-    detached: dict[date, dict[str, str]] = Field(default_factory=dict)
+    detached: dict[date, OccurrenceOverride] = Field(default_factory=dict)
+    unmatched_skips: set[date] = Field(default_factory=set)
 
     @property
     def anchor(self) -> date:
@@ -130,14 +139,52 @@ class Segment(EventModel):
     def contains(self, slot: date) -> bool:
         return any(self.slots(slot, shift(slot, 1)))
 
+    def last_slot(self) -> date | None:
+        if not self.base.repeat:
+            return self.anchor if self.cutoff is None or self.anchor < self.cutoff else None
+        last_possible = shift(date.max, -1)
+        if self.cutoff:
+            last_possible = min(last_possible, shift(self.cutoff, -1))
+        if self.base.repeat.until:
+            last_possible = min(last_possible, self.base.repeat.until)
+        index = period(self.anchor, last_possible, self.cadence)
+        if self.base.repeat.count is not None and index >= self.base.repeat.count:
+            # Search period ranks, not occurrence dates; invalid dates do not consume a rank.
+            max_gap = {"monthly": 2, "yearly": 8}.get(self.cadence, 1)
+            search_limit = min(index + 2, self.base.repeat.count * max_gap + 2)
+            first_excess = bisect_left(range(search_limit), self.base.repeat.count, key=self.count_before)
+            index = min(index, first_excess - 1)
+        for i in range(index, -1, -1):
+            slot = period_start(self.anchor, i, self.cadence)
+            if slot is not None and self.anchor <= slot <= last_possible:
+                return slot
+        return None
+
+    def slot_count(self, start: date) -> int | None:
+        """Number of nominal slots at or after start, or None for a never-ending rule."""
+        repeat = self.base.repeat
+        if repeat and not (self.cutoff or repeat.until or repeat.count):
+            return None
+        last = self.last_slot()
+        if last is None or last < start:
+            return 0
+        if not repeat:
+            return 1
+        first_index = max(0, period(self.anchor, start, self.cadence))
+        candidate = period_start(self.anchor, first_index, self.cadence)
+        if candidate is not None and candidate < start:
+            first_index += 1
+        last_index = period(self.anchor, last, self.cadence)
+        return self.count_before(last_index + 1) - self.count_before(first_index)
+
     def fields(self, slot: date, detached: bool = False) -> EventFields:
-        patch = (self.detached if detached else self.overrides).get(slot, {})
-        start = date.fromisoformat(patch["start_date"]) if "start_date" in patch else slot
+        patch = (self.detached if detached else self.overrides).get(slot)
+        start = patch.start_date if patch and patch.start_date is not None else slot
         return EventFields(
-            title=patch.get("title", self.base.title),
-            notes=patch.get("notes", self.base.notes),
+            title=patch.title if patch and patch.title is not None else self.base.title,
+            notes=patch.notes if patch and patch.notes is not None else self.base.notes,
             start_date=start,
-            end_date=shift(start, int(patch.get("days", self.base.days))),
+            end_date=shift(start, patch.days if patch and patch.days is not None else self.base.days),
         )
 
     def before(self, boundary: date) -> Segment:
@@ -147,6 +194,7 @@ class Segment(EventModel):
                 "overrides": {slot: patch for slot, patch in self.overrides.items() if slot < boundary},
                 "skips": {slot for slot in self.skips if slot < boundary},
                 "detached": {slot: patch for slot, patch in self.detached.items() if slot < boundary},
+                "unmatched_skips": {slot for slot in self.unmatched_skips if slot < boundary},
             }
         )
 
@@ -172,17 +220,14 @@ class EventSeries(EventModel):
         unbounded = False
         for segment in self.segments:
             starts.append(segment.anchor)
-            if segment.cutoff is not None:
-                ends.append(shift(segment.cutoff, segment.base.days))
-            elif segment.base.repeat is None:
-                ends.append(segment.base.end_date)
-            elif segment.base.repeat.until:
-                ends.append(shift(segment.base.repeat.until, segment.base.days))
-            else:
-                unbounded = True  # A count is enforced on projection; this is only an index envelope.
+            repeat = segment.base.repeat
+            if repeat and not (segment.cutoff or repeat.until or repeat.count):
+                unbounded = True
+            elif (last := segment.last_slot()) is not None:
+                ends.append(shift(last, segment.base.days))
             for detached, patches in ((False, segment.overrides), (True, segment.detached)):
                 for slot in patches:
                     event = segment.fields(slot, detached)
                     starts.append(event.start_date)
                     ends.append(event.end_date)
-        return min(starts), None if unbounded else max(ends)
+        return min(starts), None if unbounded else max(ends, default=min(starts))

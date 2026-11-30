@@ -20,3 +20,12 @@ a shorter repeat or turning repeat off.
 The local date-only model is independent of task recurrence and Google sync. Calendar and Agenda
 read the same half-open date range API; local writes do not use scheduled-session or timer routes.
 See [#131](https://github.com/sinsenti/TimeTrace/issues/131) for matching rules and examples.
+
+## Verification
+
+The public daemon tests cover recurrence, exception matching, shortening previews, fresh and
+copied database upgrades, and persistence across daemon restarts. The fake Google test checks
+source isolation. The [browser probe](../tests/browser_react_local_all_day_131.js) drives the
+real Calendar and Agenda at port 8313 against a scratch database. It covers the March daylight
+saving transition in Los Angeles and checks the same dates in Pacific/Kiritimati, then verifies
+reload, one-occurrence edits, skips, a repeat split, and canceling a shortening preview.

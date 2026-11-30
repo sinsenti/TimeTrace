@@ -99,6 +99,33 @@ def test_cadence_change_keeps_unmatched_move_without_canceling_new_slots(client)
     assert client.get("/all-day-events?start=2026-06-01&end=2026-07-01").json() == []
 
 
+def test_restoring_cadence_reattaches_moves_and_skips_to_their_original_dates(client):
+    dates = _weekly(client)
+    assert _change(client, dates["2026-05-18"], {"start_date": "2026-05-20"}).is_success
+    assert _change(client, _may(client)["2026-05-25"], {}, action="delete").is_success
+    for cadence in ("monthly", "weekly"):
+        result = _change(client, _may(client)["2026-05-11"], {"repeat": {"frequency": cadence}}, scope="following")
+        assert result.status_code == 200 and result.json()["confirmation"] is None
+    assert list(_may(client)) == ["2026-05-04", "2026-05-11", "2026-05-20"]
+
+
+def test_moving_the_start_of_a_date_limited_series_previews_the_shorter_result(client):
+    event = client.post(
+        "/all-day-events",
+        json={
+            "title": "Short series",
+            "start_date": "2026-05-04",
+            "end_date": "2026-05-05",
+            "repeat": {"frequency": "weekly", "until": "2026-05-25"},
+        },
+    ).json()
+    result = _change(client, event, {"start_date": "2026-05-11", "end_date": "2026-05-12"}, scope="all")
+    assert result.status_code == 200
+    assert result.json()["confirmation"]
+    assert result.json()["next_after"] == ["2026-05-11", "2026-05-18", "2026-05-25"]
+    assert list(_may(client)) == ["2026-05-04", "2026-05-11", "2026-05-18", "2026-05-25"]
+
+
 def test_scoped_rename_uses_original_slot_and_preserves_explicit_fields(client):
     dates = _weekly(client)
     assert _change(client, dates["2026-05-18"], {"start_date": "2026-05-06", "title": "Special recycling"}).is_success
@@ -128,6 +155,7 @@ def test_shortening_previews_removed_move_and_confirms_same_revision(client):
     preview = client.post(path, json=payload).json()
     assert preview["confirmation"]
     assert preview["next_after"] == ["2026-05-04", "2026-05-11"]
+    assert preview["removed_later_starts"][:2] == ["2026-05-18", "2026-06-01"]
     assert [row["start_date"] for row in preview["removed_exceptions"]] == ["2026-05-23"]
     assert "2026-05-23" in _may(client)  # Closing the preview does not save anything.
     result = client.post(path, json=payload | {"confirmation": preview["confirmation"]})

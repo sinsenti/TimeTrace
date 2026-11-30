@@ -1665,6 +1665,8 @@ export interface components {
             preview_from?: string | null;
             /** Removed Exceptions */
             removed_exceptions?: components["schemas"]["EventFields"][];
+            /** Removed Later Starts */
+            removed_later_starts?: string[];
         };
         /**
          * ChartType
