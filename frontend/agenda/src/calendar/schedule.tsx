@@ -59,6 +59,7 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
   const grid = useRef<HTMLDivElement>(null);
   const calendar = useRef<FullCalendar>(null);
   const dropRail = useRef<HTMLElement | null>(null);
+  const droppedOnRail = useRef(false);
   function clearDropHint() {
     dropRail.current?.removeAttribute("data-schedule-drop");
     dropRail.current = null;
@@ -119,6 +120,7 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       // Off-grid drops need the drag-stop event even when CSS transitions don't complete.
       dragRevertDuration={0}
       eventDragStart={({ event }) => {
+        droppedOnRail.current = false;
         const row = byId.get(event.id);
         if (!row || !gestures?.canRemove(row)) return;
         dropRail.current = document.getElementById("calendar-planning");
@@ -130,9 +132,17 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
         clearDropHint();
         if (row && rail && gestures?.canRemove(row) &&
           jsEvent.clientX >= rail.left && jsEvent.clientX < rail.right &&
-          jsEvent.clientY >= rail.top && jsEvent.clientY < rail.bottom) gestures.remove(row, el);
+          jsEvent.clientY >= rail.top && jsEvent.clientY < rail.bottom) {
+          droppedOnRail.current = true;
+          gestures.remove(row, el);
+        }
       }}
-      eventDrop={arg => propose(arg, context.view === "dayGridMonth" ? { start: arg.delta.days, end: arg.delta.days } : undefined)}
+      eventDrop={arg => {
+        // FullCalendar can still register a grid hit from the dragged block's center
+        // after the pointer has already landed in the planning rail.
+        if (droppedOnRail.current) { arg.revert(); return; }
+        propose(arg, context.view === "dayGridMonth" ? { start: arg.delta.days, end: arg.delta.days } : undefined);
+      }}
       eventResize={arg => propose(arg, context.view === "dayGridMonth" ? { start: arg.startDelta.days, end: arg.endDelta.days } : undefined)}
       select={({ start, end, allDay, view, jsEvent }) => {
         if (!jsEvent) return; // Keyboard highlighting is a preview, not a selection gesture.

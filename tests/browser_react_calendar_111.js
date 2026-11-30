@@ -61,7 +61,7 @@ async function probeCalendarWrites(phase) {
   const utc = value => new Date(value).toISOString();
   const scheduledCard = id => [...document.querySelectorAll('a.calendar-event-scheduled_session:not(.fc-event-mirror)')]
     .find(link => new URL(link.href).searchParams.get('entry') === id);
-  async function dragScheduleToRail(id) {
+  async function dragScheduleToRail(id, confirmLabel = 'Remove schedule only — keep recorded work') {
     const rail = document.getElementById('calendar-planning');
     if (!rail.open) rail.querySelector('summary').click();
     const card = await wait(() => scheduledCard(id), 'Missing scheduled grid card');
@@ -87,12 +87,31 @@ async function probeCalendarWrites(phase) {
     send(source, 'mousemove', x - 12, y);
     send(destination, 'mousemove', targetX, targetY);
     send(destination, 'mouseup', targetX, targetY);
-    await wait(() => button('Remove schedule only — keep recorded work'), 'Rail drop did not open removal review');
+    await wait(() => button(confirmLabel), 'Rail drop did not open removal review');
     await wait(() => scheduledCard(id) && getComputedStyle(scheduledCard(id)).visibility === 'hidden',
       'Dropped schedule still visible behind the confirmation');
   }
   const meta = 'tt-calendar-111-browser';
   try {
+    if (phase === 'schedule-only') {
+      const task = await api('/api/tasks', 'POST', {title: `Schedule only ${crypto.randomUUID().slice(0, 8)}`});
+      const day = '2092-07-14';
+      const plan = await api('/scheduled-sessions', 'POST', {
+        task_id: task.id, start_time: utc(`${day}T08:30`), end_time: utc(`${day}T09:00`),
+      });
+      await go(day);
+      await dragScheduleToRail(plan.id, 'Remove scheduled time');
+      check(!text('recorded work', activeDialog()) && !text('recorded entries', activeDialog()), 'Unlinked removal mentions nonexistent work');
+      check(writes.length === 0, 'Drop sent a write before confirmation');
+      await click('Remove scheduled time');
+      await wait(() => text('Schedule removed.', activeDialog()), 'Removal not acknowledged');
+      check(!text('Recorded work was kept.', activeDialog()), 'Unlinked removal receipt mentions nonexistent work');
+      await click('Done');
+      await wait(() => !scheduledCard(plan.id), 'Removed plan still rendered');
+      check((await realFetch(`/scheduled-sessions/${plan.id}`)).status === 404 && (await api(`/api/tasks/${task.id}`)).id === task.id,
+        'Schedule removal did not preserve the exact task');
+      return {writes};
+    }
     if (phase === 'desktop') {
       check(innerWidth > 704, 'Use the desktop viewport');
       const task = await api('/api/tasks', 'POST', {title: `Calendar synthetic 111 ${crypto.randomUUID().slice(0, 8)}`});
@@ -274,7 +293,7 @@ async function probeCalendarWrites(phase) {
       check((await api(`/api/tasks/${task.id}`)).estimated_minutes === 17, 'Series resize rewrote task estimate');
       await go('2090-02-07', anchor(7));
       await click('Remove, delete or fit schedule');
-      await click('Remove schedule only — keep recorded work');
+      await click('Remove scheduled time');
       await wait(() => text('This projected occurrence was skipped.'), 'Exact skip not acknowledged');
       await click('Done');
       check((await realFetch(`/scheduled-sessions/${encodeURIComponent(anchor(7))}`)).status === 404, 'Skipped ghost still available');

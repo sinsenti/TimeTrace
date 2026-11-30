@@ -73,7 +73,8 @@ snapshot.
   attachment, and Google publication still require review in the same dialog.
   Drag a scheduled block onto a task in **Planning tasks** to unschedule it. The rail
   highlights and the block disappears behind the confirmation; Cancel restores it.
-  Confirming removes only the scheduled time, not the task or any recorded work.
+  Confirming removes only the scheduled time, not the task. The prompt mentions keeping
+  recorded work only when there are entries explicitly linked to that session.
   In dated time grids, drag a scheduled or uncertain
   legacy session to move it, or drag its bottom edge to resize its known end. The gesture opens
   the existing edit dialog with the proposed times and any recurrence-scope choices. The grid

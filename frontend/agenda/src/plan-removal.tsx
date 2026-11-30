@@ -41,6 +41,7 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
   }
 
   const manifest = read.status === "ready" ? read.data.manifest : null;
+  const hasLinkedWork = Boolean(manifest?.work.length);
   return <PlanDialog title={onlySchedule ? "Remove scheduled time?" : "Review scheduled session actions"} launcher={launcher} cancel={cancel}>
     {confirmation.result ? <PlanConfirmationResult result={confirmation.result} close={close} /> : <>
       {read.status === "loading" && <p role="status">Loading exact affected records…</p>}
@@ -56,22 +57,26 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
           <dt>Current schedule</dt>
           <dd>{manifestInterval(manifest.plan.start_time, manifest.plan.end_time)}</dd>
         </dl>
-        {plan.is_virtual ? <p>Removing the schedule skips only this exact projected occurrence. The series and recorded work stay unchanged.</p> : <>
-          <p><strong>Remove schedule only</strong> keeps all recorded work and task status. It explicitly detaches the linked entries below.</p>
-          {!onlySchedule && <>
-          <p><strong>Delete everything</strong> removes the plan and each whole linked entry, including time outside the schedule. This cannot be undone.</p>
-          <p><strong>Fit schedule to recorded work</strong> changes only the current schedule to the outer bounds of linked entries, including any gaps. Original plan and work stay unchanged.</p>
-          <p>Same-task overlap alone does not link or remove work.</p>
+        {plan.is_virtual ? <p>Removing the schedule skips only this occurrence. The rest of the series stays unchanged.</p> : <>
+          {hasLinkedWork
+            ? <p><strong>Remove schedule only</strong> detaches the linked entries below without deleting them or changing task status.</p>
+            : <p>This removes the scheduled time without changing the task.</p>}
+          {!onlySchedule && hasLinkedWork && <>
+            <p><strong>Delete everything</strong> removes the plan and each whole linked entry, including time outside the schedule. This cannot be undone.</p>
+            <p><strong>Fit schedule to recorded work</strong> changes only the current schedule to the outer bounds of linked entries, including any gaps. Original plan and work stay unchanged.</p>
+            <p>Same-task overlap alone does not link or remove work.</p>
           </>}
         </>}
         {read.data.google_effect && <p><strong>Google Plans · {read.data.google_effect.calendar_name}:</strong> {read.data.google_effect.action === "remove_linked_plans_copy"
           ? "Removing the schedule also queues removal of the linked Google copy." : "The Google copy is kept."}</p>}
-        <h3 className="plan-manifest-title">Whole explicitly linked recorded entries ({manifest.work.length})</h3>
-        {!!manifest.work.length && <ul className="plan-manifest-work">{manifest.work.map(work => <li key={work.id}>
-          <strong>{work.id}</strong><br />
-          {work.end_time ? manifestInterval(work.start_time, work.end_time) : `${work.start_time} UTC · End unknown`}
-          {work.notes && <div className="notes">{work.notes}</div>}
-        </li>)}</ul>}
+        {hasLinkedWork && <>
+          <h3 className="plan-manifest-title">Whole explicitly linked recorded entries ({manifest.work.length})</h3>
+          <ul className="plan-manifest-work">{manifest.work.map(work => <li key={work.id}>
+            <strong>{work.id}</strong><br />
+            {work.end_time ? manifestInterval(work.start_time, work.end_time) : `${work.start_time} UTC · End unknown`}
+            {work.notes && <div className="notes">{work.notes}</div>}
+          </li>)}</ul>
+        </>}
         <details className="plan-manifest-details">
           <summary>Exact manifest and dependencies (UTC)</summary>
           <pre>{JSON.stringify(manifest, null, 2)}</pre>
@@ -79,7 +84,7 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
         <p>{onlySchedule ? "Confirm to remove this scheduled time, or cancel." : "Choose an action to confirm this exact review, or cancel."}</p>
         <ul className="plan-manifest-actions">{removalActions.filter(action => !onlySchedule || action === "remove_schedule").map(action => <li key={action}>
           <button type="button" disabled={confirmation.attempted || !!read.data.blocked[action].length} onClick={() => apply(action)}>
-            {labels[action]}
+            {action === "remove_schedule" && !hasLinkedWork ? "Remove scheduled time" : labels[action]}
           </button>
           {!!read.data.blocked[action].length && <p>{read.data.blocked[action].join(" ")}</p>}
         </li>)}</ul>

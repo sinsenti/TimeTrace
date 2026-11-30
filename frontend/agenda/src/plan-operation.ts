@@ -65,7 +65,7 @@ export async function checkPlanOperation(operation: PlanOperation) {
 
 function validate(operation: PlanOperation, response: unknown): PlanOperationResult {
   if (operation.kind === "remove") {
-    const result = response as { action?: string; operation_id?: string; plan_id?: string; plan?: SavedPlan } | null;
+    const result = response as { action?: string; operation_id?: string; plan_id?: string; plan?: SavedPlan; preserved_work_ids?: unknown } | null;
     if (result?.operation_id !== `plan-removal:${operation.operation_id}` || result.action !== operation.action ||
         typeof result.plan_id !== "string" || !result.plan_id || (operation.plan_id && operation.plan_id !== result.plan_id)) {
       throw Error("Unrecognized removal response. Check its saved operation.");
@@ -76,7 +76,9 @@ function validate(operation: PlanOperation, response: unknown): PlanOperationRes
     }
     return { removedId: result.plan_id, message: operation.action === "delete_everything"
       ? "Plan and its explicitly linked recorded work deleted."
-      : result.plan_id.startsWith("virt:") ? "This projected occurrence was skipped." : "Schedule removed. Recorded work was kept." };
+      : result.plan_id.startsWith("virt:") ? "This projected occurrence was skipped."
+        : Array.isArray(result.preserved_work_ids) && result.preserved_work_ids.length
+          ? "Schedule removed. Recorded work was kept." : "Schedule removed." };
   }
   if (!isSavedPlan(response) || (!operation.plan_id.startsWith("virt:") && response.id !== operation.plan_id) ||
       Date.parse(response.end_time) !== Date.parse(operation.end)) {
