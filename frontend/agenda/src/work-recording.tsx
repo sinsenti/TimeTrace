@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useId, useState } from "react";
 import type { components } from "./api.generated";
 import { localDay } from "./local-day";
 import { planEndpoint, planInputTime } from "./plan-times";
+import { legacyUiEnabled } from "./preview-routes";
 import { useRead } from "./use-read";
 import type { TimerResult } from "./timer-workspace";
 import { type PlanRow, type RecordingDraft, type RecordingPreview, type WorkRow, WorkHttpError, workApi } from "./work-api";
@@ -101,7 +102,8 @@ export function ManualRecordingRecovery({ changed, onSaved }: { changed: () => v
     <p>Manual recording not confirmed: <WorkInterval start={payload.start_time} end={payload.end_time} />.
       Refresh and navigation do not replay it.</p>
     {payload.operation_id ? <button type="button" disabled={busy} onClick={check}>Check recording operation (read only)</button>
-      : <a href="/agenda-view">Review the unconfirmed legacy recording in the current Agenda</a>}
+      : legacyUiEnabled() ? <a href="/agenda-view">Review the unconfirmed legacy recording in the current Agenda</a>
+        : <p role="alert">This pending recording was made in the old UI. Do not record it again. Use legacy rollback mode to review it.</p>}
     {status && <p role="status">{status}</p>}
   </div>;
 }

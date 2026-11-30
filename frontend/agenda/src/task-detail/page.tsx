@@ -2,7 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref
 import { localDay } from "../local-day";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { PreviewNavigation } from "../preview-navigation";
-import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
+import { legacyUiEnabled, pageHref, previewLinks, previewRoutes } from "../preview-routes";
 import { taskDetailContext } from "./context";
 import { addChild, clearSchedules, deleteTask, readDetail, saveTask, TaskRequestError, type Stats, type TaskUpdate, type Node, type Policy } from "./data";
 import { Completion } from "./completion";
@@ -66,7 +66,7 @@ function History({ stats, fallback }: { stats: Stats; fallback: string }) {
         {href && <a href={href} target="_blank" rel="noopener">{isMidnightPoint ? "Open Agenda day" : "Open exact entry in Agenda"}<span className="td-sr"> · {row.id.slice(-8)} (new tab)</span></a>}
       </li>;
     })}</ul>}
-    {stats.sessions.length > 0 && <p><a href={`${fallback}#detail_session_focus`} target="_blank" rel="noopener">Edit legacy session history in current Task details (new tab)</a></p>}
+    {legacyUiEnabled() && stats.sessions.length > 0 && <p><a href={`${fallback}#detail_session_focus`} target="_blank" rel="noopener">Edit legacy session history in current Task details (new tab)</a></p>}
   </section>;
 }
 

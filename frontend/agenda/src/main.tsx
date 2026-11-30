@@ -17,6 +17,6 @@ const pages = {
 };
 const path = location.pathname as keyof typeof pages;
 const Page = pages[path] ?? pages[previewRoutes.agenda.preview]; // Vite's local root opens Agenda.
-createRoot(document.getElementById("root")!).render(<Suspense fallback={<main><p role="status">Loading preview…</p></main>}>
+createRoot(document.getElementById("root")!).render(<Suspense fallback={<main><p role="status">Loading TimeTrace…</p></main>}>
   <Page />
 </Suspense>);

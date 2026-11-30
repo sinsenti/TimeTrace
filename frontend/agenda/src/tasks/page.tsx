@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PreviewNavigation } from "../preview-navigation";
-import { previewLinks, previewRoutes } from "../preview-routes";
+import { legacyUiEnabled, previewLinks, previewRoutes } from "../preview-routes";
 import { localDay } from "../local-day";
 import { currentTaskHref } from "../task-detail/context";
 import { TaskWorkspace, type WorkspaceActivity } from "../task-detail/page";
@@ -264,7 +264,7 @@ export default function TasksPage() {
           {context.selected ? <>
             <div className="tasks-actions tasks-inspector-support">
               <button type="button" onClick={() => focusHierarchy(context.selected)}>Back to hierarchy</button>
-              <a className="tasks-action-link" href={currentTaskHref(context.selected)} target="_blank" rel="noopener">Open current exact task (new tab)</a>
+              {legacyUiEnabled() && <a className="tasks-action-link" href={currentTaskHref(context.selected)} target="_blank" rel="noopener">Open current exact task (new tab)</a>}
             </div>
             <TaskWorkspace key={context.selected} id={context.selected} fallback={currentTaskHref(context.selected)}
               returnTo={taskBoardHref(previewRoutes.tasks.preview, context)} inline={{

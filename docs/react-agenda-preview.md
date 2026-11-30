@@ -1,7 +1,7 @@
 # React Agenda preview
 
-The **opt-in** preview at `/agenda-preview` shares the daemon and data with `/agenda-view`, which
-remains the default. Its Calendar link opens the [shared React web preview](react-web-preview.md)
+React Agenda at `/agenda-preview` is the default UI for Agenda. `/agenda-view` redirects there
+unless the explicit [legacy rollback switch](react-ui-cutover.md) is enabled. Its Calendar link opens the [React web UI](react-web-preview.md)
 on the selected date, leaving the Agenda tab in place. It reads a local day ([#87](https://github.com/sinsenti/TimeTrace/issues/87)) and
 supports task timer Start, selection, Pause, Resume and ±5 adjustments ([#88](https://github.com/sinsenti/TimeTrace/issues/88)),
 [reviewed Stop](#reviewed-stop-89) ([#89](https://github.com/sinsenti/TimeTrace/issues/89)), [scheduled-session actions](#scheduled-sessions-90) ([#90](https://github.com/sinsenti/TimeTrace/issues/90)),
@@ -14,10 +14,10 @@ current Agenda.
 
 ## Build and run locally
 
-The default daemon still needs only Python. The preview build uses Node **22.18+** and npm, runs
-without a Node server, and writes ignored assets to `src/timetrace/interfaces/api/static/react-agenda/`.
-Use an editable source checkout (`uv sync`); a Python-only install may not have this optional build.
-Without the build the preview shows build instructions and a link back; the main app is unaffected.
+The web build uses Node **22.18+** and npm, runs without a Node server, and writes ignored assets
+to `src/timetrace/interfaces/api/static/react-agenda/`. Use an editable source checkout (`uv sync`).
+With React as default, build the assets before opening the web UI; without them the web pages show
+build instructions. The daemon's HTTP API and CLI do not require the frontend bundle.
 
 ```bash
 uv sync

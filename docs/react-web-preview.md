@@ -1,22 +1,23 @@
 # React web preview
 
-The opt-in [React web preview](https://github.com/sinsenti/TimeTrace/issues/109) uses one
-FastAPI daemon, one database and one timer authority. `/dashboard` (Calendar) and `/agenda-view`
-remain the default pages. Start at `/agenda-preview` or `/calendar-preview`; links between previews
-open ordinary tabs so the originating page's selection or unsaved inputs stay where they are.
-Destinations not yet ported open their current pages. The header on each preview also links directly
-to its current counterpart. The compact preview header follows the regular app's destination order,
-marks the current preview, and keeps appearance controls and the same-context current-page link in
-view. It wraps at narrow widths and retains touch-sized controls. It does not add an Assistant or
-change any default route. No Python-only installation needs to build the preview.
+The [React web UI](https://github.com/sinsenti/TimeTrace/issues/109) uses one FastAPI daemon,
+one database and one timer authority. It is the default, with Calendar at `/calendar-preview`
+and Agenda at `/agenda-preview`. Old URLs such as `/dashboard` and `/agenda-view` redirect to
+React with their query context. The internal `-preview` suffix and asset directory names did
+not change at cutover. Links between pages open ordinary tabs so the originating page's
+selection or unsaved inputs stay where they are.
+
+Build the frontend before running the web UI. Without the bundle, React routes return a build
+instruction page rather than falling back to the old UI. See [React default and rollback](react-ui-cutover.md)
+for the temporary `TIMETRACE_LEGACY_UI_ENABLED=true` rollback, legacy-only UI limitations and verification boundaries.
+References to the current page or side-by-side screenshots below describe the rollback/comparison mode.
 
 ## Adding a page
 
-Use the existing [optional build and generated API workflow](react-agenda-preview.md#build-and-run-locally)
+Use the existing [build and generated API workflow](react-agenda-preview.md#build-and-run-locally)
 in `frontend/agenda/`. The folder and `/static/react-agenda/` asset path retain their existing names.
 Add an explicit `*-preview` route in `interfaces/api/routers/web.py` using `serve_preview` and the
-current counterpart as its unbuilt fallback; don't add a wildcard that captures daemon resources or
-replace a default route. Register the path and label in `frontend/agenda/src/preview-routes.ts`, and
+legacy counterpart as its unbuilt fallback in rollback mode; don't add a wildcard that captures daemon resources. Register the path and label in `frontend/agenda/src/preview-routes.ts`, and
 add the page's lazy entry to `src/main.tsx`. These files are routing, not owners of page workflows.
 Use `PreviewNavigation` and preserve the page's deep-link parameters in the fallback URL. Use
 `previewLinks` for standard destinations with page-specific context overrides when needed.

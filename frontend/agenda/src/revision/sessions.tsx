@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { localDay } from "../local-day";
-import { pageHref, previewRoutes } from "../preview-routes";
+import { legacyUiEnabled, pageHref, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
 import { taskDetailHref } from "../task-detail/context";
 import { SessionRow } from "./day";
@@ -71,7 +71,7 @@ export function SessionEditor({ id, close, jump, changed, fallback, returnTo }: 
       <button type="button" ref={closeControl} disabled={editor.busy} onClick={() => void requestClose()}>Close session review</button></div>
     <p role="status">{editor.message}</p>
     <div className="revision-line"><button type="button" disabled={editor.busy || editor.loading} onClick={() => void editor.refresh()}>Refresh session and ratings</button>
-      <a href={fallback} target="_blank" rel="noopener">Current Revision with this interval</a></div>
+      {legacyUiEnabled() && <a href={fallback} target="_blank" rel="noopener">Current Revision with this interval</a>}</div>
     {evidence && saved && fields && <>
       <p className="revision-id">Selected interval: {id}</p>
       <p>{new Date(saved.start_time).toLocaleString()} – {saved.end_time ? new Date(saved.end_time).toLocaleString() : "Open"}</p>

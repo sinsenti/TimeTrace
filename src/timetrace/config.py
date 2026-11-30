@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     db_file: Path = Path.home() / ".timetrace" / "timetrace.db"
     host: str = "127.0.0.1"
     port: int = 8002
+    # Temporary rollback switch; React is the default web UI.
+    legacy_ui_enabled: bool = False
 
     # Inactivity / Idle Detection Settings
     native_notifications_enabled: bool = True

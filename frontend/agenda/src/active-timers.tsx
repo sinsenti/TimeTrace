@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { preventRepeatedButtonActivation, type TimerShortcuts } from "./agenda-keyboard";
+import { legacyUiEnabled } from "./preview-routes";
 import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./timer-workspace";
 import { formatTimerElapsed } from "./timer-display";
 import { IdleReview } from "./idle-review";
@@ -212,6 +213,6 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       {canRetry && <button type="button" disabled={state.pending} onClick={() => void control.retry()}>Retry same operation</button>}
       {state.receipt.outcome === "legacy" && <p>Resolve this hold in the existing timer controls.</p>}
     </div>}
-    <p className="timer-fallback-row"><a className="timer-fallback" href={currentLink}>More timer controls in the current Agenda</a></p>
+    {legacyUiEnabled() && <p className="timer-fallback-row"><a className="timer-fallback" href={currentLink}>More timer controls in the current Agenda</a></p>}
   </section>;
 }

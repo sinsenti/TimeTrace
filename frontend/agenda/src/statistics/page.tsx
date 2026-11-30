@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { PreviewNavigation } from "../preview-navigation";
-import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
+import { legacyUiEnabled, pageHref, previewLinks, previewRoutes } from "../preview-routes";
 import { localDay, parseLocalDay } from "../local-day";
 import { dashboardPreference, getContext, type Widget } from "./data";
 import { BoardNameEditor, useReportManagement, type ReportIntent } from "./report-management";
@@ -153,7 +153,7 @@ export default function StatisticsPage() {
         {" "}<button disabled={busy} onClick={() => void reload()}>Refresh dashboard list</button>
       </p>}
       {active && <section aria-labelledby="statistics-dashboard-title">
-        <p className="statistics-note statistics-canvas-context">Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Session buckets use the local start day. <a href={fallback}>Open current Statistics</a>.</p>
+        <p className="statistics-note statistics-canvas-context">Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Session buckets use the local start day.{legacyUiEnabled() && <> <a href={fallback}>Open current Statistics</a>.</>}</p>
         {!board && (detailFailed === active.id ? <p role="alert">Could not load this dashboard. <button disabled={busy} onClick={() => void reload()}>Retry dashboard</button></p> : <p role="status">Loading dashboard…</p>)}
         {board && <DashboardWidgets key={`${board.id}:${JSON.stringify(context)}`} widgets={board.widgets ?? []} context={context} day={dayParam}
           inspection={requested && board.id === requested ? inspection : inspection && { widget: null, target: null }}

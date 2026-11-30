@@ -6,7 +6,7 @@ import type { EventClickArg } from "@fullcalendar/core";
 import { localDay, shiftDay } from "../local-day";
 import { calendarHref, calendarScrollTime, type CalendarContext } from "./context";
 import { entryKind, entryTitle, type CalendarEntry, type CalendarTitles } from "./data";
-import { previewRoutes } from "../preview-routes";
+import { legacyUiEnabled, previewRoutes } from "../preview-routes";
 import type { LivePlacement } from "./live";
 import type { TaskPaint } from "./colors";
 
@@ -92,7 +92,7 @@ export function CalendarList({ range, context, rows, titles, live, inspect }: Sc
         {timers.length > 0 && <ul>{timers.map(timer => <li key={timer.id}>
           <a className="calendar-live-link" href={timer.href}><strong>{timer.title}</strong>
             <span>{timer.label} · {clock.format(new Date(timer.start))} – {clock.format(new Date(timer.end))}</span>
-            <span>Open exact timer in current Agenda</span></a>
+            <span>Open exact timer in {legacyUiEnabled() ? "current Agenda" : "Agenda"}</span></a>
         </li>)}</ul>}
         {entries.length ? list(entries.slice(0, 4)) : !timers.length && <p className="muted">No entries on this date.</p>}
         {entries.length > 4 && <details>

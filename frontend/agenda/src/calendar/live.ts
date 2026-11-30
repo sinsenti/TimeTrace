@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { components } from "../api.generated";
 import { client } from "../reads";
-import { pageHref, previewRoutes } from "../preview-routes";
+import { legacyUiEnabled, pageHref, previewRoutes } from "../preview-routes";
 
 export type LivePlacement = { id: string; start: string; end: string; title: string; label: string; href: string };
 
@@ -47,7 +47,7 @@ function livePlacements(status: components["schemas"]["ActiveTimerListRead"]): L
       const task = timer.task_title || (timer.task_id ? "Unavailable task" : "Taskless work");
       return [{ id: `live:${timer.id}:${segment.id}`, start: segment.start_time, end: segment.end_time,
         title: segment.notes ? `${task} · ${segment.notes}` : task, label: `Live timer · ${timer.state} · Not saved work`,
-        href: pageHref(previewRoutes.agenda.current, { timer: timer.id }) }];
+        href: pageHref(legacyUiEnabled() ? previewRoutes.agenda.current : previewRoutes.agenda.preview, { timer: timer.id }) }];
     });
   });
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { localDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
-import { previewLinks, previewRoutes } from "../preview-routes";
+import { legacyUiEnabled, previewLinks, previewRoutes } from "../preview-routes";
 import { checkFields, readSettings, selectFields } from "./fields";
 import { usePreferences } from "./use-preferences";
 import "./preferences.css";
@@ -72,13 +72,15 @@ export default function PreferencesPage() {
     <div className="preferences-workspace">
       <nav className="preferences-categories" aria-label="Settings categories">
         <span aria-current="page">Browser preferences</span>
-        <a href="/settings/ai" target="_blank" rel="noopener">AI behavior (current, new tab)</a>
-        <a href="/settings?category=providers" target="_blank" rel="noopener">Providers (current, new tab)</a>
+        {legacyUiEnabled() && <>
+          <a href="/settings/ai" target="_blank" rel="noopener">AI behavior (current, new tab)</a>
+          <a href="/settings?category=providers" target="_blank" rel="noopener">Providers (current, new tab)</a>
+        </>}
       </nav>
 
       <section className="preferences-browser" aria-labelledby="browser-preferences-heading">
         <h2 id="browser-preferences-heading">Browser preferences</h2>
-        <p>Preferences are saved in this browser. Inactivity detection also updates this daemon. AI behavior and providers save separately.</p>
+        <p>Preferences are saved in this browser. Inactivity detection also updates this daemon.{legacyUiEnabled() && " AI behavior and providers save separately."}</p>
         <p>Appearance is manual, never automatic. Explicit task, status and habit colors are preserved.</p>
         {draft ? <form onSubmit={event => { event.preventDefault(); void save(); }}
           onKeyDown={event => {

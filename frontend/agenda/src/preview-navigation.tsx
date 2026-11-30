@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { previewRoutes, type PreviewLink, type PreviewPage } from "./preview-routes";
+import { legacyUiEnabled, previewRoutes, type PreviewLink, type PreviewPage } from "./preview-routes";
 import type { CalendarPreferences, CalendarTimePreferences } from "./calendar/context";
 import type { CalendarColorPreferences } from "./calendar/colors";
 import "./agenda-navigation.css";
@@ -14,8 +14,9 @@ declare global {
 
 export function PreviewNavigation({ page, fallback, links }: { page: PreviewPage; fallback: string; links: PreviewLink[] }) {
   const { label } = previewRoutes[page];
+  const showLegacy = legacyUiEnabled();
   useEffect(() => {
-    document.title = `TimeTrace ${label} preview`;
+    document.title = `TimeTrace ${label}${showLegacy ? " preview" : ""}`;
     applyAppearance(); // Sync the shared controls once React has mounted them.
     function onStorage(event: StorageEvent) {
       if (event.key === "timetrace_user_settings" || event.key === null) applyAppearance();
@@ -27,10 +28,10 @@ export function PreviewNavigation({ page, fallback, links }: { page: PreviewPage
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, [label]);
+  }, [label, showLegacy]);
   return <header className="agenda-navigation">
     <div className="preview-app-bar">
-      <span className="preview-brand">TimeTrace <small>Preview</small></span>
+      <span className="preview-brand">TimeTrace{showLegacy && <> <small>Preview</small></>}</span>
       <nav aria-label="TimeTrace destinations (open in new tabs)">
         {Object.entries(previewRoutes).map(([key, route]) => {
           const link = links.find(item => item.label === route.label);
@@ -47,7 +48,7 @@ export function PreviewNavigation({ page, fallback, links }: { page: PreviewPage
           </select>
           <button type="button" id="appearance_toggle" onClick={() => setAppearancePreference("appearance", getUserSettings().appearance === "light" ? "dark" : "light")}>Dark</button>
         </div>
-        <div className="masthead"><a href={fallback}>Back to current {label}</a></div>
+        {showLegacy && <div className="masthead"><a href={fallback}>Back to current {label}</a></div>}
       </div>
     </div>
     <h1 className={page === "agenda" || page === "calendar" ? "preview-visually-hidden" : "preview-page-title"}>{label}</h1>

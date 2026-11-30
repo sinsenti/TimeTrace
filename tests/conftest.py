@@ -14,6 +14,9 @@ _TEST_HOME = Path(tempfile.mkdtemp(prefix="timetrace-tests-"))
 os.environ["TIMETRACE_DB_FILE"] = str(_TEST_HOME / "test.db")
 # Automated lifespans must never submit actual desktop notifications.
 os.environ["TIMETRACE_NATIVE_NOTIFICATIONS_ENABLED"] = "false"
+# Keep archived template contracts under test via the explicit rollback mode.
+# React-default routing is exercised separately in test_react_default_ui.py.
+os.environ["TIMETRACE_LEGACY_UI_ENABLED"] = "true"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

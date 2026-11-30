@@ -1,4 +1,5 @@
 import type { components, paths } from "./api.generated";
+import { legacyUiEnabled } from "./preview-routes.ts";
 import { client } from "./reads.ts";
 
 type Schema = components["schemas"];
@@ -67,6 +68,7 @@ export const timerTransport = {
       if (action === "correction-preview") return unwrap(client.POST("/recorded-work/{work_id}/correction-preview", { params, body: body as Schema["SavedPreviewRequest"] }));
       if (action === "correction") return unwrap(client.POST("/recorded-work/{work_id}/correction", { params, body: body as Schema["SavedCommitRequest"] }));
     }
-    throw new Error("Use the current Agenda for this timer operation.");
+    throw new Error(legacyUiEnabled() ? "Use the current Agenda for this timer operation." :
+      "This timer operation is not available in the React UI. Do not repeat an unconfirmed write.");
   },
 };

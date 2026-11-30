@@ -1,3 +1,4 @@
+import { legacyUiEnabled } from "../preview-routes";
 import { useRef, useState, type CSSProperties } from "react";
 import { duration, matches, outline, taskDetailsFromBoard, taskStatus, type Context, type Filter, type Status, type Task } from "./model";
 import type { Board } from "./api";
@@ -63,7 +64,7 @@ function Summary({ task, parent, context, actions, disabled }: {
         <button disabled={disabled} onClick={event => actions.chooseStatus(task, event.currentTarget)}>Move<span className="tasks-sr"> {task.title}</span></button>
         {context.view === "grouped" && <>
           <button disabled={disabled} onClick={event => actions.schedule(task, event.currentTarget)}>Schedule session</button>
-          <a className="tasks-action-link" href={`/task-inspector/${encodeURIComponent(task.id)}`} target="_blank" rel="noopener">Schedule in current task (new tab)</a>
+          {legacyUiEnabled() && <a className="tasks-action-link" href={`/task-inspector/${encodeURIComponent(task.id)}`} target="_blank" rel="noopener">Schedule in current task (new tab)</a>}
         </>}
       </div>
     </div>
