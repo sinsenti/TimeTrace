@@ -37,29 +37,37 @@
 
 ## Quick Start
 
-### 1. Installation
+### Start locally
+
+Install `uv` and Node 22.18+ with npm, then run:
 
 ```bash
 git clone https://github.com/sinsenti/TimeTrace.git
 cd TimeTrace
-
-uv sync
-# Required for the web UI (Node 22.18+ and npm); skip for CLI/API only.
-(cd frontend/agenda && npm ci && npm run build)
-
+./scripts/start-local.sh
 ```
 
-### 2. Start the Daemon
+The launcher installs locked dependencies, builds the React UI, and starts the daemon in the
+foreground at `http://127.0.0.1:8002/`. Startup applies pending database migrations; for experiments,
+use the [isolated development setup](docs/development.md#isolated-development) instead of your personal DB.
+The launcher automatically loads a gitignored `.env` from the checkout root if one exists. If you
+need optional settings such as Google OAuth credentials and don't already have an `.env`, copy
+[`.env.example`](.env.example) to `.env` and fill it in. Set `UV_ENV_FILE` to use a different file.
+If the React bundle is already built, or you only need the CLI/API, use `uv run timetrace daemon`.
+
+### Start from any directory
+
+From the checkout you want to run, create a local command once:
 
 ```bash
-uv run timetrace daemon
-
+mkdir -p "$HOME/.local/bin"
+ln -s "$(pwd -P)/scripts/start-local.sh" "$HOME/.local/bin/timetrace-local"
 ```
 
-Runs locally at `http://127.0.0.1:8002/`. Startup applies pending database migrations; for experiments,
-use the [isolated development setup](docs/development.md#isolated-development) instead of your personal DB.
+With `$HOME/.local/bin` on `PATH`, run `timetrace-local` from anywhere. It finds the checkout and
+its `.env` through the symlink, not through the directory you ran it from.
 
-### 3. Usage Modes
+### Usage Modes
 
 * **Web Dashboard**: Open `http://127.0.0.1:8002/` in your browser. React is the default; see [rollback and setup](docs/react-ui-cutover.md).
 * **Timer Status**: Run `uv run timetrace` in a new terminal tab.
