@@ -129,6 +129,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/quick-add/classify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quick Add Classify */
+        post: operations["quick_add_classify_api_ai_quick_add_classify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/quick-add/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quick Add Parse */
+        post: operations["quick_add_parse_api_ai_quick_add_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboards": {
         parameters: {
             query?: never;
@@ -1193,6 +1227,61 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AIQuickAddClassifyRequest */
+        AIQuickAddClassifyRequest: {
+            /** Force Tier */
+            force_tier?: number | null;
+            /** Text */
+            text: string;
+        };
+        /**
+         * AIQuickAddClassifyResponse
+         * @description No LLM call (spec S7) -- just `route_quick_add`'s tier decision.
+         */
+        AIQuickAddClassifyResponse: {
+            /** Reason */
+            reason: string;
+            /**
+             * Remaining Text
+             * @default
+             */
+            remaining_text: string;
+            /**
+             * Remaining Word Count
+             * @default 0
+             */
+            remaining_word_count: number;
+            /** Signals */
+            signals?: string[];
+            /** Tier */
+            tier: number;
+        };
+        /** AIQuickAddParseRequest */
+        AIQuickAddParseRequest: {
+            /** Force Tier */
+            force_tier?: number | null;
+            /** Text */
+            text: string;
+        };
+        /**
+         * AIQuickAddParseResponse
+         * @description Read-only -- creates nothing (spec S7). `fields` is a best-effort extraction the quick-add
+         *     modal strip prefills from; `tier=1` when escalation wasn't needed (or a provider isn't
+         *     configured and fallback is enabled), in which case `fields` is empty and the caller should
+         *     fall back to the existing tier-1 regex parser.
+         */
+        AIQuickAddParseResponse: {
+            /** Fields */
+            fields?: {
+                [key: string]: unknown;
+            };
+            /** Raw Text */
+            raw_text: string;
+            /** Reason */
+            reason: string;
+            /** Tier */
+            tier: number;
+        };
         /** ActiveStopReviewRead */
         ActiveStopReviewRead: {
             /** Cutoff */
@@ -4004,6 +4093,72 @@ export interface operations {
                 };
                 content: {
                     "text/markdown": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quick_add_classify_api_ai_quick_add_classify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIQuickAddClassifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIQuickAddClassifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quick_add_parse_api_ai_quick_add_parse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIQuickAddParseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIQuickAddParseResponse"];
                 };
             };
             /** @description Validation Error */
