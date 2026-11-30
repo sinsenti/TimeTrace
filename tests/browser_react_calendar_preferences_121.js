@@ -23,8 +23,9 @@ async ({ slot, scroll, day }) => {
   if (expectedLane && hour <= 16) await wait(() => Math.abs(expectedLane.getBoundingClientRect().top - scrollRegion.getBoundingClientRect().top) < 12, `Grid did not scroll to hour ${hour}`);
   [...document.querySelectorAll('button')].find(el => el.textContent === 'Plan session').click();
   const values = await wait(() => {
-    const time = [...document.querySelectorAll('dialog input[type=datetime-local], [role=dialog] input[type=datetime-local]')].map(node => node.value);
-    return time.length === 2 && time;
+    const dates = [...document.querySelectorAll('dialog .calendar-endpoint input[type=date]')];
+    const clocks = [...document.querySelectorAll('dialog .calendar-endpoint input[type=text]')];
+    return dates.length === 2 && clocks.length === 2 && dates.map((date, index) => `${date.value}T${clocks[index].value}`);
   }, 'No generic plan time inputs');
   equal(values[0].slice(0, 16), `${day}T09:00`, 'Default start on selected day');
   equal((Date.parse(values[1]) - Date.parse(values[0])) / 60000, slot, 'Default duration');

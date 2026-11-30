@@ -7,6 +7,7 @@ import { localDay } from "./local-day";
 import { readDay } from "./reads";
 import { useRead } from "./use-read";
 import { CalendarTagsField, CalendarTimeControls, readCalendarTaskTags, submitCalendarDraft } from "./calendar/draft-fields";
+import { CalendarTimeField } from "./calendar/time-field";
 import { findCalendarDraftTasks } from "./calendar/draft-task-suggestions";
 
 type CreateAttempt = {
@@ -204,8 +205,13 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
       <p>Scheduling time does not record work.</p>
       <fieldset disabled={pending || loadingTags}>
         <div className="plan-times">
-          <PlanTimeField label="Start" value={start} change={setStart} />
-          <PlanTimeField label="End" value={end} change={setEnd} />
+          {createDraftTask ? <>
+            <CalendarTimeField label="Start" value={start} change={setStart} />
+            <CalendarTimeField label="End" value={end} change={setEnd} />
+          </> : <>
+            <PlanTimeField label="Start" value={start} change={setStart} />
+            <PlanTimeField label="End" value={end} change={setEnd} />
+          </>}
         </div>
         {createDraftTask && <CalendarTimeControls start={start} end={end} update={(from, to) => { setStart(from); setEnd(to); }} />}
         {options ? options.attachment({ task, start, end, attach }) : <>

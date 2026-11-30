@@ -17,13 +17,21 @@ async function probeCalendarWrites(phase) {
   const text = (label, root = document.body) => Boolean(root?.textContent.includes(label));
   const entry = () => new URLSearchParams(location.search).get('entry');
   const set = (label, value) => {
-    const field = [...activeDialog().querySelectorAll('input, textarea')]
-      .find(el => [...el.labels].some(node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim() === label)));
+    const field = [...activeDialog().querySelectorAll('input, textarea, select')]
+      .find(el => el.getAttribute('aria-label') === label ||
+        [...el.labels].some(node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim() === label)));
     check(field, `Missing field ${label}`);
-    const prototype = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const prototype = Object.getPrototypeOf(field);
     Object.getOwnPropertyDescriptor(prototype, 'value').set.call(field, value);
     field.dispatchEvent(new Event('input', { bubbles: true }));
     field.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const setTime = async (label, value) => {
+    const [day, clock] = value.split('T');
+    set(`${label} date`, day);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    set(`${label} time`, clock);
+    await new Promise(resolve => setTimeout(resolve, 0));
   };
   const choose = label => {
     const field = [...activeDialog().querySelectorAll('input')]
@@ -94,6 +102,31 @@ async function probeCalendarWrites(phase) {
   }
   const meta = 'tt-calendar-111-browser';
   try {
+    if (phase === 'time-picker') {
+      await go('2093-04-04');
+      await click('Plan session');
+      await wait(() => activeDialog()?.querySelector('[aria-label="Start date"]'), 'Missing split date/time controls');
+      const form = activeDialog();
+      const input = label => form.querySelector(`[aria-label="${label}"]`);
+      check(input('Start date').value === '2093-04-04' && input('Start time').value === '09:00', 'Picker default changed');
+      input('Pick start time').click();
+      await wait(() => input('Start hour').value === '09', 'Picker did not start at the draft hour');
+      await new Promise(resolve => setTimeout(resolve, 50));
+      set('Start hour', '14');
+      await click(':15');
+      await wait(() => input('Start time').value === '14:15', 'Quarter-hour choice did not update draft');
+      check(input('Start date').value === '2093-04-04' && !input('Pick start time').parentElement.open, 'Picker changed the date or stayed open');
+      await setTime('End', '2093-04-05T00:15:27');
+      check(input('End date').value === '2093-04-05' && input('End time').value === '00:15:27' && input('End time').checkValidity(),
+        'Overnight edit or exact seconds were lost');
+      set('End time', '25:05');
+      await wait(() => !input('End time').checkValidity(), 'Invalid hour passed browser validation');
+      check(form.scrollWidth <= form.clientWidth, 'Time fields overflow the dialog');
+      await click('Cancel');
+      await click('Discard changes');
+      check(!writes.length, 'Adjusting local fields wrote a plan');
+      return {width: innerWidth, picker: 'passed'};
+    }
     if (phase === 'schedule-only') {
       const task = await api('/api/tasks', 'POST', {title: `Schedule only ${crypto.randomUUID().slice(0, 8)}`});
       const day = '2092-07-14';
@@ -158,21 +191,21 @@ async function probeCalendarWrites(phase) {
       check((await api('/timers')).timers.length === 0, 'Opening Calendar started a timer');
 
       await click('Edit current schedule');
-      set('Start', '2000-01-04T11:00');
-      set('End', '2000-01-04T12:00');
+      await setTime('Start', '2000-01-04T11:00');
+      await setTime('End', '2000-01-04T12:00');
       await click('Cancel');
       await click('Discard changes');
       check((await point(id)).revision === original.revision, 'Discard changed a plan');
       await click('Edit current schedule');
-      set('Start', '2000-01-04T11:00');
-      set('End', '2000-01-04T12:00');
+      await setTime('Start', '2000-01-04T11:00');
+      await setTime('End', '2000-01-04T12:00');
       await click('Save current schedule');
       await wait(() => text('Current schedule saved.'), 'Move not acknowledged');
       const moved = await point(id);
       check(moved.start_time === utc('2000-01-04T11:00').replace('.000Z', 'Z') && moved.original_end === original.original_end, 'Move lost original endpoints');
 
       await click('Edit current schedule');
-      set('End', '2000-01-04T13:00');
+      await setTime('End', '2000-01-04T13:00');
       const newer = await api(`/scheduled-sessions/${id}`, 'PUT', {start_time: moved.start_time, end_time: utc('2000-01-04T12:15'), expected_revision: moved.revision});
       await click('Save current schedule');
       await click('Read latest entry (read only)');
@@ -195,8 +228,8 @@ async function probeCalendarWrites(phase) {
       set('Find a task for this entry', task.title);
       await click(taskButton);
       await wait(() => button('Save work'), 'Recording task defaults did not finish loading');
-      set('Recorded start', '2000-01-04T10:45');
-      set('Recorded end', '2000-01-04T12:30');
+      await setTime('Recorded start', '2000-01-04T10:45');
+      await setTime('Recorded end', '2000-01-04T12:30');
       set('Entry note', 'Overlapping unlinked work');
       await click('Save work');
       await wait(() => !document.querySelector('dialog.work-editor[open]') && text('Recorded work saved.'), 'Work save not acknowledged');
@@ -205,8 +238,8 @@ async function probeCalendarWrites(phase) {
       check(unlinked.scheduled_session_id === null, 'Inferred an association');
       await go('2000-01-04', id);
       await click('Record time from this plan');
-      set('Recorded start', '2000-01-04T10:50');
-      set('Recorded end', '2000-01-04T12:35');
+      await setTime('Recorded start', '2000-01-04T10:50');
+      await setTime('Recorded end', '2000-01-04T12:35');
       choose('Attach the entire interval to this plan');
       await click('Save work');
       await wait(() => text('I reviewed the existing work'), 'Existing work consent missing');
@@ -223,7 +256,7 @@ async function probeCalendarWrites(phase) {
       check((await point(id)).id === id, 'Cancel removed the plan');
 
       await click('Extend current schedule');
-      set('Proposed current scheduled end', '2000-01-04T13:00');
+      await setTime('Proposed current scheduled end', '2000-01-04T13:00');
       await click('Preview extension');
       loseExtension = true;
       await click('Apply extension');
@@ -286,7 +319,7 @@ async function probeCalendarWrites(phase) {
         local.setMinutes(local.getMinutes() - local.getTimezoneOffset() + 60);
         return local.toISOString().slice(0, 16);
       };
-      set('End', localPlusHour('2090-02-06T09:00:00Z'));
+      await setTime('End', localPlusHour('2090-02-06T09:00:00Z'));
       choose('All future occurrences');
       const rect = document.querySelector('dialog[open]').getBoundingClientRect();
       check(rect.left >= 0 && rect.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth, 'Narrow editor overflows');

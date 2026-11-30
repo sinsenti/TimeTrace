@@ -90,7 +90,9 @@ snapshot.
 - If Vim shortcuts are enabled in Browser Preferences, focus the grid (not a form control) for
   **h/j/k/l** cursor movement, **v** visual select, **i/s/Enter** draft, **o/O** adjacent draft,
   **e/c** edit, **x** removal review, **a** task, **t** today, **d/w/m** view, **gt/gT** navigation.
-  Calendar plan and edit forms support collapsed **Time adjustments**, tag suggestions and **Ctrl+Enter**.
+  Calendar scheduling and recording forms separate calendar dates from 24-hour time fields.
+  Type `HH:mm` (or `HH:mm:ss` for exact seconds), or use **Pick time** for quarter-hour choices.
+  Calendar plan and edit forms also support collapsed **Time adjustments**, tag suggestions and **Ctrl+Enter**.
   Calendar plan dialogs and new unassigned recording drafts focus task search immediately;
   suggestions don't assign a task until selected. For Calendar recordings, Ctrl+Enter acts like
   **Save work**: it requests a signed preview and saves a clean local draft. Overlaps and explicit

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { findPlanTasks, PlanRequestError, unconfirmed } from "../plan-api";
-import { PlanDialog, PlanTimeField, usePlanDepartureGuard } from "../plan-shared";
+import { PlanDialog, usePlanDepartureGuard } from "../plan-shared";
+import { CalendarTimeField } from "./time-field";
 import { planEndpoint, planInputTime, planInterval } from "../plan-times";
 import { useRead } from "../use-read";
 import type { CalendarPosition } from "./data";
@@ -125,9 +126,9 @@ export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, sa
     </div> : <form onSubmit={submit} onKeyDown={submitCalendarDraft}>
       <fieldset disabled={pending}>
         <div className="plan-times">
-          <PlanTimeField label="Start" value={start} change={value => { setStart(value); setScope("only_this"); }} />
-          <label>End<input type="datetime-local" step="1" required={!legacy || Boolean(row.end_time)} value={end}
-            onChange={e => { setEnd(e.currentTarget.value); setScope("only_this"); }} /></label>
+          <CalendarTimeField label="Start" value={start} change={value => { setStart(value); setScope("only_this"); }} />
+          <CalendarTimeField label="End" required={!legacy || Boolean(row.end_time)} value={end}
+            change={value => { setEnd(value); setScope("only_this"); }} />
         </div>
         <CalendarTimeControls start={start} end={end} update={(from, to) => { setStart(from); setEnd(to); setScope("only_this"); }} />
         {scopeUnknown && <ScopeUnavailable failed={read.status === "failed"} retry={retry} />}

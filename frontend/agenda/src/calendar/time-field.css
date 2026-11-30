@@ -1,0 +1,16 @@
+.calendar-endpoint {
+  min-width: 0; padding: .5rem .65rem;
+  border: 1px solid var(--border); border-radius: .5rem;
+}
+.calendar-endpoint-heading { display: block; font-size: .875rem; font-weight: 700; }
+.calendar-endpoint-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, .5fr); gap: .45rem; }
+.calendar-endpoint-fields label { min-width: 0; color: var(--muted); font-size: .8rem; }
+.calendar-endpoint-fields input { min-width: 0; width: 100%; color: var(--text-main); }
+.calendar-endpoint-fields input[type=text] { font-variant-numeric: tabular-nums; }
+.calendar-clock-picker > summary { cursor: pointer; min-height: 36px; align-content: center; font-size: .8125rem; }
+.calendar-clock-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .35rem .65rem; padding-bottom: .35rem; }
+.calendar-clock-options > div { display: flex; flex-wrap: wrap; gap: .25rem; }
+.calendar-clock-options button { min-width: 44px; padding-inline: .3rem; }
+@media (pointer: coarse) {
+  .calendar-clock-picker > summary { min-height: 44px; }
+}

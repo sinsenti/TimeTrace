@@ -149,7 +149,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       const acknowledge = (result: PlanOperationResult) => planAccepted(result, source, owner);
       if (action === "edit") editor = <CalendarEntryEditor launcher={intent.launcher} close={close} {...{ row, title, taskTitle, hold }} proposal={intent.proposal}
         saved={saved => change({ owner, source, saved, message: row.kind === "scheduled_session" ? "Current schedule saved." : "Legacy entry saved." })} />;
-      if (action === "extend" && row.kind === "scheduled_session") editor = <PlanExtension launcher={intent.launcher} close={close} plan={row} title={title}
+      if (action === "extend" && row.kind === "scheduled_session") editor = <PlanExtension calendar launcher={intent.launcher} close={close} plan={row} title={title}
         acknowledge={acknowledge} refresh={() => change({})} />;
       if (action === "remove-schedule" && row.kind === "scheduled_session") editor = <PlanRemoval launcher={intent.launcher}
         close={close} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} onlySchedule

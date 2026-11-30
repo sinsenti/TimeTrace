@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { extendPlan, type Plan } from "./plan-api";
+import { CalendarTimeField } from "./calendar/time-field";
 import { pendingPlanOperation, type PlanOperation, type PlanOperationResult } from "./plan-operation";
 import { usePlanConfirmation, PlanConfirmationResult } from "./plan-confirmation";
 import { PlanDialog, PlanTimeField } from "./plan-shared";
 import { planEndpoint, planInputTime, planInterval } from "./plan-times";
 
-export function PlanExtension({ plan, title, launcher, close, acknowledge, refresh }: {
-  plan: Plan; title: string; launcher: HTMLButtonElement; close: () => void; acknowledge: (result: PlanOperationResult) => void; refresh: () => void;
+export function PlanExtension({ plan, title, launcher, close, acknowledge, refresh, calendar = false }: {
+  plan: Plan; title: string; launcher: HTMLButtonElement; close: () => void; acknowledge: (result: PlanOperationResult) => void; refresh: () => void; calendar?: boolean;
 }) {
   const [end, setEnd] = useState(planInputTime(new Date(Math.max(Date.now(), Date.parse(plan.end_time) + 60_000)).toISOString()));
   const [preview, setPreview] = useState("");
@@ -40,7 +41,8 @@ export function PlanExtension({ plan, title, launcher, close, acknowledge, refre
       <p>Extend only this schedule. The original plan and recorded work stay unchanged.</p>
       <form onSubmit={prepare}>
         <fieldset disabled={Boolean(preview) || confirmation.pending}>
-          <PlanTimeField label="Proposed current scheduled end" value={end} change={setEnd} />
+          {calendar ? <CalendarTimeField label="Proposed current scheduled end" value={end} change={setEnd} />
+            : <PlanTimeField label="Proposed current scheduled end" value={end} change={setEnd} />}
           <div className="plan-actions"><button type="submit">Preview extension</button></div>
         </fieldset>
       </form>

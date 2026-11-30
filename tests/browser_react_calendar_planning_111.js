@@ -95,14 +95,18 @@ async function probeCalendarPlanning(phase) {
     check(parse?.estimated_minutes === 25 && parse.tags.includes('#calendarplanning'), 'Server quick-add parser not preserved');
     const planFor = async (t, at) => {
       await click(`Schedule ${t.title}`);
-      set('Slot start', at);
+      const [day, clock] = at.split('T');
+      set('Slot start date', day);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      set('Slot start time', clock);
       await click(/^(Schedule task in this slot|Open recording draft)$/);
     };
     if (mobile) {
       const modal = () => document.querySelector('dialog[open]');
       await planFor(todo, '2000-04-05T13:25');
       await status('Save time you already worked.');
-      check(modal().querySelector('input[type=datetime-local]').value.startsWith('2000-04-05T13:25'), 'Missing elapsed slot defaults');
+      check(modal().querySelector('[aria-label="Recorded start date"]').value === '2000-04-05' &&
+        modal().querySelector('[aria-label="Recorded start time"]').value === '13:25', 'Missing elapsed slot defaults');
       check(innerWidth === document.documentElement.scrollWidth && modal().getBoundingClientRect().right <= innerWidth, 'Mobile overflow');
       await click('Discard draft');
       check(writes.length === 1 && !(await getRows('2000-04-05')).some(x => x.task_id === todo.id), 'Elapsed draft or cancel wrote');

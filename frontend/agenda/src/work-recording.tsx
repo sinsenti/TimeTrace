@@ -3,6 +3,7 @@ import type { components } from "./api.generated";
 import { localDay } from "./local-day";
 import type { CreateDraftTask } from "./plan-create";
 import { CalendarTagsField, readCalendarTaskTags, submitCalendarDraft } from "./calendar/draft-fields";
+import { CalendarTimeField } from "./calendar/time-field";
 import { needsCalendarRecordingReview } from "./calendar/recording-review";
 import { findCalendarDraftTasks } from "./calendar/draft-task-suggestions";
 import { planEndpoint, planInputTime } from "./plan-times";
@@ -300,9 +301,12 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
           {refreshPlan && <button type="button" onClick={reviewPlan}>Review latest plan</button>}
         </div>}
         <div className={compact ? "calendar-recording-times" : undefined}>
-          {([['start', 'Recorded start'], ['end', 'Recorded end']] as const).map(([key, label]) =>
-            <label key={key}>{label}<input type="datetime-local" value={fields[key]} step="1" required
-              onChange={(event) => { setFields({ ...fields, [key]: event.target.value }); invalidate(); }} /></label>)}
+          {([['start', 'Recorded start'], ['end', 'Recorded end']] as const).map(([key, label]) => {
+            const change = (value: string) => { setFields({ ...fields, [key]: value }); invalidate(); };
+            return compact ? <CalendarTimeField key={key} label={label} value={fields[key]} change={change} />
+              : <label key={key}>{label}<input type="datetime-local" value={fields[key]} step="1" required
+                onChange={event => change(event.currentTarget.value)} /></label>;
+          })}
         </div>
         {compact ? <details className="calendar-recording-metadata"><summary>Tags and entry note</summary>{metadata}</details> : metadata}
         {!compact && <button type="submit" disabled={attach && refreshPlan}>Preview recording</button>}
