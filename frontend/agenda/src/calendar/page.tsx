@@ -7,7 +7,8 @@ import { locationContext, taskDetailHref } from "../task-detail/context";
 import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, calendarTags, matchesCalendarFilter,
   moveCalendarDate, viewLabels, type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
 import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
-import { CalendarGrid, CalendarList } from "./schedule";
+import { CalendarGrid, CalendarList, type CalendarEventGestures } from "./schedule";
+import type { ProposedTime } from "./entry-gesture";
 import { CalendarTotals } from "./totals";
 import { useCalendarLive } from "./live";
 import { agendaHandoff } from "./handoff";
@@ -100,12 +101,14 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   </section>;
 }
 
-function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange }: {
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture }: {
   range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
   update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
   narrow: boolean; listLayout: boolean; toggleLayout: () => void; readVersion: number;
   taskPaints: ReadonlyMap<string, TaskPaint>; dropTask?: PlanningDrop;
   selectRange?: (start: Date, end: Date) => void;
+  canGesture: CalendarEventGestures["allows"];
+  editGesture: ReturnType<typeof useCalendarActions>["editGesture"];
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
   const readKey = calendarReadKey(range, readVersion);
@@ -133,6 +136,13 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   } };
   const changeFilter = (filter: CalendarFilter | null) => update({ ...context, filter, entry: null });
   const hasEntries = rows.length > 0 || live.length > 0;
+  const gestures = context.view === "dayGridMonth" ? undefined : {
+    allows: canGesture,
+    preview(row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime) {
+      editGesture({ row, title: entryTitle(row, titles), taskTitle: row.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task" },
+        launcher, proposal);
+    },
+  };
   return <>
     <div className="calendar-range-tools">
       <CalendarTotals {...{ readKey, context, titles }} change={changeFilter} />
@@ -150,7 +160,7 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     }} />}
     {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
     {useList ? (hasEntries && <CalendarList {...scheduleProps} />) :
-      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} />}
+      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} gestures={gestures} />}
   </>;
 }
 
@@ -283,6 +293,7 @@ export default function CalendarPage() {
         <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, readVersion, taskPaints }}
           dropTask={canDrop ? (card, date) => planningDrop.current?.(card, date) : undefined}
           selectRange={context.view !== "dayGridMonth" ? actions.selectRange : undefined}
+          canGesture={actions.canGesture} editGesture={actions.editGesture}
           entryControls={actions.entryControls} toggleLayout={() => setListLayout(value => !value)} />
       </section>
     </div>

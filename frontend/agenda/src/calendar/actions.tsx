@@ -17,12 +17,15 @@ import { CalendarTaskCreator } from "./planning";
 import { planningStatuses } from "./planning-api";
 import { useRead } from "../use-read";
 import { calendarDraftForRange } from "./selection";
+import type { ProposedTime } from "./entry-gesture";
 
 type Action = "edit" | "extend" | "remove" | "record";
 type Selection = { row: CalendarEntry; title: string; taskTitle: string };
-type Intent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
-  { action: "create"; minutes: number; interval?: { start: string; end: string } } | { action: "record-new"; slot?: SlotRecordingSeed } | ({ action: Action } & Selection)
+type ButtonIntent = { owner: CalendarContext; launcher: HTMLButtonElement } & (
+  { action: "create"; minutes: number; interval?: { start: string; end: string } } | { action: "record-new"; slot?: SlotRecordingSeed } |
+  ({ action: Exclude<Action, "edit"> } & Selection)
 );
+type Intent = ButtonIntent | ({ owner: CalendarContext; launcher: HTMLElement; action: "edit"; proposal?: ProposedTime } & Selection);
 export type CalendarChange = {
   saved?: CalendarPosition;
   source?: string | null;
@@ -83,7 +86,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
     setIntent(undefined);
     requestAnimationFrame(() => {
       const heading = document.getElementById("calendar-entry-title");
-      if (launcher?.isConnected && !launcher.disabled) launcher.focus({ preventScroll: true });
+      if (launcher?.isConnected && !launcher.matches(":disabled")) launcher.focus({ preventScroll: true });
       else if (heading) heading.focus({ preventScroll: true });
       else fallbackFocus();
     });
@@ -118,9 +121,8 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
 
   let editor;
   if (intent) {
-    const { owner, launcher, action } = intent;
-    const dialog = { launcher, close };
-    if (action === "create") editor = <PlanCreate {...dialog} day={owner.date} defaultMinutes={intent.minutes}
+    const { owner, action } = intent;
+    if (action === "create") editor = <PlanCreate launcher={intent.launcher} close={close} day={owner.date} defaultMinutes={intent.minutes}
       interval={intent.interval} createDraftTask={createDraftTask}
       acknowledge={saved => change({ owner, source: saved ? null : undefined, saved, message: saved ? "Scheduled session saved." : undefined })} />;
     if (action === "record-new" || action === "record" && "row" in intent && intent.row.kind === "scheduled_session") {
@@ -134,22 +136,27 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       const { row, title, taskTitle } = intent;
       const source = row.id;
       const acknowledge = (result: PlanOperationResult) => planAccepted(result, source, owner);
-      if (action === "edit") editor = <CalendarEntryEditor {...dialog} {...{ row, title, taskTitle, hold }}
+      if (action === "edit") editor = <CalendarEntryEditor launcher={intent.launcher} close={close} {...{ row, title, taskTitle, hold }} proposal={intent.proposal}
         saved={saved => change({ owner, source, saved, message: row.kind === "scheduled_session" ? "Current schedule saved." : "Legacy entry saved." })} />;
-      if (action === "extend" && row.kind === "scheduled_session") editor = <PlanExtension {...dialog} plan={row} title={title}
+      if (action === "extend" && row.kind === "scheduled_session") editor = <PlanExtension launcher={intent.launcher} close={close} plan={row} title={title}
         acknowledge={acknowledge} refresh={() => change({})} />;
       if (action === "remove") editor = row.kind === "scheduled_session"
-        ? <PlanRemoval {...dialog} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} />
-        : <LegacyRemoval {...dialog} {...{ row, title, hold }} removed={scope => change({ owner, source,
+        ? <PlanRemoval launcher={intent.launcher} close={close} plan={row} title={title} acknowledge={acknowledge} refresh={() => change({})} />
+        : <LegacyRemoval launcher={intent.launcher} close={close} {...{ row, title, hold }} removed={scope => change({ owner, source,
           clear: scope === "only_this", message: scope === "only_this" ? "Legacy entry deleted." : "Recurrence scope applied." })} />;
     }
+  }
+
+  function blockedEntry(row: CalendarEntry) {
+    return row.kind === "recorded_work" || (row.kind === "scheduled_session" && planBlocked)
+      || reviews.some(review => entryIdentity(review.row) === entryIdentity(row));
   }
 
   function entryControls(selection: Selection) {
     const { row } = selection;
     if (row.kind === "recorded_work") return <p>Recorded work is read-only in Calendar.</p>;
     const entryBlocked = reviews.some(review => entryIdentity(review.row) === entryIdentity(row));
-    const blocked = entryBlocked || (row.kind === "scheduled_session" && planBlocked);
+    const blocked = blockedEntry(row);
     function button(action: Action, label: string, disabled = blocked) {
       return <button type="button" disabled={disabled} onClick={event => {
         setIntent({ owner: context, launcher: event.currentTarget, action, ...selection });
@@ -182,6 +189,11 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
         tasksChanged(version => version + 1);
       }} />}
     </>, recoveries, entryControls, recordingBlocked, taskVersion,
+    canGesture(row: CalendarEntry) { return !intent && !blockedEntry(row); },
+    editGesture(selection: Selection, launcher: HTMLElement, proposal: ProposedTime) {
+      if (intent || blockedEntry(selection.row)) return;
+      setIntent({ ...selection, owner: context, launcher, action: "edit", proposal });
+    },
     selectRange(start: Date, end: Date) {
       const launcher = planButton.current;
       const draft = calendarDraftForRange(start, end, Date.now());
@@ -195,7 +207,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
         setIntent({ owner: context, launcher, action: "create", minutes: slotMinutes, interval: draft.interval });
       }
     },
-    recordSlot(capture: Pick<Intent, "owner" | "launcher">, slot: SlotRecordingSeed) {
+    recordSlot(capture: Pick<ButtonIntent, "owner" | "launcher">, slot: SlotRecordingSeed) {
       if (!recordingBlocked) setIntent({ ...capture, action: "record-new", slot });
     } };
 }

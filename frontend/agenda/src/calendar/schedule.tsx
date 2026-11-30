@@ -10,6 +10,7 @@ import { entryKind, entryTitle, type CalendarEntry, type CalendarTitles } from "
 import { legacyUiEnabled, previewRoutes } from "../preview-routes";
 import type { LivePlacement } from "./live";
 import type { TaskPaint } from "./colors";
+import { calendarGesture, type ProposedTime } from "./entry-gesture";
 
 const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -19,6 +20,11 @@ type Range = { start: string; end: string };
 type ScheduleProps = {
   range: Range; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean; rows: CalendarEntry[]; titles: CalendarTitles; live: LivePlacement[];
   inspect: (entry: string, launcher: HTMLElement) => void;
+};
+
+export type CalendarEventGestures = {
+  allows: (row: CalendarEntry) => boolean;
+  preview: (row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime) => void;
 };
 
 function entryHref(context: CalendarContext, id: string) {
@@ -32,11 +38,20 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
   inspect(entry, launcher);
 }
 
-export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, taskPaints, dropTask, selectRange }: ScheduleProps & {
+export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, taskPaints, dropTask, selectRange, gestures }: ScheduleProps & {
   taskPaints: ReadonlyMap<string, TaskPaint>;
   dropTask?: (card: HTMLElement, date: Date) => void;
   selectRange?: (start: Date, end: Date) => void;
+  gestures?: CalendarEventGestures;
 }) {
+  const byId = new Map(rows.map(row => [row.id, row]));
+  function propose({ event, el, revert }: { event: EventClickArg["event"]; el: HTMLElement; revert: () => void }) {
+    const row = byId.get(event.id);
+    const proposal = row && gestures?.allows(row) && calendarGesture(row, event.start, event.end, event.allDay);
+    // A gesture is just a draft. Put the event back until the daemon acknowledges saving.
+    revert();
+    if (row && proposal && gestures) gestures.preview(row, el, proposal);
+  }
   return <div className="calendar-grid" aria-label="Calendar grid">
     <FullCalendar key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
@@ -45,6 +60,7 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       droppable={Boolean(dropTask)} dropAccept="[data-calendar-drag]"
       drop={({ draggedEl, date, allDay }) => { if (!allDay) dropTask?.(draggedEl, date); }}
       eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={Boolean(selectRange)} selectMirror
+      eventDrop={propose} eventResize={propose}
       selectAllow={({ allDay }) => !allDay}
       select={({ start, end, view }) => {
         view.calendar.unselect();
@@ -56,7 +72,9 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       events={[...rows.map(row => {
         const paint = row.task_id ? taskPaints.get(row.task_id) : undefined;
         const kind = `calendar-event-${row.is_virtual ? "projection" : row.kind}`;
+        const editable = Boolean(gestures?.allows(row));
         return {
+          startEditable: editable, durationEditable: editable && !!row.end_time,
           id: row.id, title: entryTitle(row, titles), start: row.start_time, end: row.end_time ?? undefined,
           url: entryHref(context, row.id),
           backgroundColor: paint?.background, textColor: paint?.ink,

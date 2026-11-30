@@ -58,7 +58,11 @@ there. The preview only places live fragments and links out to the exact timer i
   month, keyboard and touch/list flows. Click an empty time slot or drag across slots in a timed
   grid to prefill a draft. An elapsed range opens **Record actual work**; other ranges open **Plan
   session**. Either draft can create and attach a task without saving any time. Use the toolbar
-  buttons to enter times without the grid.
+  buttons to enter times without the grid. In dated time grids, drag a scheduled or uncertain
+  legacy session to move it, or drag its bottom edge to resize its known end. The gesture opens
+  the existing edit dialog with the proposed times and any recurrence-scope choices. The grid
+  keeps showing saved times until the write is acknowledged. Recorded work and live timers are
+  not draggable; the entry inspector remains the editing alternative for Month, keyboard and list.
 - One typed `GET /agenda` per range/retry uses local midnight boundaries converted to UTC with
   `legacy_cohort=start&include_task_titles=true`. As in current Calendar, plans and live
   projections overlap the range while recorded and uncertain legacy rows are selected by start.

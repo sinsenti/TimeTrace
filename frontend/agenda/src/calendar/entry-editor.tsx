@@ -6,6 +6,8 @@ import { useRead } from "../use-read";
 import type { CalendarPosition } from "./data";
 import { deleteLegacy, legacyRecurring, updateLegacy, updateSchedule, type DeleteScope, type EditableEntry, type LegacyEntry } from "./mutations";
 
+import type { ProposedTime } from "./entry-gesture";
+
 export type WriteReview = { row: EditableEntry; attempt: string; message: string };
 type Failed = (review: WriteReview) => void;
 
@@ -32,13 +34,14 @@ function ScopeUnavailable({ failed, retry }: { failed: boolean; retry: () => voi
     <button type="button" onClick={retry}>Retry recurrence lookup</button></p> : <p role="status">Checking task recurrence…</p>;
 }
 
-export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, saved, hold }: {
-  row: EditableEntry; title: string; taskTitle: string; launcher: HTMLButtonElement; close: () => void;
+export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, saved, hold, proposal }: {
+  row: EditableEntry; title: string; taskTitle: string; launcher: HTMLElement; close: () => void;
+  proposal?: ProposedTime;
   saved: (entry: CalendarPosition) => void; hold: Failed;
 }) {
   const baseline = { start: planInputTime(row.start_time), end: row.end_time ? planInputTime(row.end_time) : "" };
-  const [start, setStart] = useState(baseline.start);
-  const [end, setEnd] = useState(baseline.end);
+  const [start, setStart] = useState(() => proposal ? planInputTime(proposal.start) : baseline.start);
+  const [end, setEnd] = useState(() => proposal ? (proposal.end ? planInputTime(proposal.end) : "") : baseline.end);
   const [notes, setNotes] = useState(row.notes ?? "");
   const [tags, setTags] = useState(row.tags);
   const [task, setTask] = useState({ id: row.task_id ?? null, title: taskTitle });
@@ -50,8 +53,11 @@ export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, sa
   const lock = useRef(false);
   const legacy = row.kind === "legacy_uncertain";
   const at = (value: string) => value.length === 16 ? `${value}:00` : value;
-  const moved = at(start) !== baseline.start;
-  const resized = at(end) !== baseline.end;
+  // Matching wall times can still refer to different instants in a repeated hour.
+  const moved = at(start) !== baseline.start || Boolean(proposal && at(start) === planInputTime(proposal.start) &&
+    proposal.start !== row.start_time);
+  const resized = at(end) !== baseline.end || Boolean(proposal?.end && at(end) === planInputTime(proposal.end) &&
+    proposal.end !== row.end_time);
   const metadataChanged = notes !== (row.notes ?? "") || tags !== row.tags || task.id !== (row.task_id ?? null);
   const dirty = moved || resized || metadataChanged;
   const scopeEligible = resized && !moved && !metadataChanged;
@@ -76,8 +82,8 @@ export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, sa
     const chosen = scopedResize ? scope : "only_this";
     let from: string, to: string | null;
     try {
-      from = planEndpoint(start, row.start_time);
-      to = end ? planEndpoint(end, row.end_time ?? undefined) : null;
+      from = planEndpoint(start, proposal && at(start) === planInputTime(proposal.start) ? proposal.start : row.start_time);
+      to = end ? planEndpoint(end, proposal?.end && at(end) === planInputTime(proposal.end) ? proposal.end : row.end_time ?? undefined) : null;
       if (to && Date.parse(to) <= Date.parse(from)) throw Error("End must be after Start.");
       if (!legacy && !to) throw Error("A scheduled session needs an end.");
     } catch (failure) { setError((failure as Error).message); return; }
@@ -106,6 +112,7 @@ export function CalendarEntryEditor({ row, title, taskTitle, launcher, close, sa
 
   return <PlanDialog launcher={launcher} title={legacy ? "Edit uncertain legacy entry" : "Edit current schedule"} cancel={cancel}>
     <h3>{title}</h3>
+    {proposal && <p>Review the new times. Nothing has changed yet.</p>}
     {legacy ? <p>This edits uncertain legacy history. It does not confirm or create actual work.</p> : <>
       <p>{row.is_virtual ? "Original plan (provisional)" : "Original plan"}: {planInterval(row.original_start, row.original_end)}.</p>
       <p>Changing the current schedule does not change the original plan or recorded work.</p>

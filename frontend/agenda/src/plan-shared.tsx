@@ -4,7 +4,7 @@ import type { SavedPlan } from "./plan-api";
 import "./plan.css";
 
 export function PlanDialog({ title, launcher, cancel, children }: {
-  title: string; launcher: HTMLButtonElement; cancel: () => void; children: ReactNode;
+  title: string; launcher: HTMLElement; cancel: () => void; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -14,7 +14,7 @@ export function PlanDialog({ title, launcher, cancel, children }: {
     heading.current?.focus();
     return () => {
       requestAnimationFrame(() => {
-        if (launcher.isConnected && !launcher.disabled) launcher.focus();
+        if (launcher.isConnected && !launcher.matches(":disabled")) launcher.focus();
         else document.getElementById("details-title")?.focus();
       });
     };
