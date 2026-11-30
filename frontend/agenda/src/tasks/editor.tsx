@@ -5,6 +5,7 @@ import { usePlanDepartureGuard } from "../plan-shared";
 import { createTask, deleteTask, obtainTask, uncertain, updateTask, writeError,
   type NewTask, type Policy, type TaskFields } from "./api";
 import { named, Options, SaveShortcut, TaskDialog } from "./dialog";
+import { TaskDateInput, TaskTagInput } from "./editor-fields";
 import { categories, duration, priorities, type Status } from "./model";
 
 const presets = ["daily", "weekdays", "weekly", "monthly"];
@@ -50,19 +51,21 @@ type Finish = (notice?: string, policy?: Policy | null, created?: CreatedTask) =
 
 type EditorStatuses = Pick<Status, "name">[];
 type CreateForEditor = (body: NewTask) => Promise<CreatedTask & { category: string; tags: string }>;
-export function TaskEditor({ id, statuses, finish, forAttachment, guardDraft, create = createTask }: {
-  id?: string; statuses: EditorStatuses; finish: Finish; forAttachment?: boolean; guardDraft?: boolean;
-  create?: CreateForEditor;
+type TaskFormProps = {
+  statuses: EditorStatuses; finish: Finish; forAttachment?: boolean; guardDraft?: boolean;
+  create: CreateForEditor; knownTags?: readonly string[];
+};
+export function TaskEditor({ id, create = createTask, ...props }: Omit<TaskFormProps, "create"> & {
+  id?: string; create?: CreateForEditor;
 }) {
-  if (!id) return <TaskForm statuses={statuses} finish={finish} forAttachment={forAttachment} guardDraft={guardDraft} create={create} />;
-  return <ExistingTaskEditor id={id} statuses={statuses} finish={finish} guardDraft={guardDraft} create={create} />;
+  if (!id) return <TaskForm {...props} create={create} />;
+  return <ExistingTaskEditor {...props} id={id} create={create} />;
 }
 
-function ExistingTaskEditor({ id, statuses, finish, guardDraft, create }: {
-  id: string; statuses: EditorStatuses; finish: Finish; guardDraft?: boolean; create: CreateForEditor;
-}) {
+function ExistingTaskEditor({ id, ...props }: TaskFormProps & { id: string }) {
+  const { finish } = props;
   const { read, retry } = useRead(obtainTask, id);
-  if (read.status === "ready") return <TaskForm task={read.data} statuses={statuses} finish={finish} guardDraft={guardDraft} create={create} />;
+  if (read.status === "ready") return <TaskForm {...props} task={read.data} />;
   return <TaskDialog title="Edit task" onClose={() => finish()}>
     <p role="status">{read.status === "failed" ? "Could not load the saved task." : "Loading task…"}</p>
     {read.status === "failed" && <button onClick={retry}>Retry task read</button>}
@@ -70,10 +73,7 @@ function ExistingTaskEditor({ id, statuses, finish, guardDraft, create }: {
   </TaskDialog>;
 }
 
-function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create }: {
-  task?: TaskFields; statuses: EditorStatuses; finish: Finish; forAttachment?: boolean; guardDraft?: boolean;
-  create: CreateForEditor;
-}) {
+function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, knownTags = [] }: TaskFormProps & { task?: TaskFields }) {
   const [initial] = useState(() => initialFields(task));
   const [fields, setFields] = useState(initial);
   const [child, setChild] = useState("");
@@ -85,14 +85,14 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create }:
   const [error, setError] = useState("");
   const lock = useRef(false);
   const form = useRef<HTMLFormElement>(null);
+  const details = useRef<HTMLDetailsElement>(null);
   const unsavedChild = Boolean(child.trim() || queue.some(row => !row.id));
   const unsavedTask = !savedParent && (Object.keys(initial) as (keyof typeof fields)[]).some(key => fields[key] !== initial[key]);
   usePlanDepartureGuard(Boolean((forAttachment || guardDraft) && (busy || unsavedTask || unsavedChild)));
 
   const change = <K extends keyof typeof fields>(key: K, value: (typeof fields)[K]) => setFields(prev => ({ ...prev, [key]: value }));
-  const input = (key: "title" | "tags" | "estimate" | "assigned" | "due" | "attachments", label: string) =>
-    <label>{label}<input value={fields[key]} required={key === "title"} data-task-initial={key === "title" ? "" : undefined}
-      onChange={event => change(key, event.target.value)} /></label>;
+  const input = (key: "estimate" | "attachments", label: string) =>
+    <label>{label}<input value={fields[key]} onChange={event => change(key, event.target.value)} /></label>;
   const choices = (key: "status" | "category" | "priority" | "preset", label: string, values: string[]) =>
     <label>{label}<select value={fields[key]} onChange={event => change(key, event.target.value)}>
       <Options values={named(values)} current={fields[key]} />
@@ -137,7 +137,11 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create }:
         if (changed("recurring")) body.is_recurring = fields.recurring;
         if (fields.recurring && fields.preset !== "custom" && (changed("recurring") || changed("preset"))) body.recurrence_rule = fields.preset;
         if (changed("review")) body.requires_session_review = fields.review;
-      } catch (e) { setError((e as Error).message); return; }
+      } catch (e) {
+        if (details.current) details.current.open = true;
+        setError((e as Error).message);
+        return;
+      }
     }
     lock.current = true; setBusy(true); setError("");
     const children = child.trim() ? [...queue, { title: child.trim() }] : [...queue];
@@ -172,46 +176,74 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create }:
     finally { lock.current = false; setBusy(false); }
   }
 
-  return <TaskDialog title={deleting ? "Delete task?" : task ? "Edit task" : "Create task"} onClose={close} busy={busy}>
-    <SaveShortcut submit={() => form.current?.requestSubmit()}>
+  return <TaskDialog title={deleting ? "Delete task?" : task ? "Edit task" : "Create task"} onClose={close} busy={busy}
+    className={deleting ? undefined : "task-editor-dialog"}>
+    <SaveShortcut className={deleting ? undefined : "task-editor-content"} submit={() => form.current?.requestSubmit()}>
       {deleting ? <>
         <p>Delete {task?.title} and its subtasks? Attached sessions remain, but lose their task links.</p>
         <div className="tasks-actions"><button onClick={close} disabled={busy}>{blocked ? "Close" : "Cancel"}</button>
           <button onClick={() => void remove()} disabled={busy || blocked}>Confirm delete</button></div>
-      </> : <form ref={form} className="tasks-fields" onSubmit={save}>
-        <fieldset className="tasks-fields" disabled={busy || blocked || Boolean(savedParent)}>
-          {input("title", "Task title")}
-          <p className="muted">Quick-add syntax is parsed by TimeTrace, for example: Prepare notes [45m] #writing !high</p>
-          <label>Description<textarea value={fields.description} onChange={event => change("description", event.target.value)} /></label>
-          {input("tags", "Default tags")}
-          {choices("status", "Status", [...new Set(statuses.map(status => status.name))])}
-          {choices("category", "Category", ["", ...categories])}
-          {choices("priority", "Priority", priorities)}
-          {input("estimate", "Estimated duration")}
-          {input("assigned", "Target day")}{input("due", "Due day (local time)")}
-          {input("attachments", "Attachments / links")}
-          <label className="tasks-check"><input type="checkbox" checked={fields.recurring} onChange={event => change("recurring", event.target.checked)} /> Recurring task</label>
-          {fields.recurring && choices("preset", "Recurrence frequency", initial.preset === "custom" ? [...presets, "custom"] : presets)}
-          <label className="tasks-check"><input type="checkbox" checked={fields.review} onChange={event => change("review", event.target.checked)} /> Require session review</label>
-          <label className="tasks-check"><input type="checkbox" checked={fields.color !== "auto"} onChange={event => change("color", event.target.checked ? "#7c3aed" : "auto")} /> Use custom color</label>
-          {fields.color !== "auto" && <label>Task color<input type="color" value={/^#[\da-f]{6}$/i.test(fields.color) ? fields.color : "#7c3aed"} onChange={event => change("color", event.target.value)} /></label>}
-        </fieldset>
-        <fieldset className="tasks-fields" disabled={busy || blocked}>
-          <legend>Subtasks</legend>
-          <label>Subtask title<input value={child} onChange={event => setChild(event.target.value)} onKeyDown={event => {
-            if (event.key === "Enter" && !event.ctrlKey) { event.preventDefault(); addChild(); }
-          }} /></label>
-          <button type="button" onClick={addChild}>Add subtask</button>
-          <ul>{queue.map((row, i) => <li key={i}>{row.title}{row.id ? " (saved)" : <button type="button" onClick={() => setQueue(rows => rows.filter((_, index) => index !== i))} aria-label={`Remove queued ${row.title}`}>Remove</button>}</li>)}</ul>
-          <p className="muted">Queued until Save. Children use the saved parent’s tags and category.</p>
-        </fieldset>
-        <div className="tasks-actions">
-          {task && !savedParent && <button type="button" disabled={busy || blocked} onClick={() => { setError(""); setDeleting(true); }}>Delete task</button>}
-          <button type="button" disabled={busy} onClick={close}>{blocked ? "Close" : "Cancel"}</button>
-          <button disabled={busy || blocked}>{busy ? "Saving…" : savedParent ? "Retry unsaved subtasks" : "Save task"}</button>
+      </> : <form ref={form} className="task-editor-form" onSubmit={save}>
+        <div className="task-editor-scroll tasks-fields">
+          <fieldset className="task-editor-basics tasks-fields" disabled={busy || blocked || Boolean(savedParent)}>
+            <TaskTagInput label="Task title" value={fields.title} change={value => change("title", value)} tags={knownTags} inTitle />
+            {!task && <p className="muted task-editor-example">Quick add: <code>Prepare notes [45m] #writing !high</code></p>}
+            <TaskTagInput label="Default tags" value={fields.tags} change={value => change("tags", value)} tags={knownTags} />
+            <div className="task-editor-pair">
+              {choices("status", "Status", [...new Set(statuses.map(status => status.name))])}
+              {input("estimate", "Estimated duration")}
+            </div>
+          </fieldset>
+          <details className="task-editor-section" ref={details} open={task ? true : undefined}>
+            <summary>More task details</summary>
+            <fieldset className="tasks-fields" disabled={busy || blocked || Boolean(savedParent)}>
+              <label>Description<textarea className="task-editor-description" rows={2} value={fields.description}
+                onChange={event => change("description", event.target.value)} /></label>
+              <div className="task-editor-pair">
+                {choices("category", "Category", ["", ...categories])}
+                {choices("priority", "Priority", priorities)}
+              </div>
+              <div className="task-editor-pair">
+                <TaskDateInput label="Target day" value={fields.assigned} change={value => change("assigned", value)} />
+                <TaskDateInput label="Due day (local time)" value={fields.due} change={value => change("due", value)} />
+              </div>
+              {input("attachments", "Attachments / links")}
+            </fieldset>
+          </details>
+          <details className="task-editor-section">
+            <summary>Recurrence, review &amp; color</summary>
+            <fieldset className="tasks-fields" disabled={busy || blocked || Boolean(savedParent)}>
+              <div className="task-editor-settings">
+                <label className="tasks-check"><input type="checkbox" checked={fields.recurring} onChange={event => change("recurring", event.target.checked)} /> Recurring</label>
+                <label className="tasks-check"><input type="checkbox" checked={fields.review} onChange={event => change("review", event.target.checked)} /> Require review</label>
+                <label className="tasks-check"><input type="checkbox" checked={fields.color !== "auto"} onChange={event => change("color", event.target.checked ? "#7c3aed" : "auto")} /> Custom color</label>
+              </div>
+              {fields.recurring && choices("preset", "Recurrence frequency", initial.preset === "custom" ? [...presets, "custom"] : presets)}
+              {fields.color !== "auto" && <label>Task color<input type="color" value={/^#[\da-f]{6}$/i.test(fields.color) ? fields.color : "#7c3aed"} onChange={event => change("color", event.target.value)} /></label>}
+            </fieldset>
+          </details>
+          <details className="task-editor-section" open={task ? true : undefined}>
+            <summary>Subtasks{queue.length > 0 && ` (${queue.length})`}</summary>
+            <fieldset className="tasks-fields" disabled={busy || blocked}>
+              <label>Subtask title<input value={child} onChange={event => setChild(event.target.value)} onKeyDown={event => {
+                if (event.key === "Enter" && !event.ctrlKey) { event.preventDefault(); addChild(); }
+              }} /></label>
+              <button type="button" onClick={addChild}>Add subtask</button>
+              <ul>{queue.map((row, i) => <li key={i}>{row.title}{row.id ? " (saved)" : <button type="button" onClick={() => setQueue(rows => rows.filter((_, index) => index !== i))} aria-label={`Remove queued ${row.title}`}>Remove</button>}</li>)}</ul>
+              <p className="muted">Queued until Save. Children use the saved parent’s tags and category.</p>
+            </fieldset>
+          </details>
+        </div>
+        <div className="task-editor-footer">
+          {error && <p role="alert">{error}</p>}
+          <div className="tasks-actions">
+            {task && !savedParent && <button type="button" disabled={busy || blocked} onClick={() => { setError(""); setDeleting(true); }}>Delete task</button>}
+            <button type="button" disabled={busy} onClick={close}>{blocked ? "Close" : "Cancel"}</button>
+            <button type="submit" className="tasks-primary" disabled={busy || blocked}>{busy ? "Saving…" : savedParent ? "Retry unsaved subtasks" : "Save task"}</button>
+          </div>
         </div>
       </form>}
-      {error && <p role="alert">{error}</p>}
+      {deleting && error && <p role="alert">{error}</p>}
     </SaveShortcut>
   </TaskDialog>;
 }

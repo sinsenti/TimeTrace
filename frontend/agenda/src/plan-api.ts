@@ -4,18 +4,20 @@ import type { components, paths } from "./api.generated";
 export type SavedPlan = components["schemas"]["ScheduledSessionRead"];
 export type Plan = SavedPlan | components["schemas"]["AgendaProjectedPlanRead"];
 export type PlanDraft = components["schemas"]["ScheduledSessionCreate"];
+export type PlanMetadataPatch = { notes?: string; task_id?: string | null };
 export type PlanRemovalRequest = components["schemas"]["PlanRemovalRequest"];
 export type PlanRemovalAction = PlanRemovalRequest["action"];
 export const removalActions = ["remove_schedule", "delete_everything", "squeeze"] as const satisfies readonly PlanRemovalAction[];
 
 type ManifestInterval = { id: string; start_time: string; end_time: string | null; notes?: string | null };
-type RemovalPreview = {
+export type RemovalPreview = {
   google_effect?: { action: "preserve_google_copy" | "remove_linked_plans_copy"; calendar_name: string; enabled: boolean };
   consent_token: string;
   blocked: Record<PlanRemovalAction, string[]>;
   manifest: {
-    plan: ManifestInterval & { end_time: string; original_start: string; original_end: string };
+    plan: ManifestInterval & { end_time: string; original_start: string; original_end: string; revision?: number };
     work: ManifestInterval[];
+    google_publication?: unknown; google_occurrence?: unknown; google_work_publications?: unknown[];
     recurrence: unknown[]; lineage: unknown[]; ratings: unknown[]; drafts: unknown[]; unfinished_timers: unknown[];
   };
 };
@@ -59,12 +61,26 @@ function revision(plan: Plan) {
   return plan.is_virtual ? { expected_projection_revision: plan.projection_revision } : { expected_revision: plan.revision };
 }
 
-export async function updatePlan(plan: Plan, start: string, end: string, scope: "only_this" | "all_future") {
+async function writePlan(plan: Plan, start: string, end: string, scope: "only_this" | "all_future", metadata?: PlanMetadataPatch) {
   const saved = unwrap(await client.PUT("/scheduled-sessions/{plan_id}", {
-    body: { start_time: start, end_time: end, ...revision(plan) },
+    body: { ...metadata, start_time: start, end_time: end, ...revision(plan) },
     params: { path: { plan_id: plan.id }, query: { scope } },
   }));
   if (!isSavedPlan(saved) || (!plan.is_virtual && saved.id !== plan.id)) throw Error("Unrecognized edited plan response.");
+  return saved;
+}
+
+export function updatePlan(plan: Plan, start: string, end: string, scope: "only_this" | "all_future") {
+  return writePlan(plan, start, end, scope);
+}
+
+export async function updatePlanMetadata(plan: SavedPlan, patch: PlanMetadataPatch) {
+  const saved = await writePlan(plan, plan.start_time, plan.end_time, "only_this", patch);
+  if (saved.start_time !== plan.start_time || saved.end_time !== plan.end_time ||
+      saved.original_start !== plan.original_start || saved.original_end !== plan.original_end || saved.tags !== plan.tags ||
+      saved.notes !== (patch.notes ?? plan.notes) || saved.task_id !== ("task_id" in patch ? patch.task_id : plan.task_id)) {
+    throw Error("Schedule acknowledgement did not match the detail edit.");
+  }
   return saved;
 }
 

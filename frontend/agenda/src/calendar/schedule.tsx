@@ -31,7 +31,7 @@ export type CalendarEventGestures = {
   allows: (row: CalendarEntry) => boolean;
   canRemove: (row: CalendarEntry) => boolean;
   remove: (row: CalendarEntry, launcher: HTMLElement) => void;
-  preview: (row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime) => void;
+  edit: (row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime, gesture: "move" | "resize") => void;
 };
 
 function entryHref(context: CalendarContext, id: string) {
@@ -46,17 +46,25 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
 }
 
 export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, googleEvents, inspectGoogle,
-  taskPaints, dropTask, selectRange, gestures, scrollNow, cursor, keyboard }: ScheduleProps & {
+  taskPaints, dropTask, selectRange, gestures, railRemovalId, scrollNow, cursor, keyboard }: ScheduleProps & {
   taskPaints: ReadonlyMap<string, TaskPaint>;
   dropTask?: (card: HTMLElement, date: Date) => void;
   selectRange?: (start: Date, end: Date) => void;
   gestures?: CalendarEventGestures;
+  railRemovalId?: string;
   scrollNow: number;
   cursor?: Cursor;
   keyboard: boolean;
 }) {
   const grid = useRef<HTMLDivElement>(null);
   const calendar = useRef<FullCalendar>(null);
+  const dropRail = useRef<HTMLElement | null>(null);
+  const droppedOnRail = useRef(false);
+  function clearDropHint() {
+    dropRail.current?.removeAttribute("data-schedule-drop");
+    dropRail.current = null;
+  }
+  useLayoutEffect(() => clearDropHint, [context.date, context.view, firstDay, autoScroll]);
   useLayoutEffect(() => {
     const api = calendar.current?.getApi();
     if (!api) return;
@@ -88,15 +96,16 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, []);
   const byId = new Map(rows.map(row => [row.id, row]));
-  function propose({ event, el, revert }: { event: EventClickArg["event"]; el: HTMLElement; revert: () => void }, monthDelta?: { start: number; end: number }) {
+  function propose({ event, el, revert }: { event: EventClickArg["event"]; el: HTMLElement; revert: () => void },
+    gesture: "move" | "resize", monthDelta?: { start: number; end: number }) {
     const row = byId.get(event.id);
     const proposal = row && gestures?.allows(row) && (monthDelta
       ? calendarGesture(row, shiftCalendarWallDays(new Date(row.start_time), monthDelta.start),
         row.end_time ? shiftCalendarWallDays(new Date(row.end_time), monthDelta.end) : null, false)
       : calendarGesture(row, event.start, event.end, event.allDay));
-    // A gesture is just a draft. Put the event back until the daemon acknowledges saving.
+    // The grid displays saved times until the daemon acknowledges the edit.
     revert();
-    if (row && proposal && gestures) gestures.preview(row, el, proposal);
+    if (row && proposal && gestures) gestures.edit(row, el, proposal, gesture);
   }
   return <div className="calendar-grid" role="region" aria-label="Calendar grid" tabIndex={keyboard ? 0 : undefined} ref={grid}>
     <FullCalendar ref={calendar} key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
@@ -111,15 +120,31 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={Boolean(selectRange)} selectMirror
       // Off-grid drops need the drag-stop event even when CSS transitions don't complete.
       dragRevertDuration={0}
+      eventDragStart={({ event }) => {
+        droppedOnRail.current = false;
+        const row = byId.get(event.id);
+        if (!row || !gestures?.canRemove(row)) return;
+        dropRail.current = document.getElementById("calendar-planning");
+        dropRail.current?.setAttribute("data-schedule-drop", "");
+      }}
       eventDragStop={({ event, el, jsEvent }) => {
         const row = byId.get(event.id);
         const rail = document.getElementById("calendar-planning")?.getBoundingClientRect();
+        clearDropHint();
         if (row && rail && gestures?.canRemove(row) &&
           jsEvent.clientX >= rail.left && jsEvent.clientX < rail.right &&
-          jsEvent.clientY >= rail.top && jsEvent.clientY < rail.bottom) gestures.remove(row, el);
+          jsEvent.clientY >= rail.top && jsEvent.clientY < rail.bottom) {
+          droppedOnRail.current = true;
+          gestures.remove(row, el);
+        }
       }}
-      eventDrop={arg => propose(arg, context.view === "dayGridMonth" ? { start: arg.delta.days, end: arg.delta.days } : undefined)}
-      eventResize={arg => propose(arg, context.view === "dayGridMonth" ? { start: arg.startDelta.days, end: arg.endDelta.days } : undefined)}
+      eventDrop={arg => {
+        // FullCalendar can still register a grid hit from the dragged block's center
+        // after the pointer has already landed in the planning rail.
+        if (droppedOnRail.current) { arg.revert(); return; }
+        propose(arg, "move", context.view === "dayGridMonth" ? { start: arg.delta.days, end: arg.delta.days } : undefined);
+      }}
+      eventResize={arg => propose(arg, "resize", context.view === "dayGridMonth" ? { start: arg.startDelta.days, end: arg.endDelta.days } : undefined)}
       select={({ start, end, allDay, view, jsEvent }) => {
         if (!jsEvent) return; // Keyboard highlighting is a preview, not a selection gesture.
         view.calendar.unselect();
@@ -142,7 +167,8 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
           url: entryHref(context, row.id),
           backgroundColor: paint?.background, textColor: paint?.ink,
           extendedProps: { label: entryKind(row), caption: [row.task_id ? row.notes : null, row.tags].filter(Boolean).join(" · ") },
-          classNames: paint ? [kind, "calendar-event-painted"] : [kind],
+          classNames: [kind, ...(paint ? ["calendar-event-painted"] : []),
+            ...(railRemovalId === row.id ? ["calendar-event-awaiting-removal"] : [])],
         };
       }), ...live.map(row => ({ id: row.id, title: row.title, start: row.start, end: row.end,
         url: row.href, extendedProps: { label: row.label, live: true }, classNames: ["calendar-event-live"] })),

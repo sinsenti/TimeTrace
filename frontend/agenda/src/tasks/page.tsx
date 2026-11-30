@@ -14,6 +14,7 @@ import { GroupedSchedule } from "./grouped-schedule";
 import { activeFilter, readFilter, taskBoardHref, taskDetailsFromBoard, taskStatus, viewContext, writeFilter,
   type Context, type Filter, type Status, type Task, type View } from "./model";
 import { StatusManager } from "./statuses";
+import { taskTagCatalog } from "./tag-completion";
 import "./page.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings> & { taskView: View }): void;
@@ -284,7 +285,8 @@ export default function TasksPage() {
     {modal?.kind === "statuses" && <StatusManager statuses={board?.statuses ?? []} order={order} refresh={readBoardAndDetails} close={close} stale={disabled} />}
     {modal?.kind === "schedule" && board && <GroupedSchedule task={modal.task} launcher={modal.launcher} openedAt={modal.openedAt}
       tasks={board.tasks} statuses={board.statuses} close={close} changed={readBoardAndDetails} />}
-    {modal?.kind === "edit" && <TaskEditor id={modal.id} statuses={board?.statuses ?? []} finish={finishEditor} />}
+    {modal?.kind === "edit" && <TaskEditor id={modal.id} statuses={board?.statuses ?? []}
+      knownTags={taskTagCatalog(board?.tasks ?? [])} finish={finishEditor} />}
     {modal?.kind === "policy" && <CompletionDialog policy={modal.policy} finish={finishEditor} />}
     {modal?.kind === "move" && <MoveDialog task={modal.task} statuses={board?.statuses ?? []} busy={pending} close={close} move={status => move(modal.task, status)} />}
     {modal?.kind === "clear" && <TaskDialog title="Clear completed tasks?" onClose={close} busy={pending}>

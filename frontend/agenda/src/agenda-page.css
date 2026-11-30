@@ -63,6 +63,12 @@
   .agenda-preview-body .timer-summary:has(.timer-clock-adjustments) { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
 }
 .agenda-preview-body .timer-actions button { min-width: 44px; }
+@media (max-width: 32rem) {
+  .agenda-preview-body .timer-current .timer-current-actions {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .agenda-preview-body .timer-current .active-correction-actions button { width: 100%; }
+}
 .agenda-preview-body .timer-idle-preference { display: flex; flex-wrap: wrap; align-items: center; font-size: .8125rem; }
 .agenda-preview-body .timer-idle-preference select { color: inherit; background: var(--panel); border: 1px solid var(--border); border-radius: 5px; }
 .agenda-preview-body :is(.timer-observed, .timer-fallback-row) { margin: 0; font-size: .75rem; }

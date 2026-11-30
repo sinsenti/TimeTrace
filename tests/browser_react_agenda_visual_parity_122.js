@@ -39,6 +39,11 @@ async function probeReactAgendaVisualParity({ day, taskTitle, narrow }) {
   if (query('.timer-current')) {
     const quick = [...query('.timer-current').querySelectorAll('button[aria-label$="5 minutes"]')];
     check(quick.length === 2 && quick.every(b => height(b) >= 44 && b.offsetWidth >= 44), 'The selected timer lost its ±5 targets');
+    const actions = query('.timer-current-actions');
+    const adjust = button('Adjust time', actions);
+    const idle = query('.timer-current .timer-idle-preference');
+    check(adjust && idle && actions.getBoundingClientRect().bottom <= idle.getBoundingClientRect().top,
+      'Adjust time should be grouped with actions and idle preference beneath them');
     const exact = new URL(query('.timer-fallback').href).searchParams.get('timer');
     check(before.some(([id]) => id === exact), 'Current Agenda fallback lost its exact selected timer');
   }

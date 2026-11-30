@@ -3,7 +3,8 @@ import { Draggable } from "@fullcalendar/interaction";
 import { PlanPublicationNotice } from "../google/plan-notice";
 import { useGoogle } from "../google/state";
 import { calendarTaskDrop, planningEstimateMinutes } from "./task-drop";
-import { PlanDialog, PlanTimeField, usePlanDepartureGuard } from "../plan-shared";
+import { PlanDialog, usePlanDepartureGuard } from "../plan-shared";
+import { CalendarTimeField } from "./time-field";
 import { planEndpoint, planInputTime, planInterval } from "../plan-times";
 import type { SavedPlan } from "../plan-api";
 import { useRead } from "../use-read";
@@ -127,7 +128,7 @@ function SlotOwner({ task, owner, launcher, close, saved, record, recordingBlock
         <button type="button" onClick={close}>Discard changes</button>
       </div> : <form onSubmit={submit}>
         <fieldset disabled={pending}>
-          <PlanTimeField label="Slot start" value={start} change={setStart} />
+          <CalendarTimeField label="Slot start" value={start} change={setStart} />
           <p>{minutes} minutes from task estimate{estimate > 120 && " (estimates over two hours use 30 minutes)"}. Tags: {task.tags || "None"}.</p>
           {interval && <p>{planInterval(interval.start_time, interval.end_time)}</p>}
           <p>A slot that has not ended is scheduled first. An elapsed slot opens a draft for explicit review; it does not create a plan or change task status.</p>

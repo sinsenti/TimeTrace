@@ -1,5 +1,5 @@
 import type { components } from "../api.generated";
-import { PlanRequestError, readPlan, updatePlan, type Plan } from "../plan-api";
+import { PlanRequestError, readPlan, unconfirmed, updatePlan, type Plan } from "../plan-api";
 import { client } from "../reads";
 import type { CalendarEntry } from "./data";
 
@@ -7,6 +7,10 @@ export type LegacyEntry = Extract<CalendarEntry, { kind: "legacy_uncertain" }>;
 export type EditableEntry = Plan | LegacyEntry;
 export type EditScope = "only_this" | "all_future";
 export type DeleteScope = "only_this" | "following" | "all";
+
+export function requiresCalendarWriteReview(error: unknown) {
+  return unconfirmed(error) || (error instanceof PlanRequestError && [404, 409].includes(error.status));
+}
 
 function refusal(response: Response, error: unknown) {
   const { detail, code } = (error ?? {}) as { detail?: unknown; code?: string };

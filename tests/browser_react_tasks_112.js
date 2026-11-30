@@ -1,6 +1,6 @@
 // Manual Orca probe: evaluate at /tasks-preview on the isolated daemon, not on a personal DB.
 // Use a distinct token at desktop and at 390px. API seed and assertions use the real daemon.
-async function probeReactTasks(token) {
+async function probeReactTasks(token, phase) {
     if (location.origin !== 'http://127.0.0.1:18232' || location.pathname !== '/tasks-preview') throw Error('Wrong scratch origin/route');
     const assert = (condition, message) => { if (!condition) throw Error(message); };
     const wait = async (fn, label) => {
@@ -18,7 +18,7 @@ async function probeReactTasks(token) {
         return response.status === 204 ? undefined : response.json();
     };
     const select = (element, val) => {
-        const prototype = element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+        const prototype = Object.getPrototypeOf(element);
         Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, val);
         element.dispatchEvent(new Event('input', { bubbles: true }));
         element.dispatchEvent(new Event('change', { bubbles: true }));
@@ -26,7 +26,7 @@ async function probeReactTasks(token) {
     const button = (name, root = document) => [...root.querySelectorAll('button')].find(el => el.textContent.trim() === name && !el.disabled);
     const click = async (name, root = document) => (await wait(() => button(name, root), name)).click();
     const dialog = (title) => wait(() => [...document.querySelectorAll('dialog[open]')].find(el => el.querySelector('h2').textContent === title), title);
-    const field = (dialog, label) => [...dialog.querySelectorAll('label')].find(el => el.childNodes[0].textContent.trim() === label)?.querySelector('input, select');
+    const field = (dialog, label) => [...dialog.querySelectorAll('label')].find(el => el.childNodes[0].textContent.trim() === label)?.querySelector('input, select, textarea');
     const workspace = () => document.querySelector('section[aria-label="Kanban board"], section[aria-label="Grouped task list"], section[aria-label="Task hierarchy"]');
     const card = (title) => [...(workspace()?.querySelectorAll('article') ?? [])].find(el => el.getAttribute('aria-label') === title);
     const getBoard = () => http('/api/tasks?status=all&sort=smart_gap_filler');
@@ -35,7 +35,7 @@ async function probeReactTasks(token) {
     const statuses = await http('/api/tasks/statuses');
     const column = name => statuses.find(row => row.name === name);
     assert(column('Done').is_hide_by_default, 'Expected default hidden Done');
-    const hidden = await http('/api/tasks', { title: `${token} Hidden task`, status: 'Done' });
+    const hidden = await http('/api/tasks', { title: `${token} Hidden task`, status: 'Done', tags: '#field112' });
     await wait(workspace, 'board read');
     const search = document.querySelector('input[type="search"]');
     select(search, token);
@@ -43,17 +43,58 @@ async function probeReactTasks(token) {
     assert(!card(hidden.title), 'Hidden status leaked into board');
     await click('Create task');
     const create = await dialog('Create task');
-    select(field(create, 'Task title'), `${parentTitle} [45m] #field112 !high`);
+    const [more, settings, subtasks] = create.querySelectorAll('details');
+    const scroll = create.querySelector('.task-editor-scroll');
+    const actions = () => ['Cancel', 'Save task'].map(name => button(name, create));
+    const actionsVisible = () => actions().every(el => {
+        const {left, top, width, height} = el.getBoundingClientRect();
+        return top >= 0 && top + height <= innerHeight && el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    });
+    assert(document.activeElement === field(create, 'Task title'), 'Task title did not receive focus');
+    assert(!more.open && !settings.open && !subtasks.open && scroll.scrollTop === 0, 'Create task should start compact');
+    assert(actionsVisible(), 'Create task actions must be visible without scrolling');
+    const title = field(create, 'Task title');
+    select(title, `${parentTitle} [45m] !high #fie`);
+    await click('#field112', create);
+    assert(title.value.includes('#field112'), 'Title did not insert the existing tag');
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    const defaultTags = field(create, 'Default tags');
+    defaultTags.focus();
+    select(defaultTags, 'fie');
+    await click('#field112', create);
+    assert(defaultTags.value.trim() === '#field112', 'Default tags did not complete a bare token');
     select(field(create, 'Status'), 'Scheduled');
+    more.querySelector('summary').click();
+    assert(!settings.open, 'Opening task details must not expand recurrence/review/color');
+    const description = field(create, 'Description');
+    const shortHeight = description.clientHeight;
+    select(description, 'one\ntwo\nthree\nfour\nfive');
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    if (CSS.supports('field-sizing', 'content')) assert(description.clientHeight > shortHeight, 'Description did not grow');
+    select(description, 'Synthetic optional details');
+    select(create.querySelector('[aria-label="Pick target day from calendar"]'), '2091-01-29');
+    const due = field(create, 'Due day (local time)');
+    select(due, '2091-02-01 14:45');
+    select(create.querySelector('[aria-label="Pick due day (local time) from calendar"]'), '2091-02-02');
+    assert(due.value === '2091-02-02 14:45', 'Calendar selection discarded the entered due time');
+    subtasks.querySelector('summary').click();
+    scroll.scrollTop = scroll.scrollHeight;
+    assert(scroll.scrollTop > 0 && actionsVisible(), 'Expanding and scrolling the task form hid its actions');
     select(field(create, 'Subtask title'), childTitle);
     await click('Add subtask', create);
+    more.querySelector('summary').click();
+    subtasks.querySelector('summary').click();
     await click('Save task', create);
-    await wait(() => card(parentTitle) && card(childTitle), 'quick add cards');
+    await wait(() => !create.open, 'task save acknowledgement');
+    if (phase !== 'compact-editor') await wait(() => card(parentTitle) && card(childTitle), 'quick add cards');
     const board = await getBoard();
     const parent = board.find(row => row.title === parentTitle);
     const child = board.find(row => row.title === childTitle);
     assert(parent.estimated_minutes === 45 && parent.priority === 'high' && parent.tags === '#field112', 'Server title parsing');
     assert(child.parent_id === parent.id && child.tags === parent.tags, 'Exact child parent/tags');
+    assert(parent.description === 'Synthetic optional details', 'Collapsing optional details lost the draft');
+    assert(parent.assigned_date === '2091-01-29' && +new Date(parent.due_date) === +new Date('2091-02-02T14:45'), 'Calendar days did not save precisely');
+    if (phase === 'compact-editor') return {width: innerWidth, height: innerHeight, parent: parent.id, child: child.id};
     await click('Filter');
     const filter = await dialog('Advanced task filters');
     select(field(filter, 'Priority'), 'high');

@@ -71,10 +71,22 @@ snapshot.
   before saving; a clean local draft needs no second click. The task is shown above the interval,
   with Save and Discard together below it. Existing work, an explicit plan
   attachment, and Google publication still require review in the same dialog.
-  In dated time grids, drag a scheduled or uncertain
-  legacy session to move it, or drag its bottom edge to resize its known end. The gesture opens
-  the existing edit dialog with the proposed times and any recurrence-scope choices. The grid
-  keeps showing saved times until the write is acknowledged. Recorded work and live timers are
+  Drag a scheduled block onto a task in **Planning tasks** to unschedule it. The rail
+  highlights and a plain, unchanged local session is removed after an exact preview,
+  without opening a dialog. Linked work, recurring occurrences, Google effects, or other
+  dependencies still open the removal review; Cancel restores the block. The task is never
+  deleted. If the write is unconfirmed, check the receipt instead of dropping again.
+  In dated time grids, drag a session's bottom edge to change its end. Resizing an ordinary local
+  schedule saves directly; recurring or legacy edits still show the applicable scope and review.
+  Moving the whole block opens the edit dialog. The grid shows saved times until the daemon
+  acknowledges the change. **Save extension** saves once and closes the Calendar extension editor.
+  Entry details put **Edit time** beside the current range and open a two-row Start/End editor.
+  Saved local plans show the editable task name and session description immediately. The task
+  field searches existing tasks and shows the selected task’s estimate, tags and priority.
+  **Save details** saves the changed fields together. Reassignment is restricted to non-series
+  plans without linked work or unfinished timers. **Open task** beside the Task label opens
+  the saved assignment in a new tab. The original plan, tags, and less-used actions live under
+  **More details and actions**. Recorded work and live timers are
   not draggable. In Month, moving a timed entry preserves its local clock time; an empty day
   or task drop starts from a 09:00 draft, and a multi-day selection keeps the selected day boundaries.
   The inspector remains the non-drag alternative. Imported Google events are read-only, and
@@ -85,7 +97,9 @@ snapshot.
 - If Vim shortcuts are enabled in Browser Preferences, focus the grid (not a form control) for
   **h/j/k/l** cursor movement, **v** visual select, **i/s/Enter** draft, **o/O** adjacent draft,
   **e/c** edit, **x** removal review, **a** task, **t** today, **d/w/m** view, **gt/gT** navigation.
-  Calendar plan and edit forms support collapsed **Time adjustments**, tag suggestions and **Ctrl+Enter**.
+  Calendar scheduling and recording forms separate calendar dates from 24-hour time fields.
+  Type `HH:mm` (or `HH:mm:ss` for exact seconds), or use **Pick time** for quarter-hour choices.
+  Calendar plan and edit forms also support collapsed **Time adjustments**, tag suggestions and **Ctrl+Enter**.
   Calendar plan dialogs and new unassigned recording drafts focus task search immediately;
   suggestions don't assign a task until selected. For Calendar recordings, Ctrl+Enter acts like
   **Save work**: it requests a signed preview and saves a clean local draft. Overlaps and explicit

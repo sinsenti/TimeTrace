@@ -163,23 +163,27 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
     </div>
     {loading && <p role="status">Loading active timers…</p>}
     {state.fresh && state.timers.length === 0 && <p className="timer-empty" role="status">No active timers.</p>}
-    {current && <div className="timer-current" role="group" aria-label="Selected timer">
-      <div className="timer-summary"><TimerSummary timer={current} fresh={state.fresh} besideClock={adjustmentsByClock &&
-        <div className="timer-clock-adjustments" role="group" aria-label="Quick time adjustments">{adjustments}</div>} /></div>
-      <div className="timer-actions">
-        <button type="button" ref={toggleButton} aria-keyshortcuts="Alt+Shift+P"
-          disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
-          onClick={() => void control.act(current.id, pauseOrResume, { expected_revision: current.revision })}>
-          {pauseOrResume === "pause" ? "Pause" : "Resume"}
-        </button>
-        {!adjustmentsByClock && adjustments}
-        <button type="button" disabled={blocked}
-          onClick={() => void control.discardSelected({ id: current.id, revision: current.revision })}>Discard timer</button>
-        <button type="button" ref={stopButton} aria-keyshortcuts="Alt+Shift+S"
-          disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
-          onClick={event => void reviewStop(current, event.currentTarget)}>Stop &amp; record</button>
+    <div className={current ? "timer-current" : undefined} role={current ? "group" : undefined}
+      aria-label={current ? "Selected timer" : undefined}>
+      {current && <div className="timer-summary"><TimerSummary timer={current} fresh={state.fresh} besideClock={adjustmentsByClock &&
+        <div className="timer-clock-adjustments" role="group" aria-label="Quick time adjustments">{adjustments}</div>} /></div>}
+      <div className="timer-actions timer-current-actions">
+        {current && <>
+          <button type="button" ref={toggleButton} aria-keyshortcuts="Alt+Shift+P"
+            disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
+            onClick={() => void control.act(current.id, pauseOrResume, { expected_revision: current.revision })}>
+            {pauseOrResume === "pause" ? "Pause" : "Resume"}
+          </button>
+          {!adjustmentsByClock && adjustments}
+          <button type="button" ref={stopButton} aria-keyshortcuts="Alt+Shift+S"
+            disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
+            onClick={event => void reviewStop(current, event.currentTarget)}>Stop &amp; record</button>
+        </>}
+        <ActiveTimeCorrection current={current} blocked={blocked} />
+        {current && <button type="button" disabled={blocked}
+          onClick={() => void control.discardSelected({ id: current.id, revision: current.revision })}>Discard timer</button>}
       </div>
-      <label className="timer-idle-preference">Idle preference
+      {current && <label className="timer-idle-preference">Idle preference
         <select aria-label="Idle preference for selected timer" disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
           value={current.pause_when_idle ? "pause" : "keep"} onChange={event => void control.act(current.id, "idle_preference", {
             expected_revision: current.revision, pause_when_idle: event.currentTarget.value === "pause",
@@ -187,9 +191,8 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
           <option value="pause">Pause when idle</option>
           <option value="keep">Keep recording while idle</option>
         </select>
-      </label>
-    </div>}
-    <ActiveTimeCorrection current={current} blocked={blocked} />
+      </label>}
+    </div>
     <TimerPlanContext blocked={blocked || holdPlanActions} onChanged={onTimerPlanChanged} />
     <TimerEntryNote details={noteDetails} view={noteView} blocked={quick.pending || openingStop} />
     {state.timers.length > 0 && <ul className="timers timer-choices" aria-label="Choose active timer">

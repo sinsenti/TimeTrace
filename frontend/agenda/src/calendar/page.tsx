@@ -24,6 +24,8 @@ import { taskPaint, type TaskPaint } from "./colors";
 import { useGoogleEventInspector, useGoogleEvents } from "../google/details";
 import { useGoogle } from "../google/state";
 import { isProviderPlan } from "../google/plan-types";
+import { calendarIntervalFormatter } from "./interval-display";
+import { PlanDetailsEditor } from "./plan-details-editor";
 import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
@@ -35,8 +37,7 @@ const detailedTime = new Intl.DateTimeFormat(undefined, {
 });
 const calendarPath = previewRoutes.calendar.preview;
 const noon = (day: string) => new Date(`${day}T12:00:00`);
-const interval = (start: string, end: string | null) =>
-  `${detailedTime.format(new Date(start))} – ${end ? detailedTime.format(new Date(end)) : "End unknown"}`;
+const interval = calendarIntervalFormatter();
 
 function CalendarFilters({ rows, titles, filter, change }: {
   rows: CalendarEntry[]; titles: CalendarTitles; filter: CalendarFilter | null; change: (filter: CalendarFilter | null) => void;
@@ -74,13 +75,29 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const agenda = row && agendaHandoff(row);
+  const taskLink = row?.task_id ? <a className="calendar-open-task" href={taskDetailHref(row.task_id, locationContext())}
+    target="_blank" rel="noopener" aria-label="Open task (saved assignment, new tab)">Open task <span aria-hidden="true">↗</span></a> : null;
+  const title = row ? entryTitle(row, titles) : "";
+  const taskTitle = row?.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task";
+  const controls = row && entryControls({ row, title, taskTitle });
+  const original = row?.kind === "scheduled_session" && !isProviderPlan(row) ? row : null;
+  const extraNotes = !controls?.details && row?.notes;
+  const hasMetadata = Boolean(original || row?.kind === "recorded_work" || row?.tags || extraNotes);
+  const hasMore = hasMetadata || Boolean(controls?.more || agenda);
+  const timeRow = row && <div className="calendar-entry-time">
+    <div>
+      <span className="calendar-entry-time-label">{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</span>
+      <strong>{interval(row.start_time, row.end_time)}</strong>
+    </div>
+    {controls?.editTime}
+  </div>;
   useEffect(() => {
     const node = dialog.current;
     if (node && !node.open) node.showModal();
     return () => { if (node?.open) node.close(); };
   }, []);
   return <dialog ref={dialog} className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title"
-    onCancel={event => { event.preventDefault(); close(); }}
+    onCancel={event => { event.preventDefault(); if (!controls?.detailsBusy) close(); }}
     onKeyDown={event => {
       const enterOnDetails = event.key === "Enter" &&
         (event.target === heading.current || event.target === event.currentTarget) &&
@@ -88,43 +105,54 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
       if ((!enterOnDetails && event.key !== "Escape") || event.defaultPrevented || event.nativeEvent.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) close();
+      if (!event.repeat && !controls?.detailsBusy) close();
     }}>
     <div className="section-heading">
       <h3 id="calendar-entry-title" ref={heading} tabIndex={-1} autoFocus>Entry details</h3>
-      <button type="button" onClick={close}>Close details</button>
+      <button type="button" disabled={controls?.detailsBusy} onClick={close}>Close details</button>
     </div>
     {!row ? <p role="status">This entry is not visible in the current range and filter.</p> : <>
-      <p><strong>{entryTitle(row, titles)}</strong> · {entryKind(row)}</p>
-      <dl>
-        <dt>{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</dt>
-        <dd>{interval(row.start_time, row.end_time)}</dd>
-        {row.kind === "scheduled_session" && !isProviderPlan(row) && <>
-          <dt>{row.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt>
-          <dd>{interval(row.original_start, row.original_end)}</dd>
-        </>}
-        {row.kind === "recorded_work" && <>
-          <dt>Source</dt><dd>{row.provenance === "timer" ? "Timer" : "Manual recording"}</dd>
-          <dt>Plan link</dt><dd>{row.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</dd>
-        </>}
-        {row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
-        {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
-      </dl>
+      <p className="calendar-entry-title-line">
+        {controls?.details ? original?.title && original.title !== taskTitle && <strong>{original.title}</strong> : <strong>{title}</strong>}
+        <span className="muted">{entryKind(row)}</span>
+      </p>
+      {!controls?.details && taskLink && <p className="calendar-task-field-heading">
+        <span>{title === taskTitle ? "Task" : `Task: ${taskTitle}`}</span>{taskLink}
+      </p>}
+      {controls?.details
+        ? <PlanDetailsEditor key={`edit-details:${row.id}`} {...controls.details} taskLink={taskLink}>{timeRow}</PlanDetailsEditor>
+        : timeRow}
       {row.kind === "legacy_uncertain" && <p>This entry is not confirmed recorded work.</p>}
-      {row.task_id && <p><a href={taskDetailHref(row.task_id, locationContext())} target="_blank" rel="noopener">Open exact Task details (new tab)</a></p>}
-      {entryControls({ row, title: entryTitle(row, titles), taskTitle: row.task_id ? titles?.[row.task_id] ?? "Task unavailable" : "No task" })}
-      {agenda && <>
-        {!agenda.exact && <p>Agenda does not include this entry in its start-day view. The link opens the day without selecting it.</p>}
-        <a href={agenda.href} target="_blank" rel="noopener">
-          {!agenda.exact ? "Open this day in Agenda (new tab)" : row.kind === "scheduled_session" && row.task_id
-            ? "Start working on this plan in Agenda (new tab)" : "Open this entry in Agenda (new tab)"}
-        </a>
-      </>}
+      {controls?.primary}
+      {hasMore && <details className="calendar-entry-info" key={row.id}>
+        <summary>More details and actions</summary>
+        {hasMetadata && <dl className="calendar-entry-metadata">
+          {original && <>
+            <dt>{original.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt>
+            <dd>{original.original_start === original.start_time && original.original_end === original.end_time
+              ? "Same as current" : interval(original.original_start, original.original_end)}</dd>
+          </>}
+          {row.kind === "recorded_work" && <>
+            <dt>Source</dt><dd>{row.provenance === "timer" ? "Timer" : "Manual recording"}</dd>
+            <dt>Plan link</dt><dd>{row.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</dd>
+          </>}
+          {row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
+          {extraNotes && <><dt>Notes</dt><dd className="notes">{extraNotes}</dd></>}
+        </dl>}
+        {controls?.more}
+        {agenda && <>
+          {!agenda.exact && <p>Agenda does not include this entry in its start-day view. The link opens the day without selecting it.</p>}
+          <a href={agenda.href} target="_blank" rel="noopener">
+            {!agenda.exact ? "Open this day in Agenda (new tab)" : row.kind === "scheduled_session" && row.task_id
+              ? "Start working on this plan in Agenda (new tab)" : "Open this entry in Agenda (new tab)"}
+          </a>
+        </>}
+      </details>}
     </>}
   </dialog>;
 }
 
-function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture, canDropToRemove, removeFromRail, scrollNow, totalsVisible, totalsChanged, keys }: {
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture, canDropToRemove, removeFromRail, railRemovalId, scrollNow, totalsVisible, totalsChanged, keys }: {
   range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
   update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
   listLayout: boolean; toggleLayout: () => void; readVersion: number;
@@ -139,6 +167,7 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   editGesture: ReturnType<typeof useCalendarActions>["editGesture"];
   canDropToRemove: CalendarEventGestures["canRemove"];
   removeFromRail: ReturnType<typeof useCalendarActions>["removeFromRail"];
+  railRemovalId?: string;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
   const totalsResize = usePlanningResize("right");
@@ -179,8 +208,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     allows: canGesture,
     canRemove: canDropToRemove,
     remove(row: CalendarEntry, launcher: HTMLElement) { removeFromRail(selection(row), launcher); },
-    preview(row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime) {
-      editGesture(selection(row), launcher, proposal);
+    edit(row: CalendarEntry, launcher: HTMLElement, proposal: ProposedTime, gesture: "move" | "resize") {
+      editGesture(selection(row), launcher, proposal, gesture);
     },
   };
   return <div className="calendar-results-layout" ref={totalsResize.workspace}
@@ -209,7 +238,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     }} />}
     {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
     {useList ? (hasEntries && <CalendarList {...scheduleProps} />) :
-      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} gestures={gestures} scrollNow={scrollNow} cursor={keys.enabled ? keys.cursor : undefined} keyboard={keys.enabled} />}
+      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} gestures={gestures}
+        railRemovalId={railRemovalId} scrollNow={scrollNow} cursor={keys.enabled ? keys.cursor : undefined} keyboard={keys.enabled} />}
     </div>
   </div>;
 }
@@ -369,7 +399,7 @@ function CalendarWorkspace() {
           scrollNow={context.date === localDay() ? scrollNow : 0} totalsVisible={settings.totalsVisible}
           totalsChanged={visible => setSettings(previous => ({ ...previous, totalsVisible: visible }))}
           canGesture={actions.canGesture} editGesture={actions.editGesture}
-          canDropToRemove={actions.canDropToRemove} removeFromRail={actions.removeFromRail}
+          canDropToRemove={actions.canDropToRemove} removeFromRail={actions.removeFromRail} railRemovalId={actions.railRemovalId}
           entryControls={actions.entryControls} toggleLayout={() => setLayout(!listLayout)} />
       </section>
     </div>
