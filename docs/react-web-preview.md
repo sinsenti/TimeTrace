@@ -38,7 +38,8 @@ snapshot.
   `timeGridWeek`, `dayGridMonth`), `tag` **or** `task` (including `__none__`), and optional exact
   `entry` (UUID or `virt:` occurrence ID). Current `/dashboard` understands date, view, filter and a
   read-only inspector for an exact visible entry. In React, entry details open in a dialog; Escape
-  or **Close details** dismisses it. Inspector links open the exact entry on its
+  or **Close details** dismisses it. Enter also dismisses it from the heading; focused links and
+  buttons keep their normal Enter action. Inspector links open the exact entry on its
   local start day in the other preview when that entry belongs to the destination's day cohort.
   For an imported zero-duration entry exactly at local midnight, Calendar offers an Agenda **day**
   link, not a broken exact link: Agenda uses overlap, and the legacy exact GET lacks a typed kind.

@@ -86,6 +86,12 @@ async function probeCalendarWrites(phase) {
       const id = saved.searchParams.get('entry'), original = await point(id);
       await go(saved.searchParams.get('date'), id);
       await wait(() => text('Synthetic original plan', document.querySelector('.calendar-details') ?? document.createElement('div')), 'Missing fresh plan');
+      const heading = document.getElementById('calendar-entry-title');
+      heading.focus();
+      heading.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }));
+      await wait(() => !entry() && !document.querySelector('#calendar-entry[open]'), 'Enter did not dismiss Entry details');
+      await go(saved.searchParams.get('date'), id);
+      await wait(() => document.querySelector('#calendar-entry[open]'), 'Entry details did not reopen');
       const fallback = [...document.links].find(link => link.textContent === 'Back to current Calendar')?.href;
       const timerLink = [...document.links].find(link => link.textContent.startsWith('Start working on this plan'))?.href;
       check(new URL(fallback).searchParams.get('date') === '2000-01-04', 'Lost fallback date');

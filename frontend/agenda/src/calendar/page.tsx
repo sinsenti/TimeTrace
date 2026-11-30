@@ -69,7 +69,7 @@ function CalendarFilters({ rows, titles, filter, change }: {
 }
 
 function EntryDetails({ row, titles, close, heading, entryControls }: {
-  row?: CalendarEntry; titles: CalendarTitles; close: () => void; heading: React.Ref<HTMLHeadingElement>;
+  row?: CalendarEntry; titles: CalendarTitles; close: () => void; heading: React.RefObject<HTMLHeadingElement | null>;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -82,7 +82,10 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   return <dialog ref={dialog} className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title"
     onCancel={event => { event.preventDefault(); close(); }}
     onKeyDown={event => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const enterOnDetails = event.key === "Enter" &&
+        (event.target === heading.current || event.target === event.currentTarget) &&
+        !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
+      if ((!enterOnDetails && event.key !== "Escape") || event.defaultPrevented || event.nativeEvent.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) close();
