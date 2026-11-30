@@ -209,7 +209,9 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       owner: context, launcher: event.currentTarget, action: "record-new", suggestTasksOnOpen: true,
     })}>Record actual work</button>
   </div>;
-  return { createControls, editor: <>
+  return { createControls,
+    railRemovalId: intent?.action === "remove-schedule" ? intent.row.id : undefined,
+    editor: <>
     {editor}
     {intent && nestedTask && <CalendarTaskCreator launcher={nestedTask[0]} close={() => setNestedTask(undefined)}
       statuses={statuses.read.status === "ready" ? statuses.read.data : []} created={task => {

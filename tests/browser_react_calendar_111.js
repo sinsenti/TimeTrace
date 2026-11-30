@@ -59,20 +59,25 @@ async function probeCalendarWrites(phase) {
     await wait(() => document.querySelector('.calendar-filters'), 'Calendar range unavailable');
   };
   const utc = value => new Date(value).toISOString();
+  const scheduledCard = id => [...document.querySelectorAll('a.calendar-event-scheduled_session:not(.fc-event-mirror)')]
+    .find(link => new URL(link.href).searchParams.get('entry') === id);
   async function dragScheduleToRail(id) {
     const rail = document.getElementById('calendar-planning');
     if (!rail.open) rail.querySelector('summary').click();
-    const card = await wait(() => [...document.querySelectorAll('a.calendar-event-scheduled_session')]
-      .find(link => new URL(link.href).searchParams.get('entry') === id), 'Missing scheduled grid card');
+    const card = await wait(() => scheduledCard(id), 'Missing scheduled grid card');
     const scroller = card.closest('.fc-scroller');
     scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 100;
     await new Promise(resolve => requestAnimationFrame(resolve));
-    const from = card.getBoundingClientRect(), to = rail.getBoundingClientRect();
+    const from = card.getBoundingClientRect();
+    const [targetX, targetY] = await wait(() => [...rail.querySelectorAll('.calendar-task-cards li[data-task-id]')]
+      .map(tile => {
+        const box = tile.getBoundingClientRect();
+        return [Math.round(box.left + box.width / 2), Math.round(box.top + box.height / 2), tile];
+      }).find(([x, y, tile]) => tile.contains(document.elementFromPoint(x, y))), 'No visible task card for drop');
     // Linked recorded work may cover part of the schedule card.
     const y = Math.round(from.top + from.height / 2);
     const x = [0.2, 0.5, 0.8].map(fraction => Math.round(from.left + from.width * fraction))
       .find(candidate => card.contains(document.elementFromPoint(candidate, y)));
-    const targetX = Math.round(to.left + to.width / 2), targetY = Math.round(Math.max(to.top + 10, 160));
     const source = document.elementFromPoint(x, y), destination = document.elementFromPoint(targetX, targetY);
     check(card.contains(source) && rail.contains(destination), 'Both drag endpoints must be visible');
     const send = (target, type, clientX, clientY) => target.dispatchEvent(new MouseEvent(type, {
@@ -83,6 +88,8 @@ async function probeCalendarWrites(phase) {
     send(destination, 'mousemove', targetX, targetY);
     send(destination, 'mouseup', targetX, targetY);
     await wait(() => button('Remove schedule only — keep recorded work'), 'Rail drop did not open removal review');
+    await wait(() => scheduledCard(id) && getComputedStyle(scheduledCard(id)).visibility === 'hidden',
+      'Dropped schedule still visible behind the confirmation');
   }
   const meta = 'tt-calendar-111-browser';
   try {
@@ -228,11 +235,13 @@ async function probeCalendarWrites(phase) {
       check(!button('Fit schedule to recorded work'), 'Rail offered actions other than removing the schedule');
       await click('Cancel');
       check(writes.length === writesBeforeDrop && (await point(id)).revision === fitted.revision, 'Cancel changed the plan');
+      await wait(() => scheduledCard(id) && getComputedStyle(scheduledCard(id)).visibility === 'visible', 'Cancel did not restore the card');
       await dragScheduleToRail(id);
       await click('Remove schedule only — keep recorded work');
       await wait(() => text('Schedule removed. Recorded work was kept.'), 'Removal not acknowledged');
       await click('Done');
       check((await realFetch(`/scheduled-sessions/${id}`)).status === 404, 'Removed plan still readable');
+      await wait(() => !scheduledCard(id), 'Removed plan still rendered');
       for (const workId of [linked, unlinked]) {
         check((await api(`/recorded-work/${workId}`)).scheduled_session_id === null, 'Removal deleted work or retained a broken attachment');
       }

@@ -12,6 +12,15 @@
 }
 .calendar-planning-resize:is(:hover, :focus-visible, :active)::after { background: var(--accent); }
 .calendar-planning { min-width: 0; }
+.calendar-planning[data-schedule-drop] {
+  position: relative; outline: 2px solid var(--accent); outline-offset: -2px;
+}
+.calendar-planning[data-schedule-drop]::after {
+  content: "Drop to unschedule"; position: absolute; inset: .25rem .25rem auto auto; z-index: 3;
+  color: var(--text-main); background: var(--panel); border: 1px solid var(--accent);
+  border-radius: .4rem; padding: .2rem .4rem; font-size: .75rem; pointer-events: none;
+}
+.calendar-grid .fc .calendar-event-awaiting-removal { visibility: hidden; }
 .calendar-range { min-width: 0; }
 .calendar-controls, .calendar-range-tools {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px;

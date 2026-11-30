@@ -71,6 +71,9 @@ snapshot.
   before saving; a clean local draft needs no second click. The task is shown above the interval,
   with Save and Discard together below it. Existing work, an explicit plan
   attachment, and Google publication still require review in the same dialog.
+  Drag a scheduled block onto a task in **Planning tasks** to unschedule it. The rail
+  highlights and the block disappears behind the confirmation; Cancel restores it.
+  Confirming removes only the scheduled time, not the task or any recorded work.
   In dated time grids, drag a scheduled or uncertain
   legacy session to move it, or drag its bottom edge to resize its known end. The gesture opens
   the existing edit dialog with the proposed times and any recurrence-scope choices. The grid

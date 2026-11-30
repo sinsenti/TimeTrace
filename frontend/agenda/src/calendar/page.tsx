@@ -124,7 +124,7 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   </dialog>;
 }
 
-function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture, canDropToRemove, removeFromRail, scrollNow, totalsVisible, totalsChanged, keys }: {
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture, canDropToRemove, removeFromRail, railRemovalId, scrollNow, totalsVisible, totalsChanged, keys }: {
   range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
   update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
   listLayout: boolean; toggleLayout: () => void; readVersion: number;
@@ -139,6 +139,7 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   editGesture: ReturnType<typeof useCalendarActions>["editGesture"];
   canDropToRemove: CalendarEventGestures["canRemove"];
   removeFromRail: ReturnType<typeof useCalendarActions>["removeFromRail"];
+  railRemovalId?: string;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
   const totalsResize = usePlanningResize("right");
@@ -209,7 +210,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     }} />}
     {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
     {useList ? (hasEntries && <CalendarList {...scheduleProps} />) :
-      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} gestures={gestures} scrollNow={scrollNow} cursor={keys.enabled ? keys.cursor : undefined} keyboard={keys.enabled} />}
+      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} gestures={gestures}
+        railRemovalId={railRemovalId} scrollNow={scrollNow} cursor={keys.enabled ? keys.cursor : undefined} keyboard={keys.enabled} />}
     </div>
   </div>;
 }
@@ -369,7 +371,7 @@ function CalendarWorkspace() {
           scrollNow={context.date === localDay() ? scrollNow : 0} totalsVisible={settings.totalsVisible}
           totalsChanged={visible => setSettings(previous => ({ ...previous, totalsVisible: visible }))}
           canGesture={actions.canGesture} editGesture={actions.editGesture}
-          canDropToRemove={actions.canDropToRemove} removeFromRail={actions.removeFromRail}
+          canDropToRemove={actions.canDropToRemove} removeFromRail={actions.removeFromRail} railRemovalId={actions.railRemovalId}
           entryControls={actions.entryControls} toggleLayout={() => setLayout(!listLayout)} />
       </section>
     </div>
