@@ -32,12 +32,12 @@ export function PreviewNavigation({ page, fallback, links }: { page: PreviewPage
   return <header className="agenda-navigation">
     <div className="preview-app-bar">
       <span className="preview-brand">TimeTrace{showLegacy && <> <small>Preview</small></>}</span>
-      <nav aria-label="TimeTrace destinations (open in new tabs)">
+      <nav aria-label="TimeTrace destinations">
         {Object.entries(previewRoutes).map(([key, route]) => {
           const link = links.find(item => item.label === route.label);
           return key === "taskDetail" ? null : key === page
             ? <span key={key} aria-current="page">{route.label}</span>
-            : link && <a key={key} href={link.href} target="_blank" rel="noopener">{link.label}</a>;
+            : link && <a key={key} href={link.href}>{link.label}</a>;
         })}
       </nav>
       <div className="preview-utilities">

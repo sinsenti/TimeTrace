@@ -1,6 +1,7 @@
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
+import interactionPlugin from "@fullcalendar/interaction";
 import type { MouseEvent } from "react";
 import type { EventClickArg } from "@fullcalendar/core";
 import { localDay, shiftDay } from "../local-day";
@@ -12,7 +13,7 @@ import type { TaskPaint } from "./colors";
 
 const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-const plugins = [dayGridPlugin, timeGridPlugin];
+const plugins = [dayGridPlugin, timeGridPlugin, interactionPlugin];
 
 type Range = { start: string; end: string };
 type ScheduleProps = {
@@ -31,14 +32,17 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
   inspect(entry, launcher);
 }
 
-export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, taskPaints }: ScheduleProps & {
+export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, taskPaints, dropTask }: ScheduleProps & {
   taskPaints: ReadonlyMap<string, TaskPaint>;
+  dropTask?: (card: HTMLElement, date: Date) => void;
 }) {
   return <div className="calendar-grid" aria-label="Calendar grid">
     <FullCalendar key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
       height="max(26rem, calc(100dvh - 10rem))" allDaySlot={false} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
       slotDuration={{ minutes: slotMinutes }} defaultTimedEventDuration={{ minutes: slotMinutes }} nowIndicator
+      droppable={Boolean(dropTask)} dropAccept="[data-calendar-drag]"
+      drop={({ draggedEl, date, allDay }) => { if (!allDay) dropTask?.(draggedEl, date); }}
       eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={false}
       dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
       views={{ timeGrid: { dayHeaderFormat: { weekday: "short", month: "numeric", day: "numeric" } },

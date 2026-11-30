@@ -3,9 +3,9 @@
 .weekly-reader {
   font-size: 14px;
   line-height: 1.65;
-  margin: 2rem auto 0;
+  margin: 1rem auto 0;
   overflow-wrap: anywhere;
-  --weekly-mark: #9d85e5;
+  --weekly-mark: var(--accent);
 }
 .weekly-reader[data-view="C"] { max-width: 800px; }
 /* The regular Weekly Review uses its own dark reading surface. */
@@ -20,7 +20,12 @@
   --selected: #282e41;
   color: #e8eaf2;
 }
-.weekly-toolbar h2 { font-size: 2rem; font-weight: 400; margin: 0 0 1.35rem; }
+.weekly-toolbar {
+  padding: clamp(.85rem, 2vw, 1.5rem); border: 1px solid var(--line); border-radius: .8rem;
+  background: var(--panel);
+}
+.weekly-toolbar h2 { font-size: clamp(1.4rem, 3.5vw, 2rem); line-height: 1.2; margin: 0 0 .9rem; }
+.weekly-controls .weekly-review-action { background: var(--selected); border-color: var(--accent); font-weight: 700; }
 .weekly-controls, .weekly-links {
   display: flex;
   flex-wrap: wrap;
@@ -50,7 +55,11 @@
 .weekly-timer-workspace[open] { flex: 1 1 100%; }
 .weekly-timer-workspace > summary { cursor: pointer; padding: .55rem .15rem; }
 .weekly-timer-workspace > .panel { margin-top: .6rem; }
+.weekly-report-scope { margin-block-start: 1rem; display: grid; gap: .2rem; }
 .weekly-report-scope p { margin: 0; }
+.weekly-date-range { font-weight: 750; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.weekly-report-scope summary { cursor: pointer; color: var(--accent); min-height: 44px; align-content: center; }
+.weekly-time-kind { display: inline-block; min-width: 4.5rem; font-weight: 650; color: var(--muted); }
 .weekly-report-scope .weekly-notice { padding: .85rem 1rem; border-inline-start: 3px solid var(--weekly-mark); }
 .weekly-report-scope p[role="status"] { margin-top: .5rem; }
 .weekly-reader > .weekly-evidence-panel {
@@ -61,8 +70,10 @@
 }
 .weekly-evidence-panel h3 { font-size: 1.15rem; font-weight: 500; }
 .weekly-evidence-panel > p { margin-top: .35rem; }
-.weekly-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-.weekly-metrics > div { padding: .55rem 0; border-bottom: 1px solid var(--border-color, var(--line)); }
+.weekly-reader > .weekly-metrics { padding: 0; border: 0; background: transparent; box-shadow: none; margin-top: .65rem; }
+.weekly-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }
+.weekly-metrics > div { padding: .65rem .85rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--panel); }
+.weekly-metrics > div:first-child { border-top: 3px solid var(--weekly-mark); }
 .weekly-metrics dt { font-size: 1rem; font-weight: 400; }
 .weekly-metrics dd { margin: .1rem 0 0; font-size: 1.8rem; color: inherit; font-variant-numeric: tabular-nums; }
 .weekly-rows > li { padding: .45rem 0; border-bottom: 1px solid var(--border-color, var(--line)); }

@@ -104,8 +104,12 @@
 .revision-retrospective textarea { min-height: 76px; resize: vertical; }
 .revision-retrospective textarea::placeholder { color: var(--muted); }
 .revision-retrospective .revision-ratings { border: 1px solid var(--line); border-radius: 7px; margin: 0; }
-.revision-retrospective .revision-day-save { background: #7c3aed; border-color: #7c3aed; color: white; font-weight: 700; }
-.revision-retrospective .revision-day-save:not(:disabled):hover { background: #6d28d9; }
+.revision-retrospective .revision-day-save {
+  background: var(--selected); border-color: var(--accent); color: var(--text-main); font-weight: 700;
+}
+.revision-retrospective .revision-day-save:not(:disabled):hover {
+  background: color-mix(in srgb, var(--selected), var(--accent) 12%);
+}
 .revision-retrospective button:disabled { opacity: .65; }
 .revision-retrospective .revision-day-dismiss { margin-inline-start: auto; background: transparent; }
 .revision-day-group {

@@ -13,7 +13,7 @@ import { useCalendarLive } from "./live";
 import { agendaHandoff } from "./handoff";
 import { useCalendarActions, type CalendarChange } from "./actions";
 import { CalendarMarkdownExport } from "./markdown-export";
-import { CalendarPlanning } from "./planning";
+import { CalendarPlanning, type PlanningDrop } from "./planning";
 import type { PlanningTask } from "./planning-api";
 import { taskPaint, type TaskPaint } from "./colors";
 import "./calendar.css";
@@ -100,11 +100,11 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   </section>;
 }
 
-function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls, taskPaints }: {
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask }: {
   range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
   update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
   narrow: boolean; listLayout: boolean; toggleLayout: () => void; readVersion: number;
-  taskPaints: ReadonlyMap<string, TaskPaint>;
+  taskPaints: ReadonlyMap<string, TaskPaint>; dropTask?: PlanningDrop;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
   const readKey = calendarReadKey(range, readVersion);
@@ -138,7 +138,7 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
       <CalendarFilters rows={read.data.items} titles={titles} filter={context.filter} change={changeFilter} />
       <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
         ? "No entries match this filter." : "No entries in this Calendar range."}</p>
-      {!narrow && hasEntries && <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
+      {!narrow && <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
         {listLayout ? "Show calendar grid" : "Show as list"}
       </button>}
     </div>
@@ -148,7 +148,8 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
       requestAnimationFrame(() => (launcher.current?.isConnected ? launcher.current : dateField.current)?.focus());
     }} />}
     {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
-    {hasEntries && (useList ? <CalendarList {...scheduleProps} /> : <CalendarGrid {...scheduleProps} taskPaints={taskPaints} />)}
+    {useList ? (hasEntries && <CalendarList {...scheduleProps} />) :
+      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} />}
   </>;
 }
 
@@ -161,6 +162,8 @@ export default function CalendarPage() {
   const dateField = useRef<HTMLInputElement>(null);
   const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 44rem)").matches);
   const [listLayout, setListLayout] = useState(false);
+  const planningDrop = useRef<PlanningDrop | null>(null);
+  const canDrop = !narrow && !listLayout && context.view !== "dayGridMonth";
   const [readVersion, setReadVersion] = useState(0);
   const [knownTaskColors, setKnownTaskColors] = useState(() => new Map<string, PlanningTask["color"]>());
   const tasksRead = useCallback((status: string, rows: PlanningTask[]) => {
@@ -242,7 +245,7 @@ export default function CalendarPage() {
     <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
       links={previewLinks("calendar", context.date)} />
     <div className="calendar-workspace">
-      <CalendarPlanning context={context} colors={settings} tasksRead={tasksRead} updateFilters={planning => {
+      <CalendarPlanning canDrop={canDrop} drop={planningDrop} context={context} colors={settings} tasksRead={tasksRead} updateFilters={planning => {
         const next = { ...context, planning };
         history.replaceState(null, "", calendarHref(calendarPath, next));
         setContext(next);
@@ -277,6 +280,7 @@ export default function CalendarPage() {
         </>}</p>}
         {/* A→B→A uses a new read owner, even if the first A settled before leaving. */}
         <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, narrow, listLayout, readVersion, taskPaints }}
+          dropTask={canDrop ? (card, date) => planningDrop.current?.(card, date) : undefined}
           entryControls={actions.entryControls} toggleLayout={() => setListLayout(value => !value)} />
       </section>
     </div>

@@ -132,23 +132,22 @@ export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
       if (event.key === "Escape" && !pending) { event.preventDefault(); discard(date); note(date, ""); }
       if (event.key === "Enter" && event.ctrlKey) { event.preventDefault(); write(); }
     }}>
-      {numeric && <label>Amount {habit.unit}<input key={date} type="number" step="any" value={input} readOnly={pending}
+      {numeric ? <label className="habit-entry-field"><span className="habit-entry-label">Amount{habit.unit ? ` (${habit.unit})` : ""}</span><input key={date} type="number" step="any" value={input} readOnly={pending}
         onChange={event => {
           const raw = event.currentTarget.value;
           stage(Number(raw) < 0 ? "0" : raw);
           if (Number(raw) < 0) note(date, "Negative amounts are clamped to zero.");
-        }} /></label>}
-      <div className="habit-entry-footer">
-        {!numeric && <div className="habit-result-segment" role="group" aria-label="Result">
-          <span aria-hidden="true">Result</span>
+        }} /></label> : <div className="habit-entry-field">
+        <span className="habit-entry-label" aria-hidden="true">Result</span>
+        <div className="habit-result-segment" role="group" aria-label="Result">
           {choices.map(([key, label]) => <button type="button" key={key} aria-pressed={input === key} disabled={pending}
             onClick={() => stage(key)}>{label}</button>)}
-        </div>}
-        <div className="habit-entry-actions">
-          <button className="habit-save" type="button" ref={saveButton} aria-disabled={data.pending} onClick={() => write()}>{pending ? "Saving…" : "Save"}</button>
-          <button className="habit-quiet" type="button" disabled={pending} onClick={() => { discard(date); note(date, ""); }}>Cancel</button>
-          <button className="habit-quiet habit-clear" type="button" ref={clearButton} disabled={data.pending || !log} onClick={() => { restore.current = true; setConfirm(true); }}>Clear day</button>
         </div>
+      </div>}
+      <div className="habit-entry-actions">
+        <button className="habit-save" type="button" ref={saveButton} aria-disabled={data.pending} onClick={() => write()}>{pending ? "Saving…" : "Save"}</button>
+        <button className="habit-quiet" type="button" disabled={pending} onClick={() => { discard(date); note(date, ""); }}>Cancel</button>
+        <button className="habit-quiet habit-clear" type="button" ref={clearButton} disabled={data.pending || !log} onClick={() => { restore.current = true; setConfirm(true); }}>Clear day</button>
       </div>
       {message && <p role="status">{message}</p>}
     </div>
