@@ -92,8 +92,9 @@ phone bottom sheet, with a header close button that stays in place while long li
   configured week start, and Month shows the six-week grid including adjacent dates. The desktop
   grid offers an equivalent list layout; narrower screens default to the list and can switch to
   **Show calendar grid**. Desktop shows the Planning rail beside the grid and expanded Totals on
-  the right at wide widths. Drag either divider or focus it and use the arrow keys. The browser
-  remembers widths, disclosure visibility and planning filters. Use **More → Export Markdown**
+  the right at wide widths. The desktop Totals card leads with the range total, then tag and task
+  filters. **How totals are counted** expands the full accounting note. Drag either divider or
+  focus it and use the arrow keys. The browser remembers widths, disclosure visibility and planning filters. Use **More → Export Markdown**
   to export. A scoped planning deep link opens the rail; the Browser Tasks sidebar preference
   controls other visits. Planning cards show due/target dates and attachments, and **Customize tabs**
   sets the status tabs to show and their order. The grid uses the Browser preference for hour height. Planning

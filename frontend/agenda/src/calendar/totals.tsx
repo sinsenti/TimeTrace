@@ -22,6 +22,7 @@ async function readTotals(key: string, signal: AbortSignal) {
   return { total, tags, tasks };
 }
 const hours = (seconds: number) => `${(seconds / 3600).toFixed(1)}h`;
+const accounting = "Current Calendar accounting · full durations of compatibility rows that start in this range, including uncertain legacy rows and projected occurrences returned by this read. Not performed-work-only. The schedule filter does not change totals. Typed schedules and unsaved live time are not added to this total.";
 
 export function CalendarTotals({ readKey, context, titles, change, visible, visibilityChanged }: {
   visibilityChanged: (visible: boolean) => void;
@@ -40,11 +41,14 @@ export function CalendarTotals({ readKey, context, titles, change, visible, visi
       const name = type === "tag" ? value : value === "__none__" ? "Direct Session Log"
         : titles?.[value] ?? `Task unavailable · ${value.slice(-8)}`;
       return <li key={value}><button type="button" aria-pressed={active} onClick={() => change(active ? null : { type, value })}>
-        <span>{name}</span> <strong>{hours(seconds)}</strong>{type === "tag" && ` (${(total > 0 ? 100 * seconds / total : 0).toFixed(1)}%)`}
+        <span className="calendar-breakdown-name">{name}</span>{" "}
+        <span className="calendar-breakdown-value"><strong>{hours(seconds)}</strong>{type === "tag" &&
+          <span className="calendar-breakdown-percent"> ({(total > 0 ? 100 * seconds / total : 0).toFixed(1)}%)</span>}</span>
       </button></li>;
     })
   }</ul>;
   return <details id="calendar-totals" className="calendar-totals" open={open} onToggle={event => {
+    if (event.target !== event.currentTarget) return;
     const next = event.currentTarget.open;
     if (next === open) return;
     setOpen(next);
@@ -54,12 +58,15 @@ export function CalendarTotals({ readKey, context, titles, change, visible, visi
       saveUserSettings({ ...current, totalsVisible: next, hideRightSidebar: "auto", lastHideRightSidebar: !next });
     } catch { /* Visibility still changes for this tab. */ }
   }}>
-    <summary>{label}: <strong>{hours(total)}</strong></summary>
-    <p>Current Calendar accounting · full durations of compatibility rows that start in this range, including uncertain legacy rows and projected occurrences returned by this read. Not performed-work-only. The schedule filter does not change totals. Typed schedules and unsaved live time are not added to this total.</p>
+    <summary><span className="calendar-totals-label">{label}<span className="calendar-totals-colon">:</span></span>{" "}
+      <strong>{hours(total)}</strong></summary>
+    <p className="calendar-totals-full-note">{accounting}</p>
+    <p className="calendar-totals-scope">Includes more than recorded work. Schedule filters do not change totals.</p>
     <div className="calendar-totals-columns">
       <section aria-label="Tag breakdown"><h3>By tag</h3>{tags.size ? <>{breakdown("tag", tags)}
         <p>Multi-tag rows count in full under each tag; totals overlap.</p></> : <p>No activities in this range.</p>}</section>
       <section aria-label="Task breakdown"><h3>By task</h3>{tasks.size ? breakdown("task", tasks) : <p>No tracked tasks in this range.</p>}</section>
     </div>
+    <details className="calendar-totals-method"><summary>How totals are counted</summary><p>{accounting}</p></details>
   </details>;
 }
