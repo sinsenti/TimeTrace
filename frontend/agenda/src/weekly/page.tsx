@@ -118,7 +118,7 @@ function WeeklyReview() {
       </section>
       <AgendaFocus />
       <AgendaAssignment />
-      {report && <Evidence report={report} focused={selection.focused} returnTo={pageHref(route.preview, parameters(scope))} toOverview={() => {
+      {report && <Evidence report={report} focused={selection.focused} returnTo={pageHref(route.preview, parameters(scope))} onToggleView={() => {
         toggleView();
         topToggle.current?.focus();
       }} />}

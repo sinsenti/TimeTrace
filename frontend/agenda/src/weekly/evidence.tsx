@@ -24,8 +24,8 @@ function TaskDetails({ id, label = "Task details", returnTo }: { id: string; lab
   return <a href={taskDetailHref(id, returnTo)}>{label}</a>;
 }
 
-export function Evidence({ report: d, focused, toOverview, returnTo }: {
-  report: WeeklyEvidence; focused: boolean; toOverview: () => void; returnTo: string;
+export function Evidence({ report: d, focused, onToggleView, returnTo }: {
+  report: WeeklyEvidence; focused: boolean; onToggleView: () => void; returnTo: string;
 }) {
   const meta = d.summed_recorded_work.meta;
   const times = weeklyTimes(d.reporting_context.timezone || meta.timezone);
@@ -55,7 +55,8 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
           ["Taskless summed work", d.taskless_summed_recorded_work.total], ["Recorded task time · within-task union", d.recorded_task_time.total],
         ] as const).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{hours(value)}</dd></div>)}
       </dl>
-      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-goals">
+      <p className="weekly-compact-note">Separate measures: overlaps mean these totals are not additive. Plans and live timers are not recorded work.</p>
+      <section className="panel weekly-evidence-panel weekly-full-evidence" aria-labelledby="weekly-goals">
         <h3 id="weekly-goals">Personal goals · independent of estimates</h3>
         {!d.goals.length && !configured.length ? <p>No goals configured for this period. Set your own targets in Focus &amp; goals.</p> :
           <p>Daily targets appear beside each day below. Task / ancestor and different-cadence goal totals overlap;
@@ -84,15 +85,19 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
               <span aria-hidden="true" className="weekly-track"><span style={{ width: `${100 * planned / chartMax}%` }} /></span><strong>{hours(planned)}</strong></div>}
             <div className="weekly-comparison-series" data-kind="recorded"><span>Recorded</span>
               <span aria-hidden="true" className="weekly-track"><span style={{ width: `${100 * recorded / chartMax}%` }} /></span><strong>{hours(recorded)}</strong></div>
-            {(d.daily_goals[day] ?? []).map(g => <p key={g.id}>{g.task_title || "Global"} daily goal: {goalProgress(g)}
+            {(d.daily_goals[day] ?? []).map(g => <p className="weekly-daily-goal" key={g.id}>{g.task_title || "Global"} daily goal: {goalProgress(g)}
               {` · ${g.include_descendants ? "all nested subtasks" : "own work only"}`}
               {g.task_id && <> · <TaskDetails id={g.task_id} returnTo={returnTo} /></>}</p>)}
           </li>;
         })}</ul>
-        {dailyTargets.length > 0 && <p>Global daily targets reached: {dailyTargets.filter(g => g.summed_recorded_work_seconds! >= g.target_seconds).length}
+        {dailyTargets.length > 0 && <p className="weekly-daily-goal">Global daily targets reached: {dailyTargets.filter(g => g.summed_recorded_work_seconds! >= g.target_seconds).length}
           {` / ${dailyTargets.length} configured enabled days. Unconfigured / disabled days omitted.`}</p>}
       </section>
-      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-tasks">
+      {!focused && <section className="panel weekly-full-report-entry" aria-label="Full weekly report">
+        <p>Explore goals, task and estimate accounting, original / current plans, uncertain legacy evidence and record links.</p>
+        <button type="button" onClick={onToggleView}>Open full report</button>
+      </section>}
+      <section className="panel weekly-evidence-panel weekly-full-evidence" aria-labelledby="weekly-tasks">
         <h3 id="weekly-tasks">{focused ? "02 · Where did your attention go?" : "Where your time went"}</h3>
         {!d.tasks.rows.length && <p>No task-associated recorded work starts in this selected week.</p>}
         <ul className="weekly-rows">{d.tasks.rows.map(row => {
@@ -106,7 +111,7 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
         })}</ul>
         {d.tasks.meta.truncated && <p>Task display truncated; global totals computed independently.</p>}
       </section>
-      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-plans">
+      <section className="panel weekly-evidence-panel weekly-full-evidence" aria-labelledby="weekly-plans">
         <h3 id="weekly-plans">{focused ? "03 · How did reality differ from the plan?" : "Plans are not work"}</h3>
         <p>{d.plan_cohort}</p>
         {!d.plans.length && <p>No original or current plans overlap this selected week.</p>}
@@ -116,7 +121,7 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
           <p><span className="weekly-time-kind">Current</span> {time(p.start_time)} – {time(p.end_time)} ({p.current_in_week ? "overlaps week" : "outside week"})</p>
         </li>)}</ul>
       </section>
-      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-legacy">
+      <section className="panel weekly-evidence-panel weekly-full-evidence" aria-labelledby="weekly-legacy">
         <h3 id="weekly-legacy">Uncertain legacy evidence · never goal credit</h3>
         {!d.uncertain_legacy.items.length && <p>No uncertain legacy rows start in this selected week.</p>}
         <ul className="weekly-rows">{d.uncertain_legacy.items.map(row => <li key={row.id}>
@@ -125,7 +130,7 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
         </li>)}</ul>
         {d.uncertain_legacy.truncated && <p>Legacy display truncated; refine in Calendar or Revision. These rows never enter recorded-work totals.</p>}
       </section>
-      <section className="panel weekly-evidence-panel" aria-labelledby="weekly-actions">
+      <section className="panel weekly-evidence-panel weekly-full-evidence" aria-labelledby="weekly-actions">
         <h3 id="weekly-actions">{focused ? "04 · Make sense of your week" : "Explore existing records"}</h3>
         <p>No new journal or automatic review submission. Notes and ratings remain in Revision and task details.</p>
         <div className="weekly-links">
@@ -137,6 +142,6 @@ export function Evidence({ report: d, focused, toOverview, returnTo }: {
         <p className="muted">Agenda opens on the first day of the selected week. Use its saved-history export to choose the exact dates and entries.</p>
       </section>
     </>}
-    {focused && <button type="button" onClick={toOverview}>Return to weekly overview</button>}
+    {focused && <button type="button" onClick={onToggleView}>Return to weekly overview</button>}
   </>;
 }

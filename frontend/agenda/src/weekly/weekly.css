@@ -92,6 +92,7 @@
 .weekly-preview .agenda-assignment select, .weekly-preview .agenda-assignment button { margin: .25rem .35rem .25rem 0; }
 .weekly-preview .agenda-assignment input[type="checkbox"] { min-height: auto; }
 .weekly-links a, .weekly-rows a { display: inline-flex; align-items: center; min-height: 44px; }
+.weekly-full-report-entry, .weekly-compact-note { display: none; }
 @media (max-width: 700px) {
   .weekly-reader { margin-top: 1rem; }
   .weekly-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -99,9 +100,19 @@
   .weekly-epoch { min-height: 44px; }
   .weekly-timer-workspace > summary { padding-block: .75rem; }
 }
+/* Overview on phones is a summary, not a second report or a different accounting cohort. */
 @media (max-width: 30rem) {
   .weekly-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .weekly-reader[data-view="A"] .weekly-full-evidence,
+  .weekly-reader[data-view="A"] .weekly-daily-goal { display: none; }
+  .weekly-reader[data-view="A"] .weekly-compact-note { display: block; margin-block: .5rem 0; color: var(--muted); }
+  .weekly-reader[data-view="A"] .weekly-full-report-entry { display: block; margin-top: 1rem; }
+  .weekly-full-report-entry button { min-height: 44px; width: 100%; }
+  .weekly-reader[data-view="A"] .weekly-metrics { gap: .35rem; }
+  .weekly-reader[data-view="A"] .weekly-metrics > div { padding: .5rem .65rem; }
+  .weekly-reader[data-view="A"] .weekly-metrics dt { font-size: .85rem; }
+  .weekly-reader[data-view="A"] .weekly-comparison > li { padding-block: .25rem; }
 }
 @media (max-width: 420px) {
-  .weekly-metrics { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+  .weekly-reader[data-view="C"] .weekly-metrics { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
 }
