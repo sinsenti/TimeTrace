@@ -38,6 +38,22 @@ for (const width of [390, 1440]) test(`Agenda day planner public UI at ${width}p
     } finally { await page.context().close(); }
 });
 
+test('Phone Agenda surfaces live timer status and quick start before the week picker', async () => {
+    const page = await open(390);
+    try {
+        const live = page.locator('.agenda-live-summary');
+        await live.waitFor();
+        assert.match(await live.innerText(), /Running|Paused/);
+        const quickStart = page.getByRole('button', { name: 'Start unassigned', exact: true });
+        const week = page.getByRole('navigation', { name: 'Agenda week', exact: true });
+        assert((await live.boundingBox()).y < (await quickStart.boundingBox()).y);
+        assert((await quickStart.boundingBox()).y < (await week.boundingBox()).y);
+        const controls = await week.locator('.agenda-week-controls > button, .agenda-week-jump > summary').evaluateAll(nodes =>
+            nodes.map(el => el.getBoundingClientRect().toJSON()));
+        assert(controls.every(el => el.height >= 44 && el.width >= 44 && el.x >= 0 && el.right <= 390), JSON.stringify(controls));
+    } finally { await page.context().close(); }
+});
+
 test('Responsive Agenda keeps the inspected entry and open manual-recording draft', async () => {
     const page = await open(390);
     try {
@@ -126,16 +142,16 @@ test('Mobile Tab/Shift+Tab follows the visible panel order and Activities disclo
             ];
             return panels.find(([selector]) => document.activeElement?.closest(selector))?.[1] || 'outside';
         });
-        const plan = page.getByRole('button', { name: 'Plan session', exact: true });
+        const firstTimer = page.getByRole('button', { name: 'Refresh timers', exact: true });
         const activities = page.locator('.agenda-activity-options > summary');
-        await plan.focus();
-        const forward = ['day'];
+        await firstTimer.focus();
+        const forward = ['timers'];
         for (let i = 0; i < 160 && await group() !== 'activities'; i++) {
             await page.keyboard.press('Tab');
             const current = await group();
             if (forward.at(-1) !== current) forward.push(current);
         }
-        const expected = ['day', 'timers', 'launcher', 'progress', 'events', 'history', 'activities'];
+        const expected = ['timers', 'launcher', 'day', 'progress', 'events', 'history', 'activities'];
         assert.deepEqual(forward, expected);
         assert(await activities.evaluate(element => element === document.activeElement));
         await page.keyboard.press('Enter');
@@ -145,13 +161,13 @@ test('Mobile Tab/Shift+Tab follows the visible panel order and Activities disclo
         assert(await activities.evaluate(element => element === document.activeElement));
         await page.keyboard.press('Enter');
         const backward = ['activities'];
-        for (let i = 0; i < 160 && !(await plan.evaluate(element => element === document.activeElement)); i++) {
+        for (let i = 0; i < 160 && !(await firstTimer.evaluate(element => element === document.activeElement)); i++) {
             await page.keyboard.press('Shift+Tab');
             const current = await group();
             if (backward.at(-1) !== current) backward.push(current);
         }
         assert.deepEqual(backward, [...expected].reverse());
-        assert(await plan.evaluate(element => element === document.activeElement));
+        assert(await firstTimer.evaluate(element => element === document.activeElement));
         console.log(JSON.stringify({ tabOrder: forward, shiftTabOrder: backward, disclosureTraversal: true }));
     } finally { await page.context().close(); }
 });
@@ -159,7 +175,10 @@ test('Mobile Tab/Shift+Tab follows the visible panel order and Activities disclo
 test('Empty mobile day explicitly offers the existing Plan and Record editors', async () => {
     const page = await open(390);
     try {
+        const jump = page.locator('.agenda-week-jump summary');
+        await jump.click();
         await page.locator('.day-field input').fill('2000-11-16');
+        await jump.click();
         await page.getByText('No history or plans for this day.', { exact: true }).waitFor();
         assert.equal(await page.locator('.agenda-day-timeline').count(), 0);
         const writes = [];
@@ -178,7 +197,10 @@ test('Empty mobile day explicitly offers the existing Plan and Record editors', 
 test('Mobile projected occurrence remains distinct from a saved scheduled session', async () => {
     const page = await open(390);
     try {
+        const jump = page.locator('.agenda-week-jump summary');
+        await jump.click();
         await page.locator('.day-field input').fill(fixture.projectionDay);
+        await jump.click();
         const timeline = page.locator('.agenda-day-timeline');
         const projected = timeline.getByRole('button').filter({ hasText: 'Projected occurrence' });
         const scheduled = timeline.getByRole('button').filter({ hasText: 'Scheduled plan' });

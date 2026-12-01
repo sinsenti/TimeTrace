@@ -108,7 +108,7 @@ export function TaskToTime({ shortcuts, idleValue, compact = false }: {
       idleValue.current = event.target.checked;
       setIdle(event.target.checked);
     }} /> Pause when idle</label>
-    <button type="button" disabled={startBlocked} onKeyDown={event => preventRepeatedButtonActivation(event.nativeEvent)} onClick={() => {
+    <button type="button" className="agenda-start-unassigned" disabled={startBlocked} onKeyDown={event => preventRepeatedButtonActivation(event.nativeEvent)} onClick={() => {
       if (!quickPending.current && !launcher.snapshot().pending && canStartTaskFromTimerState(control.snapshot())) {
         void control.start({ task_id: null, pause_when_idle: idleValue.current }, null, { preservePage: true });
       }

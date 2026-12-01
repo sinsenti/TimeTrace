@@ -201,6 +201,9 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       <h2 id="timers-title">Active timers</h2>
       <button type="button" ref={refreshButton} disabled={state.pending} onClick={() => void control.refresh()}>Refresh timers</button>
     </div>
+    {docked && current && <div className="agenda-live-summary">
+      <strong>{label(current)}</strong><span>{dockStatus}</span>
+    </div>}
     {otherTimers.length > 0 && <section className="agenda-other-timers" aria-label="Other timers">
       <h3>Other timers</h3>
       <ul>{otherTimers.map(timer => {

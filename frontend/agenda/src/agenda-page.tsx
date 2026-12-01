@@ -287,7 +287,7 @@ function App() {
         <div className="agenda-activity-toolbar">
           {mobile ? [
             <AgendaPlannerHeading key="heading" day={day} />, dayActions,
-            <AgendaWeekStrip key="week" day={day} showDay={showDay} />, dateControls,
+            <AgendaWeekStrip key="week" day={day} showDay={showDay} dateControls={dateControls} />,
           ] : [dateControls, dayActions]}
         </div>
         <PlanRecovery {...planHold} acknowledge={(change) => setPlanUpdate({ day, change })} />
@@ -318,7 +318,7 @@ function App() {
         filters={historyFilters} changeFilters={setHistoryFilters} />,
   };
   const panelOrder: (keyof typeof panels)[] = mobile
-    ? ["day", "timers", "focus", "assignment", "launcher", "progress", "help", "events", "history", "activities"]
+    ? ["timers", "launcher", "focus", "assignment", "day", "progress", "help", "events", "history", "activities"]
     : ["timers", "focus", "assignment", "launcher", "day", "progress", "activities", "help", "events", "history"];
   return <main className="agenda-page">
     <AgendaNavigation day={day} entry={selection} requestedTimer={entry.timer} />

@@ -198,7 +198,7 @@ that disclosure. The layout does not change desktop Agenda, Calendar, or timer s
 At widths up to 44rem, Agenda uses a week strip and a chronological, time-labeled **Day timeline**,
 not a scaled hour grid. The strip respects Browser Preferences' first day of week; Previous/Next
 week retain the selected weekday across month/year boundaries and Today selects the browser-local
-calendar day. The native Local date picker still permits arbitrary dates. Plan session stays in the
+calendar day. **Go to date** reveals the native Local date picker for arbitrary dates. Plan session stays in the
 day header; Record actual work sits beside the timeline. Both open the existing editors.
 
 Each full overlapping interval remains individually inspectable, with separate visual/text labels
@@ -208,10 +208,12 @@ filters apply before chronological ordering; their disclosure shows an active-fi
 when closed. Filters do not replace the inspected entry. Changing day clears entry selection but
 keeps the independent task launcher and history filters, as before.
 
-Activities & pins becomes an optional disclosure after the timeline; Task to time search and
-Start unassigned remain visible. All-day events retain their own section/editor. Live timer state,
-Focus/break offers and notices remain in the existing timer surfaces above activity, not mislabeled
-as saved timeline rows. The selected dark bottom bar and Other timers are unchanged from #133.
+On phones, **Active timers** and **Task to time** come before the date controls. The selected
+task and live status appear at the top, and the bottom bar still carries the clock and timer
+actions. Task search and **Start unassigned** are visible without opening a disclosure. Focus and
+break offers, notices, and other running or paused timers remain separate from the saved timeline.
+Activities & pins is an optional disclosure after the timeline; all-day events retain their own
+section and editor.
 Timer/plan/work recovery stays outside optional disclosures. Desktop retains its grouped
 History & Plans, open activity/filter panels and inspector rail. Responsive panel order is actual
 DOM order, using stable keyed siblings so launchers, filters and inspector-owned drafts survive

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { agendaWeekDays } from "./agenda-day-planner";
 import { localDay, shiftDay } from "./local-day";
 
@@ -15,7 +15,9 @@ export function AgendaPlannerHeading({ day }: { day: string }) {
   </div>;
 }
 
-export function AgendaWeekStrip({ day, showDay }: { day: string; showDay: (day: string) => void }) {
+export function AgendaWeekStrip({ day, showDay, dateControls }: {
+  day: string; showDay: (day: string) => void; dateControls: ReactNode;
+}) {
   const [firstDay, setFirstDay] = useState(() => getUserSettings().firstDayOfWeek);
   useEffect(() => {
     const update = () => setFirstDay(getUserSettings().firstDayOfWeek);
@@ -31,9 +33,10 @@ export function AgendaWeekStrip({ day, showDay }: { day: string; showDay: (day: 
   const today = localDay();
   return <nav aria-label="Agenda week" className="agenda-week-navigation">
       <div className="agenda-week-controls">
-        <button type="button" onClick={() => showDay(shiftDay(day, -7))}>Previous week</button>
-        <button type="button" onClick={() => showDay(localDay())}>Today</button>
-        <button type="button" onClick={() => showDay(shiftDay(day, 7))}>Next week</button>
+        <button type="button" aria-label="Previous week" onClick={() => showDay(shiftDay(day, -7))}>‹</button>
+        <button type="button" onClick={() => showDay(localDay())}>{day === today ? "Today" : "Back to today"}</button>
+        <button type="button" aria-label="Next week" onClick={() => showDay(shiftDay(day, 7))}>›</button>
+        <details className="agenda-week-jump"><summary>Go to date</summary>{dateControls}</details>
       </div>
       <div className="agenda-week-strip">
         {agendaWeekDays(day, firstDay).map(value => {
