@@ -2,8 +2,12 @@
 
 Start at `/tasks-preview` after the [optional React build](react-agenda-preview.md#build-and-run-locally).
 `/tasks`, `/kanban` and `/tasks-view` redirect here while preserving `view` (`kanban`, `grouped`,
-`outline`) and `q` (toolbar search). Without `view`, Tasks uses the browser's saved view (Kanban
-by default). Its advanced filter uses route-specific storage without changing Calendar's filter.
+`outline`) and `q` (toolbar search). Without `view`, Tasks uses the browser's saved view. An
+unconfigured browser below 50rem starts in Grouped; desktop still defaults to Kanban. This fallback
+applies only when the settings record is absent or a valid settings object has no `taskView` field.
+Any saved view (including Kanban), unreadable/unknown preferences and explicit route views are left
+alone. The fallback itself does not save a preference or switch views when resizing. Its advanced
+filter uses route-specific storage without changing Calendar's filter.
 
 ## Workflow parity inventory
 
@@ -27,6 +31,17 @@ statuses stay stacked and **Jump to status** moves focus to a selected heading w
 search, filter, URL or results. Each heading offers a return to the picker. Grouped uses status sections
 with row actions. Outline keeps separate hierarchy and inspector rails on desktop and stacks them on
 narrow screens. Explicit Move and disclosure buttons do not require a drag or horizontal pan.
+
+### Compact phone Grouped rows (#134)
+
+Below 50rem, Grouped rows show the task title, resolved status, estimate and due/target date under
+status headings. **Move** stays directly available and opens the existing explicit destination
+picker; an unchanged destination or a stale/failed board read still prevents a status write.
+**More** reveals parent context, description, tags, links, category, recurrence, priority and the
+existing **Edit** / **Schedule session** actions. **Less** collapses them without writing data.
+Task titles still open exact Task details in a new tab with the effective view/search return path.
+Kanban, Outline and desktop Grouped retain their existing layouts and editing contracts. Disclosure
+is local to a row, not a saved task property; it can reset when that row leaves the results.
 
 ### Task details handoff
 
@@ -81,5 +96,16 @@ exact selection, dirty cancel/discard, view and branch retention, explicit compl
 exact return/fallback context. For the dense #122 fixture on 18261, use
 `tests/browser_react_kanban_density_122.js` to exercise the 80th-card focus and independent well scrolling
 at 1440×1000, and direct status navigation with all results retained at 390×844.
+For compact Grouped, `frontend/agenda/tests/task-view.test.ts` checks narrow fallback, saved/route
+precedence, unknown storage and exact return context. `tests/browser_react_tasks_mobile_134.js`
+exports `probeReactTasksMobile134(token)` for an isolated **18403** daemon, with browser
+`idleDetectorEnabled:false` and no saved `taskView` initially. Run with distinct tokens at 390×844
+and 1440×1000. It uses synthetic real API tasks and checks density, disclosures, unobstructed action
+centers, exact detail/editor/schedule handoffs, one status-only Move, a deliberately failed board
+read and read-only Retry, filters/search, hidden counts, all three views and saved preference. It
+activates controls programmatically; it is not an OS touch or assistive-technology test. A headless
+Chromium run on the built assets passed at both widths; saved Grouped and saved Kanban also survived
+fresh route navigation at each width. Only the failed read is faked, not successful writes.
+
 The API regressions are in `tests/test_react_tasks_preview.py`. Physical devices,
 actual touch hardware, other engines and assistive-technology audits remain separate release checks.

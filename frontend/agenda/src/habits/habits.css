@@ -138,3 +138,29 @@
 @media (max-width: 360px) {
   .habit-preview-fields { grid-template-columns: 1fr; }
 }
+/* Phone rows open the existing date-owned editor, not a second log controller. */
+.habit-roster-row { padding: 0; }
+.habit-preview-card .habit-roster-open {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .6rem;
+  width: 100%; padding: .8rem; text-align: start; border: 0; border-radius: inherit;
+  background: transparent; color: var(--text-main);
+}
+.habit-roster-name { font-size: .95rem; font-weight: 700; }
+.habit-roster-result { grid-column: 1; font-weight: 650; }
+.habit-roster-context { grid-column: 1 / -1; color: var(--muted); font-size: .75rem; }
+.habit-roster-action { grid-column: 2; grid-row: 1 / 3; align-self: center; color: var(--muted); }
+.habit-phone-sheet { display: flex; flex-direction: column; gap: .65rem; }
+.habit-phone-sheet .habit-sheet-close { align-self: flex-end; }
+@media (max-width: 600px) {
+  .habit-preview-grid:has(> .habit-roster-row) { gap: .5rem; }
+  .habits-preview dialog:has(> .habit-phone-sheet) {
+    box-sizing: border-box; position: fixed; inset: auto 0 0; margin: 0 auto;
+    width: 100%; max-width: 100%; max-height: 92dvh; overflow-y: auto;
+    border-radius: .9rem .9rem 0 0; padding: 1rem .75rem max(1rem, env(safe-area-inset-bottom));
+  }
+  .habit-phone-sheet .habit-preview-week { gap: .2rem; }
+  .habit-phone-sheet .habit-preview-week small { font-size: .625rem; }
+  .habit-phone-sheet .habit-preview-row { gap: .5rem; }
+  .habit-phone-sheet .habit-selected-result { flex-direction: column; }
+  .habit-phone-sheet .habit-selected-result strong { margin-inline-start: 0; }
+}

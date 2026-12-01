@@ -18,6 +18,13 @@ export default function StatisticsPage() {
   const [context, setContext] = useState(getContext);
   const [intent, setIntent] = useState<ReportIntent>();
   const [dirty, setDirty] = useState(false);
+  const [mobile, setMobile] = useState(() => matchMedia("(max-width: 767px)").matches);
+  useEffect(() => {
+    const media = matchMedia("(max-width: 767px)");
+    const update = () => setMobile(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const params = new URLSearchParams(address);
   const requested = params.get("dashboard");
   const inspection = params.has("widget") || params.has("inspect")
@@ -110,6 +117,17 @@ export default function StatisticsPage() {
   // Acknowledge and inspect after an uncertain write before opening a fresh editor.
   const close = () => { closeEditor(); };
   const busy = !!phase;
+  const dashboardActions = <>
+    {board && <>
+      <button type="button" className="statistics-builder-action" disabled={blocked} onClick={start("create-widget", true)}>Performed time preset</button>
+      <button type="button" className="statistics-builder-action" aria-label="Add widget" disabled={blocked} onClick={start("create-widget")}><span aria-hidden="true">+ </span>Add widget</button>
+      <button type="button" aria-label="Rename dashboard" disabled={blocked} onClick={start("rename-board")}>Rename</button>
+      {board.is_seeded && <button type="button" disabled={blocked} onClick={start("reset-board")}>Reset Overview</button>}
+      <button type="button" className="statistics-danger" aria-label="Delete dashboard" disabled={blocked} onClick={start("remove-board")}>Delete</button>
+    </>}
+    {active && <button type="button" className="statistics-primary" disabled={busy} onClick={() => { setContext(getContext()); void reload(); }}>Refresh</button>}
+    {mobile && <button type="button" id="statistics-new-dashboard" aria-label="New dashboard" disabled={blocked} onClick={start("create-board")}>+ Dashboard</button>}
+  </>;
   return <>
     <PreviewNavigation page="statistics" links={previewLinks("statistics", day)} />
     <main className="statistics-preview">
@@ -119,20 +137,25 @@ export default function StatisticsPage() {
           <h2 id="statistics-dashboard-title" tabIndex={-1}>{board?.name ?? active?.name ?? "Saved dashboards"}</h2>
           <p className="statistics-note">Saved queries, independent ranges and comparisons.</p>
         </div>
-        {active && <div className="report-actions statistics-canvas-actions">
-          {board && <>
-            <button type="button" className="statistics-builder-action" disabled={blocked} onClick={start("create-widget", true)}>Performed time preset</button>
-            <button type="button" className="statistics-builder-action" aria-label="Add widget" disabled={blocked} onClick={start("create-widget")}><span aria-hidden="true">+ </span>Add widget</button>
-            <button type="button" aria-label="Rename dashboard" disabled={blocked} onClick={start("rename-board")}>Rename</button>
-            {board.is_seeded && <button type="button" disabled={blocked} onClick={start("reset-board")}>Reset Overview</button>}
-            <button type="button" className="statistics-danger" aria-label="Delete dashboard" disabled={blocked} onClick={start("remove-board")}>Delete</button>
-          </>}
-          <button type="button" className="statistics-primary" disabled={busy} onClick={() => { setContext(getContext()); void reload(); }}>Refresh</button>
-        </div>}
+        {mobile ? <>
+          <label className="statistics-dashboard-picker">Dashboard
+            <select aria-label="Dashboard" value={active?.id ?? ""} disabled={!list} onChange={event => {
+              const id = event.currentTarget.value;
+              if (id && id !== active?.id) { forget(id); adopt(id); }
+            }}>
+              {!active && <option value="">{list ? "Choose a dashboard" : "Loading dashboards…"}</option>}
+              {list?.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+            </select>
+          </label>
+          <details className="statistics-pocket-actions">
+            <summary>Actions</summary>
+            <div className="report-actions statistics-canvas-actions">{dashboardActions}</div>
+          </details>
+        </> : active && <div className="report-actions statistics-canvas-actions">{dashboardActions}</div>}
       </header>
       {listFailed && <p role="alert">Could not load dashboards. <button disabled={busy} onClick={() => void reload()}>Retry dashboards</button></p>}
       {!listFailed && !list && <p role="status">Loading dashboards…</p>}
-      {list && <div className="statistics-tab-strip">
+      {list && !mobile && <div className="statistics-tab-strip">
         <nav className="statistics-tabs" aria-label="Saved dashboards">
           {list.map(row => <a key={row.id} href={dashboardHref(row.id)} aria-current={row.id === active?.id ? "page" : undefined}
             onClick={event => {

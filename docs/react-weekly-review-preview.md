@@ -23,6 +23,47 @@ The focused reader uses the current page’s 800px content limit; overview can u
 layout. The quiet timer disclosure stays reachable alongside the epoch control without adding a
 shared timer writer or displacing the normal evidence with an always-open workspace.
 
+## Phone Overview → full report (#134)
+
+At phone widths (up to 30rem), Overview (`view=A`) shows the same four labeled server totals
+in a compact two-column layout, a non-additive-measures reminder, and the seven-day planned /
+recorded rhythm. **Open full report**, below the rhythm, enters the existing focused reader
+(`view=C`); it is not a review submission. Goals (including daily targets), task/estimate rows,
+original/current plans, uncertain legacy evidence and onward record links remain in that full report.
+Desktop Overview and the full reader retain their existing evidence and reading order.
+
+The week, explicit historical epoch and browser history remain intact across mode changes. The
+mode switch uses the current snapshot without another read. Reporting warnings, unavailable-context
+handling, read-only Refresh, timer/plan recovery and the optional exact saved-work assignment owner
+are unchanged; a weekly total still cannot authorize assignment. No accounting, query, sort, write,
+shared navigation or sidebar policy changes accompany this presentation.
+
+`tests/browser_react_weekly_overview_134.cjs` is a public behavior regression using an external
+Playwright install (`PW`) and Chromium (`CHROME`). Start a **fresh** synthetic daemon on loopback
+18408 with an absolute `/tmp/timetrace-weekly-134.XXXXXX/demo.sqlite` DB before imports, idle and
+native notifications disabled, no credentials, and the frontend built. Then run:
+
+```bash
+PW=/absolute/path/to/playwright CHROME=/absolute/path/to/chrome \
+  TIMETRACE_DB_FILE=/tmp/timetrace-weekly-134.XXXXXX/demo.sqlite \
+  node --test tests/browser_react_weekly_overview_134.cjs
+```
+
+The test seeds only synthetic public-API fixtures and blocks/records browser writes and external
+requests. Light/dark 390px and 1440px checks cover visible totals, overlap semantics, daily comparison,
+full-report entry, retained detail/record links, week/epoch/history, focus return and zero view-change
+reads or writes. Unavailable-epoch and failed-read responses are explicitly simulated at the fetch
+boundary; recovery returns to the real daemon. Five cases passed during this slice, along with
+TypeScript, Vite build and the 72 frontend unit cases. The first browser run caught an incorrect
+test assumption about task IDs being in the URL path; the corrected oracle checks the existing
+`task` and `return` query parameters and passed on a new fixture. The 22 focused Weekly/goal-evidence
+Python tests and eight existing assignment/goal-refresh Node cases also passed. An earlier combined
+Python run including assignment durability timed out after 120 seconds (28 progress dots, no final
+result); that broader run is not claimed as passing. The full repository suite is deferred to final
+integration, with no merge in this slice. Physical phones, screen readers, other engines, native/idle
+actions, provider calls and broad assignment/receipt workflows were not browser-retested by this
+presentation slice; independent review and final integration checks remain required.
+
 ## Checks
 
 Use `tests/test_react_weekly_preview.py` for the built/unbuilt root route and a public API worked

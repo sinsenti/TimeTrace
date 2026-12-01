@@ -15,9 +15,38 @@ Use `/revision-preview` from the shared [React web preview](react-web-preview.md
 | Mobile and accessibility | Plain links, labelled fields, native modal focus, explicit buttons and single-column flow at narrow widths. Physical iPhone/Android, assistive technology, and perf gates are separate. |
 
 The Day workspace toolbar keeps the exact selected date next to Today. On desktop, the
-retrospective and recorded evidence share a divided editor; on narrow screens they stack. Midnight
-uses a dark overall-rating field with graded text and the existing focus ring. The `layout` phase
-of the browser probe checks the toolbar, reflow, Midnight grade colors, and evidence control focus.
+retrospective and recorded evidence share a divided editor; below 900px they stack. At phone widths
+(up to 44rem), the selected date and daily reflection lead a notebook layout. **Show evidence** opens
+recorded activity below the reflection; **Hide evidence** folds it away. Both the reflection and
+evidence remain mounted: toggling retains text, overall/custom ratings, grouping and filters without
+saving or discarding. Each retained date owns its own disclosure. Above 44rem evidence stays visible,
+including after resizing from a closed phone disclosure. Save day review, dismissal, session/rating
+saves and cross-page handoffs retain their existing independent boundaries. Other Revision modes and
+the desktop split are unchanged.
+
+Midnight uses a dark overall-rating field with graded text and the existing focus ring. The older
+`layout` phase of `browser_react_revision_117.js` predates the phone disclosure; for phone evidence
+controls use the dedicated regression below.
+
+## Phone notebook regression ([#134](https://github.com/sinsenti/TimeTrace/issues/134))
+
+Build with `npm ci --prefix frontend/agenda`, `npm --prefix frontend/agenda run check` and
+`npm --prefix frontend/agenda run build`. Start a fresh daemon on `127.0.0.1:18405` with an absolute
+`TIMETRACE_DB_FILE=/tmp/timetrace-revision-notebook.XXXXXX/test.db` from
+`mktemp -d /tmp/timetrace-revision-notebook.XXXXXX`, set **before imports**. Disable idle detection
+and native notifications (`TIMETRACE_IDLE_DETECTION_ENABLED=false` and
+`TIMETRACE_NATIVE_NOTIFICATIONS_ENABLED=false`). Never use the personal daemon/database.
+
+Run `node --test tests/browser_react_revision_notebook_134.cjs` with Playwright available (`PW` and
+`CHROME` can select an external module/executable), passing the same `TIMETRACE_DB_FILE`. Finish the
+build before the probe and do not rebuild while it runs (Vite empties its output directory). The probe
+seeds synthetic tasks, exact work, a legacy session, two day reviews and a day scale through public
+APIs. Use a fresh database for each invocation. It checks 320/390/704/705/800/1280px, keyboard evidence
+disclosure, retained DOM/drafts/filter/rating state across hiding, date Back, mode changes and resize,
+exact interval seconds and handoff URLs, no navigation autosaves, optional Session Review, separate
+session/day writes, and retry after one explicitly faked rating rejection. All other API calls use
+the real daemon. No timer mutations, providers or native/idle actions are exercised. Physical touch, screen
+readers and other browser engines remain separate acceptance checks.
 
 ## Real-daemon check
 

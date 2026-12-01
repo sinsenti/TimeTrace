@@ -41,12 +41,25 @@ export function writeFilter(filter: Filter) {
   localStorage.setItem(statusKey, filter.status);
 }
 
+function unconfiguredTaskView() {
+  // getUserSettings supplies a Kanban default, so inspect presence, not its merged value.
+  // Unknown/unreadable preferences must never be treated as an unconfigured browser.
+  try {
+    const raw = localStorage.getItem("timetrace_user_settings");
+    if (raw === null) return true;
+    const saved: unknown = JSON.parse(raw);
+    return Boolean(saved && typeof saved === "object" && !Array.isArray(saved) && !Object.hasOwn(saved, "taskView"));
+  } catch { return false; }
+}
+
 export function viewContext() {
   const params = new URLSearchParams(location.search);
   const view = params.get("view") as View;
   const saved = getUserSettings() as { taskView?: View };
+  const fallback = unconfiguredTaskView() && typeof matchMedia === "function" && matchMedia("(width < 50rem)").matches
+    ? "grouped" : saved.taskView ?? "kanban";
   const id = params.get("selected");
-  return { view: views.includes(view) ? view : saved.taskView ?? "kanban", q: params.get("q") ?? "",
+  return { view: views.includes(view) ? view : fallback, q: params.get("q") ?? "",
     selected: isTaskId(id) ? id : null };
 }
 

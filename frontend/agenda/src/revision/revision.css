@@ -141,6 +141,7 @@
 }
 .revision-day-group button { padding: .3rem .7rem; background: transparent; border-color: transparent; }
 .revision-day-group button[aria-pressed='true'] { background: var(--panel); border-color: var(--border); }
+.revision-day-evidence-control { display: none; }
 .revision-day-evidence .revision-list { gap: .5rem; }
 .revision-day .revision-day-evidence > p { margin: 0; }
 .revision-day-evidence .revision-breakdown { padding: .48rem .75rem .36rem; gap: .45rem; min-height: 48px; }
@@ -166,6 +167,14 @@
 @media (max-width: 900px) {
   .revision-columns { grid-template-columns: minmax(0, 1fr); }
   .revision-retrospective { border-inline-end: 0; border-bottom: 1px solid var(--line); }
+}
+/* Phone notebook: keep the editor and evidence mounted; only disclose the evidence presentation. */
+@media (max-width: 44rem) {
+  .revision-day-evidence-control { display: grid; gap: .5rem; padding: .85rem; }
+  .revision-day-evidence-control button { justify-self: start; }
+  .revision-day-evidence-control small { color: var(--muted); }
+  .revision-day-evidence[data-evidence-open='false'] { display: none; }
+  .revision-retrospective :is(select, textarea) { font-size: 1rem; }
 }
 @media (max-width: 560px) {
   .revision-toolbar .revision-date { font-size: .875rem; }
