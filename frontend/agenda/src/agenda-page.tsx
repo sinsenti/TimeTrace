@@ -5,7 +5,7 @@ import { ActiveTimers } from "./active-timers";
 import { TaskToTime } from "./task-to-time";
 import { ActivityDiscovery } from "./activity-discovery";
 import { bindAgendaShortcuts, type LauncherShortcuts, type TimerShortcuts } from "./agenda-keyboard";
-import { TimerWorkspaceProvider, type TimerResult } from "./timer-workspace";
+import type { TimerResult } from "./timer-workspace";
 import { StartWorking } from "./plan-start";
 import { useRead } from "./use-read";
 import { PlanCreate, planCreatePending } from "./plan-create";
@@ -272,6 +272,4 @@ function App() {
   </main>;
 }
 
-export default function AgendaPage() {
-  return <TimerWorkspaceProvider><App /></TimerWorkspaceProvider>;
-}
+export default App;

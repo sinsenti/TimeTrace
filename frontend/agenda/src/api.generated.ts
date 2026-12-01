@@ -1002,6 +1002,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timer-notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notifications */
+        get: operations["notifications_timer_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timer-notifications/capability": {
         parameters: {
             query?: never;
@@ -1013,6 +1030,23 @@ export interface paths {
         get: operations["notification_capability_timer_notifications_capability_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timer-notifications/{event_id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Notification Ack */
+        post: operations["notification_ack_timer_notifications__event_id__ack_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3894,6 +3928,30 @@ export interface components {
             /** Pause When Idle */
             pause_when_idle?: boolean | null;
         };
+        /** TimerNotificationListRead */
+        TimerNotificationListRead: {
+            /** Notices */
+            notices: components["schemas"]["TimerNotificationRead"][];
+        };
+        /** TimerNotificationRead */
+        TimerNotificationRead: {
+            /** Acknowledged */
+            acknowledged: boolean;
+            /** Channel */
+            channel: string | null;
+            /** Due At */
+            due_at: string;
+            /** Generation */
+            generation: number;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Timer Id */
+            timer_id: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -6501,6 +6559,26 @@ export interface operations {
             };
         };
     };
+    notifications_timer_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerNotificationListRead"];
+                };
+            };
+        };
+    };
     notification_capability_timer_notifications_capability_get: {
         parameters: {
             query?: never;
@@ -6517,6 +6595,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    notification_ack_timer_notifications__event_id__ack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerNotificationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

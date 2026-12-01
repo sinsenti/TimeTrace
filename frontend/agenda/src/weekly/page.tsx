@@ -7,7 +7,6 @@ import { PlanRecovery, usePlanSafetyHold } from "../plan-confirmation";
 import { PreviewNavigation } from "../preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
 import { TaskToTime } from "../task-to-time";
-import { TimerWorkspaceProvider } from "../timer-workspace";
 import { useRead } from "../use-read";
 import { readWeek, type WeeklyEvidence, type WeeklyQuery } from "./data";
 import { Evidence } from "./evidence";
@@ -127,6 +126,4 @@ function WeeklyReview() {
   </main>;
 }
 
-export default function WeeklyPage() {
-  return <TimerWorkspaceProvider><WeeklyReview /></TimerWorkspaceProvider>;
-}
+export default WeeklyReview;

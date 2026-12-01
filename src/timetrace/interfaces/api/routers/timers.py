@@ -24,12 +24,27 @@ class NotificationResult(BaseModel):
     outcome: Literal["accepted", "failed", "unknown", "in_app_acknowledged"]
 
 
+class TimerNotificationRead(BaseModel):
+    id: str
+    timer_id: str
+    kind: str
+    generation: int
+    due_at: str
+    status: str
+    channel: str | None
+    acknowledged: bool
+
+
+class TimerNotificationListRead(BaseModel):
+    notices: list[TimerNotificationRead]
+
+
 @router.get("/timer-notifications/capability")
 def notification_capability(request: Request):
     return request.app.state.notification_adapter.capability()
 
 
-@router.get("/timer-notifications")
+@router.get("/timer-notifications", response_model=TimerNotificationListRead)
 def notifications(db: Session = Depends(get_session)):
     from timetrace.services.timer_focus_service import TimerNotificationService
 
@@ -43,7 +58,7 @@ def notification_claim(event_id: str, req: NotificationClaim, db: Session = Depe
     return TimerNotificationService(db).claim(event_id, req.operation_id, req.channel)
 
 
-@router.post("/timer-notifications/{event_id}/ack")
+@router.post("/timer-notifications/{event_id}/ack", response_model=TimerNotificationRead)
 def notification_ack(event_id: str, db: Session = Depends(get_session)):
     from timetrace.services.timer_focus_service import TimerNotificationService
 

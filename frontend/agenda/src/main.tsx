@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { previewRoutes } from "./preview-routes";
 import "./styles.css";
 import { GoogleProvider } from "./google/state";
+import { TimerWorkspaceProvider } from "./timer-workspace";
 import "./google/google.css";
 
 const pages = {
@@ -20,5 +21,5 @@ const pages = {
 const path = location.pathname as keyof typeof pages;
 const Page = pages[path] ?? pages[previewRoutes.agenda.preview]; // Vite's local root opens Agenda.
 createRoot(document.getElementById("root")!).render(<Suspense fallback={<main><p role="status">Loading TimeTrace…</p></main>}>
-  <GoogleProvider><Page /></GoogleProvider>
+  <GoogleProvider><TimerWorkspaceProvider><Page /></TimerWorkspaceProvider></GoogleProvider>
 </Suspense>);

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import type { GapTarget } from "./timer-notification-items";
 import { useTimerWorkspace, type IdleDecision } from "./timer-workspace";
 
 const localTime = new Intl.DateTimeFormat(undefined, {
@@ -10,11 +11,13 @@ function canClaim(gap: { onset: string | null; boundary_source: string }) {
   return gap.onset !== null && gap.boundary_source !== "legacy_uncertain";
 }
 
-export function IdleReview({ blocked }: { blocked: boolean }) {
+export function IdleReview({ blocked, target }: { blocked: boolean; target?: GapTarget }) {
   const { state, control } = useTimerWorkspace();
+  const headingId = useId();
   const [choices, setChoices] = useState<Record<string, IdleDecision>>({});
   const [message, setMessage] = useState("");
-  const gaps = state.timers.flatMap(timer => timer.idle_gaps.filter(gap => !gap.decision).map(gap => ({ timer, gap })));
+  const gaps = state.timers.flatMap(timer => timer.idle_gaps.filter(gap => !gap.decision &&
+    (!target || (target.timerId === timer.id && target.id === gap.id))).map(gap => ({ timer, gap })));
   const choiceFor = ({ timer, gap }: typeof gaps[number]) => {
     const choice = choices[gap.id];
     return choice?.timer_id === timer.id && choice.expected_revision === timer.revision && gap.return_at &&
@@ -35,8 +38,8 @@ export function IdleReview({ blocked }: { blocked: boolean }) {
   }
 
   return <>
-    {gaps.length > 0 && <section className="idle-review" aria-labelledby="idle-title">
-      <h3 id="idle-title">Review idle gaps</h3>
+    {gaps.length > 0 && <section className="idle-review" aria-labelledby={headingId}>
+      <h3 id={headingId}>{target ? "Review timer inactivity gap" : "Review idle gaps"}</h3>
       <p>Claim adds only the observed absence as work. Discard excludes it. Timing stays paused until you explicitly Resume.</p>
       {gaps.map(item => {
         const { timer, gap } = item;
@@ -72,5 +75,6 @@ export function IdleReview({ blocked }: { blocked: boolean }) {
       <button type="button" disabled={blocked || !selected.length} onClick={() => void apply()}>Apply selected decisions</button>
     </section>}
     {message && <p className="timer-notice" role="status">{message}</p>}
+    {target && !gaps.length && !message && <p role="status">This gap no longer needs review.</p>}
   </>;
 }
