@@ -34,7 +34,7 @@
 .calendar-phone-toolbar button, .calendar-options-sheet button, .calendar-date-dialog :is(button, input) {
   min-height: 44px; min-width: 44px; font-size: .875rem;
 }
-.calendar-phone-toolbar button { border-color: transparent; background: transparent; }
+.calendar-phone-toolbar button { border-color: transparent; background: transparent; padding-inline: .35rem; }
 .calendar-phone-toolbar button:is(:hover, :focus-visible) { background: var(--selected); }
 .calendar-phone-toolbar button[aria-label] { font-size: 1.25rem; padding-inline: .5rem; }
 .calendar-phone-toolbar button:last-child { margin-inline-start: auto; }
@@ -338,6 +338,17 @@
 .calendar-grid .fc .fc-event-main { color: inherit; overflow: hidden; }
 .calendar-grid .fc-event-text { display: block; overflow: hidden; padding-inline: .15rem; }
 .calendar-grid .fc-daygrid-event .calendar-event-text { text-overflow: ellipsis; }
+.calendar-month-compact .fc-daygrid-day-frame { min-height: 4.65rem; }
+.calendar-month-compact .fc-daygrid-day-events .fc-event {
+  display: block; min-width: 0; overflow: hidden; white-space: nowrap; border-radius: 4px;
+}
+.calendar-month-compact .fc-daygrid-day-events .calendar-event-text {
+  font-size: .625rem; line-height: 1.3; white-space: nowrap;
+}
+.calendar-month-compact .fc-daygrid-day-events :is(.calendar-event-time, .calendar-event-context, .fc-daygrid-event-dot) { display: none; }
+.calendar-month-compact .fc-daygrid-day-events .fc-daygrid-more-link { font-size: .75rem; }
+.calendar-month-compact .fc-more-popover { max-width: calc(100% - 8px); }
+.calendar-month-compact .fc-more-popover .calendar-event-text { white-space: normal; overflow-wrap: anywhere; }
 .calendar-grid .fc-event:focus-visible { outline-offset: -2px; }
 .calendar-grid .fc-event-draggable { cursor: grab; }
 .calendar-grid .fc-event-dragging { cursor: grabbing; }

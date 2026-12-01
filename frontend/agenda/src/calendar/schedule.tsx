@@ -113,17 +113,19 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
     revert();
     if (row && proposal && gestures) gestures.edit(row, el, proposal, gesture);
   }
-  return <div className="calendar-grid" role="region" aria-label="Calendar grid" tabIndex={keyboard ? 0 : undefined} ref={grid}>
+  const compactMonth = mobile && context.view === "dayGridMonth";
+  return <div className={compactMonth ? "calendar-grid calendar-month-compact" : "calendar-grid"} role="region" aria-label="Calendar grid" tabIndex={keyboard ? 0 : undefined} ref={grid}>
     <FullCalendar ref={calendar} key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
-      height="max(26rem, calc(100dvh - 10rem))" allDaySlot={localEvents.length > 0 || googleEvents.some(row => row.kind === "google_all_day_event")} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
+      height={compactMonth ? "auto" : "max(26rem, calc(100dvh - 10rem))"} allDaySlot={localEvents.length > 0 || googleEvents.some(row => row.kind === "google_all_day_event")} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
       slotDuration={{ minutes: slotMinutes }} defaultTimedEventDuration={{ minutes: slotMinutes }} nowIndicator
       droppable={Boolean(dropTask)} dropAccept="[data-calendar-drag]"
       drop={({ draggedEl, date, allDay }) => {
         if (!allDay || context.view === "dayGridMonth") dropTask?.(draggedEl, allDay ? calendarMonthSlot(date, slotMinutes).start : date);
       }}
       selectAllow={({ allDay }) => !allDay || context.view === "dayGridMonth"}
-      eventMaxStack={3} dayMaxEvents={3} eventMinHeight={28} editable={false} selectable={Boolean(selectRange)} selectMirror
+      eventMaxStack={3} dayMaxEvents={compactMonth ? 2 : 3}
+      moreLinkContent={compactMonth ? ({ num }) => `+${num}` : undefined} eventMinHeight={28} editable={false} selectable={Boolean(selectRange)} selectMirror
       // Off-grid drops need the drag-stop event even when CSS transitions don't complete.
       dragRevertDuration={0}
       eventDragStart={({ event }) => {
@@ -191,8 +193,9 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
         allDay: true, start: row.start_date, end: row.end_date, editable: false,
         extendedProps: { label: "TimeTrace · All day", localId: row.id } }))]}
       eventContent={({ event, timeText }) => <span className="calendar-event-text">
-        {timeText && <span>{timeText} · </span>}<strong>{event.title}</strong><br />{event.extendedProps.label}
-        {event.extendedProps.caption && <><br />{event.extendedProps.caption}</>}
+        {timeText && <span className="calendar-event-time">{timeText} · </span>}<strong>{event.title}</strong>
+        <span className="calendar-event-context"><br />{event.extendedProps.label}
+          {event.extendedProps.caption && <><br />{event.extendedProps.caption}</>}</span>
       </span>}
       eventDidMount={({ event, el, timeText }) => {
         el.setAttribute("aria-label", [event.title, event.extendedProps.label, timeText].filter(Boolean).join(", "));

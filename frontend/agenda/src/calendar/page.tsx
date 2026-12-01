@@ -404,7 +404,7 @@ function CalendarWorkspace() {
       <section className="calendar-range" aria-labelledby="calendar-range">
         {mobile ? <div className="calendar-phone-toolbar" role="group" aria-label="Calendar controls">
           <button type="button" aria-label="Previous" onClick={() => showDate(moveCalendarDate(context.date, context.view, -1, firstDay))}>‹</button>
-          <button type="button" onClick={today}>Today</button>
+          <button type="button" onClick={today}>{context.date === localDay() ? "Today" : "Back to today"}</button>
           <button type="button" aria-label="Next" onClick={() => showDate(moveCalendarDate(context.date, context.view, 1, firstDay))}>›</button>
           <button ref={dateButton} type="button" aria-haspopup="dialog" onClick={event => setDatePicker(event.currentTarget)}>Go to date</button>
           <button type="button" aria-label="Calendar options" aria-haspopup="dialog"

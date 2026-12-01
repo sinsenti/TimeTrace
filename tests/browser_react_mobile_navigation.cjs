@@ -80,7 +80,7 @@ test('Calendar phone toolbar fits one row, jumps to a local date and opens optio
         const labels = await toolbar.getByRole('button').evaluateAll(elements => elements.map(el => ({
             name: el.getAttribute('aria-label') ?? el.textContent, ...el.getBoundingClientRect().toJSON(),
         })));
-        assert.deepEqual(labels.map(el => el.name), ['Previous', 'Today', 'Next', 'Go to date', 'Calendar options']);
+        assert.deepEqual(labels.map(el => el.name), ['Previous', 'Back to today', 'Next', 'Go to date', 'Calendar options']);
         assert(labels.every(el => Math.abs(el.y + el.height / 2 - labels[0].y - labels[0].height / 2) <= 1 &&
             el.x >= 0 && el.right <= 320 && el.height >= 44 && el.width >= 44), JSON.stringify(labels));
         await toolbar.getByRole('button', { name: 'Next', exact: true }).click();
@@ -113,6 +113,37 @@ test('Calendar phone toolbar fits one row, jumps to a local date and opens optio
         await page.locator('.fc-timeGridThreeDay-view').waitFor();
         assert.equal(new URL(page.url()).searchParams.get('view'), 'timeGridThreeDay');
         await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Calendar options');
+        const today = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+        await toolbar.getByRole('button', { name: 'Back to today', exact: true }).click();
+        assert.equal(new URL(page.url()).searchParams.get('date'), today);
+        await toolbar.getByRole('button', { name: 'Today', exact: true }).waitFor();
+    } finally { await page.context().close(); }
+});
+
+test('Phone Month keeps long event labels inside each date and opens overflow details', async () => {
+    const page = await open(320);
+    try {
+        const items = Array.from({ length: 5 }, (_, i) => ({
+            id: `fixture-${i}`, kind: 'recorded_work', start_time: `2000-12-01T1${i}:00:00Z`, end_time: `2000-12-01T1${i}:30:00Z`,
+            notes: `Very long example Calendar entry ${i}`, tags: '', task_id: null,
+        }));
+        await page.route(url => url.pathname === '/agenda', route => route.fulfill({ json: { items, task_titles: {} } }));
+        await page.goto(`${origin}/calendar-preview?date=2000-12-01&view=dayGridMonth`);
+        const day = page.locator('.fc-daygrid-day[data-date="2000-12-01"]');
+        const events = day.locator('.fc-event:visible');
+        await events.first().waitFor();
+        assert.equal(await events.count(), 2);
+        const overflow = await events.evaluateAll(nodes => nodes.map(event => ({
+            right: event.getBoundingClientRect().right - event.closest('.fc-daygrid-day').getBoundingClientRect().right,
+            scroll: event.scrollWidth - event.clientWidth, overflow: getComputedStyle(event).overflowX,
+        })));
+        assert(overflow.every(event => event.right <= 1 && (event.scroll <= 1 || event.overflow === 'hidden')), JSON.stringify(overflow));
+        await day.getByText('+3').click();
+        const popover = page.locator('.fc-more-popover');
+        await popover.waitFor();
+        assert.equal(await popover.locator('.fc-event').count(), 5);
+        await popover.getByText('Very long example Calendar entry 4', { exact: true }).click();
+        await page.waitForURL(/entry=fixture-4/);
     } finally { await page.context().close(); }
 });
 
