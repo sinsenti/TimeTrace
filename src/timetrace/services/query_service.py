@@ -431,6 +431,11 @@ class QueryService:
     def run(
         self, query: AnalyticsQuery, context: QueryContextRequest, *, measurement_at: datetime | None = None
     ) -> AnalyticsQueryResponse:
+        if self.db.get_bind().dialect.name == "postgresql":
+            # Keep grouped rows, the independent scalar and evidence on the same snapshot.
+            with self.db.begin():
+                self.db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+                return self._run(query, context, measurement_at)
         if query.source.value == "recorded_work":
             with sqlite_read_snapshot(self.db) as reader:
                 return QueryService(reader)._run(query, context, measurement_at)
@@ -450,7 +455,7 @@ class QueryService:
         tz, tz_name = _resolve_timezone(context.timezone, warnings)
         first_day_of_week = context.first_day_of_week if context.first_day_of_week is not None else 1
 
-        if not _check_localtime_support(self.db):
+        if self.db.get_bind().dialect.name == "sqlite" and not _check_localtime_support(self.db):
             warnings.append(
                 "This SQLite build does not support the 'localtime' modifier; time-bucketed "
                 "results may be reported in UTC rather than local time."
@@ -566,6 +571,7 @@ class QueryService:
             range_start_local=resolved_range.start_date.isoformat() if resolved_range.start_date else None,
             range_end_local=resolved_range.end_date.isoformat() if resolved_range.end_date else None,
             now_utc=measurement_at or datetime.now(UTC).replace(tzinfo=None),
+            postgres_spike=self.db.get_bind().dialect.name == "postgresql",
         )
 
         if query.source.value == "recorded_work":

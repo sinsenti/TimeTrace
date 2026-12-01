@@ -6,6 +6,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from alembic.util import CommandError
+from sqlalchemy import event
 from sqlmodel import Session, create_engine, text
 
 from timetrace.config import settings
@@ -13,10 +14,14 @@ from timetrace.config import settings
 # The models depend on this schema even if an incomplete installation reports an older head.
 MINIMUM_SCHEMA_REVISION = "0034_local_all_day_events"
 
-settings.db_file.parent.mkdir(parents=True, exist_ok=True)
-
 sqlite_url = f"sqlite:///{settings.db_file}"
 engine = create_engine(sqlite_url, connect_args={"check_same_thread": False})
+
+
+@event.listens_for(engine, "do_connect")
+def _prepare_local_db_directory(dialect, connection_record, args, params):
+    # Hosted imports share the ORM services, but must not touch the local filesystem.
+    settings.db_file.parent.mkdir(parents=True, exist_ok=True)
 
 
 def run_migrations() -> None:

@@ -15,7 +15,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--day", type=date.fromisoformat, required=True)
     parser.add_argument("--timezone", type=ZoneInfo, required=True)
-    parser.add_argument("--dense", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dense", action="store_true")
+    mode.add_argument("--full", action="store_true", help="seed the fictional field guide across core workspaces")
     args = parser.parse_args()
     today = datetime.now(args.timezone).date()
     if args.day >= today:
@@ -39,6 +41,12 @@ def main():
 
     if Path(api("/health")["db_file"]) != db or api("/api/tasks?status=all&limit=1") or api("/timers")["timers"]:
         parser.error("the daemon must point at the declared disposable database and have no tasks or timers")
+    if args.full:
+        from timetrace.preview_seed import seed_full_reference
+
+        seed_full_reference(api, args.day, args.timezone, today)
+        print(f"Seeded the fictional field guide through {args.day} ({args.timezone.key}).")
+        return
 
     def at(hour, minute=0, offset=0):
         return datetime.combine(args.day + timedelta(days=offset), time(hour, minute), args.timezone).isoformat()

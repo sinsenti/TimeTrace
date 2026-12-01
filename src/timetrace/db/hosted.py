@@ -1,0 +1,91 @@
+"""PostgreSQL connection and schema contract for the hosted timer slice."""
+
+import os
+import re
+
+from sqlalchemy import inspect, text
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
+from sqlalchemy.pool import NullPool
+from sqlmodel import Session, create_engine
+
+from timetrace.core.exceptions import ConflictError
+from timetrace.db.postgres_timer_store import PostgresTimerStore
+
+HOSTED_REVISION = "0001_hosted_timer_slice"
+HOSTED_VERSION_TABLE = "timetrace_hosted_version"
+HOSTED_TABLES = frozenset(
+    {
+        "taskstatus",
+        "task",
+        "scheduled_session",
+        "session",
+        "mutation_operation",
+        "work_correction",
+        "timer_notification",
+        "hosted_timer_state",
+        HOSTED_VERSION_TABLE,
+    }
+)
+
+
+def postgres_url(env: str, supplied: str | URL | None = None) -> URL:
+    raw = supplied if supplied is not None else os.getenv(env)
+    if not raw:
+        raise RuntimeError(f"Set {env} to an explicit PostgreSQL connection URL.")
+    try:
+        url = make_url(raw)
+    except ArgumentError:
+        raise RuntimeError(f"Invalid PostgreSQL connection URL in {env}.") from None
+    if url.drivername not in {"postgres", "postgresql", "postgresql+psycopg"} or not url.host or not url.database:
+        raise RuntimeError(f"Set {env} to an explicit PostgreSQL connection URL.")
+    return url.set(drivername="postgresql+psycopg")
+
+
+def neon_preview_direct_url(raw_url: str | None, endpoint: str) -> URL:
+    """Require explicit identity of a dedicated Neon preview before touching it."""
+    url = postgres_url("TIMETRACE_HOSTED_MIGRATION_URL", raw_url)
+    if (
+        not re.fullmatch(r"ep-(?![a-z0-9-]*-pooler\.)[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech", endpoint)
+        or url.host != endpoint
+        or url.database != "timetrace_preview"
+        or not url.username
+        or url.username == "timetrace_runtime"
+        or not url.password
+        or url.port not in {None, 5432}
+        or url.query.keys() - {"sslmode", "sslrootcert", "channel_binding"}
+        or url.query.get("sslmode") not in {"require", "verify-full"}
+    ):
+        raise RuntimeError("Select the matching direct endpoint of the dedicated Neon preview database.")
+    return url.update_query_dict({"sslmode": "verify-full", "sslrootcert": "system"})
+
+
+def hosted_engine(url: URL):
+    return create_engine(
+        url,
+        poolclass=NullPool,
+        hide_parameters=True,
+        connect_args={"connect_timeout": 5, "prepare_threshold": None},
+    )
+
+
+def schema_tables(connection) -> set[str]:
+    schema = connection.scalar(text("SELECT current_schema()"))
+    if schema is None:
+        raise RuntimeError("The hosted PostgreSQL target has no active schema.")
+    return set(inspect(connection).get_table_names(schema=schema))
+
+
+def require_hosted_schema(engine) -> None:
+    try:
+        with engine.connect() as conn:
+            if HOSTED_TABLES <= schema_tables(conn):
+                revisions = conn.execute(text(f"SELECT version_num FROM {HOSTED_VERSION_TABLE}")).scalars().all()
+                if revisions == [HOSTED_REVISION]:
+                    with Session(conn) as session:
+                        PostgresTimerStore(session).read()
+                    return
+    except SQLAlchemyError, ConflictError:
+        pass
+    # Do not expose connection details or infer a usable schema from partial state.
+    raise RuntimeError("Apply the hosted PostgreSQL migrations to the configured database and check connectivity.")

@@ -34,6 +34,9 @@ dependencies = [
     "cryptography>=46",
 ]
 
+[project.optional-dependencies]
+hosted = ["psycopg[binary]==3.3.2"]
+
 [dependency-groups]
 dev = [
     "pytest>=8.3.4",

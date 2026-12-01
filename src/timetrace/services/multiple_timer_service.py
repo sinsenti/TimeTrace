@@ -40,6 +40,7 @@ from timetrace.db.models import (
     Task,
     TimerNotification,
 )
+from timetrace.db.postgres_timer_store import PostgresTimerStore
 from timetrace.db.session import lock_sqlite_writer, sqlite_read_snapshot
 from timetrace.interfaces.api.schemas import RecordedWorkCreate
 from timetrace.services.session_service import SessionService
@@ -50,9 +51,23 @@ _writes = RLock()
 class MultipleTimerService:
     def __init__(self, db):
         self.db = db
-        self.store = TimerStore(
-            Path(os.environ.get("TIMETRACE_TIMER_STATE_FILE", settings.db_file.parent / "active_timer.json"))
+        self.postgres = db.get_bind().dialect.name == "postgresql"
+        self.store = (
+            PostgresTimerStore(db)
+            if self.postgres
+            else TimerStore(
+                Path(os.environ.get("TIMETRACE_TIMER_STATE_FILE", settings.db_file.parent / "active_timer.json"))
+            )
         )
+
+    @contextmanager
+    def _locked(self):
+        if self.postgres:
+            with self.store.locked():
+                yield
+        else:
+            with _writes, self.store.locked():
+                yield
 
     @contextmanager
     def recording_review_state(self):
@@ -558,7 +573,7 @@ class MultipleTimerService:
             raise ConflictError("Timer state cannot be verified.", code="reconciliation_required") from exc
 
     def list_timers(self):
-        with _writes, self.store.locked():
+        with self._locked():
             state = self.store.read()
             timers = []
             now = datetime.now(UTC)
@@ -618,7 +633,7 @@ class MultipleTimerService:
         found = next((t for t in status["timers"] if t["id"] == timer_id), None)
         if found:
             return found
-        with _writes, self.store.locked():
+        with self._locked():
             timer = self.store.read()["timers"].get(timer_id)
             if timer is None:
                 raise EntityNotFoundError("Timer", timer_id)
@@ -651,7 +666,7 @@ class MultipleTimerService:
                 raise
 
     def operation(self, operation_id):
-        with _writes, self.store.locked():
+        with self._locked():
             receipt = self.db.get(MutationOperation, operation_id)
             pending = self.store.read().get("pending_operation")
             if receipt:
@@ -678,6 +693,8 @@ class MultipleTimerService:
         return self.mutate("activity", None, {"operation_id": str(uuid7()), "idle_seconds": idle_seconds})
 
     def mutate(self, action, timer_id, payload, *, _evaluation=None):
+        if self.postgres and (action not in ("start", "stop") or payload.get("scheduled_session_id") is not None):
+            raise TimerError("The PostgreSQL spike supports only unlinked Start and Stop.")
         if action == "focus_evaluate" and _evaluation is None:
             raise TimerError("Focus evaluation is a daemon service operation.")
         if action == "discard" and (not timer_id or type(payload.get("expected_revision")) is not int):
@@ -685,7 +702,7 @@ class MultipleTimerService:
         payload = {**payload, "action": action, "timer_id": timer_id}
         operation_id = payload["operation_id"]
         digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-        with _writes, self.store.locked():
+        with self._locked():
             try:
                 # A task-removal request must not implicitly complete and then destroy an
                 # accepted pre-DB assignment's fixed destination/dependency context.
@@ -716,8 +733,9 @@ class MultipleTimerService:
                         raise ConflictError(
                             "Recover the outstanding timer operation before discarding.", code="reconciliation_required"
                         )
-                state = self._reconcile()
-                lock_sqlite_writer(self.db)
+                state = self.store.read() if self.postgres else self._reconcile()
+                if not self.postgres:
+                    lock_sqlite_writer(self.db)
                 receipt = self.db.get(MutationOperation, operation_id)
                 if receipt:
                     if receipt.payload_hash != digest:
@@ -1123,8 +1141,9 @@ class MultipleTimerService:
                 if task_deletion:
                     result["deleted_count"] = len(task_deletion["root_ids"])
                     intent["result_json"] = json.dumps(result)
-                state["pending_operation"] = intent
-                self.store.write(state)
+                if not self.postgres:
+                    state["pending_operation"] = intent
+                    self.store.write(state)
                 self._complete(intent)
                 return json.loads(self.db.get(MutationOperation, operation_id).result_json)
             except (OSError, SQLAlchemyError) as exc:
@@ -1334,7 +1353,8 @@ class MultipleTimerService:
             raise ConflictError("Timer generation conflicts with intent.", code="reconciliation_required")
         if current["revision"] == intent["after_revision"] and current != expected:
             raise ConflictError("Timer state conflicts with intent.", code="reconciliation_required")
-        lock_sqlite_writer(self.db)
+        if not self.postgres:
+            lock_sqlite_writer(self.db)
         receipt = self.db.get(MutationOperation, intent["id"])
         if receipt is None:
             self.db.expire_all()
@@ -1490,7 +1510,8 @@ class MultipleTimerService:
                 }
             )
             self.db.add(receipt)
-            self.db.commit()
+            if not self.postgres:
+                self.db.commit()
         current = self.store.read()
         after = json.loads(receipt.after_state_json)
         if current["revision"] not in (receipt.before_revision, receipt.after_revision):

@@ -20,6 +20,7 @@ from timetrace.db.models import (
     generate_uuid7,
 )
 from timetrace.db.models import Session as SessionModel
+from timetrace.db.postgres_timer_store import PostgresTimerStore
 from timetrace.db.session import lock_sqlite_writer, sqlite_read_snapshot
 from timetrace.interfaces.api.schemas import (
     AgendaLegacyRead,
@@ -185,7 +186,7 @@ class SessionService:
         provenance: Literal["manual", "timer"],
         timer_identity: dict[str, str] | None = None,
     ) -> RecordedWorkCreated:
-        """Stage validated work under the SQLite writer lock; never commit or roll back.
+        """Stage validated work under the writer reservation; never commit or roll back.
 
         The returned UUID is stable for this staged row. The caller owns durability and must
         roll back the entire transaction on failure, including captured projection/plan revisions.
@@ -197,15 +198,23 @@ class SessionService:
             raise ValidationError("Unsupported recording provenance.")
         if end > measurement_at:
             raise ValidationError("Recorded work cannot end in the future.", code="future_recorded_end")
-        lock_sqlite_writer(self.db)
+        postgres = self.db.get_bind().dialect.name == "postgresql"
+        if postgres:
+            if provenance != "timer" or not timer_identity or req.scheduled_session_id is not None:
+                raise ValidationError("The PostgreSQL spike only stages unlinked timer work.")
+            PostgresTimerStore(self.db).reserve()
+        else:
+            lock_sqlite_writer(self.db)
         if req.task_id is not None and self.db.get(Task, req.task_id) is None:
             raise EntityNotFoundError("Task", req.task_id)
-        from timetrace.services.correction_guards import check_correction_guard
 
         accepted_operation_id = timer_identity.get("timer_operation_id") if timer_identity else None
-        check_correction_guard(
-            self.db, task_ids=[req.task_id] if req.task_id else [], accepted_operation_id=accepted_operation_id
-        )
+        if not postgres:
+            from timetrace.services.correction_guards import check_correction_guard
+
+            check_correction_guard(
+                self.db, task_ids=[req.task_id] if req.task_id else [], accepted_operation_id=accepted_operation_id
+            )
         plan = None
         if req.scheduled_session_id is not None:
             if is_occurrence_id(req.scheduled_session_id):

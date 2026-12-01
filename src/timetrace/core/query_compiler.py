@@ -54,6 +54,7 @@ class QueryContext:
     recorded_work_descendant_root: str | None = None  # bound current-hierarchy cohort with cycle defense
     recorded_work_all_time_scalar: bool = False  # trusted internal scalar SUM only, never a public widget flag
     recorded_work_seconds: bool = False  # internal evidence only; public widgets stay hours
+    postgres_spike: bool = False  # only bounded, unfiltered elapsed recorded work by day or scalar
 
 
 @dataclass
@@ -907,6 +908,8 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
         "end": ctx.range_end_utc.isoformat(sep=" ", timespec="microseconds"),
         "measurement": ctx.now_utc.isoformat(sep=" ", timespec="microseconds") if ctx.now_utc else None,
     }
+    if ctx.postgres_spike:
+        params.update(start=ctx.range_start_utc, end=ctx.range_end_utc, measurement=ctx.now_utc, tz=ctx.timezone)
     conditions = []
     tag_conditions = []
     for i, f in enumerate(query.filters):
@@ -992,13 +995,17 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
             TimeAnchorKind.UTC_DATETIME,
         )
     )
+    if ctx.postgres_spike and query.group_by:
+        group_exprs = ["CAST(CAST(timezone(:tz, timezone('UTC', s.start_time)) AS date) AS text)"]
     group_names = [f"g{i}" for i, d in enumerate(query.group_by) if d != Dimension.TAG] if not fill else []
     group_select = "".join(f", {expr} AS {name}" for expr, name in zip(group_exprs, group_names, strict=True))
     group_keys = "".join(f", {name}" for name in group_names)
     params["__week_start"] = f"weekday {ctx.first_day_of_week}"
-    partition = "task_id" if task else "'all'"
+    partition = "task_id" if task else "CAST(0 AS integer)" if ctx.postgres_spike else "'all'"
 
     def microseconds(expression: str) -> str:
+        if ctx.postgres_spike:
+            return f"CAST(EXTRACT(EPOCH FROM {expression}) * 1000000 AS bigint)"
         # Storage is naive UTC with six fractional digits. Integer arithmetic preserves
         # microsecond intervals that SQLite's millisecond-resolution julianday would lose.
         return f"(unixepoch(substr({expression},1,19))*1000000 + CAST(substr({expression},21,6) AS INTEGER))"
@@ -1062,7 +1069,10 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
             f"SELECT :p{i}_id AS plan_id, :p{i}_task AS task_id, "
             f"{microseconds(f':p{i}_a')} AS a, {microseconds(f':p{i}_b')} AS b"
         )
-    plans = " UNION ALL ".join(windows) or "SELECT NULL AS plan_id, NULL AS task_id, NULL AS a, NULL AS b WHERE 0"
+    where_empty = "FALSE" if ctx.postgres_spike else "0"
+    plans = " UNION ALL ".join(windows) or (
+        f"SELECT NULL AS plan_id, NULL AS task_id, NULL AS a, NULL AS b WHERE {where_empty}"
+    )
     if comparison and not query.plan_ids:
         start_column = "original_start" if query.plan_basis == "original" else "start_time"
         end_column = "original_end" if query.plan_basis == "original" else "end_time"
@@ -1125,6 +1135,8 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
         )
     columns = ", ".join(group_names) + "," if group_names else ""
     group = " GROUP BY " + ", ".join(group_names) if group_names else ""
+    match = "IS NOT DISTINCT FROM" if ctx.postgres_spike else "IS"
+    same_group = " AND ".join(f"r.{name} {match} credit_merged.{name}" for name in group_names)
     sql = f"""WITH selected AS (
         SELECT s.id,s.task_id,{microseconds("s.start_time")} AS a,{microseconds("s.end_time")} AS b
         {group_select} FROM session s LEFT JOIN task t ON t.id=s.task_id
@@ -1133,7 +1145,7 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
     ), plans AS ({plans}), {ctes}
     SELECT {columns}{expression} AS value,
       (SELECT COUNT(*) FROM selected r WHERE
-        {" AND ".join(f"r.{name} IS credit_merged.{name}" for name in group_names) or "1"})
+        {same_group or ("TRUE" if ctx.postgres_spike else "1")})
     FROM credit_merged{group}
     """
     if fill:
@@ -1206,6 +1218,15 @@ def validate_query(query: AnalyticsQuery) -> None:
 
 
 def compile_query(query: AnalyticsQuery, ctx: QueryContext) -> CompiledQuery:
+    if ctx.postgres_spike and (
+        query.source != QuerySource.RECORDED_WORK
+        or query.measure != Measure.ELAPSED_RECORDED_TIME
+        or query.group_by not in ([], [Dimension.DAY])
+        or query.filters
+        or ctx.recorded_work_ids is not None
+        or ctx.recorded_work_descendant_root is not None
+    ):
+        raise ValidationError("The PostgreSQL spike supports only unfiltered elapsed recorded time, optionally by day.")
     validate_query(query)
     compiler = _COMPILERS.get(query.source)
     if compiler is None:

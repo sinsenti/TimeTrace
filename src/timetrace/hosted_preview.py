@@ -1,0 +1,49 @@
+"""API-only Vercel Preview entrypoint. Vercel Deployment Protection authenticates the owner."""
+
+import os
+import re
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+
+from timetrace.db.hosted import postgres_url
+from timetrace.hosted import create_hosted_app
+
+
+def create_preview_app() -> FastAPI:
+    # Never activate data routes in production, on an arbitrary platform, or by default.
+    hostname = os.getenv("VERCEL_URL", "")
+    if (
+        os.getenv("VERCEL") == "1"
+        and os.getenv("VERCEL_ENV") == "preview"
+        and os.getenv("VERCEL_TARGET_ENV") == "preview"
+        and os.getenv("TIMETRACE_PREVIEW_ENABLED") == "1"
+        and re.fullmatch(r"[a-z0-9][a-z0-9-]*\.vercel\.app", hostname)
+    ):
+        try:
+            url = postgres_url("TIMETRACE_HOSTED_DATABASE_URL")
+        except RuntimeError:
+            pass
+        else:
+            if (
+                url.host
+                and re.fullmatch(r"ep-[a-z0-9-]+-pooler\.[a-z0-9.-]+\.neon\.tech", url.host)
+                and (url.database, url.username) == ("timetrace_preview", "timetrace_runtime")
+                and url.password
+                and url.port in {None, 5432}
+                and url.query.keys() <= {"sslmode", "channel_binding"}
+                and url.query.get("sslmode") == "verify-full"
+            ):
+                return create_hosted_app(
+                    url.update_query_dict({"sslrootcert": "system"}), preview_origin=f"https://{hostname}"
+                )
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.get("/health")
+    def disabled():
+        return JSONResponse(
+            status_code=503, content={"detail": "Preview unavailable."}, headers={"Cache-Control": "no-store"}
+        )
+
+    return app

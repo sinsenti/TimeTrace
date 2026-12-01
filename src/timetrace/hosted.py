@@ -1,0 +1,120 @@
+"""Hosted timer API slice, shared by the loopback and private preview entrypoints."""
+
+from collections.abc import Iterator
+from contextlib import asynccontextmanager
+from threading import Lock
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy.engine import URL
+from sqlalchemy.exc import SQLAlchemyError
+from sqlmodel import Session
+from starlette.concurrency import run_in_threadpool
+
+from timetrace.core.exceptions import ConflictError, EntityNotFoundError, TimerError, ValidationError
+from timetrace.db.hosted import hosted_engine, postgres_url, require_hosted_schema
+from timetrace.db.session import get_session
+from timetrace.interfaces.api.routers.analytics import run_analytics_query
+from timetrace.interfaces.api.routers.sessions import get_recorded_work
+from timetrace.interfaces.api.routers.timers import (
+    ActiveTimerListRead,
+    TimerMutation,
+    get_operation,
+    get_timer,
+    list_timers,
+    mutate_timer,
+    start_timer,
+)
+from timetrace.interfaces.api.schemas import AgendaRecordedWorkRead, AnalyticsQueryResponse
+
+
+def create_hosted_app(database_url: str | URL | None = None, *, preview_origin: str | None = None) -> FastAPI:
+    url = postgres_url("TIMETRACE_HOSTED_DATABASE_URL", database_url)
+    engine = hosted_engine(url)
+    schema_lock = Lock()
+    schema_ready = False
+
+    def check_preview_schema():
+        # Function imports must not connect, and some ASGI adapters skip lifespan.
+        nonlocal schema_ready
+        with schema_lock:
+            if not schema_ready:
+                require_hosted_schema(engine)
+                schema_ready = True
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        try:
+            if preview_origin is None:
+                await run_in_threadpool(require_hosted_schema, engine)
+            yield
+        finally:
+            await run_in_threadpool(engine.dispose)
+
+    app = FastAPI(title="TimeTrace hosted slice", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    def hosted_session() -> Iterator[Session]:
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_session] = hosted_session
+
+    @app.exception_handler(ValidationError)
+    @app.exception_handler(TimerError)
+    @app.exception_handler(EntityNotFoundError)
+    @app.exception_handler(ConflictError)
+    async def domain_error(request: Request, exc: Exception):
+        status = 409 if isinstance(exc, ConflictError) else 404 if isinstance(exc, EntityNotFoundError) else 400
+        content = {"detail": str(exc)}
+        if isinstance(exc, (ConflictError, ValidationError)) and exc.code:
+            content["code"] = exc.code
+        return JSONResponse(status_code=status, content=content)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        # Do not echo request inputs or request-specific validation messages.
+        return JSONResponse(status_code=422, content={"detail": "Invalid request."})
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_unavailable(request: Request, exc: SQLAlchemyError):
+        return JSONResponse(status_code=503, content={"detail": "Hosted database unavailable."})
+
+    @app.middleware("http")
+    async def private_responses(request: Request, call_next):
+        if preview_origin is not None:
+            headers = {"Cache-Control": "no-store"}
+            if request.method not in {"GET", "HEAD", "OPTIONS"}:
+                origin = request.headers.get("origin")
+                content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                if (
+                    (origin is not None and origin != preview_origin)
+                    or request.headers.get("sec-fetch-site") not in {None, "same-origin", "none"}
+                    or content_type != "application/json"
+                ):
+                    return JSONResponse(status_code=403, content={"detail": "Request not allowed."}, headers=headers)
+            try:
+                await run_in_threadpool(check_preview_schema)
+            except RuntimeError:
+                return JSONResponse(status_code=503, content={"detail": "Preview unavailable."}, headers=headers)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    @app.post("/timers/{timer_id}/stop")
+    def stop(timer_id: str, req: TimerMutation, db: Session = Depends(get_session)):
+        return mutate_timer(timer_id, "stop", req, db)
+
+    app.add_api_route("/timers", list_timers, methods=["GET"], response_model=ActiveTimerListRead)
+    app.add_api_route("/timers", start_timer, methods=["POST"])
+    app.add_api_route("/timers/{timer_id}", get_timer, methods=["GET"])
+    app.add_api_route("/operations/{operation_id}", get_operation, methods=["GET"])
+    app.add_api_route(
+        "/recorded-work/{work_id}", get_recorded_work, methods=["GET"], response_model=AgendaRecordedWorkRead
+    )
+    app.add_api_route("/analytics/query", run_analytics_query, methods=["POST"], response_model=AnalyticsQueryResponse)
+    return app
