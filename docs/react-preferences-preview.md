@@ -48,6 +48,36 @@ The Browser category keeps the unboxed workspace and two-column field/checkbox l
 stacked into one column at narrow widths. Reshuffle and form actions stay visually separate
 because they have different save scopes.
 
+## Phone category directory (#134)
+
+At widths up to 640px, `/settings` (or `/settings-preview`) starts with four readable rows:
+**Browser preferences**, **Google Calendar**, **AI behavior**, and **Providers**. Each opens only
+its own visible editor, with **Back to Preferences** returning to the directory and focusing the
+corresponding row. Browser's phone link uses `?category=browser`; Google keeps the existing
+`#google-calendar` anchor. Existing AI/provider category links, `/settings/ai`, and Google consent
+return links still open their editor directly. Unrelated query parameters, including `provider`
+and repeated `search` parameters, survive directory/editor links and Back.
+
+Back is not Save or Cancel: Browser's existing confirmation and AI/provider native unload guards
+still protect dirty departures. Canceling departure retains the draft and launcher focus; confirmed
+page departure discards unsaved edits without saving. Same-document Google/directory anchors retain
+mounted drafts, including Browser edits made before resizing from wide to phone. Browser Save, AI behavior Save, provider
+Save/Cancel and each Google action retain their independent scopes. Keys stay masked, and Google
+connection/destination consent and Assistant data-access choices remain explicit. There is no global
+Save, automatic probe, connection or model request. Resizing does not remount existing editors or
+clear drafts. Wide screens retain the existing category navigation and combined Browser/Google
+workspace.
+
+The dedicated `frontend/agenda/tests/preferences-directory.test.ts` tests route resolution and query
+retention. `frontend/agenda/tests/preferences-directory.browser.mjs` exports
+`checkPreferencesDirectory(browser, "http://127.0.0.1:18409")` for an externally supplied Playwright
+browser against an isolated synthetic daemon (temporary absolute DB, idle/native notifications off,
+no configured providers or Google account). It checks 390px/1440px category links, scoped editors,
+Back/Forward, dirty departure cancellation, focus, local Save, retained resize drafts and masked-key
+Cancel boundaries. Only provider-list/catalog GET responses use synthetic fakes; provider actions are
+not exercised. The probe requires zero daemon writes and zero page errors. Physical phones,
+screen readers, other engines and connected Google/real-provider flows remain separate verification.
+
 ## Verification
 
 With a built preview and isolated loopback daemon, use an isolated Orca browser profile with two

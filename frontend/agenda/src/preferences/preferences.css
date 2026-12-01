@@ -92,7 +92,42 @@
 .ai-provider-list { padding: 0; list-style: none; }
 .ai-provider-list > li { padding: .6rem 0; border-bottom: 1px solid var(--border); }
 .ai-provider-list .preferences-actions, .ai-provider-form .preferences-actions { margin-top: .6rem; }
+.preferences-directory, .preferences-back { display: none; }
 @media (max-width: 640px) {
   .preferences-grid { grid-template-columns: minmax(0, 1fr); }
   .preferences-grid .preferences-check { min-height: 44px; }
+  .preferences-categories { display: none; }
+  .preferences-back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 1rem;
+    color: inherit;
+  }
+  /* Keep the existing owners mounted so breakpoint changes cannot discard drafts. */
+  .preferences-workspace[data-mobile-category="directory"] > .preferences-browser { display: none; }
+  .preferences-workspace[data-mobile-category="directory"] .preferences-directory { display: grid; }
+  .preferences-directory { gap: .75rem; }
+  .preferences-directory p { margin: 0 0 .25rem; }
+  .preferences-directory a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 64px;
+    padding: .875rem;
+    border: 1px solid var(--preferences-control-border);
+    border-radius: .375rem;
+    color: inherit;
+    text-decoration: none;
+    background: var(--panel);
+  }
+  .preferences-directory a > span:first-child { display: grid; gap: .35rem; }
+  .preferences-directory a:hover { background: var(--selected); }
+  .preferences-directory a:focus-visible, .preferences-back:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  .preferences-workspace[data-mobile-category="google"] .preferences-browser-editor,
+  .preferences-workspace[data-mobile-category="browser"] .google-settings { display: none; }
 }
