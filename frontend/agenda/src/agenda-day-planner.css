@@ -10,7 +10,14 @@
   .agenda-planner-heading h2 { font-size: 1.7rem; letter-spacing: -.04em; }
   .agenda-activity-toolbar .agenda-activity-actions { display: grid; grid-column: 2; grid-row: 1; gap: .15rem; }
   .agenda-week-navigation { grid-column: 1 / -1; grid-row: 2; }
-  .agenda-activity-toolbar .agenda-help-launch { padding-inline: .25rem; }
+  .agenda-activity-toolbar .agenda-plan-launch {
+    min-height: 44px;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--panel);
+    font-weight: 720;
+  }
+  .agenda-activity-toolbar .agenda-help-launch { padding-inline: .25rem; border-color: transparent; background: transparent; }
   .agenda-week-controls { display: flex; justify-content: space-between; gap: .25rem; margin-block: .5rem .3rem; }
   .agenda-week-controls button { min-height: 44px; padding-inline: .5rem; font-size: .75rem; background: transparent; }
   .agenda-week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .2rem; }

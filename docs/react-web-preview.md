@@ -33,17 +33,25 @@ snapshot.
 
 ## Mobile navigation
 
-At widths up to 44rem, the shared header keeps **Assistant**, **Notifications**, and appearance
-controls while **Agenda**, **Calendar**, **Tasks**, and **More** move to a fixed bottom bar. More
-opens a modal list of the remaining destinations; on close focus goes back to More, or to desktop
-navigation if the viewport widened. Task details highlights the Tasks section. All links use the
-existing destination URLs, date context, and departure guards. The Agenda timer bar sits above the
-navigation using the same safe-area clearance. Calendar's views and desktop navigation are unchanged.
+At widths up to 44rem, the compact shared header keeps **Assistant** and **Notifications**.
+**Agenda**, **Calendar**, **Tasks**, and **More** form the fixed bottom bar. Appearance is still
+available through **More → Preferences → Browser preferences**; the desktop header keeps its
+shortcuts. More opens a modal list of the remaining destinations; on close focus goes back to More,
+or to desktop navigation if the viewport widened. Task details highlights the Tasks section. All
+links use the existing destination URLs, date context, and departure guards. The Agenda timer bar
+sits above navigation using the same safe-area clearance. Calendar's views and desktop navigation
+are unchanged.
+
+Agenda emphasizes **Plan session** beside the day heading without changing its week strip, timer
+bar, or planning editor. Tasks puts **Create task** ahead of its View, Search, and Filter controls
+and keeps status configuration and clear-completed actions under **Manage tasks** on phones. These
+actions remain directly available on desktop.
 
 `tests/browser_react_mobile_navigation.cjs` exercises the built UI on an isolated loopback daemon at
 port 18410 with a fresh `/tmp/timetrace-mobile-tabs.XXXXXX/test.db`. It checks every destination,
-320px and 390px bar/dock clearance, resize and Escape focus, Calendar grid access, and cancellation
-of a dirty Preferences departure. Supply `PW` and `CHROME` for external Playwright/Chromium installs.
+320px and 390px bar/dock clearance, compact header and Tasks controls, resize and Escape focus,
+Calendar grid access, and cancellation of a dirty Preferences departure. Supply `PW` and `CHROME`
+for external Playwright/Chromium installs.
 
 ## Shared Notifications ([#95](https://github.com/sinsenti/TimeTrace/issues/95))
 

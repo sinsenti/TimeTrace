@@ -31,7 +31,9 @@ const moreButton = page => mobileNav(page).getByRole('button', { name: 'More', e
 async function open(width) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, timezoneId: 'UTC' });
     await context.addInitScript(() => localStorage.setItem('timetrace_user_settings', JSON.stringify({ idleDetectorEnabled: false })));
-    return context.newPage();
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    return page;
 }
 
 for (const width of [320, 390]) test(`Agenda dock and navigation fit and do not overlap at ${width}px`, async () => {
@@ -105,6 +107,68 @@ test('All React destinations share one phone bar and highlight the correct secti
         await page.waitForURL(/\/habits-preview/);
         await moreButton(page).click();
         assert.equal(await page.getByRole('dialog', { name: 'More pages' }).locator('[aria-current="page"]').innerText(), 'Habits');
+    } finally { await page.context().close(); }
+});
+
+test('Phone header keeps only the utilities; Appearance is still available in Preferences and on desktop', async () => {
+    const page = await open(1280);
+    try {
+        await page.goto(`${origin}/agenda-preview`);
+        const theme = page.getByRole('combobox', { name: 'Light theme', exact: true });
+        await theme.waitFor();
+        await theme.focus();
+        await page.setViewportSize({ width: 320, height: 844 });
+        await mobileNav(page).waitFor();
+        await page.waitForFunction(() => document.activeElement?.classList.contains('assistant-launcher'));
+        assert.equal(await theme.count(), 0);
+        const header = page.locator('.preview-app-bar');
+        const assistant = await header.getByRole('button', { name: 'Assistant', exact: true }).boundingBox();
+        const notices = await header.getByRole('button', { name: 'Notifications', exact: true }).boundingBox();
+        assert.equal(assistant.y, notices.y, 'Header utilities share one row');
+        assert(assistant.height >= 44 && notices.height >= 44 && notices.x + notices.width <= 320);
+        await moreButton(page).click();
+        await page.getByRole('dialog', { name: 'More pages' }).getByRole('link', { name: 'Preferences', exact: true }).click();
+        await page.getByRole('navigation', { name: 'Preferences categories' }).getByRole('link', { name: /^Browser preferences/ }).click();
+        await page.getByText('Appearance is manual, never automatic.', { exact: false }).waitFor();
+        await page.setViewportSize({ width: 1280, height: 844 });
+        await theme.waitFor();
+        assert.equal(await mobileNav(page).count(), 0);
+    } finally { await page.context().close(); }
+});
+
+test('Phone Tasks leads with Create and leaves View, Search, Filter and Manage available', async () => {
+    const page = await open(390);
+    try {
+        await page.goto(`${origin}/tasks-preview`);
+        const toolbar = page.getByRole('region', { name: 'Task controls', exact: true });
+        const create = toolbar.getByRole('button', { name: 'Create task', exact: true });
+        const view = toolbar.getByRole('combobox', { name: 'View', exact: true });
+        const search = toolbar.getByRole('searchbox', { name: 'Search tasks', exact: true });
+        const manage = toolbar.getByText('Manage tasks', { exact: true });
+        await create.waitFor();
+        assert((await create.boundingBox()).y < (await view.boundingBox()).y);
+        assert.equal(await toolbar.getByRole('button', { name: 'Statuses Config', exact: true }).count(), 0);
+        await search.fill('retained query');
+        await create.click();
+        const editor = page.getByRole('dialog', { name: 'Create task', exact: true });
+        await editor.waitFor();
+        await page.keyboard.press('Escape');
+        await editor.waitFor({ state: 'hidden' });
+        assert.equal(await search.inputValue(), 'retained query');
+        await manage.click();
+        const statuses = toolbar.getByRole('button', { name: 'Statuses Config', exact: true });
+        const clear = toolbar.getByRole('button', { name: 'Clear Completed', exact: true });
+        assert(await clear.isVisible());
+        await statuses.click();
+        const statusEditor = page.getByRole('dialog', { name: 'Task statuses', exact: true });
+        await statusEditor.waitFor();
+        await page.keyboard.press('Escape');
+        await statusEditor.waitFor({ state: 'hidden' });
+        await page.setViewportSize({ width: 1280, height: 844 });
+        await deskNav(page).waitFor();
+        assert.equal(await manage.isVisible(), false);
+        assert(await statuses.isVisible() && await clear.isVisible());
+        assert.equal(await search.inputValue(), 'retained query');
     } finally { await page.context().close(); }
 });
 

@@ -19,6 +19,8 @@ declare global {
 export function PreviewNavigation({ page, links }: { page: PreviewPage; links: PreviewLink[] }) {
   const { label } = previewRoutes[page];
   const desktopNav = useRef<HTMLElement>(null);
+  const utilities = useRef<HTMLDivElement>(null);
+  const appearance = useRef<HTMLDivElement>(null);
   const focusDesktop = useCallback(() => desktopNav.current?.querySelector<HTMLElement>("a[href]") ?? null, []);
   useEffect(() => {
     document.title = `TimeTrace ${label}`;
@@ -34,6 +36,26 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
       window.removeEventListener("pageshow", onPageShow);
     };
   }, [label]);
+  useEffect(() => {
+    const group = appearance.current;
+    if (!group) return;
+    const phone = matchMedia("(max-width: 44rem)");
+    function handoff(target: EventTarget | null) {
+      if (!phone.matches || !(target instanceof HTMLElement) || !group?.contains(target) ||
+        target.getClientRects().length || document.querySelector("dialog[open]")) return;
+      utilities.current?.querySelector<HTMLElement>(".assistant-launcher")?.focus({ preventScroll: true });
+    }
+    const resize = () => handoff(document.activeElement);
+    const blurred = (event: FocusEvent) => { if (!event.relatedTarget) handoff(event.target); };
+    phone.addEventListener("change", resize);
+    window.addEventListener("resize", resize);
+    group.addEventListener("focusout", blurred);
+    return () => {
+      phone.removeEventListener("change", resize);
+      window.removeEventListener("resize", resize);
+      group.removeEventListener("focusout", blurred);
+    };
+  }, []);
   return <header className="agenda-navigation">
     <div className="preview-app-bar">
       <span className="preview-brand">TimeTrace</span>
@@ -45,10 +67,10 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
             : link && <a key={key} href={link.href}>{link.label}</a>;
         })}
       </nav>
-      <div className="preview-utilities">
+      <div className="preview-utilities" ref={utilities}>
         <AssistantDrawer />
         <Notifications />
-        <div className="agenda-appearance" role="group" aria-label="Appearance">
+        <div className="agenda-appearance" ref={appearance} role="group" aria-label="Appearance">
           <select id="appearance_light_theme" aria-label="Light theme" defaultValue={getUserSettings().lightTheme}
             onChange={event => setAppearancePreference("lightTheme", event.currentTarget.value)}>
             <option value="refined">Refined Archive</option><option value="stone">Soft Stone</option><option value="porcelain">Porcelain</option>

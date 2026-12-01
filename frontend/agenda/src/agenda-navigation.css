@@ -82,7 +82,23 @@ main:has(> .agenda-navigation) { padding-block-start: 0; }
     scroll-padding-bottom: var(--tt-phone-tabs-clearance);
   }
   body:has(.mobile-tab-bar) { padding-block-end: var(--tt-phone-tabs-clearance); }
-  .preview-app-bar .preview-desktop-nav { display: none; }
+  .preview-app-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .3rem .6rem;
+    padding: .35rem max(.75rem, env(safe-area-inset-right, 0px)) .35rem max(.75rem, env(safe-area-inset-left, 0px));
+    min-height: 0;
+  }
+  .preview-app-bar .preview-brand { font-size: .925rem; }
+  .preview-app-bar :is(.preview-desktop-nav, .agenda-appearance) { display: none; }
+  .preview-app-bar .preview-utilities { justify-content: flex-end; gap: .3rem; }
+  .preview-app-bar :is(.assistant-launcher, .notifications-launcher) {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: .3rem .55rem;
+    font: 680 .75rem/1.1 system-ui, sans-serif;
+    border: 1px solid var(--border); border-radius: .55rem;
+    background: var(--panel); color: var(--text-main);
+  }
   .mobile-tab-bar {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

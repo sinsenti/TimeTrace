@@ -19,6 +19,8 @@ import "./page.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings> & { taskView: View }): void;
 
+const compactTaskToolbar = "(max-width: 44rem)";
+
 type Modal = { kind: "filter" | "statuses" | "clear" } | { kind: "edit"; id?: string } |
   { kind: "move"; task: Task } | { kind: "policy"; policy: Policy } |
   { kind: "schedule"; task: Task; launcher: HTMLButtonElement; openedAt: Date };
@@ -80,6 +82,16 @@ export default function TasksPage() {
   const [modal, setModal] = useState<Modal>();
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
+  const [compact, setCompact] = useState(() => matchMedia(compactTaskToolbar).matches);
+  const [manageOpen, setManageOpen] = useState(false);
+  useEffect(() => {
+    const media = matchMedia(compactTaskToolbar);
+    const update = () => setCompact(matchMedia(compactTaskToolbar).matches);
+    media.addEventListener("change", update);
+    window.addEventListener("resize", update);
+    update();
+    return () => { media.removeEventListener("change", update); window.removeEventListener("resize", update); };
+  }, []);
   const lock = useRef(false);
   const showingModal = useRef(false);
   showingModal.current = Boolean(modal);
@@ -223,23 +235,33 @@ export default function TasksPage() {
     void order(ids).catch((error: Error) => setNotice(error.message));
   }
 
+  const filters = <div key="filters" className="tasks-actions tasks-toolbar-filters">
+    <label>View<select id="tasks-view" value={context.view} onChange={event => chooseView(event.target.value as View)}>
+      <Options current={context.view} values={[["kanban", "Kanban"], ["grouped", "Grouped list"], ["outline", "Outline"]]} />
+    </select></label>
+    <label className="tasks-toolbar-search"><span className="tasks-sr">Search tasks</span><input type="search" value={context.q} placeholder="Search tasks or tags"
+      onChange={event => navigate({ ...context, q: event.target.value }, "replaceState")} /></label>
+    <button className={activeFilter(filter) ? "tasks-filter-active" : undefined} onClick={event => open({ kind: "filter" }, event.currentTarget)}>{activeFilter(filter) ? "Filter · ON" : "Filter"}</button>
+  </div>;
+  const create = <button key="create" className="tasks-primary" disabled={disabled}
+    onClick={event => open({ kind: "edit" }, event.currentTarget)}>Create task</button>;
+  const options = <details key="options" className="tasks-toolbar-options" open={!compact || manageOpen}
+    onToggle={event => { if (compact) setManageOpen(event.currentTarget.open); }}>
+    <summary>Manage tasks</summary>
+    <div className="tasks-actions tasks-toolbar-option-buttons">
+      <button onClick={event => open({ kind: "statuses" }, event.currentTarget)}>Statuses Config</button>
+      <button className="tasks-urgent" disabled={disabled} onClick={event => open({ kind: "clear" }, event.currentTarget)}>Clear Completed</button>
+    </div>
+  </details>;
+  const management = <div key="management" className="tasks-actions tasks-toolbar-manage">
+    {compact ? [create, options] : [options, create]}
+  </div>;
   return <main className={`tasks-page tasks-page--${context.view}`}>
     <PreviewNavigation page="tasks" links={previewLinks("tasks", localDay())} />
     <section className="tasks-toolbar" aria-label="Task controls">
       <div className="tasks-toolbar-row">
         <p className="tasks-toolbar-hint">Plan work, then open a task for details.</p>
-        <div className="tasks-actions tasks-toolbar-filters">
-          <label>View<select id="tasks-view" value={context.view} onChange={event => chooseView(event.target.value as View)}>
-            <Options current={context.view} values={[["kanban", "Kanban"], ["grouped", "Grouped list"], ["outline", "Outline"]]} />
-          </select></label>
-          <label><span className="tasks-sr">Search tasks</span><input type="search" value={context.q} placeholder="Search tasks or tags" onChange={event => navigate({ ...context, q: event.target.value }, "replaceState")} /></label>
-          <button className={activeFilter(filter) ? "tasks-filter-active" : undefined} onClick={event => open({ kind: "filter" }, event.currentTarget)}>{activeFilter(filter) ? "Filter · ON" : "Filter"}</button>
-        </div>
-        <div className="tasks-actions tasks-toolbar-manage">
-          <button onClick={event => open({ kind: "statuses" }, event.currentTarget)}>Statuses Config</button>
-          <button className="tasks-urgent" disabled={disabled} onClick={event => open({ kind: "clear" }, event.currentTarget)}>Clear Completed</button>
-          <button className="tasks-primary" disabled={disabled} onClick={event => open({ kind: "edit" }, event.currentTarget)}>Create task</button>
-        </div>
+        {compact ? [management, filters] : [filters, management]}
       </div>
       {(warning || prefWarning) && <p role="status">{[warning, prefWarning].filter(Boolean).join(" ")}</p>}
       {notice && <p role="status">{notice}</p>}

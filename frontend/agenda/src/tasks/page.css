@@ -11,6 +11,7 @@
 .tasks-toolbar label { display: flex; align-items: center; gap: .4rem; min-width: 0; }
 .tasks-toolbar input { width: 12rem; max-width: 100%; }
 .tasks-toolbar-manage { border-inline-start: 1px solid var(--line); padding-inline-start: .75rem; }
+.tasks-toolbar-options > summary { display: none; }
 .tasks-toolbar button, .tasks-card-actions button, .tasks-outline-header :is(button, a) { font-weight: 650; }
 .tasks-toolbar .tasks-primary {
   background: var(--accent-primary, #7e22ce);
@@ -220,8 +221,20 @@
 .tasks-check input { flex: none; min-height: auto; width: 1.2rem; height: 1.2rem; }
 .tasks-status-row { margin: .75rem 0; border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
 .tasks-sr { position: absolute; width: 1px; height: 1px; margin: -1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+@media (max-width: 44rem) {
+  .tasks-toolbar-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+  .tasks-toolbar-hint { display: none; }
+  .tasks-toolbar-manage { align-items: start; border-inline-start: 0; padding-inline-start: 0; }
+  .tasks-toolbar-options { min-width: 0; }
+  .tasks-toolbar-options > summary {
+    display: list-item; min-height: 44px; padding: .65rem .5rem; border-radius: .55rem;
+    cursor: pointer; color: var(--muted); font-weight: 650;
+  }
+  .tasks-toolbar-option-buttons { margin-top: .35rem; }
+  .tasks-toolbar-filters .tasks-toolbar-search { flex: 1 1 11rem; }
+  .tasks-toolbar-search input { width: 100%; }
+  .tasks-toolbar :is(button, input, select) { min-height: 44px; }
+}
 @media (max-width: 32rem) {
   .tasks-page { padding-inline: .75rem; }
-  .tasks-toolbar-hint { display: none; }
-  .tasks-toolbar-manage { border-inline-start: 0; padding-inline-start: 0; }
 }
