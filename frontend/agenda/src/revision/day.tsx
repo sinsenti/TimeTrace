@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { localDay, parseLocalDay } from "../local-day";
 import { pageHref, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
@@ -20,6 +20,8 @@ export function DayEditor({ day, active, open, promote, changed, evidenceVersion
     seen.current = { active, evidenceVersion };
   }, [active, evidenceVersion]);
   const data = editor.value, fields = editor.fields;
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
+  const evidenceId = useId();
   const [group, setGroup] = useState<"tag" | "task">("tag");
   const [filter, setFilter] = useState<{ type: "tag" | "task"; key: string } | null>(null);
   const scope = { type: "day", id: day } as const;
@@ -86,7 +88,12 @@ export function DayEditor({ day, active, open, promote, changed, evidenceVersion
         </div>
         <small>Ctrl+Enter saves this review. Enter adds a line in text fields.</small>
       </form>
-      <section className="revision-day-evidence" aria-label="Recorded activity">
+      <div className="revision-day-evidence-control">
+        <button type="button" aria-expanded={evidenceOpen} aria-controls={evidenceId}
+          onClick={() => setEvidenceOpen(current => !current)}>{evidenceOpen ? "Hide evidence" : "Show evidence"}</button>
+        <small>Recorded activity for {day}. Opening or hiding evidence keeps your draft; it does not save it.</small>
+      </div>
+      <section id={evidenceId} className="revision-day-evidence" aria-label="Recorded activity" data-evidence-open={evidenceOpen}>
         <div className="revision-day-section-heading revision-line">
           <div><h3>Recorded activity</h3><p>Sessions and tasks recorded for this day.</p></div>
           <div className="revision-day-group" role="group" aria-label="Breakdown grouping">
