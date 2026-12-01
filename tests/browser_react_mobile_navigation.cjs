@@ -165,7 +165,8 @@ test('Phone Month keeps long event labels inside each date and opens overflow de
     } finally { await page.context().close(); }
 });
 
-for (const [width, uncertain] of [[390, false], [1440, true]]) test(`Calendar keeps ${uncertain ? 'assignment recovery' : 'optional assignment'} inside Timers`, async () => {
+for (const [width, uncertain] of [[320, false], [390, false], [1440, false], [1440, true]]) test(
+    `Calendar keeps ${uncertain ? 'assignment recovery' : 'optional assignment'} inside Timers at ${width}px`, async () => {
     const page = await open(width);
     try {
         const prompt = {
@@ -200,11 +201,16 @@ for (const [width, uncertain] of [[390, false], [1440, true]]) test(`Calendar ke
             assert(await check.isChecked());
             assert.equal(await check.getAttribute('value'), 'work-fixture');
             const assign = panel.getByRole('button', { name: 'Assign to task', exact: true });
+            const keep = panel.getByRole('button', { name: 'Keep unassigned', exact: true });
             assert(await assign.isEnabled());
+            for (const control of [assign, keep]) {
+                const box = await control.boundingBox();
+                assert(box && box.x >= 0 && box.x + box.width <= width && box.height >= 44);
+            }
             await check.uncheck();
             assert(await assign.isDisabled());
             assert.equal(await panel.getByRole('button', { name: 'Refresh saved entries' }).count(), 0);
-            await panel.getByRole('button', { name: 'Keep unassigned', exact: true }).click();
+            await keep.click();
             await reopen.waitFor();
         }
         await toggle.click();
