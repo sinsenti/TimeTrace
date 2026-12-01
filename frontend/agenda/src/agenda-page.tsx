@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AgendaDialogHost, AgendaDialogPortal } from "./agenda-dialog-host";
 import { aiAppliedChanged } from "./assistant/review-events";
 import { localDay, shiftDay } from "./local-day";
 import { readDay } from "./reads";
@@ -23,8 +24,10 @@ import { AgendaNavigation, agendaEntry } from "./agenda-navigation";
 import { AgendaFocus } from "./agenda-focus";
 import { AgendaAssignment } from "./agenda-assignment";
 import { pageHref, previewRoutes } from "./preview-routes";
+import { AgendaPlannerHeading, AgendaWeekStrip } from "./agenda-week-strip";
 import "./agenda-page.css";
 import "./agenda-mobile-timers.css";
+import "./agenda-day-planner.css";
 
 const mobileAgenda = "(max-width: 44rem)";
 import { useGoogle } from "./google/state";
@@ -80,7 +83,9 @@ function Inspector({ row, title, taskAvailable, returnTo, goBack, onRecordPlan, 
 
 type PlanUpdate = { day: string; change: PlanLedgerChange };
 
-function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWorkChanged, onRecordPlan, filters, changeFilters, selection, setSelection }: {
+function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWorkChanged, onRecordPlan,
+  filters, changeFilters, selection, setSelection, mobile, recordingBlocked, openRecording }: {
+  mobile: boolean; recordingBlocked: boolean; openRecording: () => void;
   dayRead: ReturnType<typeof useRead<Awaited<ReturnType<typeof readDay>>>>;
   selection: string | null; setSelection: React.Dispatch<React.SetStateAction<string | null>>;
   day: string; planUpdate: PlanUpdate | null; holdPlanActions: boolean; workUpdate?: WorkUpdate;
@@ -142,19 +147,27 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
   }, [workUpdate, retry]);
   const selected = read.status === "ready" ? read.data.items.find((row) => row.id === selection) : undefined;
   const filterFields = useRef<HTMLDivElement>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = Object.values(filters).filter(value => value.trim()).length;
   return <section aria-labelledby="history-title" className="history">
     <div className="panel">
       <div className="section-heading">
-        <h2 id="history-title">History &amp; Plans</h2>
-        <div className="agenda-ledger-tools"><span className="agenda-classification">Local time</span>
+        <h2 id="history-title">{mobile ? "Day timeline" : "History & Plans"}</h2>
+        <div className="agenda-ledger-tools">
+          <button className="agenda-record-launch" type="button" hidden={!mobile} disabled={recordingBlocked} onClick={openRecording}>Record actual work</button>
+          <span className="agenda-classification">Local time</span>
           <LedgerExport day={day} filters={filters} revision={exportRevision} /></div>
       </div>
-      <div ref={filterFields}><HistoryFilterFields filters={filters} change={changeFilters} /></div>
+      <details className="agenda-history-filters" open={!mobile || filtersOpen}
+        onToggle={event => { if (mobile) setFiltersOpen(event.currentTarget.open); }}>
+        <summary>Filter history &amp; plans{activeFilters > 0 ? ` · ${activeFilters} active` : ""}</summary>
+        <div ref={filterFields}><HistoryFilterFields filters={filters} change={changeFilters} /></div>
+      </details>
       {read.status === "loading" && <p role="status">Loading day…</p>}
       {read.status === "failed" && <Retry noun="this day" action={retry} />}
       {read.status === "ready" && <>
         <LedgerEntries items={read.data.items} titles={read.data.task_titles} day={day}
-          filters={filters} selection={selection} selectedButton={selectedButton} onSelect={id => {
+          filters={filters} selection={selection} chronological={mobile} selectedButton={selectedButton} onSelect={id => {
             setSelection(id);
             requestAnimationFrame(() => {
               heading.current?.focus();
@@ -174,7 +187,8 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
             const button = selectedButton.current;
             const group = button?.closest("details");
             if (group) group.open = true;
-            (button ?? filterFields.current?.querySelector("input"))?.focus();
+            if (!button) setFiltersOpen(true);
+            requestAnimationFrame(() => (button ?? filterFields.current?.querySelector("input"))?.focus());
           }} /> :
         <p className="muted">{selection ? (read.status === "ready" ? "This entry is not available in the selected Agenda day."
           : read.status === "loading" ? "Looking for this entry in the selected day…" : "Could not check this entry. Retry the day read.")
@@ -186,6 +200,12 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
     {/* A recovery-triggered ledger read must not replace another editor's captured draft. */}
     {workIntent && <WorkInspectorEditor intent={workIntent} onChanged={onWorkChanged} onClose={() => setWorkIntent(undefined)} />}
   </section>;
+}
+
+function recordingFocusFallback() {
+  // The dialog can outlive a breakpoint change; its original launcher may now be hidden.
+  return document.querySelector<HTMLElement>(".agenda-record-launch:not([hidden]):not(:disabled)") ??
+    document.querySelector<HTMLElement>(".agenda-plan-launch:not(:disabled)");
 }
 
 function App() {
@@ -208,6 +228,8 @@ function App() {
   const dayRead = useRead(readDay, day, 0, googleStatus?.connected ? revision : 0);
   const { read } = dayRead;
   const help = useRef<HTMLDialogElement>(null);
+  const [dialogHost, setDialogHost] = useState<HTMLDivElement | null>(null);
+  const [activitiesOpen, setActivitiesOpen] = useState(false);
   function showDay(date: string) {
     if (date === day) return;
     setSelection(null);
@@ -229,66 +251,85 @@ function App() {
     search: () => launcherShortcuts.current?.search(),
     start: () => launcherShortcuts.current?.start(),
   }), []);
-  return <main className="agenda-page">
-    <AgendaNavigation day={day} entry={selection} requestedTimer={entry.timer} />
-    <div className="agenda-preview-body">
-      <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={holdPlanActions} adjustmentsByClock mobileDock={mobile}
-        onTimerPlanChanged={() => setPlanUpdate({ day, change: {} })} />
-      <AgendaFocus />
-      <AgendaAssignment />
-      <TaskToTime shortcuts={launcherShortcuts} idleValue={launchIdle} compact />
-      <section aria-labelledby="day-title">
+  const dateControls = <div key="date" className="day-controls">
+    <h2 id="day-title">Activity</h2>
+    <label className="day-field">Local date
+      <input type="date" value={day} onChange={(e) => {
+        const value = e.target.value;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) showDay(value);
+      }} />
+    </label>
+    <div className="day-buttons">
+      <button type="button" onClick={() => showDay(shiftDay(day, -1))}>Previous day</button>
+      <button type="button" onClick={() => showDay(localDay())}>Today</button>
+      <button type="button" onClick={() => showDay(shiftDay(day, 1))}>Next day</button>
+    </div>
+  </div>;
+  const dayActions = <div key="actions" className="agenda-activity-actions">
+    <button type="button" key="plan" className="agenda-plan-launch" onClick={event => {
+      if (!planCreatePending()) setCreateFrom(event.currentTarget);
+    }}>Plan session</button>
+    <button className="agenda-record-launch" type="button" key="record" hidden={mobile} disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
+    <button type="button" key="help" className="agenda-help-launch" onClick={event => {
+      event.currentTarget.focus();
+      help.current?.showModal();
+    }}>Shortcuts &amp; help</button>
+  </div>;
+  // Reorder keyed siblings, not CSS boxes or conditional subtrees: responsive changes must
+  // preserve the launcher, inspector and editor owners while matching reading/keyboard order.
+  const panels = {
+    timers: <ActiveTimers key="timers" shortcuts={timerShortcuts} holdPlanActions={holdPlanActions} adjustmentsByClock mobileDock={mobile}
+      onTimerPlanChanged={() => setPlanUpdate({ day, change: {} })} />,
+    focus: <AgendaFocus key="focus" />,
+    assignment: <AgendaAssignment key="assignment" />,
+    launcher: <TaskToTime key="launcher" shortcuts={launcherShortcuts} idleValue={launchIdle} compact />,
+    day: <section key="day" className="agenda-day-controls" aria-labelledby={mobile ? "planner-day-title" : "day-title"}>
         <div className="agenda-activity-toolbar">
-          <div className="day-controls">
-            <h2 id="day-title">Activity</h2>
-            <label className="day-field">Local date
-              <input type="date" value={day} onChange={(e) => {
-                const value = e.target.value;
-                if (/^\d{4}-\d{2}-\d{2}$/.test(value)) showDay(value);
-              }} />
-            </label>
-            <div className="day-buttons">
-              <button type="button" onClick={() => showDay(shiftDay(day, -1))}>Previous day</button>
-              <button type="button" onClick={() => showDay(localDay())}>Today</button>
-              <button type="button" onClick={() => showDay(shiftDay(day, 1))}>Next day</button>
-            </div>
-          </div>
-          <div className="agenda-activity-actions">
-            <button type="button" className="agenda-plan-launch" onClick={event => {
-              if (!planCreatePending()) setCreateFrom(event.currentTarget);
-            }}>Plan session</button>
-            <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
-            <button type="button" className="agenda-help-launch" onClick={event => {
-              event.currentTarget.focus();
-              help.current?.showModal();
-            }}>Shortcuts &amp; help</button>
-          </div>
+          {mobile ? [
+            <AgendaPlannerHeading key="heading" day={day} />, dayActions,
+            <AgendaWeekStrip key="week" day={day} showDay={showDay} />, dateControls,
+          ] : [dateControls, dayActions]}
         </div>
         <PlanRecovery {...planHold} acknowledge={(change) => setPlanUpdate({ day, change })} />
         <ManualRecordingRecovery changed={work.journalChanged} onSaved={work.recordingSaved} />
         <SavedWorkRecovery />
         {work.update && <p role="status" className="work-notice">{work.update.message}</p>}
-      </section>
-      {read.status === "ready" && <LedgerProgress day={day} items={read.data.items}
-        selected={read.data.items.find(row => row.id === selection)} />}
-      <ActivityDiscovery tag={historyFilters.tag} idleValue={launchIdle}
-        returnTo={pageHref(previewRoutes.agenda.preview, { date: day, ...(selection ? { entry: selection } : {}) })} />
-      <dialog ref={help} className="app-dialog agenda-help-dialog" aria-labelledby="agenda-help-title">
+      </section>,
+    progress: read.status === "ready" && <LedgerProgress key="progress" day={day} items={read.data.items}
+      selected={read.data.items.find(row => row.id === selection)} />,
+    activities: <details key="activities" className="agenda-activity-options" open={!mobile || activitiesOpen}
+        onToggle={event => { if (mobile) setActivitiesOpen(event.currentTarget.open); }}>
+        <summary>Activities &amp; pins{historyFilters.tag.trim() ? ` · Task tag: ${historyFilters.tag}` : ""}</summary>
+        <ActivityDiscovery tag={historyFilters.tag} idleValue={launchIdle}
+          returnTo={pageHref(previewRoutes.agenda.preview, { date: day, ...(selection ? { entry: selection } : {}) })} />
+      </details>,
+    help: <AgendaDialogPortal key="help"><dialog ref={help} className="app-dialog agenda-help-dialog" aria-labelledby="agenda-help-title">
         <h2 id="agenda-help-title">Shortcuts &amp; help</h2>
         <p>Outside editors and dialogs: Alt+Shift+1–9 selects an active timer; Alt+Shift+P pauses or resumes it;
           Alt+Shift+S opens its Stop review; Alt+Shift+F focuses Task to time; Alt+Shift+Enter starts the picked task.</p>
         <p>In Task to time, use ↑/↓ to choose and Enter to start. Tab only moves focus. Close matches need an explicit choice.</p>
         <form method="dialog" className="app-dialog-actions"><button type="submit">Close</button></form>
-      </dialog>
-      <AgendaDayEvents key={`all-day:${day}`} day={day} />
-      <History key={day} day={day} dayRead={dayRead} planUpdate={planUpdate} holdPlanActions={holdPlanActions}
+      </dialog></AgendaDialogPortal>,
+    events: <AgendaDayEvents key={`all-day:${day}`} day={day} />,
+    history: <History key={`history:${day}`} day={day} dayRead={dayRead} mobile={mobile} planUpdate={planUpdate} holdPlanActions={holdPlanActions}
+        recordingBlocked={work.recordingBlocked} openRecording={work.openRecording}
         selection={selection} setSelection={setSelection}
         workUpdate={work.update} onWorkChanged={work.changed} onRecordPlan={work.recordFromPlan}
-        filters={historyFilters} changeFilters={setHistoryFilters} />
+        filters={historyFilters} changeFilters={setHistoryFilters} />,
+  };
+  const panelOrder: (keyof typeof panels)[] = mobile
+    ? ["day", "timers", "focus", "assignment", "launcher", "progress", "help", "events", "history", "activities"]
+    : ["timers", "focus", "assignment", "launcher", "day", "progress", "activities", "help", "events", "history"];
+  return <main className="agenda-page">
+    <AgendaNavigation day={day} entry={selection} requestedTimer={entry.timer} />
+    <div className="agenda-preview-body" ref={setDialogHost}>
+      <AgendaDialogHost.Provider value={dialogHost}>
+        {dialogHost && panelOrder.map(name => panels[name])}
+      </AgendaDialogHost.Provider>
       {createFrom && <PlanCreate day={day} launcher={createFrom} close={() => setCreateFrom(null)}
         acknowledge={saved => setPlanUpdate({ day, change: { saved } })} />}
       {work.recording && <ManualRecording {...work.recording} onClose={work.closeRecording} onSaved={work.recordingSaved}
-        journalChanged={work.journalChanged} />}
+        journalChanged={work.journalChanged} fallbackFocus={recordingFocusFallback} />}
     </div>
   </main>;
 }

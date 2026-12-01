@@ -4,6 +4,7 @@ import { client } from "./reads";
 import { useTimerWorkspace } from "./timer-workspace";
 import { useRead } from "./use-read";
 import { taskDetailHref } from "./task-detail/context";
+import { AgendaDialogPortal } from "./agenda-dialog-host";
 
 const pinStorageKey = "timetrace.workspace.pins.v1";
 const pinsChanged = "timetrace:pins-changed";
@@ -210,7 +211,7 @@ export function PinManager({ pins, launcher, close }: { pins: PinState; launcher
       search.current?.focus({ preventScroll: true });
     }
   }
-  return <dialog className="app-dialog pin-manager" ref={dialog} aria-labelledby="manage-pins-title" aria-describedby="manage-pins-help"
+  return <AgendaDialogPortal><dialog className="app-dialog pin-manager" ref={dialog} aria-labelledby="manage-pins-title" aria-describedby="manage-pins-help"
     onCancel={event => { event.preventDefault(); close(); }}>
     <h2 id="manage-pins-title">Manage pinned activities</h2>
     <p id="manage-pins-help">Shortcuts on this browser. Unpinning never deletes a task.</p>
@@ -240,5 +241,5 @@ export function PinManager({ pins, launcher, close }: { pins: PinState; launcher
       </>} />)}
     <PinPages paged={paged} count={pins.ids.length} />
     <button type="button" onClick={close}>Close</button>
-  </dialog>;
+  </dialog></AgendaDialogPortal>;
 }

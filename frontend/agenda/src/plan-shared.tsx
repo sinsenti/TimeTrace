@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { planInterval } from "./plan-times";
+import { AgendaDialogPortal } from "./agenda-dialog-host";
 import type { SavedPlan } from "./plan-api";
 import "./plan.css";
 
@@ -51,11 +52,11 @@ export function PlanDialog({ title, launcher, cancel, initialFocus, children }: 
     }
   }
 
-  return <dialog ref={dialog} className="plan-dialog" aria-labelledby={id} onKeyDown={wrapTab}
+  return <AgendaDialogPortal><dialog ref={dialog} className="plan-dialog" aria-labelledby={id} onKeyDown={wrapTab}
     onCancel={e => { e.preventDefault(); cancel(); }}>
     <h2 ref={heading} id={id} tabIndex={0}>{title}</h2>
     {children}
-  </dialog>;
+  </dialog></AgendaDialogPortal>;
 }
 
 export function usePlanDepartureGuard(active: boolean) {

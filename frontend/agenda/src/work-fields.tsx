@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { AgendaDialogPortal } from "./agenda-dialog-host";
 import "./work-editor.css";
 
 export function workTime(value: string, timeZone?: string) {
@@ -17,8 +18,10 @@ export function WorkInterval({ start, end, timeZone }: { start: string; end?: st
     {end ? <time dateTime={end}>{workTime(end, timeZone)}</time> : "End unknown"}</>;
 }
 
-export function WorkDialog({ title, onClose, blocking = false, protectDraft = false, confirmDraftOnEscape = false, initialFocus, children }: {
-  title: string; onClose: () => void; blocking?: boolean; protectDraft?: boolean; confirmDraftOnEscape?: boolean; initialFocus?: string; children: ReactNode;
+export function WorkDialog({ title, onClose, blocking = false, protectDraft = false, confirmDraftOnEscape = false,
+  initialFocus, fallbackFocus, children }: {
+  title: string; onClose: () => void; blocking?: boolean; protectDraft?: boolean; confirmDraftOnEscape?: boolean;
+  initialFocus?: string; fallbackFocus?: () => HTMLElement | null; children: ReactNode;
 }) {
   const heading = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -43,16 +46,20 @@ export function WorkDialog({ title, onClose, blocking = false, protectDraft = fa
     if (initialFocus) node?.querySelector<HTMLElement>(initialFocus)?.focus();
     return () => {
       if (node?.open) node.close();
-      if (target instanceof HTMLElement && target.isConnected) target.focus({ preventScroll: true });
+      if (target instanceof HTMLElement && target.isConnected && target.getClientRects().length && !target.matches(":disabled")) {
+        target.focus({ preventScroll: true });
+      } else {
+        fallbackFocus?.()?.focus();
+      }
     };
-  }, [initialFocus]);
+  }, [initialFocus, fallbackFocus]);
   useEffect(() => {
     if (!blocking && !protectDraft) return;
     const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [blocking, protectDraft]);
-  return <dialog ref={dialog} className="work-editor" aria-labelledby={heading} onCancel={(event) => {
+  return <AgendaDialogPortal><dialog ref={dialog} className="work-editor" aria-labelledby={heading} onCancel={(event) => {
     event.preventDefault();
     void dismissFromEscape();
   }} onKeyDown={(event) => {
@@ -65,7 +72,7 @@ export function WorkDialog({ title, onClose, blocking = false, protectDraft = fa
   }}>
     <h2 id={heading}>{title}</h2>
     {children}
-  </dialog>;
+  </dialog></AgendaDialogPortal>;
 }
 
 export function workError(error: unknown) {

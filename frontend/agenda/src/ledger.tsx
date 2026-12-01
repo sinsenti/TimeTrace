@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type Ref } from "react";
 import type { components } from "./api.generated";
 import { localDay } from "./local-day";
+import { chronologicalAgendaItems } from "./agenda-day-planner";
 import "./ledger.css";
 
 export type AgendaItem = components["schemas"]["AgendaRead"]["items"][number];
@@ -74,9 +75,9 @@ function Group({ group, titles, day, selection, entry }: {
   </details></li>;
 }
 
-export function LedgerEntries({ items, titles, day, selection, filters, selectedButton, onSelect }: {
+export function LedgerEntries({ items, titles, day, selection, filters, selectedButton, onSelect, chronological = false }: {
   items: AgendaItem[]; titles: TaskTitles; day: string; selection: string | null; filters: HistoryFilters;
-  selectedButton: Ref<HTMLButtonElement>; onSelect: (id: string) => void;
+  selectedButton: Ref<HTMLButtonElement>; onSelect: (id: string) => void; chronological?: boolean;
 }) {
   const { visible, groups } = useMemo(() => {
     const query = { title: filters.title.trim(), tag: filters.tag.trim(), note: filters.note.trim() };
@@ -87,8 +88,11 @@ export function LedgerEntries({ items, titles, day, selection, filters, selected
   if (!items.length) return <p role="status">No history or plans for this day.</p>;
   if (!visible.length) return <p role="status">No history or plans match these filters.</p>;
 
-  const entry = (row: AgendaItem) => <button type="button" aria-pressed={row.id === selection} aria-controls="entry-details"
-    ref={row.id === selection ? selectedButton : undefined} onClick={() => onSelect(row.id)}>
+  const entryButton = (row: AgendaItem, children: React.ReactNode) =>
+    <button type="button" aria-pressed={row.id === selection} aria-controls="entry-details"
+      ref={row.id === selection ? selectedButton : undefined} onClick={() => onSelect(row.id)}>{children}</button>;
+
+  const entry = (row: AgendaItem) => entryButton(row, <>
     <span className="agenda-ledger-time">{interval(row.start_time, row.end_time, day)}
       {localDay(new Date(row.start_time)) < day && <> · <span className="carry-in">Carry-in</span></>}
     </span>
@@ -96,7 +100,24 @@ export function LedgerEntries({ items, titles, day, selection, filters, selected
       <span className="kind" data-kind={row.kind} data-projected={row.is_virtual}>{kindLabel(row)}</span>
       <strong>{rowTitle(row, titles)}</strong>
     </span>
-  </button>;
+  </>);
+
+  if (chronological) return <>
+    <p className="muted agenda-timeline-scope">Local time · Plans are not recorded work</p>
+    <ol className="agenda-day-timeline" aria-label="Day timeline">
+      {chronologicalAgendaItems(visible).map(row => <li key={row.id} data-kind={row.kind}>
+        {entryButton(row, <>
+          <time dateTime={row.start_time} className="agenda-timeline-start">{time.format(new Date(row.start_time))}</time>
+          <span className="agenda-timeline-card">
+            <span className="kind">{kindLabel(row)}</span>
+            <strong>{rowTitle(row, titles)}</strong>
+            <span>{interval(row.start_time, row.end_time, day)}</span>
+            {localDay(new Date(row.start_time)) < day && <span className="carry-in">Carry-in · Started before this day</span>}
+          </span>
+        </>)}
+      </li>)}
+    </ol>
+  </>;
 
   return <>
     <p className="muted">{visible.length}{visible.length < items.length ? ` of ${items.length}` : ""}{" "}

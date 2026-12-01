@@ -165,8 +165,10 @@ function instant(value: string) {
   return date.toISOString();
 }
 
-export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged, createDraftTask, suggestTasksOnOpen = false }: Capture & {
-  onClose: () => void; onSaved: OnSaved; journalChanged: () => void; createDraftTask?: CreateDraftTask; suggestTasksOnOpen?: boolean;
+export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged, createDraftTask,
+  suggestTasksOnOpen = false, fallbackFocus }: Capture & {
+  onClose: () => void; onSaved: OnSaved; journalChanged: () => void; createDraftTask?: CreateDraftTask;
+  suggestTasksOnOpen?: boolean; fallbackFocus?: () => HTMLElement | null;
 }) {
   const [context, setContext] = useState(plan);
   const { status: googleStatus, refresh: refreshGoogle } = useGoogle();
@@ -313,7 +315,7 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
   </>;
   return <WorkDialog title="Record actual work" blocking={busy === "save" || (compact && busy === "preview")}
     protectDraft={dirty} confirmDraftOnEscape initialFocus={suggestTasksOnOpen ? "[data-draft-task-search]:not(:disabled)" : undefined}
-    onClose={() => { if (!compact || !lock.current) onClose(); }}>
+    fallbackFocus={fallbackFocus} onClose={() => { if (!compact || !lock.current) onClose(); }}>
     <p id={requirements}>{compact ? "Save time you already worked." : "Record past work, with or without a task. Scheduling and task status are separate."}</p>
     <form id={draftForm} className={compact ? "calendar-recording-form" : undefined} onSubmit={preview}
       onKeyDown={createDraftTask ? submitCalendarDraft : undefined}>

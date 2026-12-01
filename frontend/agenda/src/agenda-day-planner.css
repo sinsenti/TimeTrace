@@ -1,0 +1,76 @@
+/* Day planner is an Agenda-only narrow-screen presentation, not a calendar hour grid. */
+.agenda-history-filters > summary, .agenda-activity-options > summary { display: none; }
+@media (max-width: 44rem) {
+  .agenda-preview-body { padding-block-start: .25rem; }
+  .agenda-preview-body > * { min-width: 0; }
+
+  .agenda-activity-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .5rem; padding-block: 0 .75rem; }
+  .agenda-planner-heading { grid-column: 1; grid-row: 1; align-self: center; }
+  .agenda-planner-month { margin: 0; color: var(--muted); font-size: .75rem; }
+  .agenda-planner-heading h2 { font-size: 1.7rem; letter-spacing: -.04em; }
+  .agenda-activity-toolbar .agenda-activity-actions { display: grid; grid-column: 2; grid-row: 1; gap: .15rem; }
+  .agenda-week-navigation { grid-column: 1 / -1; grid-row: 2; }
+  .agenda-activity-toolbar .agenda-help-launch { padding-inline: .25rem; }
+  .agenda-week-controls { display: flex; justify-content: space-between; gap: .25rem; margin-block: .5rem .3rem; }
+  .agenda-week-controls button { min-height: 44px; padding-inline: .5rem; font-size: .75rem; background: transparent; }
+  .agenda-week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .2rem; }
+  .agenda-week-strip button { display: grid; gap: .1rem; justify-items: center; padding: .35rem .1rem; border-color: transparent; background: transparent; }
+  .agenda-week-strip span { font-size: .6875rem; color: var(--muted); }
+  .agenda-week-strip strong { font-size: 1rem; }
+  .agenda-week-strip button[aria-current="date"] { border-color: var(--border); }
+  .agenda-week-strip button[aria-pressed="true"] { background: #173c30; color: #fff; }
+  .agenda-week-strip button[aria-pressed="true"] span { color: #d7f0dd; }
+  .agenda-activity-toolbar .day-controls { width: auto; grid-column: 1 / -1; grid-row: 3; }
+  .agenda-activity-toolbar .day-controls > :is(h2, .day-buttons) { display: none; }
+  .agenda-activity-toolbar .day-field { margin: 0; gap: .25rem; font-size: 0; }
+  .agenda-activity-toolbar .day-field input { min-width: 0; }
+  .agenda-activity-actions .agenda-help-launch { font-size: .75rem; }
+
+  .agenda-preview-body .timer-panel { padding: .5rem 0; border: 0; margin-bottom: .35rem; }
+  .agenda-preview-body .timer-panel > .section-heading h2 { font-size: .8125rem; color: var(--muted); }
+  .agenda-preview-body .timer-panel > .section-heading button { background: transparent; font-size: .75rem; }
+  .agenda-other-timers { margin-block: .35rem; }
+  .agenda-other-timers h3 { margin: 0; }
+  .agenda-preview-body .timer-panel .agenda-timer-more { background: transparent; font-size: .75rem; }
+  .agenda-preview-body .timer-notice:empty { display: none; }
+  .agenda-preview-body .discovery { padding: .5rem 0; }
+  .agenda-preview-body .ledger-progress { margin-block: .5rem; }
+  .agenda-preview-body .work-summary-main strong { font-size: 1.25rem; }
+  .agenda-preview-body .ledger-progress-scope { font-size: .6875rem; }
+  .agenda-preview-body > .google-events { padding: .65rem; margin-block: .35rem; }
+  .agenda-preview-body > .google-events h2 { font-size: .875rem; }
+  .agenda-preview-body .history { margin-block: .5rem 1rem; gap: 1rem; }
+  .agenda-preview-body .history .section-heading { border-bottom-width: 1px; gap: .25rem; align-items: start; }
+  .agenda-preview-body .history .agenda-ledger-tools { justify-content: end; gap: .25rem; flex: 1 1 10rem; }
+  .agenda-preview-body .history .agenda-ledger-tools > button { font-size: .75rem; }
+  .agenda-preview-body .history .agenda-ledger-tools > button:last-child { background: transparent; border-color: transparent; color: var(--muted); }
+  .agenda-preview-body .history h2 { font: 650 1.1rem/1.3 system-ui, sans-serif; }
+  .agenda-preview-body .agenda-ledger-tools > .agenda-classification { display: none; }
+  .agenda-history-filters > summary, .agenda-activity-options > summary {
+    display: list-item; min-height: 44px; padding-block: .6rem; cursor: pointer; font-size: .8125rem;
+  }
+  .agenda-activity-options { border-top: 1px solid var(--line); }
+  .agenda-preview-body .agenda-timeline-scope { font-size: .75rem; margin: .2rem 0 .65rem; }
+  .agenda-day-timeline { display: grid; gap: .5rem; list-style: none; padding: 0; margin: 0; }
+  .agenda-day-timeline button {
+    display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: start; gap: .5rem;
+    width: 100%; min-height: 44px; padding: .15rem; border: 0; background: transparent; text-align: start;
+  }
+  .agenda-timeline-start { padding-block-start: .5rem; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+  .agenda-timeline-card {
+    display: grid; gap: .15rem; padding: .55rem .65rem; border-inline-start: 3px solid var(--accent);
+    border-radius: .5rem; background: var(--selected); font-size: .75rem;
+  }
+  .agenda-timeline-card strong { font-size: .9375rem; line-height: 1.3; }
+  .agenda-timeline-card .kind { font-size: .6875rem; }
+  .agenda-timeline-card .carry-in { white-space: normal; font-size: .75rem; }
+  .agenda-day-timeline [data-kind="recorded_work"] .agenda-timeline-card {
+    background: var(--panel); border-inline-start-color: var(--muted);
+  }
+  .agenda-day-timeline [data-kind="recorded_work"] .kind { color: var(--muted); }
+  .agenda-day-timeline [data-kind="legacy_uncertain"] .agenda-timeline-card {
+    background: transparent; border: 1px dashed var(--border); border-inline-start-width: 3px;
+  }
+  .agenda-day-timeline button[aria-pressed="true"] .agenda-timeline-card { outline: 2px solid var(--accent); outline-offset: 1px; }
+  @media (hover: hover) { .agenda-day-timeline button:hover .agenda-timeline-card { box-shadow: inset 0 0 0 1px var(--accent); } }
+}

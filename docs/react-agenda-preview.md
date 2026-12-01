@@ -193,6 +193,65 @@ Tap the timer name in the bar or **More timer controls** to reach the Entry note
 and other secondary controls. Inactivity-gap review and operation recovery stay visible outside
 that disclosure. The layout does not change desktop Agenda, Calendar, or timer semantics.
 
+## Mobile Day planner (B)
+
+At widths up to 44rem, Agenda uses a week strip and a chronological, time-labeled **Day timeline**,
+not a scaled hour grid. The strip respects Browser Preferences' first day of week; Previous/Next
+week retain the selected weekday across month/year boundaries and Today selects the browser-local
+calendar day. The native Local date picker still permits arbitrary dates. Plan session stays in the
+day header; Record actual work sits beside the timeline. Both open the existing editors.
+
+Each full overlapping interval remains individually inspectable, with separate visual/text labels
+for scheduled plans, projected occurrences, recorded work and uncertain legacy history. Carry-ins
+retain their actual start and full interval, not a clipped midnight timestamp. The same saved-entry
+filters apply before chronological ordering; their disclosure shows an active-filter count even
+when closed. Filters do not replace the inspected entry. Changing day clears entry selection but
+keeps the independent task launcher and history filters, as before.
+
+Activities & pins becomes an optional disclosure after the timeline; Task to time search and
+Start unassigned remain visible. All-day events retain their own section/editor. Live timer state,
+Focus/break offers and notices remain in the existing timer surfaces above activity, not mislabeled
+as saved timeline rows. The selected dark bottom bar and Other timers are unchanged from #133.
+Timer/plan/work recovery stays outside optional disclosures. Desktop retains its grouped
+History & Plans, open activity/filter panels and inspector rail. Responsive panel order is actual
+DOM order, using stable keyed siblings so launchers, filters and inspector-owned drafts survive
+resize. Agenda's reordered panels alone opt into a stable dialog host within the Agenda body:
+native dialogs open there and never move with their panel ancestors, preserving modality and
+focus restoration. The shared dialog wrappers default to no host elsewhere; Calendar's grid,
+ordinary dialog placement and behavior are unchanged. No API, write path, provider behavior or
+app-wide navigation is changed.
+
+Focused regression checks:
+
+```bash
+cd frontend/agenda
+npm run check
+node --test tests/agenda-day-planner.test.ts tests/local-day.test.ts tests/agenda-keyboard.test.ts tests/timer-display.test.ts
+npm run build
+cd ../..
+```
+
+For built-UI acceptance, start a **fresh empty** disposable daemon on **18401**, with
+`TIMETRACE_DB_FILE=/tmp/timetrace-day-planner.<unique>/test.db` (an absolute `mktemp -d
+/tmp/timetrace-day-planner.XXXXXX` directory), idle detection and native notifications disabled.
+Build before starting the daemon. Keep that environment for the test process and launch via
+`uv run python -P -c 'from timetrace.main import app; app()' daemon` if using Python safe-path mode.
+Run `node --test tests/browser_react_agenda_day_planner.cjs` with external Playwright available
+(`PW` may name its absolute module path; `CHROME` may name a browser executable). The runner seeds
+synthetic API data and uses isolated browser contexts in America/New_York. It checks 390px mobile
+and 1440px desktop, local week/Today navigation, classification/carry-ins, filters/selection,
+existing editors, and zero writes during read-only interactions. It explicitly checks an empty
+day with usable Plan/Record controls, real projected-versus-scheduled labels, native Tab/Shift+Tab
+panel/disclosure traversal, and responsive identity/draft retention. Manual recording, planning,
+saved-note, all-day, pins and help dialogs retain native modality across resize and restore focus
+on cancellation. In both one-way resize directions, Record cancel focuses the visible launcher.
+A separate Calendar check verifies the time grid and default no-host Plan/Record
+dialog placement and cancel focus; Calendar is not redesigned. The runner also checks 320px dark
+layout overflow. A real Pause with a dropped response proves pending and receipt recovery remain
+visible without replaying the mutation.
+`tests/browser_react_agenda_day_planner.js` also exposes the seed/probe functions for a browser bridge.
+Physical iOS/Android, assistive technology and connected-provider testing are not claimed.
+
 ## Idle review, timer Entry note and discard (#92)
 
 - Review each unresolved gap using the daemon's observed onset and return. Claim adds only the
