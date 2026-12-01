@@ -27,8 +27,8 @@ async function fixture(fields = {}) {
     await call('/api/task-reviews', { task_id: task.id, difficulty: 3, what_went_well: 'Published review', blockers: '', key_takeaways: '' });
     return { task, child };
 }
-async function open(width, task) {
-    const context = await browser.newContext({ viewport: { width, height: 860 }, timezoneId: 'UTC' });
+async function open(width, task, { fragment = '', beforeNavigate = async () => {}, ready = true, touch = false } = {}) {
+    const context = await browser.newContext({ viewport: { width, height: 860 }, timezoneId: 'UTC', hasTouch: touch });
     await context.addInitScript(() => localStorage.setItem('timetrace_user_settings', JSON.stringify({
         appearance: 'light', lightTheme: 'refined', idleDetectorEnabled: false,
     })));
@@ -40,10 +40,14 @@ async function open(width, task) {
         path: new URL(request.url()).pathname, method: request.method(), body: request.postDataJSON(),
     }); });
     const source = '/tasks-preview?view=outline&q=field%20notes#selection';
-    await page.goto(`${origin}/task-detail-preview?task=${task.id}&return=${encodeURIComponent(source)}`);
-    await page.getByRole('heading', { name: task.title, exact: true }).waitFor();
-    await page.getByRole('textbox', { name: 'What went well', exact: true }).waitFor();
-    return { context, page, writes, errors, dialogs, source };
+    await beforeNavigate(page);
+    const href = `${origin}/task-detail-preview?task=${task.id}&return=${encodeURIComponent(source)}${fragment}`;
+    await page.goto(href);
+    if (ready) {
+        await page.getByRole('heading', { name: task.title, exact: true }).waitFor();
+        await page.getByRole('textbox', { name: 'What went well', exact: true }).waitFor();
+    }
+    return { context, page, writes, errors, dialogs, source, href };
 }
 async function jump(page, label, id) {
     await page.getByRole('navigation', { name: 'Task sections', exact: true }).getByRole('link', { name: label, exact: true }).click();
@@ -203,5 +207,148 @@ test('Unavailable exact task has no dead section jumps or substitute identity', 
         await page.getByText('This exact task is unavailable or was deleted.', { exact: true }).waitFor();
         assert.equal(await page.getByRole('navigation', { name: 'Task sections', exact: true }).count(), 0);
         assert.equal(await page.locator('#details-title').count(), 0);
+    } finally { await context.close(); }
+});
+
+// Delay real responses, optionally failing only the first stats GET. Never fake task data or writes.
+async function holdColdStats(page, id, failFirst = false) {
+    let release, reached, completed, reads = 0;
+    const held = new Promise(resolve => { release = resolve; });
+    const seen = new Promise(resolve => { reached = resolve; });
+    const done = new Promise(resolve => { completed = resolve; });
+    await page.route(`**/api/tasks/${id}/stats`, async route => {
+        reads++;
+        if (failFirst && reads === 1) return route.fulfill({ status: 503, json: { detail: 'Synthetic cold read failure' } });
+        const response = await route.fetch();
+        reached();
+        await held;
+        await route.fulfill({ response });
+        completed();
+    });
+    return { seen, done, release };
+}
+async function assertColdSection(page, section, width) {
+    await page.waitForFunction(id => document.activeElement?.id === id, section, { timeout: 2500 });
+    const target = await page.locator(`#${section}`).boundingBox();
+    assert(target.y >= 0 && target.y < 860, `${section} cold fragment scrolls into view`);
+    if (width <= 620 && section !== 'details-title') {
+        const nav = await page.getByRole('navigation', { name: 'Task sections', exact: true }).boundingBox();
+        assert(target.y >= nav.y + nav.height, 'Restored heading is not hidden under sticky jumps');
+    }
+}
+for (const [width, section] of [[390, 'details-title'], [390, 'task-properties'], [390, 'task-hierarchy'],
+    [390, 'task-history'], [390, 'td-postmortem'], [1280, 'task-history']]) {
+    test(`Cold task section ${section} restores after delayed first read at ${width}px`, async () => {
+        const { task } = await fixture();
+        let hold, refreshHold;
+        const { context, page, writes, dialogs, errors, href } = await open(width, task, {
+            fragment: `#${section}`, ready: false,
+            beforeNavigate: async page => { hold = await holdColdStats(page, task.id); },
+        });
+        try {
+            await hold.seen;
+            assert.equal(await page.locator(`#${section}`).count(), 0, 'Target is absent while real stats are held');
+            hold.release();
+            await hold.done;
+            await page.getByRole('textbox', { name: 'What went well', exact: true }).waitFor();
+            await assertColdSection(page, section, width);
+            assert.equal(page.url(), href, 'Exact task, return query and requested section survive restoration');
+            assert.equal(await page.getByRole('navigation', { name: 'Task sections', exact: true }).isVisible(), width <= 620);
+
+            const description = page.getByRole('textbox', { name: 'Description', exact: true });
+            const review = page.getByRole('textbox', { name: 'What went well', exact: true });
+            const retainedEditor = await description.elementHandle();
+            await description.fill('Unsaved property after deep link');
+            await review.fill('Unsaved review after deep link');
+            await page.unroute(`**/api/tasks/${task.id}/stats`);
+            refreshHold = await holdColdStats(page, task.id);
+            await page.getByRole('button', { name: 'Refresh task', exact: true }).click();
+            await refreshHold.seen;
+            await description.focus();
+            refreshHold.release();
+            await refreshHold.done;
+            await page.waitForFunction(() => ![...document.querySelectorAll('button')].find(node => node.textContent === 'Refresh task')?.disabled);
+            assert(await description.evaluate((node, old) => node === old, retainedEditor), 'Later reads do not remount editors');
+            assert.equal(await description.inputValue(), 'Unsaved property after deep link');
+            assert.equal(await review.inputValue(), 'Unsaved review after deep link');
+            assert(await description.evaluate(node => document.activeElement === node), 'Restoration is one-shot, not a later refresh focus steal');
+            assert.equal(page.url(), href);
+            assert.deepEqual(writes, []);
+            assert.deepEqual(dialogs, []);
+            assert.deepEqual(errors, []);
+        } finally { hold.release(); refreshHold?.release(); await context.close(); }
+    });
+}
+
+for (const activation of ['click', 'tap', 'Enter']) test(`Cold task section restores on explicit Retry (${activation}) after a failed first read`, async () => {
+    const { task } = await fixture();
+    let hold;
+    const { context, page, writes, dialogs, errors, href } = await open(390, task, {
+        fragment: '#task-history', ready: false, touch: activation === 'tap',
+        beforeNavigate: async page => { hold = await holdColdStats(page, task.id, true); },
+    });
+    try {
+        await page.getByText('This exact task is unavailable or was deleted.', { exact: true }).waitFor();
+        assert.equal(await page.locator('#task-history').count(), 0);
+        const retry = page.getByRole('button', { name: 'Retry refresh', exact: true });
+        if (activation === 'Enter') { await retry.focus(); await retry.press('Enter'); }
+        else await retry[activation]();
+        await hold.seen;
+        assert.equal(await page.locator('#task-history').count(), 0);
+        hold.release();
+        await hold.done;
+        await assertColdSection(page, 'task-history', 390);
+        assert.equal(page.url(), href);
+        assert.deepEqual(writes, []);
+        assert.deepEqual(dialogs, []);
+        assert.deepEqual(errors, []);
+    } finally { hold.release(); await context.close(); }
+});
+
+for (const retry of [false, true]) for (const interaction of ['focus', 'wheel']) test(`Cold task section yields to ${interaction} during ${retry ? 'Retry' : 'first read'}`, async () => {
+    const { task } = await fixture();
+    let hold;
+    const { context, page, writes, dialogs, errors, href } = await open(390, task, {
+        fragment: '#task-history', ready: false,
+        beforeNavigate: async page => { hold = await holdColdStats(page, task.id, retry); },
+    });
+    try {
+        if (retry) {
+            await page.getByText('This exact task is unavailable or was deleted.', { exact: true }).waitFor();
+            await page.getByRole('button', { name: 'Retry refresh', exact: true }).click();
+        }
+        await hold.seen;
+        const source = page.getByRole('link', { name: 'Return to source', exact: true });
+        if (interaction === 'focus') {
+            await source.focus();
+            await source.press('ArrowDown');
+        } else {
+            // Return to a passive focus owner so only the wheel event can cancel restoration.
+            await page.evaluate(() => document.activeElement?.blur());
+            await page.mouse.wheel(0, 100);
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        }
+        const scroll = await page.evaluate(() => scrollY);
+        hold.release();
+        await hold.done;
+        await page.getByRole('textbox', { name: 'What went well', exact: true }).waitFor();
+        assert(interaction === 'focus' ? await source.evaluate(node => document.activeElement === node)
+            : await page.evaluate(() => document.activeElement === document.body), 'Late data does not take focus from the user');
+        assert(Math.abs(await page.evaluate(() => scrollY) - scroll) < 100, 'Late data does not jump to the requested distant section');
+        assert.equal(page.url(), href);
+        assert.deepEqual(writes, []);
+        assert.deepEqual(dialogs, []);
+        assert.deepEqual(errors, []);
+    } finally { hold.release(); await context.close(); }
+});
+
+test('Cold unsupported fragment is retained without choosing a substitute section', async () => {
+    const { task } = await fixture();
+    const { context, page, writes, href } = await open(390, task, { fragment: '#not-a-task-section' });
+    try {
+        assert.equal(page.url(), href);
+        assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
+        assert.equal(await page.evaluate(() => scrollY), 0);
+        assert.deepEqual(writes, []);
     } finally { await context.close(); }
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { localDay } from "../local-day";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { PreviewNavigation } from "../preview-navigation";
@@ -50,10 +50,19 @@ function Accounting({ stats, focus, statusColor, completion }: {
   </section>;
 }
 
+const taskSections = [["details-title", "Summary"], ["task-properties", "Properties"], ["task-hierarchy", "Subtasks"],
+  ["task-history", "History"], ["td-postmortem", "Review"]] as const;
+
+function requestedSection() {
+  try {
+    const id = decodeURIComponent(location.hash.slice(1));
+    return taskSections.find(([section]) => section === id)?.[0];
+  } catch { return undefined; }
+}
+
 function SectionJumps() {
   return <nav className="td-section-jumps" aria-label="Task sections">
-    {[["details-title", "Summary"], ["task-properties", "Properties"], ["task-hierarchy", "Subtasks"],
-      ["task-history", "History"], ["td-postmortem", "Review"]].map(([id, label]) =>
+    {taskSections.map(([id, label]) =>
       <a key={id} href={`#${id}`} onClick={() => document.getElementById(id)?.focus({ preventScroll: true })}>{label}</a>)}
   </nav>;
 }
@@ -105,6 +114,30 @@ export function TaskWorkspace({ id, returnTo, inline }: {
   const writing = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
+  const coldSection = useRef(inline ? undefined : requestedSection());
+  useLayoutEffect(() => {
+    const section = coldSection.current;
+    if (!section) return;
+    if (snapshot) {
+      coldSection.current = undefined;
+      const active = document.activeElement;
+      if (requestedSection() !== section || (active !== document.body && active !== document.documentElement && active !== refreshButton.current)) return;
+      const target = document.getElementById(section);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "start", behavior: "instant" });
+      return;
+    }
+    function yieldToInteraction(event: Event) {
+      // Retry explicitly requests the still-pending section; other interaction owns focus/scroll.
+      const retry = readState === "failed" && event.target instanceof Element && refreshButton.current?.contains(event.target);
+      if (retry && (event.type === "pointerdown" || event.type === "touchstart" || event.type === "click" || event.type === "focusin" ||
+        (event.type === "keydown" && ["Enter", " "].includes((event as KeyboardEvent).key)))) return;
+      coldSection.current = undefined;
+    }
+    const events = ["pointerdown", "click", "keydown", "wheel", "touchstart", "focusin", "hashchange"] as const;
+    events.forEach(event => window.addEventListener(event, yieldToInteraction, true));
+    return () => events.forEach(event => window.removeEventListener(event, yieldToInteraction, true));
+  }, [snapshot, readState]);
   const refresh = useCallback(async () => {
     request.current?.abort();
     const controller = new AbortController();
