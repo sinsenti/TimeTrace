@@ -1,13 +1,77 @@
+.notifications-launcher { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
+.notifications-launcher svg, .notifications-close svg, .notifications-empty-icon svg {
+  width: 1rem; height: 1rem; flex: none;
+}
 .notifications-launcher .notifications-count {
-  display: inline-block;
-  min-inline-size: 1.4em;
-  margin-inline-start: .4em;
-  padding-inline: .25em;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font-variant-numeric: tabular-nums;
+  display: inline-grid; place-items: center;
+  min-inline-size: 1.35rem; min-block-size: 1.2rem;
+  padding-inline: .3rem; border-radius: 999px;
+  background: var(--selected); color: var(--accent);
+  font-variant-numeric: tabular-nums; font-size: .75rem; font-weight: 750;
+}
+.notifications-launcher[aria-expanded="true"] { background: var(--selected); }
+
+.plan-dialog.notifications-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(30rem, calc(100% - 1.5rem));
+  max-height: min(38rem, calc(100dvh - 2rem));
+  padding: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  color: var(--text-main);
+  box-shadow: 0 1rem 3rem #14291d42;
+}
+.notifications-dialog::backdrop { background: #10191466; }
+.notifications-dialog > h2 {
+  display: flex; align-items: center;
+  min-height: 3.75rem;
+  margin: 0; padding: .8rem 3.6rem .8rem 1rem;
+  border-block-end: 1px solid var(--line);
+  font: 760 1.15rem/1.2 system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+.notifications-dialog > h2:focus-visible { outline-offset: -3px; }
+.notifications-dialog .notifications-close {
+  position: absolute; inset-block-start: .45rem; inset-inline-end: .5rem;
+  display: grid; place-items: center;
+  inline-size: 44px; block-size: 44px; padding: 0;
+  border: 0; border-radius: .65rem;
+  background: transparent; color: var(--muted);
+}
+.notifications-dialog .notifications-close:hover { background: var(--selected); }
+.notifications-close svg { width: 1.2rem; height: 1.2rem; }
+.notifications-body { padding: .85rem 1rem 1rem; overflow: auto; overscroll-behavior: contain; }
+.notifications-body > section + section { margin-block-start: .9rem; padding-block-start: .85rem; border-block-start: 1px solid var(--line); }
+.notifications-body > section > h3 { margin: 0 0 .45rem; font-size: .875rem; font-weight: 750; }
+.notifications-body [role="alert"] { font-size: .875rem; }
+.notifications-empty {
+  display: grid; justify-items: center; gap: .35rem;
+  padding: 1.3rem .6rem;
+  border: 1px solid var(--line); border-radius: .8rem;
   text-align: center;
 }
-.timer-notifications-list { padding-inline-start: 1.25rem; }
-.timer-notifications-list li + li { margin-block-start: .75rem; }
-.timer-notifications-list li > div { margin-block-start: .25rem; }
+.notifications-empty-icon {
+  display: grid; place-items: center;
+  width: 2rem; height: 2rem; margin-block-end: .1rem;
+  background: var(--selected); color: var(--accent); border-radius: 50%;
+}
+.notifications-empty :is(p, strong) { margin: 0; }
+.notifications-empty p, .notifications-empty-brief { color: var(--muted); font-size: .875rem; }
+.timer-notifications-list { display: grid; gap: .5rem; padding: 0; margin: 0; }
+.timer-notifications-list li {
+  min-width: 0; padding: .7rem .75rem; border: 1px solid var(--line); border-radius: .65rem;
+}
+.timer-notifications-list li > span { color: var(--muted); font-size: .8125rem; }
+.timer-notifications-list li > div, .timer-notifications-list li > p + button { margin-block-start: .4rem; }
+.timer-notifications-list li > p { margin-block-start: .3rem; }
+.notifications-body > section ul:where(:not(.timer-notifications-list)) { display: grid; gap: .35rem; }
+.notifications-body > section ul:where(:not(.timer-notifications-list)) > li > button { width: 100%; text-align: start; }
+@media (max-width: 44rem) {
+  .plan-dialog.notifications-dialog[open] {
+    position: fixed; inset: auto 0 0; margin: 0 auto;
+    width: min(100%, 34rem); max-height: 85dvh;
+    border-end-start-radius: 0; border-end-end-radius: 0;
+  }
+  .notifications-body { padding-block-end: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+}

@@ -58,6 +58,8 @@ for external Playwright/Chromium installs.
 **Notifications** is available on every React page, even with Google Calendar disconnected. The
 header count includes current timer notices plus the existing Google Calendar action count. The
 count changes without opening the dialog or sending an extra desktop or browser alert.
+The header button matches the Assistant control. Notifications uses a compact laptop panel or a
+phone bottom sheet, with a header close button that stays in place while long lists scroll.
 
 - Two-hour timer warnings, completed focus periods, and completed breaks use the existing timer
   alerts. **Dismiss notice** acknowledges the alert without changing the timer.

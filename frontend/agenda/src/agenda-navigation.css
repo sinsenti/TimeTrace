@@ -38,7 +38,7 @@ main:has(> .agenda-navigation) { padding-block-start: 0; }
 @media (hover: hover) { .preview-app-bar nav > a:hover { text-decoration: underline; } }
 .preview-app-bar .preview-utilities { margin-inline-start: auto; gap: 4px 8px; min-width: 0; }
 .preview-app-bar .masthead { margin: 0; }
-.preview-app-bar :is(.assistant-launcher, .agenda-appearance button, .agenda-appearance select, .masthead a) {
+.preview-app-bar :is(.assistant-launcher, .notifications-launcher, .agenda-appearance button, .agenda-appearance select, .masthead a) {
   font: inherit;
   min-height: 32px;
   max-width: 100%;
@@ -69,7 +69,7 @@ main:has(> .agenda-navigation) { padding-block-start: 0; }
   .preview-app-bar .preview-utilities { margin-inline-start: 0; }
 }
 @media (max-width: 50rem), (pointer: coarse) {
-  .preview-app-bar :is(nav > :is(a, [aria-current]), .assistant-launcher, .agenda-appearance button, .agenda-appearance select, .masthead a) {
+  .preview-app-bar :is(nav > :is(a, [aria-current]), .assistant-launcher, .notifications-launcher, .agenda-appearance button, .agenda-appearance select, .masthead a) {
     min-height: 44px;
   }
 }

@@ -4,9 +4,9 @@ import { AgendaDialogPortal } from "./agenda-dialog-host";
 import type { SavedPlan } from "./plan-api";
 import "./plan.css";
 
-export function PlanDialog({ title, launcher, cancel, initialFocus, fallbackFocus, children }: {
+export function PlanDialog({ title, launcher, cancel, initialFocus, fallbackFocus, className, children }: {
   title: string; launcher: HTMLElement; cancel: () => void; initialFocus?: string;
-  fallbackFocus?: () => HTMLElement | null; children: ReactNode;
+  fallbackFocus?: () => HTMLElement | null; className?: string; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -53,7 +53,8 @@ export function PlanDialog({ title, launcher, cancel, initialFocus, fallbackFocu
     }
   }
 
-  return <AgendaDialogPortal><dialog ref={dialog} className="plan-dialog" aria-labelledby={id} onKeyDown={wrapTab}
+  return <AgendaDialogPortal><dialog ref={dialog} className={className ? `plan-dialog ${className}` : "plan-dialog"}
+    aria-labelledby={id} onKeyDown={wrapTab}
     onCancel={e => { e.preventDefault(); cancel(); }}>
     <h2 ref={heading} id={id} tabIndex={0}>{title}</h2>
     {children}
