@@ -130,6 +130,22 @@
   .habit-preview-toolbar .habit-preview-actions button { padding-inline: .5rem; }
   .habit-preview-week small { font-size: .68rem; }
   .habit-card-meta, .habit-entry-editor, .habit-preview-card button { font-size: .8125rem; }
+  .habit-inspector-summary > header { flex-wrap: nowrap; align-items: flex-start; gap: .75rem; }
+  .habit-inspector-summary h4 { flex: 1; min-width: 0; font-size: 1rem; }
+  .habit-inspector-summary > header button { flex-shrink: 0; min-width: 44px; min-height: 44px; }
+  .habit-inspector-kind { font-size: .8125rem; color: var(--muted); }
+  .habit-inspector-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0; }
+  .habit-preview-inspector .habit-inspector-stats > div { display: grid; align-content: start; gap: .1rem; }
+  .habit-inspector-stats dt { font-size: .8125rem; font-weight: 400; color: var(--muted); }
+  .habit-inspector-stats dd { font-size: 1.125rem; font-weight: 650; color: var(--text-main); font-variant-numeric: tabular-nums; }
+  .habit-preview-inspector .habit-inspector-stats > .habit-inspector-compliance {
+    order: -1; grid-column: 1 / -1; padding: .65rem .75rem;
+    border: 1px solid var(--habit-divider); border-radius: 8px; background: var(--bg-main);
+  }
+  .habit-inspector-compliance dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .65rem; }
+  .habit-inspector-rate { font-size: 2rem; line-height: 1.2; letter-spacing: -.03em; }
+  .habit-inspector-assessment { font-size: .875rem; font-weight: 500; }
+  .habit-inspector-separator { display: none; }
 }
 @media (max-width: 410px) {
   .habit-preview-week { gap: .2rem; }

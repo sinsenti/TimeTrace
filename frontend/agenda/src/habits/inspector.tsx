@@ -50,12 +50,15 @@ export function HabitsInspector({ habits, revision, visible, edit }: {
       <h3>Completeness Summary Report</h3>
       <p>Selected habits: {rows.length} · Completed days: {totals.completed} · Compliance score: {percent(totals.completed, totals.count)}%</p>
       <div className="habit-preview-grid">
-        {rows.map(({ habit, count, completed, failed, skipped, rate }) => <article className="habit-preview-card" key={habit.id} aria-label={`${habit.name} completeness`}>
+        {rows.map(({ habit, count, completed, failed, skipped, rate }) => <article className="habit-preview-card habit-inspector-summary" key={habit.id} aria-label={`${habit.name} completeness`}>
           <header className="habit-preview-row"><h4>{habit.name}</h4><button type="button" onClick={() => edit(habit)}>Edit</button></header>
-          <p>{habit.habit_type === "numeric" ? `${habit.target_value} ${habit.unit}` : "Checkmark"}</p>
-          <dl><div><dt>Total logs</dt><dd>{count}</dd></div><div><dt>Completed</dt><dd>{completed}</dd></div>
+          <p className="habit-inspector-kind">{habit.habit_type === "numeric" ? `${habit.target_value} ${habit.unit}` : "Checkmark"}</p>
+          <dl className="habit-inspector-stats"><div><dt>Total logs</dt><dd>{count}</dd></div><div><dt>Completed</dt><dd>{completed}</dd></div>
             <div><dt>Failed</dt><dd>{failed}</dd></div><div><dt>Skipped</dt><dd>{skipped}</dd></div>
-            <div><dt>Compliance</dt><dd>{rate}% · {rate >= 70 ? "Optimal" : "Needs Focus"}</dd></div></dl>
+            <div className="habit-inspector-compliance"><dt>Compliance</dt><dd>
+              <span className="habit-inspector-rate">{rate}%</span><span className="habit-inspector-separator"> · </span>
+              <span className="habit-inspector-assessment">{rate >= 70 ? "Optimal" : "Needs Focus"}</span>
+            </dd></div></dl>
         </article>)}
       </div>
       <div className="habit-preview-grid">
