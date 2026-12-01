@@ -366,7 +366,9 @@ These checks write synthetic data only and do not substitute for physical device
   current Agenda. Preparing the review pauses only that timer at the daemon's cutoff; decision time
   does not count. Cancel or Escape leaves it paused and saves nothing. **Continue timing** is an
   explicit choice available only if the review paused a running timer. Resolve any idle gaps first.
-- The shared presenter shows exact actual parts, saved/matching work and server eligibility reasons.
+- Review Stop is a bottom sheet on phones and a compact dialog on desktop. The exact actual
+  intervals and optional details scroll separately from the save/cancel footer. The shared
+  presenter keeps saved/matching work and server eligibility reasons visible in the review.
   **Save actual time** keeps the original association. Fit, split and **Record as scheduled** need an
   explicit same-task plan selection even if only one is eligible, then its exact approved preview.
   The daemon checks the review, plan revisions and consent again at commit; a stale rejection needs

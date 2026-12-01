@@ -34,6 +34,7 @@ async function reactStopFixture() {
         const before = observed();
         await click('Refresh timers');
         await wait(() => observed() && observed() !== before, 'Fresh status after fixture changes');
+        if (document.querySelector('.agenda-dock-timer strong')?.textContent === timer.task_title) return;
         await click(`Select ${timer.task_title} · ${timer.id.slice(-8)}`);
     };
     const choosePlan = async plan => {
@@ -264,14 +265,29 @@ async function openReactStopLayout() {
     const {assert, button, start, select, open} = await reactStopFixture();
     const timer = await start('Synthetic reviewed Stop layout');
     await select(timer);
+    // Leave at least one full second of actual work before preparing Stop.
+    await new Promise(resolve => setTimeout(resolve, 1100));
     const review = await open();
     const size = item => item.getBoundingClientRect();
     assert(document.documentElement.scrollWidth <= innerWidth && review.scrollWidth === review.clientWidth && size(review).right <= innerWidth, 'No horizontal overflow');
     const action = button('Save actual time', review);
     const cancel = button('Cancel — leave paused', review);
-    assert([action, cancel, review.querySelector('select')].every(target=>size(target).height >= 44), 'Controls at least 44 CSS pixels high');
+    assert([action, cancel, ...review.querySelectorAll('summary')].every(target=>size(target).height >= 44), 'Controls at least 44 CSS pixels high');
     assert(document.activeElement === cancel, 'Initial keyboard focus goes to Cancel rather than a save');
-    // Show the top of the review in the first screenshot; the footer is independently scrollable.
-    review.scrollTop = 0;
-    return {width:innerWidth, height:innerHeight, dialogWidth:size(review).width, actionHeight:size(action).height, scrollable:review.scrollHeight > review.clientHeight};
+    const panel = review.querySelector('.stop-review-content');
+    const footer = review.querySelector('.stop-review-footer');
+    const sheet = innerWidth <= 704;
+    assert(sheet ? Math.abs(size(review).bottom - innerHeight) <= 1 : size(review).width <= 576,
+        'Mobile uses a bottom sheet; desktop uses a compact dialog');
+    const y = size(footer).y;
+    const entries = review.querySelector('.stop-review-actual ul');
+    // Duplicate the read-only evidence to exercise a long review without creating more sessions.
+    for (let i = 0; i < 40; i++) entries.append(entries.firstElementChild.cloneNode(true));
+    const fixedFooter = size(footer).y;
+    panel.scrollTop = panel.scrollHeight;
+    assert(panel.scrollTop > 0 && size(footer).y === fixedFooter, 'Only evidence scrolls; actions stay in view');
+    for (let i = 0; i < 40; i++) entries.lastElementChild.remove();
+    panel.scrollTop = 0;
+    assert(Math.abs(size(footer).y - y) <= 1, 'Evidence height resets');
+    return {width:innerWidth, height:innerHeight, dialogWidth:size(review).width, actionHeight:size(action).height, fixedFooter: true};
 }
