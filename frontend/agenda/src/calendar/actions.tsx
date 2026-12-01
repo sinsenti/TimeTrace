@@ -75,7 +75,8 @@ function ReviewAttempt({ review, reviewed }: {
   </section>;
 }
 
-export function useCalendarActions(context: CalendarContext, slotMinutes: number, change: (change: CalendarChange) => void, fallbackFocus: () => void, openTimers: () => void) {
+export function useCalendarActions(context: CalendarContext, slotMinutes: number, change: (change: CalendarChange) => void, fallbackFocus: () => void, openTimers: () => void,
+  phoneDateButton: React.RefObject<HTMLButtonElement | null>) {
   const { status: googleStatus } = useGoogle();
   const { data: googlePublications } = usePublications();
   const [intent, setIntent] = useState<Intent>();
@@ -279,7 +280,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       return !intent && !("provider_backed" in row) && !blockedEntry(row) && !googleLinked(row);
     },
     keyEdit({ row, ...selection }: Selection, action: "edit" | "remove") {
-      const launcher = planButton.current;
+      const launcher = planButton.current ?? phoneDateButton.current;
       if (!launcher || intent || "provider_backed" in row || blockedEntry(row) || (action === "edit" && googleLinked(row))) return;
       setIntent({ ...selection, row, owner: context, launcher, action });
     },
@@ -293,7 +294,7 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       setIntent({ ...selection, row, owner: context, launcher, action: "edit", proposal });
     },
     selectRange(start: Date, end: Date) {
-      const launcher = planButton.current;
+      const launcher = planButton.current ?? phoneDateButton.current;
       const draft = calendarDraftForRange(start, end, Date.now());
       if (!launcher || intent || resizeLock.current || detailsLock.current || !draft || (draft.kind === "plan" && planCreatePending())) return;
       // A grid selection has no button of its own. Give both dialogs a stable return point.

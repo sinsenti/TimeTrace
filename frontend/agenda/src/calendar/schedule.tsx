@@ -51,7 +51,8 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
 }
 
 export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, googleEvents, inspectGoogle,
-  localEvents, inspectLocal, ghosts, taskPaints, dropTask, selectRange, gestures, railRemovalId, scrollNow, cursor, keyboard }: ScheduleProps & {
+  localEvents, inspectLocal, ghosts, taskPaints, dropTask, selectRange, gestures, railRemovalId, scrollNow, cursor, keyboard, mobile }: ScheduleProps & {
+  mobile: boolean;
   taskPaints: ReadonlyMap<string, TaskPaint>;
   dropTask?: (card: HTMLElement, date: Date) => void;
   selectRange?: (start: Date, end: Date) => void;
@@ -161,6 +162,7 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       }}
       dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
       views={{ timeGrid: { dayHeaderFormat: { weekday: "short", month: "numeric", day: "numeric" } },
+        timeGridDay: mobile ? { dayHeaderFormat: { weekday: "long", month: "long", day: "numeric" } } : {},
         timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, dateAlignment: "day" } }}
       events={[...rows.map(row => {
         const paint = row.task_id ? taskPaints.get(row.task_id) : undefined;

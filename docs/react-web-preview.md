@@ -90,9 +90,12 @@ phone bottom sheet, with a header close button that stays in place while long li
 - Day is one local date. Like current Calendar, 3 Day shows the chosen date and the next two dates,
   stepping one day at a time. Week uses the
   configured week start, and Month shows the six-week grid including adjacent dates. The desktop
-  grid is the default on phones and desktop. **Show as list** switches to the equivalent list
-  layout, and **Show calendar grid** switches back. Desktop shows the Planning rail beside the grid and expanded Totals on
-  the right at wide widths. The desktop Totals card leads with the range total, then tag and task
+  grid is the default on phones and desktop. The phone toolbar shows **Previous**, **Today**,
+  **Next**, **Go to date**, and **Calendar options**. Day view shows the date in the grid header.
+  The options sheet holds the view switch, scheduling and recording actions, filters, layout switch,
+  and export. **Show as list** switches to the equivalent list layout; **Show calendar grid**
+  switches back. Desktop shows the Planning rail beside the grid and expanded Totals on the right
+  at wide widths. The desktop Totals card leads with the range total, then tag and task
   filters. **How totals are counted** expands the full accounting note. Drag either divider or
   focus it and use the arrow keys. The browser remembers widths, disclosure visibility and planning filters. Use **More → Export Markdown**
   to export. A scoped planning deep link opens the rail; the Browser Tasks sidebar preference

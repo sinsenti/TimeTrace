@@ -27,6 +27,37 @@
   padding: 8px 12px;
   background: var(--bg-header); border-bottom: 1px solid var(--line);
 }
+.calendar-phone-toolbar {
+  display: flex; align-items: center; gap: .15rem; padding: 2px 8px;
+  background: var(--bg-header); border-bottom: 1px solid var(--line);
+}
+.calendar-phone-toolbar button, .calendar-options-sheet button, .calendar-date-dialog :is(button, input) {
+  min-height: 44px; min-width: 44px; font-size: .875rem;
+}
+.calendar-phone-toolbar button { border-color: transparent; background: transparent; }
+.calendar-phone-toolbar button:is(:hover, :focus-visible) { background: var(--selected); }
+.calendar-phone-toolbar button[aria-label] { font-size: 1.25rem; padding-inline: .5rem; }
+.calendar-phone-toolbar button:last-child { margin-inline-start: auto; }
+.calendar-phone-range { margin: 0; padding: .4rem .75rem; font-size: .875rem; }
+.plan-dialog.calendar-options-sheet {
+  inset: auto 0 0; margin: 0; width: 100%; max-width: none;
+  border-radius: 1rem 1rem 0 0;
+  padding: .75rem .85rem calc(.75rem + env(safe-area-inset-bottom, 0px));
+}
+.calendar-options-sheet > h2 { margin: 0 3rem .6rem 0; min-height: 44px; align-content: center; }
+.calendar-options-close { position: absolute; inset: .75rem .85rem auto auto; }
+.calendar-options-views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
+.calendar-options-views button { min-width: 0; padding-inline: .2rem; }
+.calendar-options-views [aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+.calendar-options-sheet :is(.plan-actions, .calendar-options-range) {
+  display: grid; gap: .35rem; margin-block: .6rem;
+}
+.calendar-options-sheet .calendar-filters { display: grid; align-items: stretch; }
+.calendar-options-sheet .calendar-filters label { max-width: none; }
+.calendar-options-sheet .calendar-layout-toggle { margin-inline-start: 0; }
+@media (width > 44rem) {
+  .plan-dialog.calendar-options-sheet { inset: 0; width: min(28rem, calc(100% - 1rem)); margin: auto; border-radius: .8rem; }
+}
 .calendar-range-tools, .calendar-controls h2 { font-size: .75rem; }
 .calendar-controls h2 { margin: 0; }
 .calendar-controls :is(.calendar-view-switch, .calendar-date-switch, .calendar-primary-actions, .plan-actions) {

@@ -59,11 +59,60 @@ for (const width of [320, 390]) test(`Agenda dock and navigation fit and do not 
         assert.equal(calendar.searchParams.get('view'), 'timeGridDay');
         const grid = page.locator('.fc-timeGridDay-view');
         await grid.waitFor();
-        await page.getByRole('button', { name: 'Show as list', exact: true }).click();
+        const options = page.getByRole('button', { name: 'Calendar options', exact: true });
+        const sheet = page.getByRole('dialog', { name: 'Calendar options', exact: true });
+        await options.click();
+        await sheet.getByRole('button', { name: 'Show as list', exact: true }).click();
         await grid.waitFor({ state: 'detached' });
-        await page.getByRole('button', { name: 'Show calendar grid', exact: true }).click();
+        await options.click();
+        await sheet.getByRole('button', { name: 'Show calendar grid', exact: true }).click();
         await grid.waitFor();
         assert.equal(await mobileNav(page).locator('[aria-current="page"]').innerText(), 'Calendar');
+    } finally { await page.context().close(); }
+});
+
+test('Calendar phone toolbar fits one row, jumps to a local date and opens options', async () => {
+    const page = await open(320);
+    try {
+        await page.goto(`${origin}/calendar-preview?date=2000-11-15&view=timeGridDay`);
+        const toolbar = page.getByRole('group', { name: 'Calendar controls', exact: true });
+        await toolbar.waitFor();
+        const labels = await toolbar.getByRole('button').evaluateAll(elements => elements.map(el => ({
+            name: el.getAttribute('aria-label') ?? el.textContent, ...el.getBoundingClientRect().toJSON(),
+        })));
+        assert.deepEqual(labels.map(el => el.name), ['Previous', 'Today', 'Next', 'Go to date', 'Calendar options']);
+        assert(labels.every(el => Math.abs(el.y + el.height / 2 - labels[0].y - labels[0].height / 2) <= 1 &&
+            el.x >= 0 && el.right <= 320 && el.height >= 44 && el.width >= 44), JSON.stringify(labels));
+        await toolbar.getByRole('button', { name: 'Next', exact: true }).click();
+        assert.equal(new URL(page.url()).searchParams.get('date'), '2000-11-16');
+        await toolbar.getByRole('button', { name: 'Previous', exact: true }).click();
+        assert.equal(new URL(page.url()).searchParams.get('date'), '2000-11-15');
+        const jump = toolbar.getByRole('button', { name: 'Go to date', exact: true });
+        await jump.click();
+        const picker = page.getByRole('dialog', { name: 'Go to date', exact: true });
+        await picker.getByLabel('Local date').fill('2000-12-01');
+        await picker.getByRole('button', { name: 'Go to date', exact: true }).click();
+        await picker.waitFor({ state: 'hidden' });
+        await page.waitForFunction(() => document.activeElement?.textContent === 'Go to date');
+        assert.equal(new URL(page.url()).searchParams.get('date'), '2000-12-01');
+        await page.locator('.fc-col-header').getByText(/Friday.*December.*1/).waitFor();
+        const options = toolbar.getByRole('button', { name: 'Calendar options', exact: true });
+        await options.click();
+        const sheet = page.getByRole('dialog', { name: 'Calendar options', exact: true });
+        assert.equal(await sheet.getByRole('button', { name: 'Day', exact: true }).getAttribute('aria-pressed'), 'true');
+        assert.equal(await sheet.getByRole('button', { name: 'Go to date', exact: true }).count(), 0);
+        const plan = sheet.getByRole('button', { name: 'Plan session', exact: true });
+        await plan.click();
+        const editor = page.getByRole('dialog', { name: /Plan session|Schedule session/i });
+        await editor.waitFor();
+        await page.keyboard.press('Escape');
+        await editor.waitFor({ state: 'hidden' });
+        await page.waitForFunction(() => document.activeElement?.textContent === 'Plan session');
+        await sheet.getByRole('button', { name: '3 Day', exact: true }).click();
+        await sheet.waitFor({ state: 'hidden' });
+        await page.locator('.fc-timeGridThreeDay-view').waitFor();
+        assert.equal(new URL(page.url()).searchParams.get('view'), 'timeGridThreeDay');
+        await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Calendar options');
     } finally { await page.context().close(); }
 });
 

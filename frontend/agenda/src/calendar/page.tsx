@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import { PlanDialog } from "../plan-shared";
 import { dayWindow, localDay, parseLocalDay, shiftDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks, previewRoutes } from "../preview-routes";
@@ -40,6 +42,30 @@ const detailedTime = new Intl.DateTimeFormat(undefined, {
 const calendarPath = previewRoutes.calendar.preview;
 const noon = (day: string) => new Date(`${day}T12:00:00`);
 const interval = calendarIntervalFormatter();
+const phoneQuery = "(max-width: 44rem)";
+const phoneMatches = () => matchMedia(phoneQuery).matches;
+function subscribePhone(change: () => void) {
+  const media = matchMedia(phoneQuery);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
+}
+
+function GoToDate({ date, launcher, close, go, fallbackFocus }: {
+  date: string; launcher: HTMLElement; close: () => void; go: (date: string) => void; fallbackFocus: () => HTMLElement | null;
+}) {
+  const [value, setValue] = useState(date);
+  const day = parseLocalDay(value);
+  return <PlanDialog title="Go to date" launcher={launcher} cancel={close} className="calendar-date-dialog" fallbackFocus={fallbackFocus}>
+    <form onSubmit={event => {
+      event.preventDefault();
+      if (day) { go(day); close(); }
+    }}>
+      <label>Local date <input type="date" required value={value} onChange={event => setValue(event.currentTarget.value)} /></label>
+      <div className="plan-actions"><button type="submit" disabled={!day}>Go to date</button>
+        <button type="button" onClick={close}>Cancel</button></div>
+    </form>
+  </PlanDialog>;
+}
 
 function CalendarFilters({ rows, titles, filter, change }: {
   rows: CalendarEntry[]; titles: CalendarTitles; filter: CalendarFilter | null; change: (filter: CalendarFilter | null) => void;
@@ -154,9 +180,10 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   </dialog>;
 }
 
-function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateField, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture, canDropToRemove, removeFromRail, railRemovalId, scrollNow, totalsVisible, totalsChanged, keys }: {
+function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateControl, mobile, optionsBody, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture, canDropToRemove, removeFromRail, railRemovalId, scrollNow, totalsVisible, totalsChanged, keys }: {
   range: ReturnType<typeof calendarRange>; context: CalendarContext; firstDay: number; slotMinutes: number; autoScroll: boolean;
-  update: (context: CalendarContext) => void; dateField: React.RefObject<HTMLInputElement | null>;
+  update: (context: CalendarContext) => void; dateControl: () => HTMLElement | null;
+  mobile: boolean; optionsBody: HTMLDivElement | null;
   listLayout: boolean; toggleLayout: () => void; readVersion: number;
   taskPaints: ReadonlyMap<string, TaskPaint>; dropTask?: PlanningDrop;
   selectRange?: (start: Date, end: Date) => void;
@@ -199,7 +226,7 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
   if (read.status === "loading") return <p role="status">Loading schedule…</p>;
   if (read.status === "failed") return <div className="read-error">
     <p role="alert">Could not load the Calendar range.</p>
-    <button type="button" aria-label="Retry Calendar range" onClick={() => { dateField.current?.focus(); retry(); }}>Retry</button>
+    <button type="button" aria-label="Retry Calendar range" onClick={() => { dateControl()?.focus(); retry(); }}>Retry</button>
   </div>;
   const scheduleProps = { range, context, firstDay, slotMinutes, autoScroll, rows, titles, live, googleEvents, ghosts, inspectGoogle,
     localEvents: local.events, inspectLocal: local.inspect, inspect(entry: string, from: HTMLElement) {
@@ -218,22 +245,26 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
       editGesture(selection(row), launcher, proposal, gesture);
     },
   };
+  const filters = <CalendarFilters rows={read.data.items} titles={titles} filter={context.filter} change={changeFilter} />;
+  const addEvent = <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>;
+  const layoutToggle = <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
+    {listLayout ? "Show calendar grid" : "Show as list"}
+  </button>;
   return <div className="calendar-results-layout" ref={totalsResize.workspace}
     style={{ "--calendar-totals-width": `${totalsResize.width}px` } as CSSProperties}>
     <CalendarTotals {...{ readKey, context, titles }} visible={totalsVisible} visibilityChanged={totalsChanged} change={changeFilter} />
     {totalsResize.separator}
     <div className="calendar-results-main">
     <div className="calendar-range-tools">
-      <CalendarFilters rows={read.data.items} titles={titles} filter={context.filter} change={changeFilter} />
+      {!mobile && filters}
       <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
         ? "No timed entries match this filter." : googleEvents.length || local.events.length ? "No timed entries in this Calendar range." : "No entries in this Calendar range."}</p>
-      <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>
+      {!mobile && addEvent}
       {keys.enabled && keys.cursor && <span role="status" className="calendar-vim-mode">
         {keys.cursor.anchor ? "Visual" : "Normal"} · {detailedTime.format(keys.cursor.at)}
       </span>}
-      <button type="button" className="calendar-layout-toggle" onClick={toggleLayout}>
-        {listLayout ? "Show calendar grid" : "Show as list"}
-      </button>
+      {!mobile && layoutToggle}
+      {optionsBody && createPortal(<>{addEvent}{filters}{layoutToggle}</>, optionsBody)}
     </div>
     {imports.error && <p role="alert">Could not load Google Calendar events.</p>}
     {overlay.read.status === "failed" && <p role="status">Could not load AI draft previews. <button onClick={overlay.retry}>Retry drafts</button></p>}
@@ -245,11 +276,11 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
     {liveUnavailable && <p role="status">Live timer placement unavailable. Saved schedule and totals are separate.</p>}
     {context.entry && <EntryDetails row={selected} titles={titles} heading={heading} entryControls={entryControls} close={() => {
       update({ ...context, entry: null });
-      requestAnimationFrame(() => (launcher.current?.isConnected ? launcher.current : dateField.current)?.focus());
+      requestAnimationFrame(() => (launcher.current?.isConnected ? launcher.current : dateControl())?.focus());
     }} />}
     {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
     {useList ? (hasEntries && <CalendarList {...scheduleProps} />) :
-      <CalendarGrid {...scheduleProps} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} gestures={gestures}
+      <CalendarGrid {...scheduleProps} mobile={mobile} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} gestures={gestures}
         railRemovalId={railRemovalId} scrollNow={scrollNow} cursor={keys.enabled ? keys.cursor : undefined} keyboard={keys.enabled} />}
     </div>
   </div>;
@@ -262,6 +293,12 @@ function CalendarWorkspace() {
   const autoScroll = settings.autoScrollNow;
   const [context, setContext] = useState(() => calendarContext(location.search, getUserSettings()));
   const dateField = useRef<HTMLInputElement>(null);
+  const dateButton = useRef<HTMLButtonElement>(null);
+  const mobile = useSyncExternalStore(subscribePhone, phoneMatches);
+  const [options, setOptions] = useState<HTMLElement>();
+  const [optionsBody, setOptionsBody] = useState<HTMLDivElement | null>(null);
+  const [datePicker, setDatePicker] = useState<HTMLElement>();
+  const dateControl = useCallback(() => dateButton.current ?? dateField.current, []);
   const [listLayout, setListLayout] = useState(false);
   const [scrollNow, recenter] = useState(0);
   const [cursor, setCursor] = useState<Cursor>();
@@ -289,8 +326,8 @@ function CalendarWorkspace() {
   }, [knownTaskColors, settings]);
   const [notice, setNotice] = useState<Pick<CalendarChange, "message" | "saved">>();
   const [openTimers, revealTimers] = useState(0);
-  const actions = useCalendarActions(context, slotMinutes, committed, () => dateField.current?.focus({ preventScroll: true }),
-    () => revealTimers(value => value + 1));
+  const actions = useCalendarActions(context, slotMinutes, committed, () => dateControl()?.focus({ preventScroll: true }),
+    () => revealTimers(value => value + 1), dateButton);
 
   function committed({ message, saved, source, owner, clear, select }: CalendarChange) {
     // Apply a replacement only to the current context. The write still belongs to
@@ -365,7 +402,14 @@ function CalendarWorkspace() {
         tasksChanged={() => committed({})} />
       {planningResize.separator}
       <section className="calendar-range" aria-labelledby="calendar-range">
-        <div className="calendar-controls" role="group" aria-label="Calendar controls">
+        {mobile ? <div className="calendar-phone-toolbar" role="group" aria-label="Calendar controls">
+          <button type="button" aria-label="Previous" onClick={() => showDate(moveCalendarDate(context.date, context.view, -1, firstDay))}>‹</button>
+          <button type="button" onClick={today}>Today</button>
+          <button type="button" aria-label="Next" onClick={() => showDate(moveCalendarDate(context.date, context.view, 1, firstDay))}>›</button>
+          <button ref={dateButton} type="button" aria-haspopup="dialog" onClick={event => setDatePicker(event.currentTarget)}>Go to date</button>
+          <button type="button" aria-label="Calendar options" aria-haspopup="dialog"
+            onClick={event => setOptions(event.currentTarget)}>···</button>
+        </div> : <div className="calendar-controls" role="group" aria-label="Calendar controls">
           <div className="calendar-view-switch" role="group" aria-label="Calendar view">
             {(Object.entries(viewLabels) as [CalendarView, string][]).map(([view, label]) =>
               <button key={view} type="button" aria-pressed={context.view === view} onClick={() => showView(view)}>{label}</button>)}
@@ -381,20 +425,34 @@ function CalendarWorkspace() {
           <button type="button" onClick={today}>Today</button>
           <h2 id="calendar-range" className={context.view === "timeGridDay" ? "preview-visually-hidden" : undefined}>{rangeLabel}</h2>
           <div className="calendar-primary-actions">
-            {actions.createControls}
+            {!options && actions.createControls}
             <details className="calendar-more">
               <summary>More</summary>
               <div className="calendar-more-actions"><CalendarMarkdownExport /></div>
             </details>
           </div>
-        </div>
+        </div>}
+        {mobile && <h2 id="calendar-range" className={context.view === "timeGridDay" && !listLayout
+          ? "preview-visually-hidden" : "calendar-phone-range"}>{rangeLabel}</h2>}
+        {datePicker && <GoToDate date={context.date} launcher={datePicker} close={() => setDatePicker(undefined)} go={showDate} fallbackFocus={dateControl} />}
+        {options && <PlanDialog title="Calendar options" launcher={options} cancel={() => setOptions(undefined)}
+          className="calendar-options-sheet" fallbackFocus={dateControl}>
+          <button type="button" className="calendar-options-close" aria-label="Close Calendar options" onClick={() => setOptions(undefined)}>×</button>
+          <div className="calendar-options-views" role="group" aria-label="Calendar view">
+            {(Object.entries(viewLabels) as [CalendarView, string][]).map(([view, label]) =>
+              <button key={view} type="button" aria-pressed={context.view === view} onClick={() => { showView(view); setOptions(undefined); }}>{label}</button>)}
+          </div>
+          {actions.createControls}
+          <div className="calendar-options-range" ref={setOptionsBody} />
+          <CalendarMarkdownExport />
+        </PlanDialog>}
         {actions.recoveries}
         {notice?.message && <p role="status">{notice.message}{notice.saved && <> {" "}
           <a href={calendarHref(calendarPath, { date: localDay(new Date(notice.saved.start_time)), view: context.view,
             entry: notice.saved.id, filter: matchesCalendarFilter(notice.saved, context.filter) ? context.filter : null })}>Open saved entry on its start date</a>
         </>}</p>}
         {/* A→B→A uses a new read owner, even if the first A settled before leaving. */}
-        <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateField, listLayout, readVersion, taskPaints }}
+        <CalendarResults key={calendarReadKey(range)} {...{ range, context, firstDay, slotMinutes, autoScroll, update, dateControl, mobile, optionsBody, listLayout, readVersion, taskPaints }}
           dropTask={canDrop ? (card, date) => planningDrop.current?.(card, date) : undefined}
           selectRange={(start, end) => { actions.selectRange(start, end); setCursor(undefined); }}
           keys={{ enabled: settings.enableVimMotions, cursor, setCursor, newTask: () => requestTask(value => value + 1),
@@ -403,7 +461,7 @@ function CalendarWorkspace() {
           totalsChanged={visible => setSettings(previous => ({ ...previous, totalsVisible: visible }))}
           canGesture={actions.canGesture} editGesture={actions.editGesture}
           canDropToRemove={actions.canDropToRemove} removeFromRail={actions.removeFromRail} railRemovalId={actions.railRemovalId}
-          entryControls={actions.entryControls} toggleLayout={() => setListLayout(previous => !previous)} />
+          entryControls={actions.entryControls} toggleLayout={() => { setListLayout(previous => !previous); setOptions(undefined); }} />
       </section>
     </div>
     {actions.editor}
