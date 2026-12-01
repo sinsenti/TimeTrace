@@ -34,6 +34,7 @@ function Accounting({ stats, focus, statusColor, completion }: {
         <span className="td-badge td-priority"><span className="td-sr">Priority </span>{task.priority || "-"}</span>
       </div>
     </header>
+    <p className="td-mobile-only td-breakdown-label">Task time breakdown · Own task only</p>
     <dl className="td-accounting">
       <div><dt>{task.is_recurring ? "Estimate per occurrence" : "Estimate"}</dt><dd>{task.estimated_minutes == null ? "—" : `${task.estimated_minutes} min`}</dd></div>
       <div><dt>Logged</dt><dd className="td-logged">{stats.logged_hours} h</dd></div>
@@ -49,9 +50,17 @@ function Accounting({ stats, focus, statusColor, completion }: {
   </section>;
 }
 
+function SectionJumps() {
+  return <nav className="td-section-jumps" aria-label="Task sections">
+    {[["details-title", "Summary"], ["task-properties", "Properties"], ["task-hierarchy", "Subtasks"],
+      ["task-history", "History"], ["td-postmortem", "Review"]].map(([id, label]) =>
+      <a key={id} href={`#${id}`} onClick={() => document.getElementById(id)?.focus({ preventScroll: true })}>{label}</a>)}
+  </nav>;
+}
+
 function History({ stats }: { stats: Stats }) {
   return <section className="panel td-panel" aria-labelledby="task-history">
-    <h2 id="task-history">Own session history</h2>
+    <h2 id="task-history" tabIndex={-1}>Own session history</h2>
     <p>Only rows linked directly to this task, not its descendants or projected occurrences. Not every row represents performed work.</p>
     {stats.sessions.length === 0 ? <p>No own history.</p> : <ul className="td-history">{stats.sessions.map(row => {
       const date = row.start_time ? new Date(row.start_time) : null;
@@ -192,6 +201,7 @@ export function TaskWorkspace({ id, returnTo, inline }: {
         {task.parent_id && <Parent key={task.parent_id} id={task.parent_id} returnTo={returnTo} newTab={Boolean(inline)} />}
         <Accounting stats={ready} focus={heading} statusColor={snapshot.statuses.find(row => row.name === task.status)?.color}
           completion={descendantCompletion(snapshot.tree, isCompleted)} />
+        {!inline && <SectionJumps />}
         <p className="td-accounting-note">Own-task totals only. Logged counts closed session rows ended by the measurement time. Scheduled ahead includes future closed rows and saved plans. Open or straddling rows, running timers and virtual occurrences are excluded. These totals do not certify individual legacy rows as performed work.</p>
       </>}
       <div className="td-actions td-context-actions">
@@ -205,7 +215,8 @@ export function TaskWorkspace({ id, returnTo, inline }: {
       </div>
       {ready && snapshot && task && <>
         <Properties task={task} statuses={snapshot.statuses} blocked={blocked} onDirty={inline ? setPropertiesDirty : undefined} submit={(body, launcher) => update(id, body, launcher)} />
-        <Hierarchy root={snapshot.tree} actions={{ blocked, isCompleted, returnTo, select: inline?.select,
+        <Hierarchy root={snapshot.tree} mobileCompletion={!inline ? descendantCompletion(snapshot.tree, isCompleted) : undefined}
+          actions={{ blocked, isCompleted, returnTo, select: inline?.select,
           add: (parent, launcher) => setChild({ parent, launcher }), remove: node => void remove(node),
           toggle: (node, launcher) => void update(node.id, { status: isCompleted(node.status)
             ? snapshot.statuses.find(row => !row.is_completed && !row.is_scheduled_trigger)?.name ?? "To Do"

@@ -90,9 +90,15 @@ export function descendantCompletion(root: Node, isCompleted: TreeActions["isCom
   return { completed, total };
 }
 
-export function Hierarchy({ root, actions }: { root: Node; actions: TreeActions }) {
+export function Hierarchy({ root, actions, mobileCompletion }: {
+  root: Node; actions: TreeActions; mobileCompletion?: ReturnType<typeof descendantCompletion>;
+}) {
   return <section className="panel td-panel" aria-labelledby="task-hierarchy">
-    <h2 id="task-hierarchy">Subtasks hierarchy</h2>
+    <h2 id="task-hierarchy" tabIndex={-1}>Subtasks hierarchy</h2>
+    {mobileCompletion && mobileCompletion.total > 0 && <div className="td-mobile-only td-descendant-progress">
+      <p id="td-mobile-subtask-progress">Subtasks completion · {mobileCompletion.completed} of {mobileCompletion.total} descendants complete</p>
+      <progress className="td-progress" aria-labelledby="td-mobile-subtask-progress" max={mobileCompletion.total} value={mobileCompletion.completed} />
+    </div>}
     <button type="button" disabled={actions.blocked} onClick={e => actions.add(root, e.currentTarget)}>Add subtask</button>
     {root.subtasks.length ? <Children nodes={root.subtasks} actions={actions} /> : <p>No subtasks.</p>}
   </section>;

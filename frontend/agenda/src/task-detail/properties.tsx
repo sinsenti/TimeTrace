@@ -123,7 +123,7 @@ export function Properties({ task, statuses, blocked, submit, onDirty }: {
   }
 
   return <section className="panel td-panel td-properties" aria-labelledby="task-properties">
-    <h2 id="task-properties">Edit task properties</h2>
+    <h2 id="task-properties" tabIndex={-1}>Edit task properties</h2>
     <form onSubmit={save} onKeyDown={event => {
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.repeat && !event.nativeEvent.isComposing) {
         event.preventDefault(); event.currentTarget.requestSubmit();
