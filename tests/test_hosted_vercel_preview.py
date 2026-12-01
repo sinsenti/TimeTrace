@@ -62,7 +62,7 @@ def test_preview_schema_checked_before_first_request_without_lifespan_and_after_
             {"origin": ORIGIN, "sec-fetch-site": "same-site"},
         ):
             assert client.post("/timers", json={"operation_id": "not-executed"}, headers=headers).status_code == 403
-        assert client.post("/timers", data="{}", headers={"content-type": "text/plain"}).status_code == 403
+        assert client.post("/timers", content="{}", headers={"content-type": "text/plain"}).status_code == 403
         check.assert_not_called()
         failed = client.get("/health")
         assert failed.status_code == 503
