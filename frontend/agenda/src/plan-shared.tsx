@@ -4,8 +4,9 @@ import { AgendaDialogPortal } from "./agenda-dialog-host";
 import type { SavedPlan } from "./plan-api";
 import "./plan.css";
 
-export function PlanDialog({ title, launcher, cancel, initialFocus, children }: {
-  title: string; launcher: HTMLElement; cancel: () => void; initialFocus?: string; children: ReactNode;
+export function PlanDialog({ title, launcher, cancel, initialFocus, fallbackFocus, children }: {
+  title: string; launcher: HTMLElement; cancel: () => void; initialFocus?: string;
+  fallbackFocus?: () => HTMLElement | null; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -17,11 +18,11 @@ export function PlanDialog({ title, launcher, cancel, initialFocus, children }: 
     (target ?? heading.current)?.focus();
     return () => {
       requestAnimationFrame(() => {
-        if (launcher.isConnected && !launcher.matches(":disabled")) launcher.focus();
-        else (document.getElementById("details-title") ?? document.getElementById("calendar-entry-title"))?.focus();
+        if (launcher.isConnected && launcher.getClientRects().length && !launcher.matches(":disabled")) launcher.focus();
+        else (fallbackFocus?.() ?? document.getElementById("details-title") ?? document.getElementById("calendar-entry-title"))?.focus();
       });
     };
-  }, [launcher, initialFocus]);
+  }, [launcher, initialFocus, fallbackFocus]);
   // A pending or replacement view can disable or remove the focused control.
   useLayoutEffect(() => {
     const node = dialog.current;

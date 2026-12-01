@@ -1,13 +1,13 @@
 /* Only mobile Agenda renders these controls. Native dialogs remain above the dock. */
 html:has(.agenda-timer-dock) {
   --agenda-dock-clearance: calc(6.5rem + env(safe-area-inset-bottom, 0px));
-  scroll-padding-bottom: var(--agenda-dock-clearance);
+  scroll-padding-bottom: calc(var(--agenda-dock-clearance) + var(--tt-phone-tabs-height, 0px));
 }
 .agenda-page:has(.agenda-timer-dock) .agenda-preview-body { padding-block-end: var(--agenda-dock-clearance); }
 .agenda-preview-body .agenda-timer-dock {
   position: fixed;
   inset-inline: max(.5rem, env(safe-area-inset-left, 0px)) max(.5rem, env(safe-area-inset-right, 0px));
-  inset-block-end: calc(.5rem + env(safe-area-inset-bottom, 0px));
+  inset-block-end: calc(.5rem + var(--tt-phone-tabs-height, 0px) + env(safe-area-inset-bottom, 0px));
   z-index: 20;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
