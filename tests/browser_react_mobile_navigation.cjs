@@ -187,10 +187,25 @@ for (const [width, uncertain] of [[390, false], [1440, true]]) test(`Calendar ke
         assert.equal((await toggle.innerText()).includes('Assignment needs review'), uncertain);
         await toggle.click();
         await recovery.waitFor();
-        assert.equal(await recovery.getByRole('button', { name: 'Check / retry exact assignment' }).isEnabled(), uncertain);
-        if (!uncertain) {
-            await recovery.getByRole('button', { name: 'Show saved assignment choices' }).click();
-            await panel.getByRole('heading', { name: 'Saved taskless work — optional assignment' }).waitFor();
+        const retry = recovery.getByRole('button', { name: 'Check or retry assignment' });
+        const reopen = recovery.getByRole('button', { name: 'Assign saved time' });
+        if (uncertain) {
+            assert(await retry.isEnabled());
+            assert.equal(await reopen.count(), 0);
+        } else {
+            assert.equal(await retry.count(), 0);
+            await reopen.click();
+            await panel.getByRole('heading', { name: 'Assign saved time' }).waitFor();
+            const check = panel.getByRole('checkbox', { name: /10:00.*10:15/ });
+            assert(await check.isChecked());
+            assert.equal(await check.getAttribute('value'), 'work-fixture');
+            const assign = panel.getByRole('button', { name: 'Assign to task', exact: true });
+            assert(await assign.isEnabled());
+            await check.uncheck();
+            assert(await assign.isDisabled());
+            assert.equal(await panel.getByRole('button', { name: 'Refresh saved entries' }).count(), 0);
+            await panel.getByRole('button', { name: 'Keep unassigned', exact: true }).click();
+            await reopen.waitFor();
         }
         await toggle.click();
         assert.equal(await panel.getByRole('region', { name: 'Optional saved work assignment' }).count(), 0);

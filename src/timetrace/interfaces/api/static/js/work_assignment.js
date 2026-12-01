@@ -83,25 +83,55 @@ function createWorkAssignmentController({api,storage,onState,operationId=()=>cry
 }
 if(typeof module!=='undefined')module.exports={createWorkAssignmentController};
 function mountWorkAssignment(root,{api,storage,onRecoveryChange}) {
-    let shown=null,leaveTaskless;const selected=new Set();
-    const status=document.createElement('p');status.setAttribute('role','status');
-    const body=document.createElement('div');root.append(status,body);
+    let shown=null,leaveTaskless,assign;const selected=new Set();
+    const status=document.createElement('p');status.setAttribute('role','status');status.tabIndex=-1;
+    const body=document.createElement('div');body.className='assignment-form';
+    const recovery=document.createElement('div');recovery.dataset.assignmentRecovery='';
+    const hint=document.createElement('p');
+    const retry=button('Check or retry assignment',()=>controller.retry());
+    const reopen=button('Assign saved time',()=>{
+        controller.reopen();
+        body.querySelector('h3')?.focus();
+    });
+    const next=button('Review next saved batch',()=>controller.dismiss());
+    recovery.append(hint,reopen,retry,next);root.append(status,body,recovery);
     function button(label,action){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',action);return b;}
+    function localTime(value){
+        if(!value)return 'Time unavailable';
+        const date=new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value)?value:`${value}Z`);
+        return Number.isNaN(+date)?value:date.toLocaleString();
+    }
     function render(state){
-        onRecoveryChange?.(state.journal?.outcome === 'uncertain');
-        status.textContent=state.message;root.hidden=!state.prompt;
+        const uncertain=state.journal?.outcome==='uncertain';
+        const assigned=state.journal?.outcome==='acknowledged';
+        onRecoveryChange?.(uncertain);
+        const active=document.activeElement;
+        const wasEditing=body.contains(active)||active===retry;
+        status.textContent=uncertain&&state.pending?'Assignment in progress…':state.message;
+        root.hidden=!state.prompt||(assigned&&!state.message&&!state.queued.length);
         if(!state.prompt)return;
-        body.hidden=state.prompt.hidden;
+        body.hidden=state.prompt.hidden||uncertain||assigned;
+        reopen.hidden=uncertain||assigned||!state.prompt.hidden;
+        retry.hidden=!uncertain;
+        retry.disabled=state.pending||state.blocked;
+        next.hidden=!assigned||!state.queued.length;
+        recovery.hidden=reopen.hidden&&retry.hidden&&next.hidden;
+        hint.hidden=assigned;
+        hint.textContent=uncertain?'Your time is saved. The task assignment was not confirmed. Check it before making another assignment.'
+            :'Your time is saved without a task. Add it to a task if you want to.';
         const manifest=JSON.stringify([state.prompt.stop_id,state.prompt.works]);
         if(shown!==manifest){
             shown=manifest;selected.clear();body.replaceChildren();
-            const heading=document.createElement('h3');heading.textContent='Saved taskless work — optional assignment';body.append(heading);
-            const info=document.createElement('p');info.textContent='Stop is already saved. Assign only the explicitly listed records, or leave them taskless.';body.append(info);
+            const heading=document.createElement('h3');heading.textContent='Assign saved time';heading.tabIndex=-1;body.append(heading);
+            const info=document.createElement('p');info.textContent='Your time is already saved. Choose which entries to add to a task.';body.append(info);
+            const entries=document.createElement('fieldset');entries.className='assignment-entries';
+            const legend=document.createElement('legend');legend.textContent='Saved entries';entries.append(legend);body.append(entries);
             for(const w of state.prompt.works){
                 const checked=(state.prompt.selected_ids||state.prompt.works.map(w=>w.id)).includes(w.id);
-                if(checked)selected.add(w.id);const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=checked;
+                if(checked)selected.add(w.id);const label=document.createElement('label'),check=document.createElement('input');
+                check.type='checkbox';check.checked=checked;check.value=w.id;
                 check.addEventListener('change',()=>{check.checked?selected.add(w.id):selected.delete(w.id);controller.select([...selected]);});
-                label.append(check,document.createTextNode(` ${w.id} · ${w.start_time||''} → ${w.end_time||''} `));body.append(label,document.createElement('br'));
+                label.append(check,document.createTextNode(`${localTime(w.start_time)} – ${localTime(w.end_time)}`));entries.append(label);
             }
             const mode=document.createElement('select');mode.setAttribute('aria-label','Assignment destination type');
             for(const [value,text] of [['existing','Existing task'],['new','Create task and assign']]){const o=document.createElement('option');o.value=value;o.textContent=text;mode.append(o);}
@@ -116,17 +146,26 @@ function mountWorkAssignment(root,{api,storage,onRecoveryChange}) {
             }).catch(()=>{if(shown===manifest&&tasks.isConnected&&!state.prompt.hidden)status.textContent='Task list unavailable. Saved work remains safe; retry by reopening.';});
             function edit(){tasks.hidden=mode.value!=='existing';title.hidden=mode.value!=='new';controller.edit(mode.value==='existing'?{kind:'existing',task_id:tasks.value}:{kind:'new',task_draft:{title:title.value}});}
             mode.addEventListener('change',edit);tasks.addEventListener('change',edit);title.addEventListener('input',edit);
-            leaveTaskless=button('Leave taskless',()=>controller.dismiss());
-            tasks.hidden=mode.value!=='existing';title.hidden=mode.value!=='new';body.append(mode,tasks,title,
-                button('Assign selected saved work',()=>controller.assign([...selected])),
-                button('Refresh exact targets',()=>controller.refetchTargets()),leaveTaskless);
+            leaveTaskless=button('Keep unassigned',()=>{
+                controller.dismiss();
+                if(!reopen.hidden)reopen.focus();
+                else body.querySelector('h3')?.focus();
+            });
+            const destination=document.createElement('div');destination.className='assignment-destination';
+            tasks.hidden=mode.value!=='existing';title.hidden=mode.value!=='new';destination.append(mode,tasks,title);
+            const actions=document.createElement('div');actions.className='assignment-actions';
+            assign=button('Assign to task',()=>controller.assign([...selected]));assign.className='assignment-primary';
+            actions.append(assign,leaveTaskless);
+            const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='More options';
+            details.append(summary,button('Refresh saved entries',()=>controller.refetchTargets()));
+            body.append(destination,actions,details);
         }
-        for(const control of body.querySelectorAll('button,input,select'))control.disabled=state.pending||state.blocked||state.journal?.outcome==='uncertain';
+        for(const control of body.querySelectorAll('button,input,select'))control.disabled=state.pending||state.blocked||uncertain;
+        const destination=state.prompt.destination;
+        if(!selected.size || !(destination.kind==='existing' ? destination.task_id : destination.task_draft?.title?.trim())) assign.disabled=true;
         if(state.refreshingTargets)leaveTaskless.disabled=false;
-        let recovery=root.querySelector('[data-assignment-recovery]');
-        if(!recovery){recovery=document.createElement('div');recovery.dataset.assignmentRecovery='';recovery.append(button('Check / retry exact assignment',()=>controller.retry()),button('Show saved assignment choices',()=>controller.reopen()),button('Dismiss assignment prompt',()=>controller.dismiss()));root.append(recovery);}
-        recovery.hidden=!state.prompt.hidden&&state.journal?.outcome!=='uncertain';
-        recovery.querySelector('button').disabled=state.pending||state.journal?.outcome!=='uncertain';
+        if(wasEditing&&uncertain&&state.pending)status.focus({preventScroll:true});
+        if(active===status&&!state.pending&&uncertain&&!retry.disabled)retry.focus({preventScroll:true});
     }
     const controller=createWorkAssignmentController({api,storage,onState:render});render(controller.snapshot());
     const offer=event=>controller.offer(event.detail);

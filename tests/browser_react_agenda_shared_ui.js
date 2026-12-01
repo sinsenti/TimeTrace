@@ -138,7 +138,7 @@ async function probeReactAgendaAssignment(loseReply = false) {
   await wait(assignment, 'Acknowledged taskless Stop did not offer optional assignment');
   const checkboxes = [...assignment().querySelectorAll('input[type=checkbox]')];
   check(checkboxes.length === 1 && checkboxes[0].checked, 'Assignment did not name precisely the saved interval');
-  const id = checkboxes[0].parentElement.textContent.trim().split(' · ')[0];
+  const id = checkboxes[0].value;
   const before = await api(`/recorded-work/${id}`);
   check(before.task_id === null, 'Work must be saved taskless before assignment');
   const dropdown = assignment().querySelector('[aria-label="Assignment existing task"]');
@@ -161,8 +161,8 @@ async function probeReactAgendaAssignment(loseReply = false) {
     return response;
   };
   try {
-    await click('Assign selected saved work', assignment());
-    if (loseReply) await click('Check / retry exact assignment', assignment());
+    await click('Assign to task', assignment());
+    if (loseReply) await click('Check or retry assignment', assignment());
     await wait(() => assignment()?.textContent.includes('Saved work assigned.'), 'Assignment was not acknowledged');
     const after = await api(`/recorded-work/${id}`);
     check(after.task_id === task.id && after.revision === before.revision + 1, 'Assignment did not update exactly the saved interval once');

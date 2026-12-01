@@ -345,9 +345,11 @@ repeated runs. Desktop and phone-width checks are not physical-device acceptance
   and Resume work use the same timer writer and captured generation/revision. A lost result uses
   the timer operation's existing check or same-request retry. Configure goals and future defaults
   on Focus & goals; the selected timer link opens its exact Focus settings when still available.
-- An acknowledged Stop with eligible taskless work offers the existing optional assignment, one
-  exact batch at a time. Leaving it taskless does not alter the save. Assign to an existing task or
-  explicitly create a task and assign. The assignment's separate journal checks the retained
+- Saving time from an unassigned timer offers **Assign saved time**, one batch at a time. Select
+  the saved entries by their local start and end times, then **Assign to task** or **Keep unassigned**.
+  The existing/new task choice never changes the recorded times. **More options** contains the
+  read-only refresh. **Check or retry assignment** appears only for an unconfirmed assignment.
+  The assignment's separate journal checks the retained
   receipt and never repeats Stop. A confirmed assignment refreshes History without closing editors;
   its success message clears when a different batch opens.
 
