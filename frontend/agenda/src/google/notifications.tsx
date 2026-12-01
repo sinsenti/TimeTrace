@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { PlanDialog } from "../plan-shared";
 import { interval } from "../ledger";
 import { google, googleId, roleLabel, type Action, type Publication } from "./api";
 import { useGoogle, useGoogleCommand, useGoogleRead, useInbox, usePublications } from "./state";
@@ -241,22 +240,21 @@ function ActionDetails({ item }: { item: Action }) {
   </>;
 }
 
-export function GoogleNotifications() {
+export function useGoogleNotifications() {
   const { status, refresh } = useGoogle();
   const { data, error } = useInbox();
-  const [launcher, setLauncher] = useState<HTMLButtonElement>();
   const [selection, setSelection] = useState<string>();
   const [showHistory, setShowHistory] = useState(false);
-  if (!status?.connected) return null;
+  const open = () => {
+    setSelection(undefined);
+    if (status?.connected) refresh();
+  };
+  if (!status?.connected) return { count: 0, open, section: null };
   const items = data?.groups.flatMap(group => group.items) ?? [];
   const selected = items.find(item => item.id === selection);
   const active = items.filter(item => item.state !== "resolved" && !item.dismissed);
   const actionable = active.filter(item => ["review", "failure", "stale"].includes(item.state)).length;
-  return <>
-    <button type="button" onClick={event => { setLauncher(event.currentTarget); setSelection(undefined); refresh(); }}>
-      Notifications{actionable > 0 && <span aria-label={`${actionable} actionable groups`}> ({actionable})</span>}
-    </button>
-    {launcher && <PlanDialog title="Notifications" launcher={launcher} cancel={() => setLauncher(undefined)}>
+  const section = <section aria-label="Google Calendar">
       <h3>Google Calendar</h3>
       {status.paused && <p>Google Calendar sync is paused.</p>}
       {error && <p role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
@@ -271,7 +269,6 @@ export function GoogleNotifications() {
         </li>)}</ul>
         <label><input type="checkbox" checked={showHistory} onChange={event => setShowHistory(event.currentTarget.checked)} /> Include dismissed notices and recent resolutions</label>
       </>}
-      <button type="button" onClick={() => setLauncher(undefined)}>Close Notifications</button>
-    </PlanDialog>}
-  </>;
+  </section>;
+  return { count: actionable, open, section };
 }

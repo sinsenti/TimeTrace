@@ -7,7 +7,7 @@ import { PlanRecovery, usePlanSafetyHold } from "../plan-confirmation";
 import { PreviewNavigation } from "../preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
 import { TaskToTime } from "../task-to-time";
-import { TimerWorkspaceProvider, useTimerWorkspace } from "../timer-workspace";
+import { useTimerWorkspace } from "../timer-workspace";
 import { FocusSettings, type Target } from "./focus";
 import { GoalSettingsPanels } from "./goals";
 import "./page.css";
@@ -80,6 +80,4 @@ function FocusPage() {
   </main>;
 }
 
-export default function FocusSettingsPage() {
-  return <TimerWorkspaceProvider><FocusPage /></TimerWorkspaceProvider>;
-}
+export default FocusPage;

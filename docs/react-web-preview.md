@@ -31,6 +31,23 @@ and receipt recovery. Stop keeps the actual intervals and primary actions visibl
 and optional schedule actions are expandable. Live fragments come from the workspace's authoritative
 snapshot.
 
+## Shared Notifications ([#95](https://github.com/sinsenti/TimeTrace/issues/95))
+
+**Notifications** is available on every React page, even with Google Calendar disconnected. The
+header count includes current timer notices plus the existing Google Calendar action count. The
+count changes without opening the dialog or sending an extra desktop or browser alert.
+
+- Two-hour timer warnings, completed focus periods, and completed breaks use the existing timer
+  alerts. **Dismiss notice** acknowledges the alert without changing the timer.
+- Each unresolved timer inactivity gap has its own notice. **Review gap** opens the existing
+  decision controls for that gap. Opening the review does not clear the notice; saving the
+  decision does. A gap with no observed return cannot be resolved yet.
+- **Save not confirmed** means a recoverable timer operation is still unconfirmed in this browser
+  tab. **Check saved operation** reads its status without sending the write again. A confirmed
+  result clears the notice. Ordinary successful saves and non-timer editors do not add notices.
+  The timer operation journal remains scoped to the current tab.
+- The Google Calendar section and its existing review and dismissal behavior remain unchanged.
+
 ## Calendar read slice ([#110](https://github.com/sinsenti/TimeTrace/issues/110))
 
 - URL context is `date` (browser local calendar date), `view` (`timeGridDay`, `timeGridThreeDay`,

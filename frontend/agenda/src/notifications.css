@@ -1,0 +1,13 @@
+.notifications-launcher .notifications-count {
+  display: inline-block;
+  min-inline-size: 1.4em;
+  margin-inline-start: .4em;
+  padding-inline: .25em;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.timer-notifications-list { padding-inline-start: 1.25rem; }
+.timer-notifications-list li + li { margin-block-start: .75rem; }
+.timer-notifications-list li > div { margin-block-start: .25rem; }

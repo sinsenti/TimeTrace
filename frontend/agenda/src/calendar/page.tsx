@@ -17,7 +17,6 @@ import { agendaHandoff } from "./handoff";
 import { useCalendarActions, type CalendarChange } from "./actions";
 import { CalendarMarkdownExport } from "./markdown-export";
 import { CalendarTimers } from "./timers";
-import { TimerWorkspaceProvider } from "../timer-workspace";
 import { CalendarPlanning, type PlanningDrop } from "./planning";
 import { usePlanningResize } from "./planning-resize";
 import { useCalendarKeys, type Cursor } from "./keyboard";
@@ -420,6 +419,4 @@ function CalendarWorkspace() {
   </main>;
 }
 
-export default function CalendarPage() {
-  return <TimerWorkspaceProvider><CalendarWorkspace /></TimerWorkspaceProvider>;
-}
+export default CalendarWorkspace;
