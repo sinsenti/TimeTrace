@@ -30,39 +30,45 @@ export type Actions = {
   reorder: (id: string, reference: string) => void;
 };
 
-function Summary({ task, parent, context, actions, disabled }: {
-  task: Task; parent?: Task; context: Context; actions: Actions; disabled: boolean;
+function Summary({ task, parent, status, context, actions, disabled }: {
+  task: Task; parent?: Task; status?: Status; context: Context; actions: Actions; disabled: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const grouped = context.view === "grouped";
   const badge = dateBadge(task);
   const href = taskDetailsFromBoard(task.id, context);
-  return <article aria-label={task.title} className="tasks-card">
+  return <article aria-label={task.title} className={`tasks-card${expanded ? " tasks-card--expanded" : ""}`}>
     <div className="tasks-card-copy">
       <div className="tasks-card-title">
         <h3><a href={href} target="_blank" rel="noopener" draggable={false}>{task.title}</a></h3>
+        {grouped && <span className="tasks-chip tasks-row-status"><span className="tasks-sr">Status: </span>{status?.name ?? task.status}</span>}
         {(context.view !== "kanban" || task.status.toLowerCase() !== "ongoing") && <span className="tasks-chip tasks-estimate">
           <span className="tasks-sr">Estimate: </span>{duration(task.estimated_minutes)}
         </span>}
       </div>
-      {task.parent_id && <p className="muted">Subtask of {parent?.title || "another task"}</p>}
-      {task.description && <p className="tasks-description">{task.description}</p>}
+      {task.parent_id && <p className="muted tasks-secondary">Subtask of {parent?.title || "another task"}</p>}
+      {task.description && <p className="tasks-description tasks-secondary">{task.description}</p>}
       {(task.tags || badge) && <div className="tasks-chips">
-        {task.tags && <span className="tasks-tags" role="group" aria-label="Tags">
+        {task.tags && <span className="tasks-tags tasks-secondary" role="group" aria-label="Tags">
           {task.tags.split(/[\s,]+/).filter(Boolean).map((tag, index) => <span className="tasks-chip" key={index}>{tag}</span>)}
         </span>}
         {badge && <span className={`tasks-chip${badge.urgent ? " tasks-urgent" : ""}`}>{badge.text}</span>}
       </div>}
-      {context.view !== "kanban" && task.attachments && <p>Links: {task.attachments}</p>}
+      {context.view !== "kanban" && task.attachments && <p className="tasks-secondary">Links: {task.attachments}</p>}
     </div>
     <div className="tasks-card-footer">
-      <p className="tasks-card-meta">{task.category && <span>{task.category}</span>}
+      <p className="tasks-card-meta tasks-secondary">{task.category && <span>{task.category}</span>}
         {task.is_recurring && <span>Recurring</span>}
         <span className="tasks-chip tasks-priority"><span className="tasks-sr">Priority: </span>{task.priority || "-"}</span>
       </p>
       <div className="tasks-actions tasks-card-actions">
-        <button disabled={disabled} onClick={event => actions.edit(task, event.currentTarget)}>Edit<span className="tasks-sr"> {task.title}</span></button>
+        <button className="tasks-secondary" disabled={disabled} onClick={event => actions.edit(task, event.currentTarget)}>Edit<span className="tasks-sr"> {task.title}</span></button>
         <button disabled={disabled} onClick={event => actions.chooseStatus(task, event.currentTarget)}>Move<span className="tasks-sr"> {task.title}</span></button>
         {context.view === "grouped" && <>
-          <button disabled={disabled} onClick={event => actions.schedule(task, event.currentTarget)}>Schedule session</button>
+          <button className="tasks-secondary" disabled={disabled} onClick={event => actions.schedule(task, event.currentTarget)}>Schedule session</button>
+          <button type="button" className="tasks-row-disclosure" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+            {expanded ? "Less" : "More"}<span className="tasks-sr"> about {task.title}</span>
+          </button>
         </>}
       </div>
     </div>
@@ -85,7 +91,7 @@ export function TaskBoard({ board, context, filter, actions, disabled, selectOut
   const byId = new Map(tasks.map(task => [task.id, task]));
   const statusByTask = new Map(found.map(task => [task.id, taskStatus(task, statuses)]));
   const hidden = found.filter(task => statusByTask.get(task.id)?.is_hide_by_default).length;
-  const summary = (task: Task) => <Summary task={task} parent={byId.get(task.parent_id ?? "")}
+  const summary = (task: Task) => <Summary task={task} parent={byId.get(task.parent_id ?? "")} status={statusByTask.get(task.id)}
     context={context} actions={actions} disabled={disabled} />;
   if (context.view === "outline") {
     const matched = found.filter(task => !statusByTask.get(task.id)?.is_hide_by_default);

@@ -91,6 +91,21 @@
 .tasks-groups .tasks-card-meta { font-size: .75rem; }
 .tasks-groups .tasks-card-footer { margin-top: .45rem; }
 .tasks-groups .tasks-card-actions a { padding-inline: .25rem; }
+.tasks-row-status, .tasks-row-disclosure { display: none; }
+@media (width < 50rem) {
+  .tasks-groups .tasks-card { padding: .55rem .65rem; }
+  .tasks-groups .tasks-card-copy { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; }
+  .tasks-groups .tasks-card-title, .tasks-groups .tasks-chips { display: contents; }
+  .tasks-groups .tasks-card-title h3 { flex-basis: 100%; margin: 0; }
+  .tasks-groups .tasks-estimate { max-width: 100%; }
+  .tasks-groups .tasks-row-status { display: inline-block; }
+  .tasks-groups .tasks-card-copy > .tasks-secondary, .tasks-groups .tasks-tags { flex-basis: 100%; order: 1; margin: .15rem 0 0; }
+  .tasks-groups .tasks-card:not(.tasks-card--expanded) .tasks-secondary { display: none; }
+  .tasks-groups .tasks-card-footer { margin-top: .25rem; }
+  .tasks-groups .tasks-card-actions { margin-inline-start: auto; }
+  .tasks-groups .tasks-card-actions button { min-height: 44px; padding-inline: .65rem; }
+  .tasks-groups .tasks-row-disclosure { display: inline-block; }
+}
 .tasks-outline-workspace { display: grid; gap: .85rem; }
 .tasks-outline-rail {
   min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--line);
