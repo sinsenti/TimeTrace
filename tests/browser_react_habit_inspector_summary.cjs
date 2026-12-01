@@ -92,6 +92,22 @@ async function fixture(width, appearance = 'light', rows = fixtures()) {
         } };
 }
 
+test('Phone daily progress separates equal bars and keeps exact counts available', async () => {
+    const f = await fixture(320);
+    try {
+        const card = f.page.locator('.habit-daily-progress');
+        await card.getByRole('heading', { name: 'Habits completed per day', exact: true }).waitFor();
+        const bars = await card.locator('.habit-preview-bars > div > span').evaluateAll(nodes =>
+            nodes.map(el => ({ cell: el.parentElement.clientWidth, width: el.clientWidth, height: el.clientHeight })));
+        assert.equal(bars.length, 6);
+        assert(bars.every(bar => bar.width < bar.cell));
+        assert(bars[0].height > bars[1].height && bars[1].height === bars[2].height && bars[1].height > 0);
+        assert.equal(bars[3].height, 0);
+        await card.getByText('Daily counts', { exact: true }).click();
+        assert.deepEqual(await card.locator('dd').allTextContents(), ['3', '2', '2', '0', '0', '0']);
+    } finally { await f.close(); }
+});
+
 async function stats(card) {
     return card.locator('dl > div').evaluateAll(nodes => Object.fromEntries(nodes.map(node =>
         [node.querySelector('dt').textContent, node.querySelector('dd').textContent.replace(/\s+/g, ' ').trim()])));

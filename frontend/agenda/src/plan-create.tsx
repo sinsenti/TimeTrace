@@ -30,12 +30,15 @@ declare const planCreateSafety: {
 
 export function planCreatePending() { return planCreateSafety.pending(); }
 
-function TaskPicker({ select, suggest = false }: { select: (task: { id: string; title: string }) => void; suggest?: boolean }) {
+function TaskPicker({ select, suggest = false, popup = false }: {
+  select: (task: { id: string; title: string }) => void; suggest?: boolean; popup?: boolean;
+}) {
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const { read, retry } = useRead(suggest ? findCalendarDraftTasks : findPlanTasks, query.trim(), 200);
   return <div className="plan-picker">
-    <label>Find a task<input data-draft-task-search ref={search} type="search" value={query} maxLength={200} onChange={e => setQuery(e.target.value)} /></label>
+    <label>Find a task<input data-draft-task-search ref={search} type="search" value={query} maxLength={200}
+      placeholder={popup ? "Search by task title" : undefined} onChange={e => setQuery(e.target.value)} /></label>
     {read.status === "loading" && <p role="status">Loading tasks…</p>}
     {read.status === "failed" && <p role="alert">Could not load tasks. <button type="button" onClick={event => {
       // Move focus before Retry disappears; the response does not own focus.
@@ -43,11 +46,15 @@ function TaskPicker({ select, suggest = false }: { select: (task: { id: string; 
       retry();
     }}>Retry tasks</button></p>}
     {read.status === "ready" && (read.data.suggestions.length === 0 ? <p>No matching tasks.</p> :
-      <ul aria-label={suggest && !query.trim() ? "Suggested tasks" : "Tasks for this plan"}>{read.data.suggestions.map(task => <li key={task.id}>
-        <button type="button" onClick={() => select(task)}>
-          {task.title}{task.parent_title && ` · ${task.parent_title}`} · {task.id.slice(-8)}
-        </button>
-      </li>)}</ul>)}
+      <>
+        {popup && !query.trim() && <p className="plan-task-suggestions-label">Suggested tasks</p>}
+        <ul aria-label={suggest && !query.trim() ? "Suggested tasks" : "Tasks for this plan"}>{read.data.suggestions.map(task => <li key={task.id}>
+          <button type="button" onClick={() => select(task)}>
+            {popup ? <><span><strong>{task.title}</strong>{task.parent_title && <small>{task.parent_title}</small>}</span>
+              <span aria-hidden="true">›</span></> : <>{task.title}{task.parent_title && ` · ${task.parent_title}`} · {task.id.slice(-8)}</>}
+          </button>
+        </li>)}</ul>
+      </>)}
   </div>;
 }
 
@@ -83,7 +90,9 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
   const [notes, setNotes] = useState("");
   const [tags, setTags] = useState(initialTags);
   const [task, setTask] = useState(initialTask);
-  const [chooseTask, setChooseTask] = useState(Boolean(createDraftTask));
+  // Keep the editor's native fields and task-picker owner stable if the phone rotates while editing.
+  const [phone] = useState(() => matchMedia("(max-width: 44rem)").matches);
+  const [chooseTask, setChooseTask] = useState(Boolean(createDraftTask) && !phone);
   const [loadingTags, setLoadingTags] = useState(false);
   const taskToggle = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
@@ -174,8 +183,23 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
     finally { lock.current = false; setPending(false); }
   }
 
-  return <PlanDialog title={options?.title ?? "Plan session"} launcher={launcher} cancel={cancel}
-    initialFocus={createDraftTask && !options ? "[data-draft-task-search]" : undefined}>
+  async function pickTask(value: PlanTask) {
+    if (loadingTags) return;
+    if (createDraftTask && !tags.trim()) {
+      setLoadingTags(true);
+      try {
+        const defaults = await readCalendarTaskTags(value.id);
+        setTags(current => current.trim() ? current : defaults);
+      } catch (failure) { setError((failure as Error).message); }
+      finally { setLoadingTags(false); }
+    }
+    setTask(value);
+    setChooseTask(false);
+    if (!phone) requestAnimationFrame(() => taskToggle.current?.focus());
+  }
+
+  return <><PlanDialog title={options?.title ?? "Plan session"} launcher={launcher} cancel={cancel}
+    initialFocus={createDraftTask && !options && !phone ? "[data-draft-task-search]" : undefined}>
     {initialHold.broken ? <>
       <p role="alert">Plan-create safety storage is unavailable or unreadable. No new plan can be saved.</p>
       <button type="button" onClick={close}>Close</button>
@@ -205,7 +229,7 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
       <p>Scheduling time does not record work.</p>
       <fieldset disabled={pending || loadingTags}>
         <div className="plan-times">
-          {createDraftTask ? <>
+          {createDraftTask && !phone ? <>
             <CalendarTimeField label="Start" value={start} change={setStart} />
             <CalendarTimeField label="End" value={end} change={setEnd} />
           </> : <>
@@ -217,25 +241,14 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
         {options ? options.attachment({ task, start, end, attach }) : <>
           <div className="plan-actions">
             <span>Task: {task?.title ?? "No task"}</span>
-            <button type="button" ref={taskToggle} aria-expanded={chooseTask} onClick={() => setChooseTask(value => !value)}>{chooseTask ? "Hide task search" : "Choose a task"}</button>
+            <button type="button" ref={taskToggle} aria-haspopup={phone ? "dialog" : undefined}
+              aria-expanded={chooseTask} onClick={() => setChooseTask(value => !value)}>{chooseTask && !phone ? "Hide task search" : "Choose a task"}</button>
             {task && <button type="button" onClick={() => setTask(undefined)}>Use no task</button>}
             {createDraftTask && <button type="button" onClick={event => createDraftTask(event.currentTarget, value => {
               setTask(value); setChooseTask(false);
             })}>Create and attach task</button>}
           </div>
-          {chooseTask && <TaskPicker suggest={Boolean(createDraftTask)} select={async value => {
-            if (loadingTags) return;
-            if (createDraftTask && !tags.trim()) {
-              setLoadingTags(true);
-              try {
-                const defaults = await readCalendarTaskTags(value.id);
-                setTags(current => current.trim() ? current : defaults);
-              } catch (failure) { setError((failure as Error).message); }
-              finally { setLoadingTags(false); }
-            }
-            setTask(value); setChooseTask(false);
-            requestAnimationFrame(() => taskToggle.current?.focus());
-          }} />}
+          {chooseTask && !phone && <TaskPicker suggest={Boolean(createDraftTask)} select={pickTask} />}
         </>}
         {createDraftTask ? <CalendarTagsField value={tags} change={setTags} known={initialTags.split(/\s+/).filter(Boolean)} />
           : <label>Tags<input value={tags} onChange={e => setTags(e.target.value)} /></label>}
@@ -250,5 +263,13 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
     {loadingTags && <p role="status">Reading task defaults…</p>}
     {pending && <p role="status">{hold ? "Checking the scheduled day…" : "Saving schedule…"}</p>}
     {error && <p role="alert">{error}</p>}
-  </PlanDialog>;
+  </PlanDialog>
+  {phone && chooseTask && taskToggle.current && <PlanDialog title="Choose a task" className="plan-task-dialog"
+    launcher={taskToggle.current} initialFocus="[data-draft-task-search]" cancel={() => { if (!loadingTags) setChooseTask(false); }}>
+    <fieldset disabled={loadingTags}>
+      <TaskPicker suggest popup select={pickTask} />
+      <button type="button" onClick={() => setChooseTask(false)}>Cancel task selection</button>
+    </fieldset>
+    {loadingTags && <p role="status">Reading task defaults…</p>}
+  </PlanDialog>}</>;
 }

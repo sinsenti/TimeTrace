@@ -117,8 +117,19 @@
 .habit-preview-inspector dl > div { display: flex; justify-content: space-between; gap: .35rem .75rem; flex-wrap: wrap; }
 .habit-preview-inspector dd { margin: 0; }
 .habit-preview-shares { display: flex; height: 1.25rem; margin-top: .75rem; }
-.habit-preview-bars { display: flex; align-items: flex-end; gap: .15rem; height: 5rem; border-bottom: 1px solid var(--border); }
-.habit-preview-bars > span { flex: 1; background: var(--accent); }
+.habit-daily-progress > p { color: var(--muted); font-size: .8125rem; }
+.habit-daily-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2rem .5rem; margin-block: .8rem .35rem; }
+.habit-daily-scale, .habit-daily-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .6875rem; }
+.habit-daily-scale { flex-direction: column; text-align: end; line-height: 1; }
+.habit-daily-axis { grid-column: 2; }
+.habit-preview-bars {
+  display: flex; height: 5.5rem; border-block: 1px solid var(--line); background: var(--bg-main);
+  background-image: linear-gradient(var(--line), var(--line)); background-size: 100% 1px;
+  background-repeat: no-repeat; background-position: center;
+}
+.habit-preview-bars > div { flex: 1; min-width: 0; display: grid; justify-items: center; align-items: end; }
+.habit-preview-bars span { width: min(72%, 1.15rem); background: var(--accent); border-radius: .2rem .2rem 0 0; }
+.habit-daily-progress summary { min-height: 44px; align-content: center; cursor: pointer; }
 .habit-preview-trend { display: block; width: 100%; max-width: 38rem; }
 @media (min-width: 801px) and (pointer: fine) {
   .habit-preview-toolbar button, .habit-load-row summary, .habit-load-row button,

@@ -34,6 +34,17 @@
 .plan-times { display: grid; gap: .3rem .6rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 .plan-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; margin-block: .7rem .25rem; }
 .plan-picker ul { max-height: 12rem; overflow: auto; padding: .25rem; }
+.plan-task-dialog .plan-picker label { font-size: .875rem; font-weight: 650; }
+.plan-task-dialog input[type="search"] { font-size: 1rem; }
+.plan-task-dialog .plan-task-suggestions-label { color: var(--muted); font-size: .8125rem; }
+.plan-task-dialog .plan-picker ul { list-style: none; padding: 0 .2rem; margin-block: .45rem .7rem; max-height: min(45dvh, 19rem); }
+.plan-task-dialog li + li { border-top: 1px solid var(--line); }
+.plan-task-dialog li > button {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  width: 100%; text-align: start; border-color: transparent; background: transparent;
+}
+.plan-task-dialog li > button:is(:hover, :focus-visible) { background: var(--selected); }
+.plan-task-dialog li small { display: block; color: var(--muted); }
 .plan-picker li + li { margin-top: .25rem; }
 .plan-picker button { width: 100%; text-align: start; }
 .plan-manifest-title { margin-top: 1rem; }

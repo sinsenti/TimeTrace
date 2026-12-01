@@ -20,7 +20,7 @@ link from Agenda retains the Agenda date and any entry ID for the return link.
 | Extend the selected timer's linked plan | Uses Agenda's separate plan hold and read-only recovery. The extension is blocked while the outcome is pending or unconfirmed, including after same-tab reload. A confirmed receipt refreshes the exact linked plan; the original interval and both timers remain unchanged. |
 | Read and edit personal goals | All activities or exact task (including descendants when specified); supported day/week/total cadence, optional total start date, saved/paused states, last-read warnings and server-calculated progress. Existing owner and cadence are fixed on edit, not silently recreated. |
 | Goal draft, cancel, stale context, uncertain save | Existing goal controller and session journal: cancel, read refresh, explicit revision rebase and confirmation of the original request. New typing remains separate from earlier submitted intent. |
-| Reporting preferences | Report week start, timezone display, historical context and explicit revision-safe save/cancel/rebase. The Weekly Review link carries the incoming day context; reporting context ownership is unchanged. |
+| Reporting preferences | Report week start, timezone display, historical context and explicit revision-safe save/cancel/rebase. The Weekly Review link carries the incoming day context and opens in the current tab; reporting context ownership is unchanged. |
 
 There is one timer controller per page and it uses the same daemon and `sessionStorage` operation
 journal as current timer surfaces. The settings page binds only the additional Focus operations to

@@ -46,6 +46,7 @@ after(async () => { await browser?.close(); });
 for (const width of [320, 390, 1280]) test(`Focus and goal widgets at ${width}px`, async () => {
     const context = await browser.newContext({ viewport: { width, height: 860 }, timezoneId: 'UTC' });
     const page = await context.newPage();
+    page.setDefaultTimeout(7500);
     const writes = [];
     page.on('request', request => { if (!['GET', 'HEAD'].includes(request.method())) writes.push(request.url()); });
     try {
@@ -60,6 +61,15 @@ for (const width of [320, 390, 1280]) test(`Focus and goal widgets at ${width}px
         assert((await capCard.innerText()).includes(cap.cap_display), 'Use the daemon’s cap status');
         assert.equal(await minimumCard.locator('.focus-widget-value').isVisible(), width <= 640);
         if (width <= 640) assert((await minimumCard.innerText()).includes('Recorded work only'));
+        await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+        const owner = page.getByRole('combobox', { name: 'Activity or task group' });
+        const option = owner.getByRole('option', { name: 'Read field notes', exact: true });
+        await option.waitFor({ state: 'attached' });
+        const ownerId = await option.getAttribute('value');
+        assert.equal(ownerId, timer.task_id);
+        await owner.selectOption(ownerId);
+        assert.equal(await owner.inputValue(), timer.task_id);
+        await page.getByRole('button', { name: 'Cancel goal edit', exact: true }).click();
         await page.getByRole('button', { name: 'Focus & breaks', exact: true }).click();
         const routine = page.locator('.focus-routine-card');
         const live = page.locator('.focus-live-widget');
@@ -78,6 +88,12 @@ for (const width of [320, 390, 1280]) test(`Focus and goal widgets at ${width}px
         await routine.getByText('25 min', { exact: true }).waitFor();
         assert.equal(await live.count(), 0, 'Future defaults do not have a live period');
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.getByRole('button', { name: 'Goals', exact: true }).click();
+        const weekly = page.getByRole('link', { name: 'Weekly overview / review', exact: true });
+        const href = await weekly.getAttribute('href');
+        await weekly.click();
+        await page.waitForURL(new URL(href, origin).href);
+        assert.equal(context.pages().length, 1, 'Weekly overview reuses the active browser tab');
         assert.deepEqual(writes, [], 'Viewing progress and changing scope do not write');
     } finally { await context.close(); }
 });

@@ -5,6 +5,8 @@ import { readStats, type Habit } from "./data";
 const shareLabels = ["Completed", "Failed", "Skipped"];
 const shareColors = ["#16835b", "#c74442", "#64748b"];
 const percent = (complete: number, total: number) => total ? Math.round(100 * complete / total) : 0;
+const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const shortDay = (day: string) => dayFormat.format(new Date(`${day}T12:00:00`));
 
 export function HabitsInspector({ habits, revision, visible, edit }: {
   habits: Habit[]; revision: number; visible: boolean; edit: (habit: Habit) => void;
@@ -69,14 +71,22 @@ export function HabitsInspector({ habits, revision, visible, edit }: {
           </div>}
           <dl>{shares.map((count, i) => <div key={i}><dt>{shareLabels[i]}</dt><dd>{count}</dd></div>)}</dl>
         </section>
-        <section className="habit-preview-card">
-          <h3>Aggregated Daily Progress</h3>
-          <p>Up to 30 latest dates with logs · completed habits per date</p>
+        <section className="habit-preview-card habit-daily-progress">
+          <h3>Habits completed per day</h3>
+          <p>Latest 30 dates with logs. Dates without logs aren’t shown.</p>
           {daily.length === 0 ? <p>No logged dates.</p> : <>
-            <div className="habit-preview-bars" aria-hidden="true">
-              {daily.map(([day, count]) => <span key={day} title={`${day}: ${count}`} style={{ height: `${100 * count / maximum}%` }} />)}
+            <div className="habit-daily-chart" aria-hidden="true">
+              <div className="habit-daily-scale"><span>{maximum}</span><span>0</span></div>
+              <div className="habit-preview-bars">
+                {daily.map(([day, count]) => <div key={day} title={`${day}: ${count}`}>
+                  <span style={{ height: `${100 * count / maximum}%` }} />
+                </div>)}
+              </div>
+              <div className="habit-daily-axis"><span>{shortDay(daily[0][0])}</span>
+                {daily.length > 1 && <span>{shortDay(daily[daily.length - 1][0])}</span>}
+              </div>
             </div>
-            <details><summary>Daily counts</summary><dl>{daily.map(([day, count]) => <div key={day}><dt>{day}</dt><dd>{count}</dd></div>)}</dl></details>
+            <details><summary>Daily counts</summary><dl>{daily.map(([day, count]) => <div key={day}><dt><time dateTime={day}>{day}</time></dt><dd>{count}</dd></div>)}</dl></details>
           </>}
         </section>
       </div>

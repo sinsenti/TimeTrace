@@ -71,8 +71,9 @@ async function probeReactAgendaLostCreate() {
     launcher.click();
     let dialog = await wait(() => document.querySelector('dialog[open]'));
     button('Choose a task', dialog).click();
-    fill(await wait(() => dialog.querySelector('input[type=search]')), name);
-    (await wait(() => [...dialog.querySelectorAll('li button')].find(node => node.textContent.includes(name)))).click();
+    const picker = () => document.querySelector('.plan-task-dialog[open]') ?? dialog;
+    fill(await wait(() => picker().querySelector('input[type=search]')), name);
+    (await wait(() => [...picker().querySelectorAll('li button')].find(node => node.textContent.includes(name)))).click();
     await wait(() => dialog.textContent.includes(`Task: ${name}`));
     const realFetch = window.fetch;
     const traffic = [];

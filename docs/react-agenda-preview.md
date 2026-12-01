@@ -412,7 +412,9 @@ commits. These widths are not physical devices.
 
 ## Scheduled sessions (#90)
 
-- **Plan session** creates a plan for the selected local day by default. Assigning an existing task
+- **Plan session** creates a plan for the selected local day by default. The phone editor uses
+  native date-and-time fields and opens **Choose a task** in a separate picker with suggestions
+  and title search. Closing the picker keeps the plan draft. Assigning an existing task
   is optional; the bounded plan search includes completed tasks. Tags and plan notes are create-only.
   Scheduling time does not record work or start a timer.
 - The plan inspector edits current endpoints, not the original plan. For a recurring occurrence,

@@ -32,6 +32,7 @@ async function withPage(width, run, entry = '') {
         await context.route('**/*', route => new URL(route.request().url()).origin === origin
             ? route.continue() : route.abort());
         const page = await context.newPage();
+        page.setDefaultTimeout(7500);
         await page.goto(`${origin}/agenda-preview?date=${day}${entry}`);
         await run(page);
     } finally { await context.close(); }
@@ -51,9 +52,11 @@ async function expectFocus(page, expected, step) {
 
 async function openCreate(page) {
     const launcher = button(page, 'Plan session');
-    await button(page, 'Next day').focus();
-    await page.keyboard.press('Tab');
-    await expectFocus(page, launcher, 'Tab to opener');
+    if (page.viewportSize().width > 704) {
+        await button(page, 'Next day').focus();
+        await page.keyboard.press('Tab');
+        await expectFocus(page, launcher, 'Tab to opener');
+    } else await launcher.focus();
     const target = await launcher.elementHandle();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Plan session' });
@@ -95,7 +98,7 @@ for (const width of [1440, 390, 320]) {
             const originalStart = await start.inputValue();
             await page.keyboard.press('ArrowUp');
             assert.notEqual(await start.inputValue(), originalStart, 'Start must still accept native date/time keys');
-            await start.fill(`${day}T08:31:00`);
+            await start.fill(`${day}T08:31`);
             const notes = dialog.getByLabel('Plan notes');
             await notes.fill('Synthetic draft');
             await page.keyboard.press('Escape');
@@ -126,9 +129,11 @@ for (const width of [1440, 390, 320]) {
             const notes = dialog.getByLabel('Plan notes');
             await notes.fill('Synthetic draft while retrying');
             await button(dialog, 'Choose a task').click();
-            const search = dialog.getByRole('searchbox', { name: 'Find a task' });
-            const retry = button(dialog, 'Retry tasks');
-            const tags = dialog.getByLabel('Tags');
+            const popup = width <= 704;
+            const picker = popup ? page.getByRole('dialog', { name: 'Choose a task', exact: true }) : dialog;
+            const search = picker.getByRole('searchbox', { name: 'Find a task' });
+            const retry = button(picker, 'Retry tasks');
+            const next = popup ? button(picker, 'Cancel task selection') : dialog.getByLabel('Tags');
             await search.fill('focus regression: no matching synthetic task');
             await retry.waitFor();
 
@@ -137,7 +142,7 @@ for (const width of [1440, 390, 320]) {
                 await expectFocus(page, retry, 'native Tab to failed search Retry');
                 const held = holdSearch();
                 await page.keyboard.press('Enter');
-                await dialog.getByText('Loading tasks…', { exact: true }).waitFor();
+                await picker.getByText('Loading tasks…', { exact: true }).waitFor();
                 await expectFocus(page, search, 'native Enter while retry remains pending');
                 return held;
             }
@@ -150,7 +155,7 @@ for (const width of [1440, 390, 320]) {
                 const response = await route.fetch();
                 assert.equal(response.status(), 200, 'Retry must reach the real search API');
                 await route.fulfill({ response });
-                await dialog.getByText('No matching tasks.', { exact: true }).waitFor();
+                await picker.getByText('No matching tasks.', { exact: true }).waitFor();
             }
             await succeed(await retryWithKeyboard());
             await expectFocus(page, search, 'successful retry');
@@ -160,10 +165,15 @@ for (const width of [1440, 390, 320]) {
             await retry.waitFor();
             const held = await retryWithKeyboard();
             await page.keyboard.press('Tab');
-            await expectFocus(page, tags, 'user moves away while search is pending');
+            await expectFocus(page, next, 'user moves away while search is pending');
             await succeed(held);
-            await expectFocus(page, tags, 'late search result leaves deliberate focus alone');
+            await expectFocus(page, next, 'late search result leaves deliberate focus alone');
             assert.equal(await search.inputValue(), query);
+            if (popup) {
+                await page.keyboard.press('Escape');
+                await picker.waitFor({ state: 'hidden' });
+                await expectFocus(page, button(dialog, 'Choose a task'), 'closing picker restores focus');
+            }
             assert.equal(await notes.inputValue(), 'Synthetic draft while retrying');
             await page.keyboard.press('Escape');
             await expectFocus(page, button(dialog, 'Keep editing'), 'Escape still protects the draft');
