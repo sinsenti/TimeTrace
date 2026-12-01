@@ -32,6 +32,23 @@ The preview follows the current page’s quiet tab strip, separate goal cards an
 figures, with stacked cards on narrow screens. The current period and saved On/Off state are
 distinct. Reporting, active timers and recovery remain page-local and keep their explicit controls.
 
+## Narrow Focus & goals widgets
+
+On phone-width screens, Goal cards lead with the amount of recorded work and the minimum target.
+Minimums use the existing progress bar; caps show the daemon's remaining or over-cap text instead
+of a completion meter. Enabled, paused, and unavailable states stay visible. The cards use existing
+summed recorded-work progress and do not count live timers.
+
+**Focus & breaks** shows the selected timer's current period before its saved routine. The visual
+progress uses the current period snapshot, not edits for a future period. A stale read does not
+show a remaining time. **Future timers** shows defaults only, without a live widget. Existing
+editors, timer controls, alerts and independent save/recovery behavior do not change.
+
+`tests/browser_react_mobile_focus_widgets.cjs` uses a built app on an isolated loopback daemon at
+port 18402 with a fresh `/tmp/timetrace-mobile-focus.XXXXXX/test.db`. Pass its database path as
+`TIMETRACE_DB_FILE`; use `PW` and `CHROME` if Playwright and Chromium are installed externally.
+It checks 320px, 390px and desktop, both goal directions and both Focus scopes with no browser writes.
+
 ## Verification boundaries
 
 Build using `docs/react-web-preview.md` and use an isolated daemon with synthetic data. Exercise

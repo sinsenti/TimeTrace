@@ -4,7 +4,10 @@ import { useTimerWorkspace, type ActiveTimer, type TimerController } from "../ti
 import { readCapability, readDefaults, type Defaults, type Routine } from "./transport";
 
 export type Target = { scope: "defaults" } | { scope: "timer"; id: string | null };
-type FocusTimer = ActiveTimer & { focus?: { settings: Routine; phase: string; remaining_seconds: number | null } | null };
+type FocusTimer = ActiveTimer & { focus?: {
+  settings: Routine; phase: string; remaining_seconds: number | null;
+  period?: Pick<Routine, "work_minutes" | "break_minutes">;
+} | null };
 type FocusController = {
   hasDraft(): boolean;
   hasDefaultsDraft(): boolean;
@@ -26,6 +29,29 @@ declare function createFocusController(options: { control: TimerController; api:
 
 export function timerLabel(timer: ActiveTimer) {
   return `${timer.task_title || (timer.task_id ? "Unavailable activity" : "Unassigned timer")} · ${timer.id.slice(-8)}`;
+}
+
+function LiveFocusPeriod({ timer, fresh }: { timer: FocusTimer; fresh: boolean }) {
+  const focus = timer.focus;
+  if (!focus) return null;
+  const phase = focus.phase;
+  const status = phase === "work" ? timer.state === "frozen" ? "Idle review needed" :
+    timer.state === "running" ? "Focusing" : "Focus paused" : phase === "break" ? "On break" :
+    phase === "work_due" ? "Focus period complete" : phase === "break_due" ? "Break complete" : "Focus off";
+  const remaining = fresh && (phase === "work" || phase === "break") ? focus.remaining_seconds : null;
+  // The current period has its own snapshot: edits to the saved routine are for later periods.
+  const periodMinutes = phase === "work" ? focus.period?.work_minutes : focus.period?.break_minutes;
+  const seconds = typeof periodMinutes === "number" && Number.isFinite(periodMinutes) && periodMinutes > 0 ? periodMinutes * 60 : null;
+  return <article className="focus-settings-card focus-live-widget" aria-label="Current focus period">
+    <header><h3>Current period</h3><span className="focus-routine-state">{status}</span></header>
+    <p>{timer.task_title || (timer.task_id ? "Unavailable activity" : "Unassigned timer")}</p>
+    {remaining != null && <>
+      <p className="focus-widget-value"><strong>{Math.ceil(remaining / 60)} min</strong> <span>left</span></p>
+      {seconds != null && remaining <= seconds && <progress max={seconds} value={seconds - remaining} aria-label="Current period progress" />}
+      <small>As of the last timer check</small>
+    </>}
+    {!fresh && <small>Last known state. Current timing unavailable.</small>}
+  </article>;
 }
 
 export function FocusSettings({ target, changeTarget }: { target: Target; changeTarget(target: Target): void }) {
@@ -158,17 +184,18 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
       `Timer ${id.slice(-8)} is no longer available. No other timer was selected for these settings.` : "Choose an unfinished timer to edit its routine."}</p>}
     {global && defaultsStatus !== "ready" && <p role="status">{defaultsStatus === "loading" ? "Reading future defaults…" :
       <>Future defaults unavailable. <button type="button" onClick={() => void refreshDefaults()}>Retry defaults read</button></>}</p>}
+    {!global && timer && <LiveFocusPeriod timer={timer} fresh={state.fresh} />}
     <article className="focus-settings-card focus-routine-card" aria-labelledby="focus-routine-card-title" aria-describedby="focus-routine-state">
       <header>
-        <h3 id="focus-routine-card-title">Focus routine</h3>
+        <h3 id="focus-routine-card-title"><span className="focus-desktop-summary">Focus routine</span><span className="focus-mobile-summary">Saved routine</span></h3>
         <span id="focus-routine-state" className="focus-routine-state" data-enabled={saved?.enabled}>{saved ? saved.enabled ? "On" : "Off" : "Unavailable"}</span>
       </header>
-      {saved && <><div className="focus-periods">
+      {saved && <><small className="focus-mobile-summary">{global ? "Applies to future timers" : "This timer only"}</small><div className="focus-periods">
         <div><strong>{saved.work_minutes} min</strong><small>Work</small></div>
         <div><strong>{saved.break_minutes} min</strong><small>Break</small></div>
       </div>
       <p>{saved.behavior === "automatic_break" ? "When time is up: pause this timer for a break." : "When time is up: notify me and keep recording."}</p></>}
-      {timer?.focus && <p>Current period: {timer.focus.phase.replaceAll("_", " ")}{state.fresh && timer.focus.remaining_seconds != null &&
+      {timer?.focus && <p className="focus-desktop-summary">Current period: {timer.focus.phase.replaceAll("_", " ")}{state.fresh && timer.focus.remaining_seconds != null &&
         ` · ${Math.ceil(timer.focus.remaining_seconds / 60)} min remaining as of last read`}</p>}
       {dirty && <p>Unsaved changes kept.</p>}
       <p role="status">{state.pending ? "Timer operation pending…" : message}</p>

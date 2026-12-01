@@ -102,7 +102,33 @@
 .focus-settings-disclosure { margin-block: 1rem; }
 .focus-settings-disclosure > summary { font-size: 13px; padding-block: .6rem; }
 .focus-settings-content > .timer-panel { margin-top: 1.5rem; }
+.focus-settings-content :is(.focus-mobile-summary, .focus-live-widget) { display: none; }
 @media (max-width: 640px) {
+  .focus-settings-content { margin-top: .75rem; --routine-accent: var(--accent); }
+  .focus-settings-content .focus-desktop-summary { display: none; }
+  .focus-settings-content span.focus-mobile-summary { display: inline; }
+  .focus-settings-content :is(p, small).focus-mobile-summary,
+  .focus-settings-content .focus-live-widget { display: block; }
+  .focus-settings-tabs {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem;
+    margin-block: .9rem; padding: .2rem; border: 0; border-radius: .75rem; background: var(--selected);
+  }
+  .focus-settings-tabs button { border: 0; border-radius: .6rem; font-weight: 650; }
+  .focus-settings-tabs button[aria-pressed="true"] { background: var(--panel); box-shadow: 0 1px 3px #16292022; }
+  .focus-settings-cards { gap: .7rem; margin-block: .8rem; }
+  .focus-settings-card h3 { font-size: 1rem; }
+  .focus-settings-card .focus-goal-target { margin: .55rem 0 0; font-size: .8125rem; color: var(--muted); }
+  .focus-widget-value { margin: .35rem 0 0; line-height: 1.18; }
+  .focus-widget-value strong { font-size: clamp(1.45rem, 7vw, 2rem); font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+  .focus-widget-value span { color: var(--muted); font-weight: 650; }
+  .focus-settings-card progress { margin: .6rem 0 .45rem; }
+  .focus-goal-evidence { margin: .4rem 0 0; font-size: .8125rem; color: var(--muted); }
+  .focus-goal-cap { display: inline-block; padding: .15rem .4rem; border-radius: .4rem; background: var(--selected); color: inherit; }
+  .focus-live-widget { margin-top: .8rem; background: color-mix(in srgb, var(--panel) 64%, var(--selected)); }
+  .focus-routine-card { margin-top: .7rem; }
+  .focus-routine-card .focus-periods { gap: .45rem 1rem; margin-block: .6rem; }
+  .focus-routine-card .focus-periods strong { font-size: 1.15rem; }
+  .focus-settings-content .focus-settings-primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
   .focus-settings-cards { grid-template-columns: minmax(0, 1fr); }
   .focus-settings-card, .focus-settings-editor { padding: 1rem; }
   .focus-settings-disclosure > summary, .focus-settings-editor label:has(input[type="checkbox"]) { min-height: 44px; }

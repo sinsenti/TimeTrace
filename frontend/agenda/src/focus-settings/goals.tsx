@@ -116,15 +116,27 @@ function GoalSettingsEditors({ focusOpen, weekly }: { focusOpen: boolean; weekly
         const target = goal.target_seconds > 0 && hours < 0.001 ? `${goal.target_seconds.toExponential(3)} seconds` : `${hours.toLocaleString(undefined, { maximumFractionDigits: 3 })} ${hours === 1 ? "hour" : "hours"}`;
         const total = goal.summed_recorded_work_seconds;
         const minutes = total == null ? null : Math.round(total / 60);
+        const recorded = minutes == null ? "Progress unavailable" : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+        const cadence = goal.cadence === "day" ? "per day" : goal.cadence === "week" ? "per week" : "in total";
         return <article className="focus-settings-card" key={goal.id} aria-label={`${title(goal)} goal · ${goal.cadence}`}>
           <header>
             <div><h3>{title(goal)}</h3><small>{goal.owner_kind === "global" ? "All recorded activities" : goal.include_descendants ? "Includes child activities" : "Selected activity only"}</small></div>
             <button type="button" aria-label={`Edit ${title(goal)} goal · ${goal.cadence}`}
               disabled={state.blocked || state.pending || uncertain || Boolean(draft && goal.id !== draft.id)} onClick={() => goals.edit(goal.id)}>Edit</button>
           </header>
-          <p className="focus-goal-target">{cap ? "At most " : ""}{target} {goal.cadence === "day" ? "per day" : goal.cadence === "week" ? "per week" : "in total"}</p>
+          <p className="focus-goal-target">
+            <span className="focus-desktop-summary">{cap ? "At most " : ""}{target} {cadence}</span>
+            <span className="focus-mobile-summary">{cap ? `At most ${target} ${cadence}` : `Minimum · ${cadence}`}</span>
+          </p>
+          <p className="focus-widget-value focus-mobile-summary"><strong>{recorded}</strong>
+            {minutes != null && <span> {cap ? "recorded" : `/ ${target}`}</span>}</p>
           {!cap && total != null && <progress max={goal.target_seconds} value={Math.min(goal.target_seconds, total)} aria-label={`${title(goal)} summed recorded-work progress`} />}
-          <p>{minutes == null ? "Progress unavailable" : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m recorded`} · {(cap ? goal.cap_display : goal.percentage_display) ?? "Unavailable"} · {goal.enabled ? "Enabled" : "Paused"}</p>
+          <p className="focus-goal-evidence">
+            <span className="focus-desktop-summary">{recorded}{minutes != null ? " recorded" : ""} · </span>
+            <span className={cap ? "focus-goal-cap" : undefined}>{(cap ? goal.cap_display : goal.percentage_display) ?? "Unavailable"}</span>
+            <span className="focus-mobile-summary">{!cap && minutes != null && " · Recorded work only"}</span>
+            {" · "}{goal.enabled ? "Enabled" : "Paused"}
+          </p>
           {!state.fresh && <p>Last-read goal settings and progress; authoritative refresh needed.</p>}
           {goal.context?.warnings?.length ? <p>{goal.context.warnings.join(" ")}</p> : null}
         </article>;
