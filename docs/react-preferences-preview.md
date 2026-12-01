@@ -65,8 +65,21 @@ mounted drafts, including Browser edits made before resizing from wide to phone.
 Save/Cancel and each Google action retain their independent scopes. Keys stay masked, and Google
 connection/destination consent and Assistant data-access choices remain explicit. There is no global
 Save, automatic probe, connection or model request. Resizing does not remount existing editors or
-clear drafts. Wide screens retain the existing category navigation and combined Browser/Google
-workspace.
+clear drafts. When a breakpoint actually hides the focused control, focus moves to its visible
+directory row or matching wide-screen category (or the scoped editor's Back link). Still-visible
+controls and open modals keep focus. Wide screens retain the existing category navigation and
+combined Browser/Google workspace.
+
+A callback-only `?google=failed` link also stays in Google with its feedback visible after the Google
+component removes the consumed callback parameter and clean browser preferences synchronize. The
+resolved scope is retained locally until real navigation; no category/hash parameter or hidden dirty
+form is manufactured to keep it open.
+
+**Unchanged connected-Google limitation:** calendar-selection, import-window and destination forms
+have no dirty-departure guards in the existing Google implementation. Same-document Back retains
+mounted drafts, but subsequent full-page category navigation can discard them without warning. This
+slice does not redesign those forms or extend their approval/save boundaries; browser checks below
+use disconnected Google only.
 
 The dedicated `frontend/agenda/tests/preferences-directory.test.ts` tests route resolution and query
 retention. `frontend/agenda/tests/preferences-directory.browser.mjs` exports
@@ -77,6 +90,14 @@ Back/Forward, dirty departure cancellation, focus, local Save, retained resize d
 Cancel boundaries. Only provider-list/catalog GET responses use synthetic fakes; provider actions are
 not exercised. The probe requires zero daemon writes and zero page errors. Physical phones,
 screen readers, other engines and connected Google/real-provider flows remain separate verification.
+
+`frontend/agenda/tests/preferences-resize.browser.mjs` exports
+`checkPreferencesResize(browser, "http://127.0.0.1:18409")` for the same built app and isolated daemon.
+It checks hidden-focus handoff in both resize directions, no handoff for visible controls or native
+confirmations, mounted Browser draft retention with no storage changes, and callback-only Google
+feedback after cleanup plus a clean parent rerender. Browser drafts are explicitly canceled before
+testing the callback; the callback test changes neither route parameters nor form data. This probe
+requires zero daemon writes and page errors and uses no provider or connected-Google fixtures.
 
 ## Verification
 

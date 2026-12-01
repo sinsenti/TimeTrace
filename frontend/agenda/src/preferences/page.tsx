@@ -13,13 +13,19 @@ import { mobilePreferencesCategory, preferencesCategories, preferencesCategoryHr
 export default function PreferencesPage() {
   const { draft, edited, dirty, saving, status, setStatus, change, cancel, save } = usePreferences();
   const leaving = useRef(false);
+  const workspace = useRef<HTMLDivElement>(null);
   const category = new URLSearchParams(location.search).get("category");
   const browser = category !== "ai" && category !== "providers";
-  const [hash, setHash] = useState(location.hash);
-  const mobileCategory = mobilePreferencesCategory(location.search, hash);
+  // GoogleSettings consumes its callback query without navigation. Keep that resolved scope until navigation.
+  const [mobileLocation, setMobileLocation] = useState(() => ({
+    hash: location.hash, category: mobilePreferencesCategory(location.search, location.hash),
+  }));
+  const { hash, category: mobileCategory } = mobileLocation;
 
   useEffect(() => {
-    const changed = () => setHash(location.hash);
+    const changed = () => setMobileLocation({
+      hash: location.hash, category: mobilePreferencesCategory(location.search, location.hash),
+    });
     window.addEventListener("hashchange", changed);
     return () => window.removeEventListener("hashchange", changed);
   }, []);
@@ -29,6 +35,39 @@ export default function PreferencesPage() {
     const row = document.getElementById(hash.slice(1));
     if (row?.matches(".preferences-directory a")) row.focus();
   }, [mobileCategory, hash]);
+
+  useEffect(() => {
+    const root = workspace.current;
+    if (!root) return;
+    const phone = matchMedia("(max-width: 640px)");
+    let previousPhone = phone.matches;
+    const handoff = (active: EventTarget | null) => {
+      if (!(active instanceof HTMLElement) || !root.contains(active) || active.getClientRects().length ||
+        document.querySelector("dialog[open]")) return;
+      const owner = active.closest<HTMLElement>("[data-preferences-category]")?.dataset.preferencesCategory ??
+        (active.closest(".google-settings") ? "google" : mobileCategory === "directory" ? "browser" : mobileCategory);
+      const selector = phone.matches ? mobileCategory === "directory" ? `#preferences-category-${owner}` : ".preferences-back"
+        : `.preferences-categories [data-preferences-category="${owner}"]`;
+      const target = root.querySelector<HTMLElement>(selector);
+      if (target?.getClientRects().length && !target.closest("[inert]")) target.focus();
+    };
+    function changed() {
+      previousPhone = phone.matches;
+      handoff(document.activeElement);
+    }
+    function blurred(event: FocusEvent) {
+      if (previousPhone === phone.matches) return;
+      // Some browsers blur the newly hidden control before delivering the media-query change.
+      previousPhone = phone.matches;
+      handoff(event.target);
+    }
+    root.addEventListener("focusout", blurred);
+    phone.addEventListener("change", changed);
+    return () => {
+      root.removeEventListener("focusout", blurred);
+      phone.removeEventListener("change", changed);
+    };
+  }, [mobileCategory]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -91,10 +130,10 @@ export default function PreferencesPage() {
 
   return <main className="preferences-page">
     <PreviewNavigation page="preferences" links={previewLinks("preferences", localDay())} />
-    <div className="preferences-workspace" data-mobile-category={mobileCategory}>
+    <div ref={workspace} className="preferences-workspace" data-mobile-category={mobileCategory}>
       <nav className="preferences-directory" aria-label="Preferences categories">
         <p>Choose a category. Each editor saves its own changes.</p>
-        {preferencesCategories.map(item => <a key={item.id} id={`preferences-category-${item.id}`}
+        {preferencesCategories.map(item => <a key={item.id} id={`preferences-category-${item.id}`} data-preferences-category={item.id}
           href={preferencesCategoryHref(location.search, item.id)}>
           <span><strong>{item.label}</strong><span>{item.description}</span></span>
           <span aria-hidden="true">›</span>
@@ -103,10 +142,13 @@ export default function PreferencesPage() {
       {mobileCategory !== "directory" && <a className="preferences-back"
         href={preferencesDirectoryHref(location.search, mobileCategory)}>Back to Preferences</a>}
       <nav className="preferences-categories" aria-label="Settings categories">
-        {browser ? <span aria-current="page">Browser preferences</span> : <a href="/settings-preview">Browser preferences</a>}
-        <a href={browser ? "#google-calendar" : "/settings-preview#google-calendar"}>Google Calendar</a>
-        {category === "ai" ? <span aria-current="page">AI behavior</span> : <a href="/settings-preview?category=ai">AI behavior</a>}
-        {category === "providers" ? <span aria-current="page">Providers</span> : <a href="/settings-preview?category=providers">Providers</a>}
+        {browser ? <span data-preferences-category="browser" tabIndex={-1} aria-current="page">Browser preferences</span>
+          : <a data-preferences-category="browser" href="/settings-preview">Browser preferences</a>}
+        <a data-preferences-category="google" href={browser ? "#google-calendar" : "/settings-preview#google-calendar"}>Google Calendar</a>
+        {category === "ai" ? <span data-preferences-category="ai" tabIndex={-1} aria-current="page">AI behavior</span>
+          : <a data-preferences-category="ai" href="/settings-preview?category=ai">AI behavior</a>}
+        {category === "providers" ? <span data-preferences-category="providers" tabIndex={-1} aria-current="page">Providers</span>
+          : <a data-preferences-category="providers" href="/settings-preview?category=providers">Providers</a>}
       </nav>
 
       {category === "ai" ? <AIBehavior /> : category === "providers" ? <AIProviders /> :

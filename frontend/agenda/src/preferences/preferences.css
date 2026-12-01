@@ -44,6 +44,7 @@
 }
 .preferences-categories > [aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: .3em; }
 .preferences-categories a:hover { background: var(--selected); }
+.preferences-categories > :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .preferences-browser { max-width: 1200px; }
 .preferences-browser h2 { font-size: 20px; font-weight: 700; }
 .preferences-browser p { margin-block: .75rem; font-size: 13px; }
