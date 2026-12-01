@@ -107,5 +107,9 @@ activates controls programmatically; it is not an OS touch or assistive-technolo
 Chromium run on the built assets passed at both widths; saved Grouped and saved Kanban also survived
 fresh route navigation at each width. Only the failed read is faked, not successful writes.
 
+The phone task dialog uses a single-column form with full-width date controls, a persistent
+**Save task** footer, and a separate **Delete task** action in the scrolling form. It uses the
+same save, confirmation and recovery paths as desktop.
+
 The API regressions are in `tests/test_react_tasks_preview.py`. Physical devices,
 actual touch hardware, other engines and assistive-technology audits remain separate release checks.
