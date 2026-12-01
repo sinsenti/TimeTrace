@@ -217,6 +217,8 @@
 .task-editor-footer .tasks-actions { justify-content: flex-end; }
 .task-editor-footer .tasks-actions button { min-height: 44px; }
 .task-editor-footer [role=alert] { max-height: 4rem; overflow: auto; }
+.task-editor-delete-phone { display: none; }
+.task-editor-delete-desktop { display: contents; }
 .tasks-fields .tasks-check { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
 .tasks-check input { flex: none; min-height: auto; width: 1.2rem; height: 1.2rem; }
 .tasks-status-row { margin: .75rem 0; border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
@@ -237,4 +239,26 @@
 }
 @media (max-width: 32rem) {
   .tasks-page { padding-inline: .75rem; }
+  .task-editor-dialog[open] {
+    width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); padding: .875rem;
+  }
+  .task-editor-dialog > h2 { font-size: 1.25rem; padding-bottom: .65rem; border-bottom: 1px solid var(--border); }
+  .task-editor-content, .task-editor-form, .task-editor-scroll { min-width: 0; }
+  .task-editor-scroll { overflow-x: hidden; scroll-padding-block: .5rem; }
+  .task-editor-scroll.tasks-fields, .task-editor-basics.tasks-fields { gap: .85rem; }
+  .task-editor-dialog .task-editor-pair, .task-editor-dialog .task-editor-settings { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+  .task-editor-dialog :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; font-size: 1rem; }
+  .task-editor-dialog .task-editor-section > summary { font-weight: 650; }
+  .task-editor-dialog .task-editor-section > fieldset { padding-top: .5rem; }
+  .task-editor-delete-desktop { display: none; }
+  .task-editor-delete-phone { display: block; border-top: 1px solid var(--border); padding-top: .75rem; }
+  .task-editor-delete-phone button { min-height: 44px; color: var(--error); background: transparent; border-color: transparent; }
+  .task-editor-footer { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .task-editor-footer .tasks-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .task-editor-footer .tasks-actions > button[type=button] { background: transparent; border-color: transparent; }
+  .task-editor-footer .tasks-primary {
+    background: var(--accent-primary, #7e22ce); color: var(--text-on-accent, #fff); border-color: transparent; font-weight: 650;
+  }
+  .task-editor-footer .tasks-primary:hover:not(:disabled) { filter: brightness(.9); }
+  .task-editor-footer button:disabled { opacity: .55; cursor: default; }
 }

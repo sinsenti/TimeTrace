@@ -176,6 +176,9 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, k
     finally { lock.current = false; setBusy(false); }
   }
 
+  const deleteAction = task && !savedParent && <button type="button" disabled={busy || blocked}
+    onClick={() => { setError(""); setDeleting(true); }}>Delete task</button>;
+
   return <TaskDialog title={deleting ? "Delete task?" : task ? "Edit task" : "Create task"} onClose={close} busy={busy}
     className={deleting ? undefined : "task-editor-dialog"}>
     <SaveShortcut className={deleting ? undefined : "task-editor-content"} submit={() => form.current?.requestSubmit()}>
@@ -233,11 +236,12 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, k
               <p className="muted">Queued until Save. Children use the saved parent’s tags and category.</p>
             </fieldset>
           </details>
+          {deleteAction && <div className="task-editor-delete-phone">{deleteAction}</div>}
         </div>
         <div className="task-editor-footer">
           {error && <p role="alert">{error}</p>}
           <div className="tasks-actions">
-            {task && !savedParent && <button type="button" disabled={busy || blocked} onClick={() => { setError(""); setDeleting(true); }}>Delete task</button>}
+            {deleteAction && <span className="task-editor-delete-desktop">{deleteAction}</span>}
             <button type="button" disabled={busy} onClick={close}>{blocked ? "Close" : "Cancel"}</button>
             <button type="submit" className="tasks-primary" disabled={busy || blocked}>{busy ? "Saving…" : savedParent ? "Retry unsaved subtasks" : "Save task"}</button>
           </div>
