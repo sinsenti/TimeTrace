@@ -262,9 +262,7 @@ function CalendarWorkspace() {
   const autoScroll = settings.autoScrollNow;
   const [context, setContext] = useState(() => calendarContext(location.search, getUserSettings()));
   const dateField = useRef<HTMLInputElement>(null);
-  const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 44rem)").matches);
-  const [layout, setLayout] = useState<boolean>();
-  const listLayout = layout ?? narrow;
+  const [listLayout, setListLayout] = useState(false);
   const [scrollNow, recenter] = useState(0);
   const [cursor, setCursor] = useState<Cursor>();
   const [newTaskRequest, requestTask] = useState(0);
@@ -309,13 +307,6 @@ function CalendarWorkspace() {
     if (message) setNotice({ message, saved });
     setReadVersion(version => version + 1);
   }
-  useEffect(() => {
-    const media = matchMedia("(max-width: 44rem)");
-    const change = () => setNarrow(media.matches);
-    media.addEventListener("change", change);
-    change(); // The viewport may have changed between the lazy render and this effect.
-    return () => media.removeEventListener("change", change);
-  }, []);
   useEffect(() => {
     function restore() {
       const prefs = getUserSettings();
@@ -412,7 +403,7 @@ function CalendarWorkspace() {
           totalsChanged={visible => setSettings(previous => ({ ...previous, totalsVisible: visible }))}
           canGesture={actions.canGesture} editGesture={actions.editGesture}
           canDropToRemove={actions.canDropToRemove} removeFromRail={actions.removeFromRail} railRemovalId={actions.railRemovalId}
-          entryControls={actions.entryControls} toggleLayout={() => setLayout(!listLayout)} />
+          entryControls={actions.entryControls} toggleLayout={() => setListLayout(previous => !previous)} />
       </section>
     </div>
     {actions.editor}

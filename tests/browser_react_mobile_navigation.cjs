@@ -57,9 +57,12 @@ for (const width of [320, 390]) test(`Agenda dock and navigation fit and do not 
         const calendar = new URL(page.url());
         assert.equal(calendar.searchParams.get('date'), '2000-11-15');
         assert.equal(calendar.searchParams.get('view'), 'timeGridDay');
-        // Calendar retains its existing narrow list/grid toggle and the time grid is still available.
+        const grid = page.locator('.fc-timeGridDay-view');
+        await grid.waitFor();
+        await page.getByRole('button', { name: 'Show as list', exact: true }).click();
+        await grid.waitFor({ state: 'detached' });
         await page.getByRole('button', { name: 'Show calendar grid', exact: true }).click();
-        await page.locator('.fc').waitFor({ state: 'attached' });
+        await grid.waitFor();
         assert.equal(await mobileNav(page).locator('[aria-current="page"]').innerText(), 'Calendar');
     } finally { await page.context().close(); }
 });
