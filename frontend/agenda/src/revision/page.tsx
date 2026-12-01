@@ -57,6 +57,25 @@ export default function RevisionPage() {
     };
   }, []);
   useEffect(() => { if (tab === "sessions") mountSessions(true); }, [tab]);
+  useEffect(() => {
+    const phone = matchMedia("(max-width: 44rem)");
+    const nav = viewNav.current;
+    function handoff(target: EventTarget | null) {
+      if (!(target instanceof HTMLElement) || !nav?.contains(target) || target.getClientRects().length ||
+        document.querySelector("dialog[open]")) return;
+      nav.querySelector<HTMLElement>(phone.matches ? "select" : "a[aria-current]")?.focus({ preventScroll: true });
+    }
+    const resize = () => handoff(document.activeElement);
+    const blurred = (event: FocusEvent) => { if (!event.relatedTarget) handoff(event.target); };
+    phone.addEventListener("change", resize);
+    window.addEventListener("resize", resize);
+    nav?.addEventListener("focusout", blurred);
+    return () => {
+      phone.removeEventListener("change", resize);
+      window.removeEventListener("resize", resize);
+      nav?.removeEventListener("focusout", blurred);
+    };
+  }, []);
   function select(day: string) {
     if (day === expanded) setExpanded(null);
     update({ ...context, day, session: null });
@@ -78,6 +97,11 @@ export default function RevisionPage() {
     <PreviewNavigation page="revision" links={previewLinks("revision", context.day)} />
     <main className="revision-page">
       <nav className="revision-tabs" aria-label="Revision views" ref={viewNav} tabIndex={-1}>
+        <label className="revision-section-picker">Section
+          <select value={tab} onChange={event => update({ ...context, tab: event.currentTarget.value as Tab, session: null })}>
+            {tabs.filter(([id]) => id !== "sessions" || enableSessions).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
         {tabs.filter(([id]) => id !== "sessions" || enableSessions).map(([id, label]) => <a key={id} aria-current={tab === id ? "page" : undefined}
           href={path({ ...context, tab: id, session: null })} onClick={e => {
             if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

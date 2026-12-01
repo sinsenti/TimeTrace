@@ -14,6 +14,7 @@
   display: flex; flex-wrap: wrap; justify-self: start; gap: .25rem; padding: 3px;
   border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
 }
+.revision-page .revision-section-picker { display: none; }
 .revision-page .revision-tabs a {
   display: inline-flex; align-items: center; padding: .25rem .75rem;
   border-radius: 5px; color: var(--muted); font-size: .75rem; font-weight: 700; text-decoration: none;
@@ -170,6 +171,22 @@
 }
 /* Phone notebook: keep the editor and evidence mounted; only disclose the evidence presentation. */
 @media (max-width: 44rem) {
+  .agenda-navigation:has(+ .revision-page) .preview-page-title {
+    margin: 1rem .75rem 0; font-size: 1.75rem; font-weight: 750; letter-spacing: -.025em;
+  }
+  .revision-tabs { display: block; justify-self: stretch; min-width: 0; padding: 0; border: 0; background: transparent; }
+  .revision-page .revision-tabs a { display: none; }
+  .revision-page .revision-section-picker {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .75rem;
+    color: var(--muted); font-size: .875rem; font-weight: 600;
+  }
+  .revision-section-picker select {
+    min-height: 44px; padding: .5rem .65rem; border: 1px solid var(--border); border-radius: 7px;
+    background: var(--panel); color: var(--text-main); font: inherit; font-size: 1rem;
+  }
+  .revision-toolbar > h2 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
   .revision-day-evidence-control { display: grid; gap: .5rem; padding: .85rem; }
   .revision-day-evidence-control button { justify-self: start; }
   .revision-day-evidence-control small { color: var(--muted); }
