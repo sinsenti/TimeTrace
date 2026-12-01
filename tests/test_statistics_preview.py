@@ -4,18 +4,6 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 
-def test_unbuilt_statistics_preview_links_to_exact_current_dashboard(client, monkeypatch, tmp_path):
-    from timetrace.interfaces.api.routers import web
-
-    monkeypatch.setattr(web, "STATIC_DIR", tmp_path)
-    dashboard = client.get("/api/dashboards").json()[0]
-    query = f"dashboard={dashboard['id']}"
-    response = client.get(f"/stats-preview?{query}")
-    assert response.status_code == 503
-    assert f'href="/stats?{query}"' in response.text
-    assert client.get("/stats").status_code == 200
-
-
 def test_saved_statistics_reads_keep_filters_comparison_and_independent_scalars(client):
     def post(path, payload, status):
         response = client.post(path, json=payload)

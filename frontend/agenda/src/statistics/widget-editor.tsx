@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { legacyUiEnabled, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
 import { runReport, type WidgetResult, type Widget, type getContext } from "./data";
 import { readCapabilities, readSqlSchema, type Capabilities, type ReportInput, type Sql } from "./report-api";
@@ -134,7 +133,6 @@ function Editor({ widget, preset, context, caps, cancel, busy, blocked, status, 
           </div>
           <button type="button" onClick={run}>Run SQL preview</button>
           <SqlSchema />
-          {legacyUiEnabled() && <p><a href={previewRoutes.preferences.current} target="_blank" rel="noopener">Current Settings (new tab)</a></p>}
         </>}
         {preview && <WidgetPreview key={preview.sequence} request={preview} onColumns={columns => setSqlColumns({ identity: preview.identity, columns })} />}
         {error && <p role="alert">{error}</p>}

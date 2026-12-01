@@ -19,10 +19,6 @@ export function taskDetailHref(task: string, returnTo?: string) {
   return pageHref(taskDetailPath, returnTo ? { task, return: returnTo } : { task });
 }
 
-export function currentTaskHref(task: string) {
-  return `${previewRoutes.taskDetail.current}/${encodeURIComponent(task)}`;
-}
-
 export function locationContext() {
   return `${location.pathname}${location.search}${location.hash}`;
 }
@@ -38,5 +34,5 @@ export function taskDetailContext(href: string) {
       returnTo = `${source.pathname}${source.search}${source.hash}`;
     }
   }
-  return { id: isTaskId(id) ? id : null, fallback: isTaskId(id) ? currentTaskHref(id) : taskBoard, returnTo };
+  return { id: isTaskId(id) ? id : null, returnTo };
 }

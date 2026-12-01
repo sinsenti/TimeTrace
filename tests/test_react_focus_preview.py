@@ -1,19 +1,5 @@
 """Focus preview boundaries through the root daemon HTTP interface."""
 
-from urllib.parse import urlencode
-
-
-def test_unbuilt_focus_preview_keeps_exact_current_destination(client, tmp_path, monkeypatch):
-    from timetrace.interfaces.api.routers import web
-
-    monkeypatch.setattr(web, "STATIC_DIR", tmp_path)
-    query = urlencode({"tab": "focus", "scope": "timer", "timer": "example"})
-    page = client.get(f"/timer-settings-preview?{query}")
-    assert page.status_code == 503
-    assert f'href="/timer-settings?{query.replace("&", "&amp;")}"' in page.text
-    assert client.get(f"/timer-settings?{query}").status_code == 200
-    assert "/timer-settings-preview" not in client.get("/openapi.json").json()["paths"]
-
 
 def test_focus_default_and_selected_receipts_leave_independent_timer_untouched(client):
     def start(operation_id):

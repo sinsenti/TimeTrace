@@ -42,6 +42,35 @@ test("a lost manual save reply blocks new entries across reload, then recovers u
   assert.deepEqual(requests, ["POST /recorded-work", "GET /operations/recorded-work%3Aone"]);
 });
 
+test("old recordings can be inspected and released without replaying a write", async () => {
+  const calls: string[] = [];
+  const { create, storage } = fixture(async request => {
+    const url = new URL(request.url);
+    calls.push(request.method);
+    assert.equal(url.pathname, "/agenda");
+    assert.equal(url.searchParams.get("start"), draft.start_time);
+    assert.equal(url.searchParams.get("end"), "2025-08-01T08:01:00.000Z");
+    const overlap = { ...saved, id: "earlier-work", start_time: "2025-08-01T07:50:00Z" };
+    return json({ items: [saved, overlap, { id: "plan", kind: "scheduled_session" }] });
+  });
+  const key = "timetrace_manual_work_attempt";
+  const old = JSON.stringify({ payload: draft });
+  storage.setItem(key, old);
+  const api = create();
+  const review = await api.inspectOldRecording();
+  assert.deepEqual(review?.candidates, [saved]);
+  assert.equal(storage.getItem(key), old);
+  const newer = JSON.stringify({ payload: { ...draft, operation_id: "newer" } });
+  storage.setItem(key, newer);
+  assert.equal(review?.release(), false);
+  assert.equal(storage.getItem(key), newer);
+  assert.equal(await api.inspectOldRecording(), null);
+  storage.setItem(key, old);
+  assert.equal((await api.inspectOldRecording())?.release(), true);
+  assert.equal(api.recordingAttempt(), null);
+  assert.deepEqual(calls, ["GET", "GET"]);
+});
+
 test("record and publish journals the exact destination and recovers only native work after a lost reply", async () => {
   const requests: string[] = [];
   const approval = { ...draft, operation_id: "publish-one", consent_token: "a".repeat(64), acknowledge_existing_work: false };

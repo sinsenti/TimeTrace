@@ -88,27 +88,3 @@ class _TaskPageControls(HTMLParser):
             self.ids.append(values["id"])
         if tag == "link" and values.get("rel") == "stylesheet":
             self.styles.append(values.get("href"))
-
-
-def test_tasks_page_composes_status_controls_once_with_existing_view_selector(client):
-    response = client.get("/tasks")
-    assert response.status_code == 200
-    page = _TaskPageControls()
-    page.feed(response.text)
-    for control in (
-        "status_manager_entry",
-        "status_board_feedback",
-        "status_board_order_retry",
-        "status_manager_modal",
-        "status_manager_list",
-        "status_manager_feedback",
-        "status_order_retry",
-        "add_status_modal",
-        "status_add_retry",
-        "status_add_save",
-        "task_view_selector",
-        "tasks_search",
-        "tasks_workspace",
-    ):
-        assert page.ids.count(control) == 1, control
-    assert page.styles.count("/static/css/status_management.css") == 1

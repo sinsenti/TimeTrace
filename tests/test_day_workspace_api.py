@@ -6,22 +6,6 @@ from timetrace.db.models import Session as SessionModel
 from timetrace.db.models import Task
 
 
-def test_workspace_page_preserves_review_entry_points(client):
-    response = client.get("/revision")
-    assert response.status_code == 200
-    for marker in [
-        "day_editor_template",
-        "day_main_editor",
-        "day_history_panel",
-        "session_review_modal",
-        "task_inspector_body",
-        "rating_def_modal",
-        "day_workspace.css",
-    ]:
-        assert marker in response.text
-    assert "day_kpi_badges" not in response.text
-
-
 def test_same_definition_ratings_and_review_dismissals_are_date_owned(client):
     definition = client.post(
         "/rating-definitions",

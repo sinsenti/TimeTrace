@@ -88,7 +88,7 @@ function WeeklyReview() {
   }
 
   return <main className="weekly-preview">
-    <PreviewNavigation page="weekly" fallback={pageHref(route.current, parameters(scope))} links={previewLinks("weekly", scope.day)} />
+    <PreviewNavigation page="weekly" links={previewLinks("weekly", scope.day)} />
     <div className="weekly-reader" data-view={selection.focused ? "C" : "A"}>
       <section className="weekly-toolbar" aria-labelledby="weekly-title">
         <h2 id="weekly-title">{selection.focused ? "Review your week." : "Your week, in perspective."}</h2>

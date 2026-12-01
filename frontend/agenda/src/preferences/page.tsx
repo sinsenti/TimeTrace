@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { localDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
-import { legacyUiEnabled, previewLinks, previewRoutes } from "../preview-routes";
+import { previewLinks } from "../preview-routes";
 import { checkFields, readSettings, selectFields } from "./fields";
 import { usePreferences } from "./use-preferences";
 import "./preferences.css";
@@ -12,7 +12,6 @@ import { AIProviders } from "./ai-providers";
 export default function PreferencesPage() {
   const { draft, edited, dirty, saving, status, setStatus, change, cancel, save } = usePreferences();
   const leaving = useRef(false);
-  const fallback = previewRoutes.preferences.current + window.location.search;
   const category = new URLSearchParams(location.search).get("category");
   const browser = category !== "ai" && category !== "providers";
 
@@ -73,7 +72,7 @@ export default function PreferencesPage() {
   }
 
   return <main className="preferences-page">
-    <PreviewNavigation page="preferences" fallback={fallback} links={previewLinks("preferences", localDay())} />
+    <PreviewNavigation page="preferences" links={previewLinks("preferences", localDay())} />
     <div className="preferences-workspace">
       <nav className="preferences-categories" aria-label="Settings categories">
         {browser ? <span aria-current="page">Browser preferences</span> : <a href="/settings-preview">Browser preferences</a>}
@@ -85,7 +84,7 @@ export default function PreferencesPage() {
       {category === "ai" ? <AIBehavior /> : category === "providers" ? <AIProviders /> :
       <section className="preferences-browser" aria-labelledby="browser-preferences-heading">
         <h2 id="browser-preferences-heading">Browser preferences</h2>
-        <p>Preferences are saved in this browser. Inactivity detection also updates this daemon.{legacyUiEnabled() && " AI behavior and providers save separately."}</p>
+        <p>Preferences are saved in this browser. Inactivity detection also updates this daemon. AI behavior and providers save separately.</p>
         <p>Appearance is manual, never automatic. Explicit task, status and habit colors are preserved.</p>
         {draft ? <form onSubmit={event => { event.preventDefault(); void save(); }}
           onKeyDown={event => {

@@ -1,9 +1,8 @@
-# React default and legacy UI rollback
+# React web UI and compatibility URLs
 
-React is the default web UI when the daemon starts. Calendar opens at `/calendar-preview`;
+React is the only web UI when the daemon starts. Calendar opens at `/calendar-preview`;
 old page URLs redirect to the matching React page, including date/filter context and exact task
-IDs. The `-preview` suffix is retained for existing links; it does not indicate opt-in in this
-mode. HTTP APIs, CLI commands, database schema, and timer/receipt persistence are not changed.
+IDs. The `-preview` suffix is retained for existing links; it does not indicate opt-in. HTTP APIs, CLI commands, database schema, and timer/receipt persistence are not changed.
 
 ## Build the web assets
 
@@ -19,30 +18,30 @@ file, and existing shell variables still take precedence. If the bundle is alrea
 `uv run timetrace daemon` skips rebuilding it; pass `--env-file .env` to `uv run` to load credentials
 when bypassing the launcher.
 
-Build before restarting a normal web daemon during cutover, and reload any already-open legacy tabs.
+Build before restarting the daemon and reload any already-open old UI tabs.
 The built files are served by FastAPI;
 no Node server is needed. A source/packaging install without the bundle returns a 503 build
-instruction page without redirecting into legacy. The CLI and API still work. The build output is
+instruction page. The CLI and API still work. The build output is
 not checked into Git; anyone packaging the web app must supply the built static files.
 
-## Temporary rollback
+## Retired legacy pages
 
-Start the same daemon with `TIMETRACE_LEGACY_UI_ENABLED=true` to explicitly re-enable the old
-pages and opt-in comparison links. Set it to `false` or unset it on the next restart to return
-to React-only mode. This switch does not copy or migrate the data or clear any pending operation.
-An unconfirmed legacy recording without a receipt still requires the old review UI: do not start
-another save or clear its protection simply because the new display is available. Resolve pending
-legacy-only work before cutover, or use the rollback switch to review it safely afterward.
+The old HTML pages and `TIMETRACE_LEGACY_UI_ENABLED` switch were removed for
+[#123](https://github.com/sinsenti/TimeTrace/issues/123). Old page URLs still redirect to React.
+Shared browser code for settings, timer writes, reviewed Stop and receipt recovery is retained.
 
-React Preferences opens the existing AI behavior and provider settings at the old settings URLs.
-The React Assistant supports chat, insights, proposal and instruction decisions, undo/reapply,
-and a separate Calendar overlay of pending session proposals. Standalone AI Quick Add was not ported.
-This is not deletion of the old frontend. React still uses shared browser assets for settings,
-timer operations, and recovery.
-[Permanent cleanup](https://github.com/sinsenti/TimeTrace/issues/123) requires a separate explicit
-owner request, independent of disabling the pages.
+An older unconfirmed manual recording without a tracking ID can still be inspected in React.
+Read the saved-work candidates and explicitly clear the warning after review; no recording is
+retried. An empty candidate list is not proof of failure.
 
-The owner chose to switch the default before the remaining physical iPhone Safari, Android Chrome
-and assistive-technology validation. [Those checks](https://github.com/sinsenti/TimeTrace/issues/93)
-are still outstanding and do not count as passed. This is not production hosting, cross-device
-release or offline-sync verification.
+Server-saved dashboards are unaffected; the old importer for widgets stored only in a browser
+was retired with Statistics. Session edits and ratings are available through Agenda and Revision,
+not inline in Task details. The Assistant and AI settings are in React; standalone AI Quick Add
+and the old preset prompt buttons were not retained.
+
+The owner accepted the React workflows and authorized retiring the old UI without waiting for
+the outstanding physical iPhone Safari, Android Chrome and assistive-technology checks in
+[#93](https://github.com/sinsenti/TimeTrace/issues/93). Those checks were not run as part of this
+retirement. This is not production hosting, cross-device release or offline-sync verification.
+Old browser probes and side-by-side receipts in the repository are historical; their assertions
+about rendering the retired pages no longer apply.

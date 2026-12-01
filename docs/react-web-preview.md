@@ -8,18 +8,17 @@ not change at cutover. The TimeTrace navigation uses the current tab. Contextual
 may still open a separate tab so the editor you're working in stays open.
 
 Build the frontend before running the web UI. Without the bundle, React routes return a build
-instruction page rather than falling back to the old UI. See [React default and rollback](react-ui-cutover.md)
-for the temporary `TIMETRACE_LEGACY_UI_ENABLED=true` rollback, legacy-only UI limitations and verification boundaries.
-References to the current page or side-by-side screenshots below describe the rollback/comparison mode.
+instruction page. See [React setup and compatibility URLs](react-ui-cutover.md) for what was
+retained when the legacy UI was removed. Side-by-side comparisons below are historical evidence.
 
 ## Adding a page
 
 Use the existing [build and generated API workflow](react-agenda-preview.md#build-and-run-locally)
 in `frontend/agenda/`. The folder and `/static/react-agenda/` asset path retain their existing names.
-Add an explicit `*-preview` route in `interfaces/api/routers/web.py` using `serve_preview` and the
-legacy counterpart as its unbuilt fallback in rollback mode; don't add a wildcard that captures daemon resources. Register the path and label in `frontend/agenda/src/preview-routes.ts`, and
-add the page's lazy entry to `src/main.tsx`. These files are routing, not owners of page workflows.
-Use `PreviewNavigation` and preserve the page's deep-link parameters in the fallback URL. Use
+Add an explicit route in `interfaces/api/routers/web.py` using `serve_preview`; don't add a wildcard
+that captures daemon resources. Register the path and label in `frontend/agenda/src/preview-routes.ts`,
+and add the page's lazy entry to `src/main.tsx`. These files are routing, not owners of page workflows.
+Use `PreviewNavigation`; preserve deep-link parameters if adding a compatibility redirect. Use
 `previewLinks` for standard destinations with page-specific context overrides when needed.
 
 The generated same-origin client is in `src/reads.ts`; build on root-daemon response types, not a

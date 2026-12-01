@@ -1,16 +1,16 @@
+from pathlib import Path
+from re import findall
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 
-from timetrace.config import Settings, settings
 from timetrace.interfaces.api.routers import web
 from timetrace.main import create_daemon_app
 
 
 @pytest.fixture
-def react_client(monkeypatch):
-    monkeypatch.setattr(settings, "legacy_ui_enabled", False)
+def react_client():
     return TestClient(create_daemon_app(), follow_redirects=False)
 
 
@@ -74,20 +74,49 @@ def test_missing_bundle_does_not_offer_a_legacy_route(react_client, monkeypatch,
     assert 'href="/dashboard' not in response.text
 
 
-def test_bundle_declares_the_ui_mode(react_client, monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    "route",
+    [
+        "/agenda-preview",
+        "/calendar-preview",
+        "/tasks-preview",
+        "/task-detail-preview",
+        "/stats-preview",
+        "/habits-preview",
+        "/revision-preview",
+        "/weekly-review-preview",
+        "/timer-settings-preview",
+        "/settings-preview",
+    ],
+)
+def test_every_page_serves_the_same_react_shell(react_client, monkeypatch, tmp_path, route):
     bundle = tmp_path / "react-agenda"
     bundle.mkdir()
-    (bundle / "index.html").write_text('<html lang="en"><div id="root"></div></html>')
+    shell = '<html lang="en"><div id="root"></div></html>'
+    (bundle / "index.html").write_text(shell)
     monkeypatch.setattr(web, "STATIC_DIR", str(tmp_path))
-    response = react_client.get("/agenda-preview")
+    response = react_client.get(route)
     assert response.status_code == 200
-    assert 'data-legacy-ui="disabled"' in response.text
-    monkeypatch.setattr(settings, "legacy_ui_enabled", True)
-    rollback = TestClient(create_daemon_app())
-    assert 'data-legacy-ui="disabled"' not in rollback.get("/agenda-preview").text
-    assert "Try the React Agenda preview" in rollback.get("/agenda-view").text
+    assert response.text == shell
+    assert response.headers["cache-control"] == "no-cache"
 
 
-def test_legacy_ui_disabled_by_default(monkeypatch):
-    monkeypatch.delenv("TIMETRACE_LEGACY_UI_ENABLED")
-    assert Settings().legacy_ui_enabled is False
+def test_old_environment_flag_does_not_restore_templates(monkeypatch):
+    monkeypatch.setenv("TIMETRACE_LEGACY_UI_ENABLED", "true")
+    response = TestClient(create_daemon_app(), follow_redirects=False).get("/agenda-view")
+    assert response.status_code == 307
+    assert response.headers["location"] == "/agenda-preview"
+
+
+def test_shared_react_assets_are_still_served(react_client):
+    checkout = Path(__file__).resolve().parents[1]
+    frontend = checkout / "frontend/agenda"
+    entry = (frontend / "index.html").read_text()
+    goals = (frontend / "src/focus-settings/goals.tsx").read_text()
+    assets = findall(r'["\x27](/static/[^"\x27]+)["\x27]', entry + goals)
+    assert assets and any("/stop_review.js" in asset for asset in assets)
+    for asset in assets:
+        response = react_client.get(asset)
+        assert response.status_code == 200, asset
+    assert react_client.get("/static/js/calendar.js").status_code == 404
+    assert react_client.get("/static/js/ai_assistant.js").status_code == 404

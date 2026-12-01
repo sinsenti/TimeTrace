@@ -48,15 +48,6 @@ def test_live_geometry_reuses_corrected_segments_and_committed_identities(client
     assert client.get("/timers").json()["timers"] == []
 
 
-def test_calendar_keeps_layout_and_exposes_explicit_manual_recording(client):
-    page = client.get("/dashboard")
-    assert page.status_code == 200
-    for marker in ('id="calendar"', 'id="task_card_list"', 'value="work"', "manual_work_recovery", "multiple_timers"):
-        assert marker in page.text
-    assert 'value="legacy"' not in page.text
-    assert client.get("/agenda-view").status_code == 200
-
-
 def test_cross_page_dataset_distinguishes_past_plan_work_and_legacy(client):
     interval = {"start_time": "2000-01-04T09:00:00Z", "end_time": "2000-01-04T10:00:00Z"}
     task = client.post("/api/tasks", json={"title": "Shared calendar task"}).json()["id"]

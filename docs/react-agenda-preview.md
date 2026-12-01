@@ -1,7 +1,7 @@
 # React Agenda preview
 
-React Agenda at `/agenda-preview` is the default UI for Agenda. `/agenda-view` redirects there
-unless the explicit [legacy rollback switch](react-ui-cutover.md) is enabled. Its Calendar link opens the [React web UI](react-web-preview.md)
+React Agenda is at `/agenda-preview`. `/agenda-view` redirects there with its query context.
+Its Calendar link opens the [React web UI](react-web-preview.md)
 on the selected date, leaving the Agenda tab in place. It reads a local day ([#87](https://github.com/sinsenti/TimeTrace/issues/87)) and
 keeps **Adjust time** with the selected timer’s actions and **Idle preference** beneath them. It
 supports task timer Start, selection, Pause, Resume and ±5 adjustments ([#88](https://github.com/sinsenti/TimeTrace/issues/88)),
@@ -10,8 +10,8 @@ and [manual recording and saved-work corrections](react-agenda-recorded-work.md)
 ([#91](https://github.com/sinsenti/TimeTrace/issues/91)). The preview also supports targeted idle review
 and the timer-bound Entry note, plus Task to time keyboard selection, timer shortcuts, and
 [Activity discovery and pins](#activity-discovery-and-pins-92) as part of
-[#92](https://github.com/sinsenti/TimeTrace/issues/92). Other not-yet-ported actions remain in the
-current Agenda.
+[#92](https://github.com/sinsenti/TimeTrace/issues/92). See the [cutover notes](react-ui-cutover.md)
+for compatibility and retirement details.
 
 ## Build and run locally
 

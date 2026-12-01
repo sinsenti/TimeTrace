@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { localDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
-import { previewLinks, previewRoutes } from "../preview-routes";
+import { previewLinks } from "../preview-routes";
 import { HabitCard } from "./card";
 import type { Habit } from "./data";
 import { DefinitionEditor } from "./definition";
@@ -54,7 +54,7 @@ export default function HabitsPage() {
   }
 
   return <>
-    <PreviewNavigation page="habits" fallback={previewRoutes.habits.current} links={previewLinks("habits", day)} />
+    <PreviewNavigation page="habits" links={previewLinks("habits", day)} />
     <main className="habits-preview">
       <header className="habit-workspace-header">
         <div className="habit-workspace-title"><h2>{headings[view][0]}</h2><p>{headings[view][1]}</p></div>

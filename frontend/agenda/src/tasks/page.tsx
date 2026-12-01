@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { aiAppliedChanged } from "../assistant/review-events";
 import { PreviewNavigation } from "../preview-navigation";
-import { legacyUiEnabled, previewLinks, previewRoutes } from "../preview-routes";
+import { previewLinks, previewRoutes } from "../preview-routes";
 import { localDay } from "../local-day";
-import { currentTaskHref } from "../task-detail/context";
 import { TaskWorkspace, type WorkspaceActivity } from "../task-detail/page";
 import { deleteCompleted, readBoard, updateStatus, updateTask, writeError, type Board, type Policy } from "./api";
 import { TaskBoard } from "./board";
@@ -225,7 +224,7 @@ export default function TasksPage() {
   }
 
   return <main className={`tasks-page tasks-page--${context.view}`}>
-    <PreviewNavigation page="tasks" links={previewLinks("tasks", localDay())} fallback={taskBoardHref(previewRoutes.tasks.current, context)} />
+    <PreviewNavigation page="tasks" links={previewLinks("tasks", localDay())} />
     <section className="tasks-toolbar" aria-label="Task controls">
       <div className="tasks-toolbar-row">
         <p className="tasks-toolbar-hint">Plan work, then open a task for details.</p>
@@ -268,9 +267,8 @@ export default function TasksPage() {
           {context.selected ? <>
             <div className="tasks-actions tasks-inspector-support">
               <button type="button" onClick={() => focusHierarchy(context.selected)}>Back to hierarchy</button>
-              {legacyUiEnabled() && <a className="tasks-action-link" href={currentTaskHref(context.selected)} target="_blank" rel="noopener">Open current exact task (new tab)</a>}
             </div>
-            <TaskWorkspace key={context.selected} id={context.selected} fallback={currentTaskHref(context.selected)}
+            <TaskWorkspace key={context.selected} id={context.selected}
               returnTo={taskBoardHref(previewRoutes.tasks.preview, context)} inline={{
                 activity: workspace, readVersion: detailVersion, boardBusy: Boolean(modal) || pending,
                 select: id => void selectOutline(id), changed: () => void refresh(),

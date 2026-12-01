@@ -59,9 +59,8 @@ function mountMenu({review=false}={}) {
         querySelectorAll: selector => document.body.querySelectorAll(selector)
     };
     document.body = new Element('body'); document.activeElement = document.body;
-    // Only the shared timer section is needed; scripts are loaded explicitly below.
-    const html = fs.readFileSync(path.join(web, 'templates/components/timer_workspace_bar.html'), 'utf8');
-    const section = html.slice(html.indexOf('<section id="multiple_timers"'), html.indexOf('<section data-focus-alerts'));
+    // Fixed DOM fixture for exercising the retained timer writer and Stop review.
+    const section = fs.readFileSync(path.join(__dirname, 'fixtures/shared-timer-menu.html'), 'utf8');
     const stack = [document.body];
     for (const [token] of section.matchAll(/<\/?[a-z][^>]*>|[^<]+/gi)) {
         if (!token.startsWith('<')) { stack.at(-1).textContent += token; continue; }

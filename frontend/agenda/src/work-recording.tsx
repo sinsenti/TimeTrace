@@ -7,7 +7,6 @@ import { CalendarTimeField } from "./calendar/time-field";
 import { needsCalendarRecordingReview } from "./calendar/recording-review";
 import { findCalendarDraftTasks } from "./calendar/draft-task-suggestions";
 import { planEndpoint, planInputTime } from "./plan-times";
-import { legacyUiEnabled } from "./preview-routes";
 import { useRead } from "./use-read";
 import type { TimerResult } from "./timer-workspace";
 import { type PlanRow, type RecordingDraft, type RecordingPreview, type WorkRow, WorkHttpError, workApi } from "./work-api";
@@ -110,9 +109,40 @@ export function ManualRecordingRecovery({ changed, onSaved }: { changed: () => v
     <p>Manual recording not confirmed: <WorkInterval start={payload.start_time} end={payload.end_time} />.
       Refresh and navigation do not replay it.</p>
     {payload.operation_id ? <button type="button" disabled={busy} onClick={check}>Check recording operation (read only)</button>
-      : legacyUiEnabled() ? <a href="/agenda-view">Review the unconfirmed legacy recording in the current Agenda</a>
-        : <p role="alert">This pending recording was made in the old UI. Do not record it again. Use legacy rollback mode to review it.</p>}
+      : <OldRecordingReview changed={changed} />}
     {status && <p role="status">{status}</p>}
+  </div>;
+}
+
+function OldRecordingReview({ changed }: { changed: () => void }) {
+  const [review, setReview] = useState<Awaited<ReturnType<typeof workApi.inspectOldRecording>>>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function inspect() {
+    setBusy(true); setReview(null); setError("");
+    try {
+      const result = await workApi.inspectOldRecording();
+      if (result) setReview(result);
+      else setError("The pending recording changed. Reload before reviewing again.");
+    } catch (error) { setError(`Could not read saved work: ${workError(error)}`); }
+    finally { setBusy(false); }
+  }
+  return <div>
+    <p>This older recording has no tracking ID. Check saved work before recording it again.</p>
+    <button type="button" disabled={busy} onClick={inspect}>Inspect saved work (read only)</button>
+    {review && <div>
+      <p>Saved work starting in the same minute (not proof of whether this attempt saved):</p>
+      {review.candidates.length ? <ul>{review.candidates.map(row => <li key={row.id}>
+        <WorkInterval start={row.start_time} end={row.end_time} /> · {row.id.slice(-8)}
+      </li>)}</ul> : <p>No matching entries visible.</p>}
+      <button type="button" onClick={() => {
+        try {
+          if (!review.release()) throw new Error("The pending recording changed. Inspect it again.");
+          changed();
+        } catch (error) { setReview(null); setError(workError(error)); }
+      }}>I reviewed saved work — clear warning without retrying</button>
+    </div>}
+    {error && <p role="alert">{error}</p>}
   </div>;
 }
 

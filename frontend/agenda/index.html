@@ -13,8 +13,7 @@
   <body>
     <div id="root"></div>
     <noscript>JavaScript is required to use TimeTrace.</noscript>
-    <!-- Use the same timer writer, launcher and quick-adjustment sources as the current Agenda.
-         Load before the module (Vite moves its built entry to the head). -->
+    <!-- Shared browser modules must load before the React entry. -->
     <script vite-ignore src="/static/js/app_dialogs.js?v=ui72-rc2"></script>
     <script vite-ignore src="/static/js/multiple_timers.js?v=receipt-checkpoints92"></script>
     <script vite-ignore src="/static/js/task_launcher.js"></script>

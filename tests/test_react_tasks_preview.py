@@ -1,29 +1,3 @@
-def test_unbuilt_tasks_preview_links_to_current_board_with_context(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("timetrace.interfaces.api.routers.web.STATIC_DIR", str(tmp_path))
-
-    response = client.get("/tasks-preview?view=grouped&q=field+notes")
-
-    assert response.status_code == 503
-    assert 'href="/tasks?view=grouped&amp;q=field+notes"' in response.text
-
-
-def test_built_tasks_preview_does_not_replace_current_aliases(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("timetrace.interfaces.api.routers.web.STATIC_DIR", str(tmp_path))
-    build = tmp_path / "react-agenda"
-    build.mkdir()
-    (build / "index.html").write_text('<div id="root"></div>')
-
-    preview = client.get("/tasks-preview")
-    assert preview.status_code == 200
-    assert preview.headers["cache-control"] == "no-cache"
-    assert '<div id="root"></div>' in preview.text
-    for path in ("/tasks", "/kanban", "/tasks-view"):
-        current = client.get(path)
-        assert current.status_code == 200
-        assert 'id="tasks_workspace"' in current.text
-        assert 'href="/tasks-preview"' in current.text
-
-
 def test_board_task_update_receipt_returns_policy_without_clearing_sessions(client):
     statuses = client.get("/api/tasks/statuses").json()
     done = next(row for row in statuses if row["name"] == "Done")

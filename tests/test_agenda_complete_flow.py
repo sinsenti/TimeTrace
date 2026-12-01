@@ -72,7 +72,6 @@ def test_calendar_agenda_idle_extension_removal_and_statistics(client, db, tmp_p
         201,
     )
     assert unowned["scheduled_session_id"] is None
-    assert client.get("/dashboard").status_code == client.get("/agenda-view").status_code == 200
     rows = client.get("/agenda", params={"start": "2025-01-01T00:00:00Z", "end": "2025-01-02T00:00:00Z"}).json()[
         "items"
     ]

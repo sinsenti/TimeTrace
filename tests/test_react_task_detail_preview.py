@@ -3,29 +3,6 @@
 import pytest
 
 
-def test_exact_task_preview_falls_back_to_both_current_aliases(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("timetrace.interfaces.api.routers.web.STATIC_DIR", str(tmp_path))
-    task = client.post("/api/tasks", json={"title": "Exact preview task"}).json()
-    task_id = task["id"]
-    context = {"task": task_id, "return": "/agenda-preview?date=2001-02-03"}
-    unavailable = client.get("/task-detail-preview", params=context)
-    assert unavailable.status_code == 503
-    assert f'href="/tasks-detail/{task_id}?' in unavailable.text
-    for alias in ("tasks-detail", "task-inspector"):
-        response = client.get(f"/{alias}/{task_id}")
-        assert response.is_success
-        assert f'id="inspector_task_id" value="{task_id}"' in response.text
-
-    build = tmp_path / "react-agenda"
-    build.mkdir()
-    (build / "index.html").write_text('<script type="module" src="/static/react-agenda/index.js"></script>')
-    built = client.get("/task-detail-preview", params=context)
-    assert built.status_code == 200
-    assert built.headers["cache-control"] == "no-cache"
-    assert "/static/react-agenda/index.js" in built.text
-    assert 'id="inspector_task_id"' in client.get(f"/tasks-detail/{task_id}").text
-
-
 def make_task(client, title, **fields):
     response = client.post("/api/tasks", json={"title": title, **fields})
     assert response.status_code == 201, response.text

@@ -5,7 +5,6 @@ The separate multiple-timer suite covers restart, independent gaps and file-repl
 """
 
 import json
-import re
 from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
@@ -221,41 +220,6 @@ def test_legacy_gap_with_observed_return_allows_discard_then_explicit_resume(cli
     running = resume.json()["timer"]
     assert running["state"] == "running" and datetime.fromisoformat(running["running_start"]) >= before_resume
     assert datetime.fromisoformat(running["running_start"]) > datetime.fromisoformat(gap["return_at"])
-
-
-def test_all_seven_pages_and_aliases_render_one_controller_and_reachable_recovery(client):
-    task = client.post("/api/tasks", json={"title": "Synthetic route task"}).json()
-    for path in [
-        "/dashboard",
-        "/tasks",
-        "/kanban",
-        "/tasks-view",
-        "/agenda-view",
-        "/stats",
-        "/habits-view",
-        "/revision",
-        "/settings/ai",
-        "/settings",
-        "/settings?category=providers",
-        "/timer-settings",
-        f"/task-inspector/{task['id']}",
-        f"/tasks-detail/{task['id']}",
-    ]:
-        response = client.get(path)
-        assert response.status_code == 200
-        html = response.text
-        timer_assets = re.findall(r'src="(/static/js/timer_control\.js\?v=[^"]+)"', html)
-        assert len(timer_assets) == 1
-        asset = client.get(timer_assets[0])
-        assert asset.status_code == 200
-        assert "Timer" in asset.text
-        assert len(re.findall(r'src="/static/js/multiple_timers\.js\?v=[^"]+"', html)) == 1
-        assert len(re.findall(r'src="/static/js/timer_focus\.js\?v=[^"]+"', html)) == 1
-        assert html.count('aria-label="Per-timer idle review"') == 1
-        assert html.count('id="multiple_timers"') == 1
-        assert html.count('id="idle_resolution_modal"') == 1
-        assert len(re.findall(r'href="/static/css/timer\.css(?:\?[^\"]*)?"', html)) == 1
-    assert client.get("/", follow_redirects=False).headers["location"] == "/dashboard"
 
 
 def test_status_retains_mode_target_and_idle_toggle_does_not_clear_gap(client, db, monkeypatch):

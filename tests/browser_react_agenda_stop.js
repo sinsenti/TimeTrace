@@ -65,7 +65,7 @@ async function probeReactStopCancel() {
     assert(unchanged.state === 'paused' && unchanged.revision === paused.revision, 'Cancel sends no write');
     const stillRunning = await api(`/timers/${other.id}`);
     assert(stillRunning.state === 'running' && stillRunning.revision === other.revision, 'Independent timer untouched');
-    assert(document.activeElement === document.querySelector('.timer-actions button:last-child') ||
+    assert(document.activeElement?.textContent === 'Stop & record' ||
         document.activeElement?.textContent === 'Refresh timers', 'Cancel returned focus to the timer controls');
     return {cancelled:target.id, other:other.id, cutoff:paused.stop_review.cutoff};
 }

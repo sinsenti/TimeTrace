@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { localDay } from "../local-day";
-import { legacyUiEnabled, pageHref, previewRoutes } from "../preview-routes";
+import { pageHref, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
 import { taskDetailHref } from "../task-detail/context";
 import { SessionRow } from "./day";
@@ -10,8 +10,8 @@ import { confirm, errorText, handleSave, HistoricalRatings, RatingFields, saveSh
 type SessionEvidence = Awaited<ReturnType<typeof readSession>>["value"];
 const sessionFields = ({ row }: SessionEvidence): SessionWrite => ({ tags: row.tags, notes: row.notes ?? "", review_skipped: row.review_skipped });
 
-export function SessionEditor({ id, close, jump, changed, fallback, returnTo }: {
-  id: string; close: () => void; jump: (id: string) => void; changed: (deleted?: boolean) => void; fallback: string; returnTo: string;
+export function SessionEditor({ id, close, jump, changed, returnTo }: {
+  id: string; close: () => void; jump: (id: string) => void; changed: (deleted?: boolean) => void; returnTo: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeControl = useRef<HTMLButtonElement>(null);
@@ -71,7 +71,7 @@ export function SessionEditor({ id, close, jump, changed, fallback, returnTo }: 
       <button type="button" ref={closeControl} disabled={editor.busy} onClick={() => void requestClose()}>Close session review</button></div>
     <p role="status">{editor.message}</p>
     <div className="revision-line"><button type="button" disabled={editor.busy || editor.loading} onClick={() => void editor.refresh()}>Refresh session and ratings</button>
-      {legacyUiEnabled() && <a href={fallback} target="_blank" rel="noopener">Current Revision with this interval</a>}</div>
+    </div>
     {evidence && saved && fields && <>
       <p className="revision-id">Selected interval: {id}</p>
       <p>{new Date(saved.start_time).toLocaleString()} – {saved.end_time ? new Date(saved.end_time).toLocaleString() : "Open"}</p>

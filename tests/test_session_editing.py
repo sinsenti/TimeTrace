@@ -300,15 +300,7 @@ def test_session_materialization_resize_move_skip_and_series_delete_preserve_his
     assert client.get(f"/api/tasks/{task_id}").json()["estimated_minutes"] == 123
 
 
-def test_folio_route_and_daily_feed_reload_same_length_move(client):
-    page = client.get("/agenda-view")
-    assert page.status_code == 200
-    assert "text/html" in page.headers["content-type"]
-    assert 'href="/agenda-view"' in page.text and 'aria-current="page">Agenda' in page.text
-    assert 'id="agenda-form"' in page.text
-    assert not any("fullcalendar" in line.lower() for line in page.text.splitlines() if "<script src=" in line)
-    assert 'href="/agenda-view"' in client.get("/dashboard").text
-
+def test_daily_feed_reload_same_length_move(client):
     day = "/agenda?start=2000-01-04T00:00Z&end=2000-01-05T00:00Z"
     assert client.get(day).json()["items"] == []
     task_id = client.post("/api/tasks", json={"title": "Writing"}).json()["id"]

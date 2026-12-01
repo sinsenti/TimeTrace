@@ -125,6 +125,30 @@ export function createWorkApi(baseUrl: string, fetcher: typeof fetch, storage: (
         return { ...row, ...(publication ? { publicationMessage: envelope?.publication ? "Google upload queued." : "No Google upload was queued." } : {}) };
       } finally { recordingPending = false; }
     },
+    async inspectOldRecording() {
+      const raw = storage().getItem(recordingKey);
+      const attempt = recordingAttempt();
+      if (!raw || !attempt || attempt.payload.operation_id || recordingPending) return null;
+      const start = attempt.payload.start_time;
+      const end = new Date(Date.parse(start) + 60_000).toISOString();
+      const { data, error, response } = await client.GET("/agenda", {
+        params: { query: { start, end } }, cache: "no-store",
+      });
+      if (!response.ok) throw new WorkHttpError(response, error);
+      if (!Array.isArray(data?.items)) throw new Error("Could not read saved work.");
+      if (storage().getItem(recordingKey) !== raw) return null;
+      return {
+        candidates: data.items.filter(isWork).filter(row => {
+          const time = Date.parse(row.start_time);
+          return time >= Date.parse(start) && time < Date.parse(end);
+        }),
+        release() {
+          if (recordingPending || storage().getItem(recordingKey) !== raw) return false;
+          storage().removeItem(recordingKey);
+          return true;
+        },
+      };
+    },
     async recoverRecording() {
       const operation = recordingAttempt()?.payload.operation_id;
       if (!operation || recordingPending) return null;

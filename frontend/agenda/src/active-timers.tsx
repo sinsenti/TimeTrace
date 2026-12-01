@@ -1,6 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { preventRepeatedButtonActivation, type TimerShortcuts } from "./agenda-keyboard";
-import { legacyUiEnabled } from "./preview-routes";
 import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./timer-workspace";
 import { formatTimerElapsed } from "./timer-display";
 import { IdleReview } from "./idle-review";
@@ -48,7 +47,6 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
   const stopButton = useRef<HTMLButtonElement>(null);
   const noteDetails = useRef<HTMLDetailsElement>(null);
   const current = state.timers.find(timer => timer.id === state.selectedTimerId);
-  const currentLink = current ? `/agenda-view?${new URLSearchParams({ timer: current.id })}` : "/agenda-view";
   // Acknowledgement settles intent; a status GET, not the receipt, makes
   // targeted changes available again.
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending || openingStop;
@@ -222,6 +220,5 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       {canRetry && <button type="button" disabled={state.pending} onClick={() => void control.retry()}>Retry same operation</button>}
       {state.receipt.outcome === "legacy" && <p>Resolve this hold in the existing timer controls.</p>}
     </div>}
-    {legacyUiEnabled() && <p className="timer-fallback-row"><a className="timer-fallback" href={currentLink}>More timer controls in the current Agenda</a></p>}
   </section>;
 }

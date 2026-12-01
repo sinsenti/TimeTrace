@@ -1,9 +1,8 @@
 # React Browser Preferences preview (#120)
 
 Open `/settings-preview` from the navigation. The old `/settings`, `/settings/ai`, and
-`/settings?category=providers` URLs resolve to their React categories unless legacy rollback
-is enabled. Browser preferences save in the browser; AI behavior and Providers save separately
-on the daemon.
+`/settings?category=providers` URLs resolve to their React categories. Browser preferences save
+in the browser; AI behavior and Providers save separately on the daemon.
 
 ## AI settings and Assistant
 

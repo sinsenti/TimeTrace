@@ -7,7 +7,7 @@ import type { EventClickArg } from "@fullcalendar/core";
 import { localDay, shiftDay } from "../local-day";
 import { calendarHref, calendarScrollTime, type CalendarContext } from "./context";
 import { entryKind, entryTitle, type CalendarEntry, type CalendarTitles } from "./data";
-import { legacyUiEnabled, previewRoutes } from "../preview-routes";
+import { previewRoutes } from "../preview-routes";
 import type { LivePlacement } from "./live";
 import type { TaskPaint } from "./colors";
 import { LocalEventList, type LocalEvent } from "../all-day-events";
@@ -240,7 +240,7 @@ export function CalendarList({ range, context, rows, titles, live, inspect, goog
         {timers.length > 0 && <ul>{timers.map(timer => <li key={timer.id}>
           <a className="calendar-live-link" href={timer.href}><strong>{timer.title}</strong>
             <span>{timer.label} · {clock.format(new Date(timer.start))} – {clock.format(new Date(timer.end))}</span>
-            <span>Open exact timer in {legacyUiEnabled() ? "current Agenda" : "Agenda"}</span></a>
+            <span>Open exact timer in Agenda</span></a>
         </li>)}</ul>}
         <LocalEventList events={localRows} inspect={inspectLocal} />
         {googleRows.length > 0 && <ul>{googleRows.map(row => <li key={row.id}>

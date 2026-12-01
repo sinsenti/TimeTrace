@@ -17,7 +17,7 @@
 - **Vim Navigation & Clean UI**: Navigation shortcuts (`h`/`j`/`k`/`l`, `v`, `i`, `o`, `x`), compact single-line modal controls with micro shortcut badges (`Ctrl+↵`, `Esc`), and toggleable UI sidebars.
 - **Markdown Sync Engine**: Bidirectional import and export of structured `.md` log files with YAML frontmatter.
 - **Recurring Schedules**: RRULE-based virtual calendar occurrences with per-occurrence edits and skips, without bulk pre-generation.
-- **Custom Statistics**: Persisted named dashboards and editable widgets, structured-query comparisons, and optional read-only SQL; legacy browser widget specs have a guarded import handoff.
+- **Custom Statistics**: Persisted named dashboards and editable widgets, structured-query comparisons, and optional read-only SQL.
 - **AI Assistant**: Chat-first global drawer with explicit scheduling-draft and remembered-instruction approvals, conflict-aware undo/reapply, and configurable providers at `/settings/ai`.
 
 ---
@@ -69,7 +69,7 @@ its `.env` through the symlink, not through the directory you ran it from.
 
 ### Usage Modes
 
-* **Web Dashboard**: Open `http://127.0.0.1:8002/` in your browser. React is the default; see [rollback and setup](docs/react-ui-cutover.md).
+* **Web Dashboard**: Open `http://127.0.0.1:8002/` in your browser. See [React setup and compatibility URLs](docs/react-ui-cutover.md).
 * **Timer Status**: Run `uv run timetrace` in a new terminal tab.
 * **CLI Commands**: Use subcommands like `uv run timetrace start -t "#programming"` or `uv run timetrace summary`.
 

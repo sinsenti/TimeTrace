@@ -98,7 +98,6 @@ def create_daemon_app(*, notification_adapter=None, focus_runtime_factory=None) 
         enabled=settings.native_notifications_enabled
     )
     app.state.focus_runtime_factory = focus_runtime_factory or FocusRuntime
-    app.state.legacy_ui_enabled = settings.legacy_ui_enabled
 
     # Same-origin only. The dashboard, CLI and TUI all talk to this daemon on its own
     # host:port, so a wildcard bought nothing and -- now that the statistics page can run
@@ -188,7 +187,7 @@ def create_daemon_app(*, notification_adapter=None, focus_runtime_factory=None) 
 
     @app.get("/")
     def root_redirect(request: Request):
-        return web_page_redirect(request, "/dashboard" if app.state.legacy_ui_enabled else "/calendar-preview")
+        return web_page_redirect(request, "/calendar-preview")
 
     @app.get("/health")
     def health_check():

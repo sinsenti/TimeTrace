@@ -4,7 +4,7 @@ import { isSavedPlan, type SavedPlan } from "./plan-api";
 import { PlanExtension } from "./plan-extension";
 import { pendingPlanOperation } from "./plan-operation";
 import { planInterval } from "./plan-times";
-import { legacyUiEnabled, pageHref, previewRoutes } from "./preview-routes";
+import { pageHref, previewRoutes } from "./preview-routes";
 import { useTimerWorkspace, type TimerState } from "./timer-workspace";
 
 function selectedPlan(state: TimerState) {
@@ -32,7 +32,7 @@ export function TimerPlanContext({ blocked, onChanged }: { blocked: boolean; onC
             state.planContext.status === "loading" ? "Linked plan · loading current schedule…" :
               "Linked plan · details unavailable. Refresh timers to retry."}</p>
       {current.scheduled_session_id && <div className="timer-actions">
-        {plan && <a href={pageHref(legacyUiEnabled() ? previewRoutes.agenda.current : previewRoutes.agenda.preview, { date: localDay(new Date(plan.start_time)), entry: plan.id })}
+        {plan && <a href={pageHref(previewRoutes.agenda.preview, { date: localDay(new Date(plan.start_time)), entry: plan.id })}
           target="_blank" rel="noopener" aria-describedby="timer-plan-destination">Open linked plan</a>}
         <button type="button" disabled={blocked || !plan} onClick={event => {
           const snapshot = control.snapshot();
@@ -42,7 +42,7 @@ export function TimerPlanContext({ blocked, onChanged }: { blocked: boolean; onC
           setExtension({ plan: captured, title, launcher: event.currentTarget });
         }}>Extend current schedule</button>
       </div>}
-      {plan && <p id="timer-plan-destination" className="muted">The linked plan opens in {legacyUiEnabled() ? "the current Agenda" : "Agenda"} in a new tab.</p>}
+      {plan && <p id="timer-plan-destination" className="muted">The linked plan opens in Agenda in a new tab.</p>}
     </div>}
     {extension && <PlanExtension {...extension} close={() => setExtension(undefined)} acknowledge={refresh} refresh={refresh} />}
   </>;

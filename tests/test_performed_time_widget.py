@@ -45,14 +45,10 @@ def test_existing_dashboard_and_deleted_performed_widget_are_never_backfilled(cl
 
 
 def test_stats_recreation_payload_can_be_saved_edited_and_reopened(client):
-    import json
-    import re
+    from timetrace.core.dashboard_seeds import PERFORMED_TIME_PRESET
 
-    page = client.get("/stats")
-    assert page.status_code == 200
-    serialized = re.search(r'<script id="performed_time_preset" type="application/json">(.*?)</script>', page.text)
-    assert serialized is not None
-    preset = json.loads(serialized.group(1))
+    spec = PERFORMED_TIME_PRESET
+    preset = {"title": spec.title, "width": spec.width, "query": spec.query.model_dump(mode="json")}
     board = client.post("/api/dashboards", json={"name": "Recreated"}).json()
     path = f"/api/dashboards/{board['id']}/widgets"
     created = client.post(

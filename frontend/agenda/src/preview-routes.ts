@@ -11,10 +11,6 @@ export const previewRoutes = {
   weekly: { label: "Weekly review", preview: "/weekly-review-preview", current: "/weekly-review-view" },
 } as const;
 
-export function legacyUiEnabled() {
-  return typeof document === "undefined" || document.documentElement.dataset.legacyUi !== "disabled";
-}
-
 export type PreviewPage = keyof typeof previewRoutes;
 export type PreviewLink = { label: string; href: string };
 

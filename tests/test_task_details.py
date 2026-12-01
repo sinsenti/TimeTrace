@@ -130,16 +130,3 @@ def test_task_details_http_accounting_is_own_real_history_not_performed_row_coun
     child_stats = child_response.json()
     assert child_stats["logged_hours"] == 10
     assert child_stats["total_sessions"] == 1
-
-
-@pytest.mark.parametrize("route", ["task-inspector", "tasks-detail"])
-def test_task_details_alias_keeps_real_editor_controllers_and_scoped_style(client, route):
-    response = client.get(f"/{route}/literal-task-id")
-    assert response.status_code == 200
-    assert 'id="inspector_task_id" value="literal-task-id"' in response.text
-    assert "/static/css/task_details.css" in response.text
-    for controller in ["task_modal", "session_modal", "tags_engine", "subtasks"]:
-        assert f"/static/js/{controller}.js" in response.text
-    assert 'id="task_modal"' in response.text
-    assert 'id="session_modal"' in response.text
-    assert "Cancel property edits" in response.text

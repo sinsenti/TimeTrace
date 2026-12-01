@@ -9,7 +9,6 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8002
     # Temporary rollback switch; React is the default web UI.
-    legacy_ui_enabled: bool = False
 
     # Installed-app OAuth configuration. No Google transport starts until explicit connection.
     google_calendar_client_id: str = ""

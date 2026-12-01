@@ -64,30 +64,3 @@ def test_clean_assistant_proposals_need_explicit_independent_approval(client, db
     assert client.delete(f"/api/ai/conversations/{conversation['id']}").status_code == 204
     assert client.get(base).status_code == 200
     assert len(client.get("/api/tasks").json()) == 1
-
-
-@pytest.mark.parametrize(
-    "path", ["/dashboard", "/tasks", "/stats", "/habits-view", "/revision", "/settings", "/settings/ai"]
-)
-def test_clean_assistant_initial_http_view_is_inert_and_offers_on_demand_panels(client, path):
-    from html.parser import HTMLParser
-
-    class Controls(HTMLParser):
-        def __init__(self):
-            super().__init__()
-            self.nodes = {}
-
-        def handle_starttag(self, _tag, attrs):
-            data = dict(attrs)
-            if "id" in data:
-                self.nodes[data["id"]] = data
-
-    response = client.get(path)
-    assert response.status_code == 200
-    controls = Controls()
-    controls.feed(response.text)
-    assert "inert" in controls.nodes["ai_drawer"]
-    for panel in ["ai_history_panel", "ai_insights_panel", "ai_drafts_panel"]:
-        assert "hidden" in controls.nodes[panel]["class"].split()
-    assert controls.nodes["ai_composer_cancel"]["type"] == "button"
-    assert controls.nodes["ai_drawer_resize_handle"]["role"] == "separator"

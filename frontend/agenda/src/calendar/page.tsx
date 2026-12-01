@@ -361,7 +361,7 @@ function CalendarWorkspace() {
   const rangeLabel = context.view === "dayGridMonth" ? monthDate.format(noon(context.date)) :
     rangeDate.formatRange(noon(range.start), noon(shiftDay(range.end, -1)));
   return <main className="calendar-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
-    <PreviewNavigation page="calendar" fallback={calendarHref(previewRoutes.calendar.current, context)}
+    <PreviewNavigation page="calendar"
       links={previewLinks("calendar", context.date)} />
     <CalendarTimers holdPlanActions={actions.planBlocked} changed={() => committed({})} openRequest={openTimers} />
     <div className="calendar-workspace" ref={planningResize.workspace}

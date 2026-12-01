@@ -62,7 +62,7 @@ function FocusPage() {
   });
   const weekly = links.find(link => link.label === previewRoutes.weekly.label)!.href;
   return <main className="focus-settings-page">
-    <PreviewNavigation page="focus" fallback={pageHref(previewRoutes.focus.current, navigation(tab, target))} links={links} />
+    <PreviewNavigation page="focus" links={links} />
     <div className="focus-settings-content">
       <p className="focus-intro">Choose your targets and how you want to focus. <a href="#timers-title">{state.receipt ? "Go to timer operation recovery" : "Go to active timers"}</a></p>
       <AgendaFocus />

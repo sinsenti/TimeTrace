@@ -5,25 +5,6 @@ import pytest
 from timetrace.core import timezones
 
 
-def test_weekly_preview_keeps_current_report_and_preserves_unbuilt_fallback_context(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("timetrace.interfaces.api.routers.web.STATIC_DIR", str(tmp_path))
-    query = "week_start=2000-01-03&view=C&context_revision=2"
-    preview = client.get(f"/weekly-review-preview?{query}")
-    assert preview.status_code == 503
-    assert f'href="/weekly-review-view?{query.replace("&", "&amp;")}"' in preview.text
-    current = client.get(f"/weekly-review-view?{query}")
-    assert current.is_success
-    assert "data-weekly-review" in current.text
-
-    bundle = tmp_path / "react-agenda"
-    bundle.mkdir()
-    (bundle / "index.html").write_text("<title>Built TimeTrace preview</title>")
-    built = client.get(f"/weekly-review-preview?{query}")
-    assert built.is_success and built.text == client.get("/agenda-preview").text
-    assert built.headers["cache-control"] == "no-cache"
-    assert client.get(f"/weekly-review-view?{query}").text == current.text
-
-
 @pytest.fixture
 def new_york_daemon(monkeypatch):
     with monkeypatch.context() as env:

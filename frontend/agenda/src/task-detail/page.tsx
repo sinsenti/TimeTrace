@@ -2,7 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref
 import { localDay } from "../local-day";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { PreviewNavigation } from "../preview-navigation";
-import { legacyUiEnabled, pageHref, previewLinks, previewRoutes } from "../preview-routes";
+import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
 import { taskDetailContext } from "./context";
 import { addChild, clearSchedules, deleteTask, readDetail, saveTask, TaskRequestError, type Stats, type TaskUpdate, type Node, type Policy } from "./data";
 import { Completion } from "./completion";
@@ -49,7 +49,7 @@ function Accounting({ stats, focus, statusColor, completion }: {
   </section>;
 }
 
-function History({ stats, fallback }: { stats: Stats; fallback: string }) {
+function History({ stats }: { stats: Stats }) {
   return <section className="panel td-panel" aria-labelledby="task-history">
     <h2 id="task-history">Own session history</h2>
     <p>Only rows linked directly to this task, not its descendants or projected occurrences. Not every row represents performed work.</p>
@@ -66,14 +66,13 @@ function History({ stats, fallback }: { stats: Stats; fallback: string }) {
         {href && <a href={href} target="_blank" rel="noopener">{isMidnightPoint ? "Open Agenda day" : "Open exact entry in Agenda"}<span className="td-sr"> · {row.id.slice(-8)} (new tab)</span></a>}
       </li>;
     })}</ul>}
-    {legacyUiEnabled() && stats.sessions.length > 0 && <p><a href={`${fallback}#detail_session_focus`} target="_blank" rel="noopener">Edit legacy session history in current Task details (new tab)</a></p>}
   </section>;
 }
 
 export type WorkspaceActivity = () => { dirty: boolean; busy: boolean };
 
-export function TaskWorkspace({ id, fallback, returnTo, inline }: {
-  id: string; fallback: string; returnTo: string;
+export function TaskWorkspace({ id, returnTo, inline }: {
+  id: string; returnTo: string;
   inline?: {
     activity: Ref<WorkspaceActivity>;
     boardBusy: boolean;
@@ -177,7 +176,7 @@ export function TaskWorkspace({ id, fallback, returnTo, inline }: {
     ?? /^(done|completed)$/i.test(label);
   const Surface = inline ? "div" : "main";
   return <>
-    {!inline && <PreviewNavigation page="taskDetail" fallback={fallback} links={previewLinks("taskDetail", day,
+    {!inline && <PreviewNavigation page="taskDetail" links={previewLinks("taskDetail", day,
       { calendar: pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id }) })} />}
     <Surface className={inline ? "td-root td-inline" : "td-root"}>
       {!inline && <nav className="td-return" aria-label="Task context"><a href={returnTo}>Return to source</a></nav>}
@@ -211,7 +210,7 @@ export function TaskWorkspace({ id, fallback, returnTo, inline }: {
           toggle: (node, launcher) => void update(node.id, { status: isCompleted(node.status)
             ? snapshot.statuses.find(row => !row.is_completed && !row.is_scheduled_trigger)?.name ?? "To Do"
             : snapshot.statuses.find(row => row.is_completed)?.name ?? "Done" }, launcher) }} />
-        <History stats={ready} fallback={fallback} />
+        <History stats={ready} />
         <Postmortem stats={ready} blocked={blocked} onActivity={setReview} />
         <section className="panel td-panel" aria-label="Delete task"><button className="td-danger" type="button" disabled={blocked} onClick={() => void remove(task)}>Delete task</button></section>
         {schedule && <Schedule task={task} launcher={schedule} close={() => setSchedule(undefined)} refresh={() => { void refresh(); inline?.changed(); }} />}
@@ -256,6 +255,6 @@ function appendNode(node: Node, parent: string, child: Node): Node {
 export default function TaskDetailPage() {
   const context = taskDetailContext(location.href);
   if (context.id) return <TaskWorkspace key={context.id} {...context} id={context.id} />;
-  return <><PreviewNavigation page="taskDetail" fallback={context.fallback} links={previewLinks("taskDetail", localDay())} />
+  return <><PreviewNavigation page="taskDetail" links={previewLinks("taskDetail", localDay())} />
     <main className="td-root"><p role="alert">Open Task details from a task link with an exact task ID.</p><a href={context.returnTo}>Return to source</a></main></>;
 }

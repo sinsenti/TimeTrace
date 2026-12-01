@@ -52,18 +52,6 @@ def test_day_reads_include_titles_only_for_tasks_in_the_day(client):
     assert day["task_titles"] == {task["id"]: title}
 
 
-def test_preview_without_a_build_links_back_to_current_agenda(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("timetrace.interfaces.api.routers.web.STATIC_DIR", str(tmp_path))
-    current = client.get("/agenda-view")
-    assert current.status_code == 200
-    assert 'href="/agenda-preview"' in current.text
-
-    preview = client.get("/agenda-preview")
-    assert preview.status_code == 503
-    assert 'href="/agenda-view"' in preview.text
-    assert "npm run build" in preview.text
-
-
 def test_preview_serves_optional_build_on_the_daemon_origin(client, tmp_path, monkeypatch):
     monkeypatch.setattr("timetrace.interfaces.api.routers.web.STATIC_DIR", str(tmp_path))
     build = tmp_path / "react-agenda"

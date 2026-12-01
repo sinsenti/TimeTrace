@@ -1,26 +1,3 @@
-def test_unbuilt_habits_preview_links_to_the_unchanged_current_page(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("timetrace.interfaces.api.routers.web.STATIC_DIR", str(tmp_path))
-
-    preview = client.get("/habits-preview")
-    assert preview.status_code == 503
-    assert 'href="/habits-view"' in preview.text
-    assert 'id="habit_cards"' in client.get("/habits-view").text
-
-
-def test_built_habits_preview_serves_the_shared_entry_without_replacing_the_current_page(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("timetrace.interfaces.api.routers.web.STATIC_DIR", str(tmp_path))
-    bundle = tmp_path / "react-agenda"
-    bundle.mkdir()
-    entry = '<script type="module" src="/static/react-agenda/index.js"></script>'
-    (bundle / "index.html").write_text(entry)
-
-    preview = client.get("/habits-preview")
-    assert preview.status_code == 200
-    assert preview.text == entry
-    assert preview.headers["cache-control"] == "no-cache"
-    assert 'id="habit_cards"' in client.get("/habits-view").text
-
-
 def test_habit_log_receipts_keep_exact_old_day_identity_outside_the_list_window(client):
     created = client.post("/habits", json={"name": "Historical habit", "habit_type": "numeric", "target_value": 5})
     assert created.status_code == 201

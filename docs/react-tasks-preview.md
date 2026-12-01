@@ -1,11 +1,9 @@
 # Tasks React preview ([#112](https://github.com/sinsenti/TimeTrace/issues/112))
 
 Start at `/tasks-preview` after the [optional React build](react-agenda-preview.md#build-and-run-locally).
-`/tasks`, `/kanban` and `/tasks-view` still open the current Tasks page. Preview and current Tasks
-use the same `view` (`kanban`, `grouped`, `outline`) and `q` (toolbar search) context at their explicit
-handoff links. Without `view`, both use the browser's saved Tasks view (Kanban by default); the
-Tasks advanced filter uses the same route-specific browser storage keys without changing Calendar's
-filter. No Python-only installation needs the React build; an unbuilt preview links back with context.
+`/tasks`, `/kanban` and `/tasks-view` redirect here while preserving `view` (`kanban`, `grouped`,
+`outline`) and `q` (toolbar search). Without `view`, Tasks uses the browser's saved view (Kanban
+by default). Its advanced filter uses route-specific storage without changing Calendar's filter.
 
 ## Workflow parity inventory
 
@@ -15,13 +13,13 @@ filter. No Python-only installation needs the React build; an unbuilt preview li
 | Grouped shows status order, ID-first then name grouping, hidden-status counts and an unknown group. | Same matching and ordering; equivalent stacked list on narrow screens. |
 | Outline follows parent/child links; a matching child keeps its ancestor context even if the ancestor is filtered. | Selecting a node opens the exact inline editor beside the hierarchy on desktop and below it on narrow screens. Back to hierarchy restores row focus without closing the editor. Filtered ancestors expose matching children; filtering or collapsing a selected node does not discard the editor. |
 | Search title/tags/category, plus saved advanced query, status, category, priority and estimated-duration predicates. | Same predicates and storage, including the existing literal `done`/`completed` interpretation of the active filter and the 15-minute filter fallback for an unset estimate. Hidden columns are separate from filters. |
-| Card/list detail, edit, and Delete; grouped Schedule / Timer. | Board and grouped titles open exact Task details; Outline owns its inline workspace. Grouped **Schedule session** opens a schedule-only draft; **Schedule in current task** is the exact legacy escape route. |
+| Card/list detail, edit, and Delete; grouped Schedule / Timer. | Board and grouped titles open exact Task details; Outline owns its inline workspace. Grouped **Schedule session** opens a schedule-only draft. |
 | Create from full task form, parse syntax in title, optionally queue children. | Opens with the title, tags, status and estimate. Both tag inputs suggest tags from saved tasks; type `#` in the title or start a token in **Default tags**. **More task details** includes a compact description and native day pickers that keep any typed time. **Recurrence, review & color** and **Subtasks** expand separately; **Cancel** and **Save task** stay visible while the fields scroll. Sends the original syntax to the existing service. Queued children follow the acknowledged parent identity, tags and category; an acknowledged parent/child is not repeated if a later write or display read fails. An unconfirmed write calls for checking saved state, not automatic retry. |
-| Current task form edits metadata, dates, recurrence presets, review requirement and color. | React edits those fields and keeps unchanged fields out of the PATCH-shaped PUT body. No recurrence evaluation in the browser; changing unrelated fields leaves the saved RRULE untouched. Outline reuses the same Task details workspace for property edits, subtasks, completion, task-bound scheduling, own-session history and review. Editing legacy history still links to the current exact task. |
+| Current task form edits metadata, dates, recurrence presets, review requirement and color. | React edits those fields and keeps unchanged fields out of the PATCH-shaped PUT body. No recurrence evaluation in the browser; changing unrelated fields leaves the saved RRULE untouched. Outline reuses the same Task details workspace for property edits, subtasks, completion, task-bound scheduling, own-session history and review. Open exact saved history in Agenda or Revision to make changes. |
 | Task status changes, including completion or leaving a scheduled trigger, can return a policy prompt. | Prompt uses only the daemon receipt, even if the board refresh fails. Keep sends no clear. Own selection and subtree consent are independent. Explicit plans and subtrees containing them cannot be cleared through this legacy endpoint; the UI labels and disables them. Own scope contains only selected exact IDs, including an empty subset with subtree-only consent. |
 | Statuses Config adds, edits, hides, deletes and reorders statuses with explicit row saves. | Same API, row drafts, confirmation and Move up/down; Kanban column drag retains hidden positions. Partial order failure stops writes and refreshes; re-order deliberately from the saved list rather than automatically replaying remaining positions. |
 | Clear Completed acts on the daemon's completed scope, not just the visible filter. | Explicit confirmation and the same endpoint; task deletion retains saved sessions, as in the current page. |
-| Other navigation, shared timer workspace and Assistant. | Preview destinations use the shared navigation. Timer management remains in Agenda/current surfaces; AI Quick Add/Assistant remains current-only. No changes to task/timer service, schema or deployment defaults. |
+| Other navigation, shared timer workspace and Assistant. | The shared navigation includes the Assistant. Timer management remains in Agenda and Calendar. Standalone AI Quick Add was not retained. |
 
 The desktop board uses bounded status wells: each task list scrolls independently, with its heading
 and adjacent statuses still visible. Focus a list to scroll with the keyboard. On narrow viewports,
@@ -38,8 +36,7 @@ originating tab's transient state, including expansion and drafts; **Return to s
 the URL context, not in-memory expansion. Changing view within the same Tasks tab hides the inline
 editor without resetting it. Selecting a different node or closing a dirty editor asks before
 discarding; pending writes and open child, schedule or completion dialogs block selection changes.
-Both the exact current-task link and the current Tasks board fallback remain available. The board
-fallback preserves Outline/search but does not initialize a selected legacy inspector.
+Old task links redirect to React Task details by exact task ID.
 
 ### Grouped scheduling
 

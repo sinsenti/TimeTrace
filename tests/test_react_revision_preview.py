@@ -1,16 +1,6 @@
 """Revision preview at the actual daemon's browser/API boundaries."""
 
 
-def test_unbuilt_revision_preview_hands_off_exact_day_and_entry(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("timetrace.interfaces.api.routers.web.STATIC_DIR", str(tmp_path))
-    query = "date=2026-10-25&tab=sessions&session=01900000-0000-7000-8000-000000000001"
-
-    response = client.get(f"/revision-preview?{query}")
-    assert response.status_code == 503
-    assert f'href="/revision?{query.replace("&", "&amp;")}"' in response.text
-    assert 'id="day_review_date_input"' in client.get(f"/revision?{query}").text
-
-
 def test_day_review_and_rating_retry_keep_independent_local_date_identities(client):
     first, second = "2000-10-28", "2000-10-29"
     scale = client.post(

@@ -1,4 +1,3 @@
-import { legacyUiEnabled } from "./preview-routes";
 import { useState } from "react";
 import { calendarPlanHandoff } from "./calendar/handoff";
 import type { Plan } from "./plan-api";
@@ -27,7 +26,6 @@ export function PlanInspectorActions({ plan, title, blocked, acknowledge }: {
   return <>
     {calendar && <>
       <p><a href={calendar.preview} target="_blank" rel="noopener">Open this plan in Calendar preview (new tab)</a></p>
-      {legacyUiEnabled() && <p><a href={calendar.current} target="_blank" rel="noopener">Open this day in current Calendar (new tab)</a></p>}
       <div className="plan-actions">
         {!publication && !series && !checking && <>{button("edit", "Edit current schedule")}
           {button("extend", "Extend current schedule")}</>}

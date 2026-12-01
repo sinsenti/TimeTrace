@@ -75,7 +75,7 @@ export default function RevisionPage() {
   const changedDay = () => setVersions(old => ({ ...old, history: old.history + 1 }));
   const dayActive = tab === "day";
   return <>
-    <PreviewNavigation page="revision" fallback={path({ ...context, tab: enableSessions ? context.tab : tab }, true)} links={previewLinks("revision", context.day)} />
+    <PreviewNavigation page="revision" links={previewLinks("revision", context.day)} />
     <main className="revision-page">
       <nav className="revision-tabs" aria-label="Revision views" ref={viewNav} tabIndex={-1}>
         {tabs.filter(([id]) => id !== "sessions" || enableSessions).map(([id, label]) => <a key={id} aria-current={tab === id ? "page" : undefined}
@@ -111,7 +111,7 @@ export default function RevisionPage() {
         {tasks.map(id => <TaskEditor key={id} id={id} active={id === context.task} open={open} returnTo={path(context)} />)}
       </section>}
       {tab === "ratings" && <Scales />}
-      {context.session && <SessionEditor key={context.session} id={context.session} close={close} fallback={path(context, true)} returnTo={path(context)}
+      {context.session && <SessionEditor key={context.session} id={context.session} close={close} returnTo={path(context)}
         jump={session => update({ ...context, session })} changed={deleted => {
           setVersions(old => ({ history: old.history + 1, sessions: old.sessions + 1 }));
           if (deleted) close();

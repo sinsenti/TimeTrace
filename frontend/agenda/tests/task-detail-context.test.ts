@@ -9,7 +9,7 @@ const task = "0196f000-0000-7000-a000-000000000001";
 test("exact task handoff retains a full source context and the current task identity", () => {
   const source = "/calendar-preview?date=2001-02-03&view=timeGridDay&entry=virt%3Aexample#calendar-entry";
   assert.deepEqual(taskDetailContext(origin + taskDetailHref(task, source)), {
-    id: task, fallback: `/tasks-detail/${task}`, returnTo: source,
+    id: task, returnTo: source,
   });
 });
 
@@ -19,7 +19,6 @@ test("board details retain the exact task, view and literal search on return", (
     const context = taskDetailContext(origin + taskDetailsFromBoard(task, { view, q }));
     const destination = new URL(context.returnTo, origin);
     assert.equal(context.id, task);
-    assert.equal(context.fallback, `/tasks-detail/${task}`);
     assert.equal(destination.pathname, "/tasks-preview");
     assert.deepEqual([...destination.searchParams], [["view", view], ["q", q]]);
   }

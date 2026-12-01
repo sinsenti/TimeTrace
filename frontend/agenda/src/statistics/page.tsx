@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { PreviewNavigation } from "../preview-navigation";
-import { legacyUiEnabled, pageHref, previewLinks, previewRoutes } from "../preview-routes";
+import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
 import { localDay, parseLocalDay } from "../local-day";
 import { dashboardPreference, getContext, type Widget } from "./data";
 import { BoardNameEditor, useReportManagement, type ReportIntent } from "./report-management";
@@ -99,10 +99,6 @@ export default function StatisticsPage() {
     ids.splice(to, 0, widget.id);
     void write({ kind: "reorder", board: board.id, order: ids });
   }
-  const fallbackId = active?.id ?? requested;
-  const fallback = pageHref(route.current, { ...(dayParam && { date: day }), ...(fallbackId && { dashboard: fallbackId }),
-    ...(requested && active?.id === requested && inspection?.widget && inspection.target &&
-      board?.widgets?.some(row => row.id === inspection.widget) && { widget: inspection.widget, inspect: inspection.target }) });
   const feedback = <>
     {phase && <p role="status">{phase === "saving" ? "Saving report change…" : "Reading saved reports…"}</p>}
     {notice && <p role={["rejected", "uncertain", "read-failed"].includes(notice.kind) ? "alert" : "status"}>{notice.text}
@@ -115,7 +111,7 @@ export default function StatisticsPage() {
   const close = () => { closeEditor(); };
   const busy = !!phase;
   return <>
-    <PreviewNavigation page="statistics" fallback={fallback} links={previewLinks("statistics", day)} />
+    <PreviewNavigation page="statistics" links={previewLinks("statistics", day)} />
     <main className="statistics-preview">
       <header className="statistics-dashboard-header" aria-label="Dashboard controls">
         <div>
@@ -153,7 +149,7 @@ export default function StatisticsPage() {
         {" "}<button disabled={busy} onClick={() => void reload()}>Refresh dashboard list</button>
       </p>}
       {active && <section aria-labelledby="statistics-dashboard-title">
-        <p className="statistics-note statistics-canvas-context">Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Session buckets use the local start day.{legacyUiEnabled() && <> <a href={fallback}>Open current Statistics</a>.</>}</p>
+        <p className="statistics-note statistics-canvas-context">Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Session buckets use the local start day.</p>
         {!board && (detailFailed === active.id ? <p role="alert">Could not load this dashboard. <button disabled={busy} onClick={() => void reload()}>Retry dashboard</button></p> : <p role="status">Loading dashboard…</p>)}
         {board && <DashboardWidgets key={`${board.id}:${JSON.stringify(context)}`} widgets={board.widgets ?? []} context={context} day={dayParam}
           inspection={requested && board.id === requested ? inspection : inspection && { widget: null, target: null }}

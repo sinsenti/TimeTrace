@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { readSessionRows, type SessionRow } from "../legacy-session-rows";
 import { parseLocalDay } from "../local-day";
-import { legacyUiEnabled, pageHref, previewRoutes } from "../preview-routes";
+import { pageHref, previewRoutes } from "../preview-routes";
 import { client } from "../reads";
 import type { Day } from "../revision/data";
 import { locationContext, taskDetailHref } from "../task-detail/context";
@@ -77,7 +77,6 @@ export function ReportInspection({ widget, rows, target, day }: {
     <h4 id="statistics-inspector" ref={heading} tabIndex={-1}>Report inspection</h4>
     <a href={`${close}#widget_${widget.id}`}>Close inspection</a>
     {kind && row && usable(kind, row) ? <>
-      {legacyUiEnabled() && <a href={inspectionHref(previewRoutes.statistics.current, widget, row, day)}>Inspect this group in current Statistics</a>}
       <InspectionEvidence kind={kind} value={kind === "tag" ? row.labels[0] : row.keys[0]} />
     </> : <p role="status">That report group is no longer available for inspection.</p>}
   </section>;
