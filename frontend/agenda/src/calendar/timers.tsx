@@ -9,6 +9,7 @@ export function CalendarTimers({ holdPlanActions, changed, openRequest }: { hold
   const { state } = useTimerWorkspace();
   const idle = useRef(true);
   const [open, setOpen] = useState(false);
+  const [assignmentNeedsReview, setAssignmentNeedsReview] = useState(false);
   const summary = useRef<HTMLElement>(null);
   const needsReview = Boolean(state.receipt || state.timers.some(timer => timer.idle_gaps.some(gap => !gap.decision)));
   useEffect(() => { if (needsReview) setOpen(true); }, [needsReview]);
@@ -18,11 +19,11 @@ export function CalendarTimers({ holdPlanActions, changed, openRequest }: { hold
   return <div className="calendar-timers">
     <details className="calendar-timer-panel" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary ref={summary}>Timers{state.fresh && state.timers.length > 0 && ` (${state.timers.length})`}
-        {needsReview && " · Review needed"}</summary>
+        {needsReview && " · Review needed"}{assignmentNeedsReview && " · Assignment needs review"}</summary>
       <ActiveTimers shortcuts={null} holdPlanActions={holdPlanActions} onTimerPlanChanged={changed} />
       <TaskToTime shortcuts={null} idleValue={idle} />
+      <AgendaAssignment onRecoveryChange={setAssignmentNeedsReview} />
     </details>
     <AgendaFocus />
-    <AgendaAssignment />
   </div>;
 }

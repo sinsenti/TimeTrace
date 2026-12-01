@@ -165,6 +165,39 @@ test('Phone Month keeps long event labels inside each date and opens overflow de
     } finally { await page.context().close(); }
 });
 
+for (const [width, uncertain] of [[390, false], [1440, true]]) test(`Calendar keeps ${uncertain ? 'assignment recovery' : 'optional assignment'} inside Timers`, async () => {
+    const page = await open(width);
+    try {
+        const prompt = {
+            stop_id: 'stop-fixture', hidden: true, selected_ids: ['work-fixture'], destination: { kind: 'existing', task_id: task.id },
+            works: [{ id: 'work-fixture', revision: 1, start_time: '2000-11-15T10:00:00Z', end_time: '2000-11-15T10:15:00Z' }],
+        };
+        await page.addInitScript(saved => sessionStorage.setItem('timetrace_work_assignment_v1', JSON.stringify(saved)), {
+            prompt, queued: [], journal: uncertain ? { outcome: 'uncertain', payload: { operation_id: 'assignment-fixture' } } : null,
+        });
+        const writes = [];
+        page.on('request', request => { if (!['GET', 'HEAD'].includes(request.method())) writes.push(request.url()); });
+        await page.goto(`${origin}/calendar-preview?date=2000-11-15`);
+        const panel = page.locator('.calendar-timer-panel');
+        const recovery = panel.locator('[data-assignment-recovery]');
+        await recovery.waitFor({ state: 'attached' });
+        assert.equal(await panel.evaluate(el => el.open), false);
+        assert.equal(await recovery.isVisible(), false);
+        const toggle = panel.locator(':scope > summary');
+        assert.equal((await toggle.innerText()).includes('Assignment needs review'), uncertain);
+        await toggle.click();
+        await recovery.waitFor();
+        assert.equal(await recovery.getByRole('button', { name: 'Check / retry exact assignment' }).isEnabled(), uncertain);
+        if (!uncertain) {
+            await recovery.getByRole('button', { name: 'Show saved assignment choices' }).click();
+            await panel.getByRole('heading', { name: 'Saved taskless work — optional assignment' }).waitFor();
+        }
+        await toggle.click();
+        assert.equal(await panel.getByRole('region', { name: 'Optional saved work assignment' }).count(), 0);
+        assert.deepEqual(writes, [], 'Showing or hiding assignment does not send a write');
+    } finally { await page.context().close(); }
+});
+
 test('More uses a modal sheet and restores focus on Escape and a wider viewport', async () => {
     const page = await open(390);
     try {

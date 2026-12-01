@@ -82,12 +82,13 @@ function createWorkAssignmentController({api,storage,onState,operationId=()=>cry
     };
 }
 if(typeof module!=='undefined')module.exports={createWorkAssignmentController};
-function mountWorkAssignment(root,{api,storage}) {
+function mountWorkAssignment(root,{api,storage,onRecoveryChange}) {
     let shown=null,leaveTaskless;const selected=new Set();
     const status=document.createElement('p');status.setAttribute('role','status');
     const body=document.createElement('div');root.append(status,body);
     function button(label,action){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',action);return b;}
     function render(state){
+        onRecoveryChange?.(state.journal?.outcome === 'uncertain');
         status.textContent=state.message;root.hidden=!state.prompt;
         if(!state.prompt)return;
         body.hidden=state.prompt.hidden;

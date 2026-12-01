@@ -27,7 +27,9 @@ keyed range boundary; keep state owned by the route or the captured request. Tim
 reuse the [Agenda timer workspace and operation recovery](react-agenda-preview.md#timer-write-boundary),
 not create a new writer or use navigation to start, resume or replay an operation. Calendar's
 **Timers** disclosure uses the same workspace for Start, Pause/Resume, reviewed Stop, idle review
-and receipt recovery. Stop keeps the actual intervals and primary actions visible; entry metadata
+and receipt recovery. Optional assignment of work already saved without a task stays inside
+**Timers**, hidden by default. An unconfirmed assignment adds **Assignment needs review** to the
+collapsed label without opening it. Stop keeps the actual intervals and primary actions visible; entry metadata
 and optional schedule actions are expandable. Live fragments come from the workspace's authoritative
 snapshot.
 
