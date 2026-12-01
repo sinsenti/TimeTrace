@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { localDay, shiftDay } from "../local-day";
 import { saveLog, type Habit, type Log } from "./data";
 import { Modal } from "./modal";
@@ -13,8 +13,8 @@ function result(log: Log | null | undefined, date: string) {
   return log ? (resultLabels[log.status] ?? log.status) : covered(date) ? "No record" : "Unknown";
 }
 
-export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
-  habit: Habit; data: HabitsData; edit: () => void; dayContext: (day: string) => void;
+export function HabitCard({ habit, data, compact, edit, dayContext, markDirty }: {
+  habit: Habit; data: HabitsData; compact: boolean; edit: () => void; dayContext: (day: string) => void;
   markDirty: (owner: string, dirty: boolean) => void;
 }) {
   const { id, name } = habit;
@@ -25,6 +25,8 @@ export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [working, setWorking] = useState<string>();
   const [confirm, setConfirm] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const selectedDay = useRef<HTMLButtonElement>(null);
   const restore = useRef(false);
   const clearButton = useRef<HTMLButtonElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
@@ -60,6 +62,13 @@ export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
     }
   }, [confirm, pending]);
   useEffect(() => { if (confirm) cancelConfirm.current?.focus(); }, [confirm]);
+  useLayoutEffect(() => {
+    if (!sheetOpen) return;
+    // The same date owner survives a breakpoint change; do not leave focus on
+    // a removed dialog or a now-hidden roster launcher.
+    selectedDay.current?.focus();
+    if (!compact) setSheetOpen(false);
+  }, [sheetOpen, compact]);
 
   function select(day: string) {
     restore.current = false;
@@ -103,7 +112,14 @@ export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
     });
   }
 
-  return <article className="habit-preview-card" aria-label={name}>
+  function cancelEntry() {
+    if (pending) return;
+    discard(date);
+    note(date, "");
+    if (compact) setSheetOpen(false);
+  }
+
+  const controls = <>
     <header className="habit-preview-row"><h3><span className="habit-preview-color" style={{ backgroundColor: habit.color }} />{name}</h3>
       <button className="habit-quiet" type="button" onClick={edit}>Edit</button></header>
     <p className="habit-card-meta"><span>{habit.frequency}</span>
@@ -117,7 +133,7 @@ export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
       {Array.from({ length: 7 }, (_, i) => shiftDay(end, i - 6)).map(day => {
         const dayLog = logFor(day);
         const weekday = new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" });
-        return <button type="button" aria-pressed={day === date} aria-current={day === date ? "date" : undefined}
+        return <button type="button" ref={day === date ? selectedDay : undefined} aria-pressed={day === date} aria-current={day === date ? "date" : undefined}
           data-unknown={!dayLog && !covered(day) || undefined} data-result={dayLog?.status}
           aria-label={`${weekday} ${day}: ${result(dayLog, day)}`} key={day} onClick={() => select(day)}>
           <small>{weekday}</small><strong>{Number(day.slice(-2))}</strong>
@@ -130,7 +146,7 @@ export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
         {isDirty(date, input) && " · Unsaved"}</strong></p>
     {!log && !covered(date) && <p className="habit-history-warning">Outside loaded history; a record may exist. Save explicitly to update this date.</p>}
     <div className="habit-entry-editor" onKeyDown={event => {
-      if (event.key === "Escape" && !pending) { event.preventDefault(); discard(date); note(date, ""); }
+      if (event.key === "Escape" && !pending) { event.preventDefault(); cancelEntry(); }
       if (event.key === "Enter" && event.ctrlKey) { event.preventDefault(); write(); }
     }}>
       {numeric ? <label className="habit-entry-field"><span className="habit-entry-label">Amount{habit.unit ? ` (${habit.unit})` : ""}</span><input key={date} type="number" step="any" value={input} readOnly={pending}
@@ -147,15 +163,39 @@ export function HabitCard({ habit, data, edit, dayContext, markDirty }: {
       </div>}
       <div className="habit-entry-actions">
         <button className="habit-save" type="button" ref={saveButton} aria-disabled={data.pending} onClick={() => write()}>{pending ? "Saving…" : "Save"}</button>
-        <button className="habit-quiet" type="button" disabled={pending} onClick={() => { discard(date); note(date, ""); }}>Cancel</button>
+        <button className="habit-quiet" type="button" disabled={pending} onClick={cancelEntry}>Cancel</button>
         <button className="habit-quiet habit-clear" type="button" ref={clearButton} disabled={data.pending || !log} onClick={() => { restore.current = true; setConfirm(true); }}>Clear day</button>
       </div>
       {message && <p role="status">{message}</p>}
     </div>
-    {confirm && <Modal title="Clear habit record" dismiss={() => setConfirm(false)}>
+  </>;
+
+  const confirmation = confirm && <Modal title="Clear habit record" dismiss={() => setConfirm(false)}>
       <p>Delete only the record for {name} on {date}?</p>
       <div className="habit-preview-actions"><button ref={cancelConfirm} type="button" onClick={() => setConfirm(false)}>Cancel</button>
         <button type="button" onClick={() => { setConfirm(false); write(true); }}>Clear record</button></div>
-    </Modal>}
+    </Modal>;
+
+  return <article className={`habit-preview-card${compact ? " habit-roster-row" : ""}`} aria-label={name}>
+    {compact ? <>
+      <button className="habit-roster-open" type="button" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
+        <span className="habit-roster-name"><span className="habit-preview-color" style={{ backgroundColor: habit.color }} />{name}</span>
+        <span className="habit-roster-result">{result(log, date)}{numeric && log ? ` (${log.value}${habit.unit ? ` ${habit.unit}` : ""})` : ""}
+          {isDirty(date, input) ? " · Unsaved" : dirty ? " · Other unsaved dates" : ""}</span>
+        <span className="habit-roster-context"><time dateTime={date}>{date}</time> · {habit.frequency}
+          {numeric && ` · Target ${habit.target_value} ${habit.unit ?? ""}`}</span>
+        <span className="habit-roster-action">Log / correct <span aria-hidden="true">›</span></span>
+      </button>
+      {sheetOpen && <Modal title={`Log ${name}`} dismiss={() => {
+        if (!pending) cancelEntry();
+        else setSheetOpen(false);
+      }}>
+        <div className="habit-phone-sheet">
+          <button className="habit-sheet-close" type="button" onClick={() => setSheetOpen(false)}>Close</button>
+          {controls}
+          {confirmation}
+        </div>
+      </Modal>}
+    </> : <>{controls}{confirmation}</>}
   </article>;
 }

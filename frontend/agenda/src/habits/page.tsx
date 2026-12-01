@@ -7,6 +7,7 @@ import type { Habit } from "./data";
 import { DefinitionEditor } from "./definition";
 import { HabitsInspector } from "./inspector";
 import { useHabits } from "./use-habits";
+import { useCompactRoster } from "./use-compact-roster";
 import "./habits.css";
 
 const sections = { cards: "Log", reminders: "Reminders", charts: "Progress" } as const;
@@ -18,6 +19,7 @@ const headings = {
 
 export default function HabitsPage() {
   const data = useHabits();
+  const compact = useCompactRoster();
   const { habits, reading, error } = data;
   const [view, setView] = useState<keyof typeof sections>("cards");
   const [day, setDay] = useState(localDay);
@@ -77,7 +79,7 @@ export default function HabitsPage() {
       {habits && <>
         <section hidden={view !== "cards"} aria-label="Habit cards">
           {habits.length === 0 ? <p>No habits yet. Choose New Habit to start.</p> : <div className="habit-preview-grid">
-            {habits.map(habit => <HabitCard key={habit.id} habit={habit} data={data} edit={() => setEditor({ habit })}
+            {habits.map(habit => <HabitCard key={habit.id} habit={habit} data={data} compact={compact} edit={() => setEditor({ habit })}
               dayContext={setDay} markDirty={markDirty} />)}
           </div>}
         </section>
