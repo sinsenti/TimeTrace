@@ -208,6 +208,32 @@
 @media (max-width: 60rem) { .statistics-span-1 { grid-column: span 2; } }
 @media (max-width: 767px) {
   .statistics-preview { padding: 16px 16px 32px; }
+  .statistics-dashboard-header { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .statistics-dashboard-header > div:first-child { grid-column: 1 / -1; }
+  .statistics-dashboard-header h2 { font-size: 21px; }
+  .statistics-dashboard-picker { display: grid; gap: 4px; min-width: 0; font-weight: 650; }
+  .statistics-dashboard-picker select {
+    width: 100%; min-width: 0; min-height: 44px; padding: 8px;
+    border: 1px solid var(--statistics-control); border-radius: 8px;
+    background: var(--statistics-action); color: inherit; font: inherit;
+  }
+  .statistics-pocket-actions { align-self: end; }
+  .statistics-pocket-actions summary {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px;
+    border: 1px solid var(--statistics-control); border-radius: 8px;
+    background: var(--statistics-action); font-weight: 650; cursor: pointer; list-style: none;
+  }
+  .statistics-pocket-actions summary::-webkit-details-marker { display: none; }
+  .statistics-pocket-actions summary::after { content: "+"; }
+  .statistics-pocket-actions[open] summary::after { content: "−"; }
+  .statistics-pocket-actions .statistics-canvas-actions {
+    position: absolute; z-index: 2; inset-inline: 0; top: calc(100% + 8px);
+    padding: 12px; border: 1px solid var(--statistics-control); border-radius: 10px;
+    background: var(--statistics-card); box-shadow: 0 8px 24px #0003;
+  }
+  .statistics-pocket-actions button { flex: 1 1 auto; min-height: 44px; }
+  .statistics-preview :is(.statistics-note, .statistics-warning, .statistics-definition, .statistics-comparison) { font-size: 13px; }
+  .statistics-widget ul.statistics-warning { padding-inline-start: 24px; }
   .statistics-grid { grid-template-columns: minmax(0, 1fr); }
   .statistics-widget { grid-column: 1 / -1; padding: 12px 14px; }
   .statistics-tab-strip { margin-top: 16px; }
