@@ -182,6 +182,17 @@ time, and **Alt+Shift+Enter** starts its picked task. Repeats don't issue anothe
 use the same controls, note-draft guards and receipt handling as the buttons. The current Agenda and
 other pages keep their own keyboard behavior.
 
+## Mobile Agenda timer bar (#133)
+
+On narrow Agenda screens, the selected timer stays in a bottom bar with its elapsed time,
+**Pause** or **Resume**, and **Stop**. Stop uses the existing review before saving. **Other timers**
+shows the remaining timers and their state above the Agenda activity. Resuming a timer in that list
+brings it into the bar after acknowledgement without pausing any other timer.
+
+Tap the timer name in the bar or **More timer controls** to reach the Entry note, adjustments,
+and other secondary controls. Inactivity-gap review and operation recovery stay visible outside
+that disclosure. The layout does not change desktop Agenda, Calendar, or timer semantics.
+
 ## Idle review, timer Entry note and discard (#92)
 
 - Review each unresolved gap using the daemon's observed onset and return. Claim adds only the

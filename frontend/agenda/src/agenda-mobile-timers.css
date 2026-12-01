@@ -1,0 +1,72 @@
+/* Only mobile Agenda renders these controls. Native dialogs remain above the dock. */
+html:has(.agenda-timer-dock) {
+  --agenda-dock-clearance: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: var(--agenda-dock-clearance);
+}
+.agenda-page:has(.agenda-timer-dock) .agenda-preview-body { padding-block-end: var(--agenda-dock-clearance); }
+.agenda-preview-body .agenda-timer-dock {
+  position: fixed;
+  inset-inline: max(.5rem, env(safe-area-inset-left, 0px)) max(.5rem, env(safe-area-inset-right, 0px));
+  inset-block-end: calc(.5rem + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem .6rem;
+  border: 1px solid #769989;
+  border-radius: 1rem;
+  background: #173c30;
+  color: #fff;
+  box-shadow: 0 .25rem .85rem #112a2460;
+}
+.agenda-preview-body .agenda-timer-dock button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: .65rem;
+  border-color: #9ab6a7;
+  background: transparent;
+  color: inherit;
+  font-size: .8125rem;
+  font-weight: 720;
+  white-space: nowrap;
+}
+.agenda-preview-body .agenda-timer-dock button:focus-visible { outline-color: #daf9e6; }
+.agenda-preview-body .agenda-timer-dock .agenda-dock-stop {
+  background: #d7f0dd;
+  border-color: #d7f0dd;
+  color: #173c30;
+}
+.agenda-preview-body .agenda-timer-dock .agenda-dock-timer {
+  min-width: 0;
+  border: 0;
+  display: grid;
+  text-align: start;
+  padding: .1rem .25rem;
+  line-height: 1.15;
+}
+.agenda-dock-timer strong, .agenda-dock-status { overflow: hidden; text-overflow: ellipsis; }
+.agenda-dock-clock {
+  font-weight: 760;
+  font-size: 1.4rem;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+.agenda-dock-status { color: #cae7d4; font-size: .6875rem; }
+.agenda-other-timers { margin-block: .6rem; }
+.agenda-other-timers h3 { font-size: .875rem; }
+.agenda-other-timers ul { display: grid; gap: .4rem; }
+.agenda-other-timers li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .45rem;
+  padding: .35rem .55rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+}
+.agenda-other-timers li strong, .agenda-other-timers li span { display: block; }
+.agenda-other-timers li strong { font-size: .875rem; }
+.agenda-other-timers li span { color: var(--muted); font-size: .75rem; }
+.agenda-preview-body .timer-panel :is(.agenda-other-timers button, .agenda-timer-more) { min-height: 44px; }

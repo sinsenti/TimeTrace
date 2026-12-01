@@ -1,7 +1,7 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { preventRepeatedButtonActivation, type TimerShortcuts } from "./agenda-keyboard";
 import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./timer-workspace";
-import { formatTimerElapsed } from "./timer-display";
+import { formatTimerClock, formatTimerElapsed } from "./timer-display";
 import { IdleReview } from "./idle-review";
 import { LegacyTimerRecovery } from "./legacy-timer-recovery";
 import { TimerEntryNote } from "./timer-entry-note";
@@ -33,10 +33,11 @@ function TimerSummary({ timer, fresh, besideClock }: { timer: ActiveTimer; fresh
   </>;
 }
 
-export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, onSelectTimer, adjustmentsByClock }: {
+export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, onSelectTimer, adjustmentsByClock, mobileDock = false }: {
   shortcuts: Ref<TimerShortcuts>; holdPlanActions: boolean; onTimerPlanChanged: () => void;
   onSelectTimer?: (id: string) => void;
   adjustmentsByClock?: boolean;
+  mobileDock?: boolean;
 }) {
   const { state, control, quick, noteView, adjust } = useTimerWorkspace();
   const [openingStop, setOpeningStop] = useState(false);
@@ -47,7 +48,13 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
   const toggleButton = useRef<HTMLButtonElement>(null);
   const stopButton = useRef<HTMLButtonElement>(null);
   const noteDetails = useRef<HTMLDetailsElement>(null);
+  const mobileControls = useRef<HTMLButtonElement>(null);
+  const dockTimer = useRef<HTMLButtonElement>(null);
+  const moreId = useId();
+  const [moreOpen, setMoreOpen] = useState(false);
   const current = state.timers.find(timer => timer.id === state.selectedTimerId);
+  const docked = mobileDock && Boolean(current);
+  const otherTimers = docked ? state.timers.filter(timer => timer.id !== current?.id) : [];
   // Acknowledgement settles intent; a status GET, not the receipt, makes
   // targeted changes available again.
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending || openingStop;
@@ -58,6 +65,27 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
   const hasInterval = current?.state === "running" ? Boolean(current.running_start) :
     current?.segments?.some(segment => segment.id === current.manual_pause_note_segment_id && !segment.recorded_work_id);
   const pauseOrResume = current?.state === "running" ? "pause" : "resume";
+  const dockStatus = state.receipt && state.receipt.outcome !== "acknowledged" ? "Recovery needed"
+    : hasGap || current?.state === "frozen" ? "Idle review needed" : !state.fresh ? "Last known" : current ? stateLabels[current.state] : "";
+
+  function showMobileControls() {
+    setMoreOpen(true);
+    mobileControls.current?.focus();
+    mobileControls.current?.scrollIntoView({ block: "center" });
+  }
+
+  async function toggleTimer(timer: ActiveTimer, action: "pause" | "resume", otherLauncher?: HTMLButtonElement) {
+    const latest = control.snapshot();
+    const target = latest.timers.find(item => item.id === timer.id);
+    if (!latest.fresh || latest.pending || latest.receipt || quick.pending || opening.current ||
+      (!otherLauncher && latest.selectedTimerId !== timer.id) || target?.revision !== timer.revision ||
+      target.state !== (action === "pause" ? "running" : "paused") || target.idle_gaps.some(gap => !gap.decision)) return;
+    if (await control.act(target.id, action, { expected_revision: target.revision }) && otherLauncher &&
+      control.snapshot().selectedTimerId === target.id &&
+      (document.activeElement === otherLauncher || document.activeElement === document.body)) {
+      dockTimer.current?.focus({ preventScroll: true });
+    }
+  }
 
   function selectTimer(id: string) {
     setStopNotice("");
@@ -116,6 +144,10 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       target.idle_gaps.some(gap => !gap.decision)) return;
     if (noteView.current?.hasDraft(timer.id)) {
       setStopNotice("Save the Entry note draft or explicitly discard its changes before Stop & record.");
+      if (docked) {
+        setMoreOpen(true);
+        requestAnimationFrame(() => noteDetails.current?.querySelector("summary")?.focus());
+      }
       if (noteDetails.current) noteDetails.current.open = true;
       return;
     }
@@ -152,6 +184,15 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
     <button type="button" aria-label="Add 5 minutes" disabled={blocked || !hasInterval || hasGap}
       onClick={() => void adjust(current, 300)}>+5 min</button>
   </>;
+  const toggleAction = current && <button type="button" ref={toggleButton} aria-keyshortcuts="Alt+Shift+P"
+      disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
+      onClick={() => void toggleTimer(current, pauseOrResume)}>
+      {pauseOrResume === "pause" ? "Pause" : "Resume"}
+    </button>;
+  const stopAction = current && <button type="button" ref={stopButton} className={docked ? "agenda-dock-stop" : undefined}
+      aria-keyshortcuts="Alt+Shift+S" aria-label={docked ? "Stop & record" : undefined}
+      disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
+      onClick={event => void reviewStop(current, event.currentTarget)}>{docked ? "Stop" : "Stop & record"}</button>;
   return <section className="panel timer-panel" aria-labelledby="timers-title"
     data-empty={state.fresh && state.timers.length === 0} data-has-timer={Boolean(current)} onKeyDown={event => {
     if (event.target instanceof Element && event.target.closest("button")) preventRepeatedButtonActivation(event.nativeEvent);
@@ -160,41 +201,65 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       <h2 id="timers-title">Active timers</h2>
       <button type="button" ref={refreshButton} disabled={state.pending} onClick={() => void control.refresh()}>Refresh timers</button>
     </div>
+    {otherTimers.length > 0 && <section className="agenda-other-timers" aria-label="Other timers">
+      <h3>Other timers</h3>
+      <ul>{otherTimers.map(timer => {
+        const gapNeedsReview = timer.idle_gaps.some(gap => !gap.decision);
+        const resumable = timer.state === "paused" && !gapNeedsReview;
+        const timerLabel = label(timer), clock = formatTimerClock(timer.elapsed_seconds);
+        return <li key={timer.id}>
+          <div><strong>{timerLabel}</strong>
+            <span>{gapNeedsReview ? "Idle review needed" : stateLabels[timer.state]}
+              {clock ? ` · ${clock}${state.fresh ? "" : " · last known"}` : " · Elapsed unavailable"}</span>
+          </div>
+          {resumable ? <button type="button" disabled={blocked} aria-label={`Resume ${timerLabel}`}
+            onClick={event => void toggleTimer(timer, "resume", event.currentTarget)}>Resume</button>
+            : <button type="button" aria-label={`Select ${timerLabel}`}
+              onClick={event => { selectTimer(timer.id); if (document.activeElement === event.currentTarget) dockTimer.current?.focus({ preventScroll: true }); }}>Select</button>}
+        </li>;
+      })}</ul>
+    </section>}
+    {docked && current && <div className="agenda-timer-dock" role="group" aria-label="Selected timer">
+      <button type="button" className="agenda-dock-timer" ref={dockTimer} onClick={showMobileControls}
+        aria-label={`Timer controls for ${label(current)} · ${dockStatus} · ${formatTimerElapsed(current.elapsed_seconds, state.fresh)}`}>
+        <strong>{label(current)}</strong>
+        <span className="agenda-dock-clock">{formatTimerClock(current.elapsed_seconds) ?? "—"}</span>
+        <span className="agenda-dock-status">{dockStatus}</span>
+      </button>
+      {toggleAction}
+      {stopAction}
+    </div>}
+    {docked && <button className="agenda-timer-more" type="button" ref={mobileControls} aria-expanded={moreOpen}
+      aria-controls={moreId} onClick={() => setMoreOpen(!moreOpen)}>More timer controls</button>}
     {loading && <p role="status">Loading active timers…</p>}
     {state.fresh && state.timers.length === 0 && <p className="timer-empty" role="status">No active timers.</p>}
-    <div className={current ? "timer-current" : undefined} role={current ? "group" : undefined}
-      aria-label={current ? "Selected timer" : undefined}>
-      {current && <div className="timer-summary"><TimerSummary timer={current} fresh={state.fresh} besideClock={adjustmentsByClock &&
-        <div className="timer-clock-adjustments" role="group" aria-label="Quick time adjustments">{adjustments}</div>} /></div>}
-      <div className="timer-actions timer-current-actions">
-        {current && <>
-          <button type="button" ref={toggleButton} aria-keyshortcuts="Alt+Shift+P"
-            disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
-            onClick={() => void control.act(current.id, pauseOrResume, { expected_revision: current.revision })}>
-            {pauseOrResume === "pause" ? "Pause" : "Resume"}
-          </button>
-          {!adjustmentsByClock && adjustments}
-          <button type="button" ref={stopButton} aria-keyshortcuts="Alt+Shift+S"
-            disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
-            onClick={event => void reviewStop(current, event.currentTarget)}>Stop &amp; record</button>
-        </>}
-        <ActiveTimeCorrection current={current} blocked={blocked} />
-        {current && <button type="button" disabled={blocked}
-          onClick={() => void control.discardSelected({ id: current.id, revision: current.revision })}>Discard timer</button>}
+    <div className="timer-details-slot" id={moreId} hidden={docked && !moreOpen}>
+      <div className={current ? "timer-current" : undefined} role={current && !docked ? "group" : undefined}
+        aria-label={current && !docked ? "Selected timer" : undefined}>
+        {current && !docked && <div className="timer-summary"><TimerSummary timer={current} fresh={state.fresh} besideClock={adjustmentsByClock &&
+          <div className="timer-clock-adjustments" role="group" aria-label="Quick time adjustments">{adjustments}</div>} /></div>}
+        <div className="timer-actions timer-current-actions">
+          {!docked && toggleAction}
+          {(!adjustmentsByClock || docked) && adjustments}
+          {!docked && stopAction}
+          <ActiveTimeCorrection current={current} blocked={blocked} />
+          {current && <button type="button" disabled={blocked}
+            onClick={() => void control.discardSelected({ id: current.id, revision: current.revision })}>Discard timer</button>}
+        </div>
+        {current && <label className="timer-idle-preference">Idle preference
+          <select aria-label="Idle preference for selected timer" disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
+            value={current.pause_when_idle ? "pause" : "keep"} onChange={event => void control.act(current.id, "idle_preference", {
+              expected_revision: current.revision, pause_when_idle: event.currentTarget.value === "pause",
+            })}>
+            <option value="pause">Pause when idle</option>
+            <option value="keep">Keep recording while idle</option>
+          </select>
+        </label>}
       </div>
-      {current && <label className="timer-idle-preference">Idle preference
-        <select aria-label="Idle preference for selected timer" disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
-          value={current.pause_when_idle ? "pause" : "keep"} onChange={event => void control.act(current.id, "idle_preference", {
-            expected_revision: current.revision, pause_when_idle: event.currentTarget.value === "pause",
-          })}>
-          <option value="pause">Pause when idle</option>
-          <option value="keep">Keep recording while idle</option>
-        </select>
-      </label>}
+      <TimerPlanContext blocked={blocked || holdPlanActions} onChanged={onTimerPlanChanged} />
+      <TimerEntryNote details={noteDetails} view={noteView} blocked={quick.pending || openingStop} />
     </div>
-    <TimerPlanContext blocked={blocked || holdPlanActions} onChanged={onTimerPlanChanged} />
-    <TimerEntryNote details={noteDetails} view={noteView} blocked={quick.pending || openingStop} />
-    {state.timers.length > 0 && <ul className="timers timer-choices" aria-label="Choose active timer">
+    {!docked && state.timers.length > 0 && <ul className="timers timer-choices" aria-label="Choose active timer">
       {state.timers.map((timer, index) => <li key={timer.id}>
         <button type="button" aria-pressed={timer.id === current?.id}
           aria-keyshortcuts={index < 9 ? `Alt+Shift+${index + 1}` : undefined}

@@ -24,6 +24,9 @@ import { AgendaFocus } from "./agenda-focus";
 import { AgendaAssignment } from "./agenda-assignment";
 import { pageHref, previewRoutes } from "./preview-routes";
 import "./agenda-page.css";
+import "./agenda-mobile-timers.css";
+
+const mobileAgenda = "(max-width: 44rem)";
 import { useGoogle } from "./google/state";
 import { AgendaDayEvents } from "./google/details";
 import { isProviderPlan } from "./google/plan-types";
@@ -189,6 +192,18 @@ function App() {
   const [entry] = useState(() => agendaEntry(location.search));
   const [day, setDay] = useState(entry.day);
   const [selection, setSelection] = useState(entry.entry);
+  const [mobile, setMobile] = useState(() => matchMedia(mobileAgenda).matches);
+  useEffect(() => {
+    const media = matchMedia(mobileAgenda);
+    const update = () => setMobile(matchMedia(mobileAgenda).matches);
+    media.addEventListener("change", update);
+    window.addEventListener("resize", update);
+    update();
+    return () => {
+      media.removeEventListener("change", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
   const { status: googleStatus, revision } = useGoogle();
   const dayRead = useRead(readDay, day, 0, googleStatus?.connected ? revision : 0);
   const { read } = dayRead;
@@ -217,7 +232,7 @@ function App() {
   return <main className="agenda-page">
     <AgendaNavigation day={day} entry={selection} requestedTimer={entry.timer} />
     <div className="agenda-preview-body">
-      <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={holdPlanActions} adjustmentsByClock
+      <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={holdPlanActions} adjustmentsByClock mobileDock={mobile}
         onTimerPlanChanged={() => setPlanUpdate({ day, change: {} })} />
       <AgendaFocus />
       <AgendaAssignment />

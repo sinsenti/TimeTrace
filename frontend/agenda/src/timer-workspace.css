@@ -1,3 +1,5 @@
+.timer-details-slot { display: contents; }
+.timer-details-slot[hidden] { display: none; }
 .timer-current {
   display: flex;
   flex-wrap: wrap;
