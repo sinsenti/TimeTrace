@@ -36,9 +36,12 @@
 }
 .calendar-phone-toolbar button { border-color: transparent; background: transparent; padding-inline: .35rem; }
 .calendar-phone-toolbar button:is(:hover, :focus-visible) { background: var(--selected); }
-.calendar-phone-toolbar button[aria-label] { font-size: 1.25rem; padding-inline: .5rem; }
-.calendar-phone-toolbar button:last-child { margin-inline-start: auto; }
-.calendar-phone-range { margin: 0; padding: .4rem .75rem; font-size: .875rem; }
+.calendar-phone-toolbar button:not(.calendar-phone-date) { font-size: 1.25rem; padding-inline: .5rem; }
+.calendar-phone-toolbar .calendar-phone-date {
+  flex: 1; display: flex; justify-content: center; align-items: center; gap: .45rem;
+  background: var(--selected); color: var(--text-main); font-weight: 680;
+}
+.calendar-phone-date span:first-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .plan-dialog.calendar-options-sheet {
   inset: auto 0 0; margin: 0; width: 100%; max-width: none;
   border-radius: 1rem 1rem 0 0;

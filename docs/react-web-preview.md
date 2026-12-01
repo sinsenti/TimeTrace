@@ -90,9 +90,10 @@ phone bottom sheet, with a header close button that stays in place while long li
 - Day is one local date. Like current Calendar, 3 Day shows the chosen date and the next two dates,
   stepping one day at a time. Week uses the
   configured week start, and Month shows the six-week grid including adjacent dates. The desktop
-  grid is the default on phones and desktop. The phone toolbar shows **Previous**, **Today** (or
-  **Back to today** when viewing another date), **Next**, **Go to date**, and **Calendar options**.
-  Day view shows the date in the grid header. Phone Month shows up to two compact event labels
+  grid is the default on phones and desktop. The phone toolbar shows the current date or range
+  between **Previous** and **Next**, with **Calendar options** on the right. Tap the date to open
+  the date picker or jump to **Today**. The phone Day grid does not repeat the toolbar’s date.
+  Phone Month shows up to two compact event labels
   per date; **+N** opens the day's full event list.
   The options sheet holds the view switch, scheduling and recording actions, filters, layout switch,
   and export. **Show as list** switches to the equivalent list layout; **Show calendar grid**

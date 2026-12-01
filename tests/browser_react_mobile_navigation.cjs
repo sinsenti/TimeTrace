@@ -80,22 +80,24 @@ test('Calendar phone toolbar fits one row, jumps to a local date and opens optio
         const labels = await toolbar.getByRole('button').evaluateAll(elements => elements.map(el => ({
             name: el.getAttribute('aria-label') ?? el.textContent, ...el.getBoundingClientRect().toJSON(),
         })));
-        assert.deepEqual(labels.map(el => el.name), ['Previous', 'Back to today', 'Next', 'Go to date', 'Calendar options']);
+        assert.deepEqual(labels.map(el => el.name), ['Previous', 'Go to date: Wed, Nov 15', 'Next', 'Calendar options']);
         assert(labels.every(el => Math.abs(el.y + el.height / 2 - labels[0].y - labels[0].height / 2) <= 1 &&
             el.x >= 0 && el.right <= 320 && el.height >= 44 && el.width >= 44), JSON.stringify(labels));
         await toolbar.getByRole('button', { name: 'Next', exact: true }).click();
         assert.equal(new URL(page.url()).searchParams.get('date'), '2000-11-16');
         await toolbar.getByRole('button', { name: 'Previous', exact: true }).click();
         assert.equal(new URL(page.url()).searchParams.get('date'), '2000-11-15');
-        const jump = toolbar.getByRole('button', { name: 'Go to date', exact: true });
+        const jump = toolbar.getByRole('button', { name: /^Go to date:/ });
         await jump.click();
         const picker = page.getByRole('dialog', { name: 'Go to date', exact: true });
         await picker.getByLabel('Local date').fill('2000-12-01');
         await picker.getByRole('button', { name: 'Go to date', exact: true }).click();
         await picker.waitFor({ state: 'hidden' });
-        await page.waitForFunction(() => document.activeElement?.textContent === 'Go to date');
+        await page.waitForFunction(() => document.activeElement?.classList.contains('calendar-phone-date'));
         assert.equal(new URL(page.url()).searchParams.get('date'), '2000-12-01');
-        await page.locator('.fc-col-header').getByText(/Friday.*December.*1/).waitFor();
+        assert.match(await jump.innerText(), /Fri, Dec 1/);
+        await page.locator('.fc-timeGridDay-view').waitFor();
+        assert.equal(await page.locator('.fc-timeGridDay-view .fc-col-header').count(), 0, 'Single-day grid does not repeat the date');
         const options = toolbar.getByRole('button', { name: 'Calendar options', exact: true });
         await options.click();
         const sheet = page.getByRole('dialog', { name: 'Calendar options', exact: true });
@@ -128,9 +130,11 @@ test('Calendar phone toolbar fits one row, jumps to a local date and opens optio
         assert.equal(new URL(page.url()).searchParams.get('view'), 'timeGridThreeDay');
         await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Calendar options');
         const today = await page.evaluate(() => new Date().toISOString().slice(0, 10));
-        await toolbar.getByRole('button', { name: 'Back to today', exact: true }).click();
+        assert.equal(await toolbar.getByRole('button', { name: /today/i }).count(), 0);
+        await jump.click();
+        await picker.getByRole('button', { name: 'Today', exact: true }).click();
+        await picker.waitFor({ state: 'hidden' });
         assert.equal(new URL(page.url()).searchParams.get('date'), today);
-        await toolbar.getByRole('button', { name: 'Today', exact: true }).waitFor();
     } finally { await page.context().close(); }
 });
 

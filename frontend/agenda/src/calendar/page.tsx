@@ -36,6 +36,8 @@ declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>):
 
 const rangeDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const monthDate = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+const phoneDayDate = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+const phoneRangeDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const detailedTime = new Intl.DateTimeFormat(undefined, {
   year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
 });
@@ -50,8 +52,9 @@ function subscribePhone(change: () => void) {
   return () => media.removeEventListener("change", change);
 }
 
-function GoToDate({ date, launcher, close, go, fallbackFocus }: {
-  date: string; launcher: HTMLElement; close: () => void; go: (date: string) => void; fallbackFocus: () => HTMLElement | null;
+function GoToDate({ date, launcher, close, go, jumpToday, fallbackFocus }: {
+  date: string; launcher: HTMLElement; close: () => void; go: (date: string) => void;
+  jumpToday: () => void; fallbackFocus: () => HTMLElement | null;
 }) {
   const [value, setValue] = useState(date);
   const day = parseLocalDay(value);
@@ -62,6 +65,7 @@ function GoToDate({ date, launcher, close, go, fallbackFocus }: {
     }}>
       <label>Local date <input type="date" required value={value} onChange={event => setValue(event.currentTarget.value)} /></label>
       <div className="plan-actions"><button type="submit" disabled={!day}>Go to date</button>
+        <button type="button" onClick={() => { jumpToday(); close(); }}>Today</button>
         <button type="button" onClick={close}>Cancel</button></div>
     </form>
   </PlanDialog>;
@@ -279,7 +283,7 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
       requestAnimationFrame(() => (launcher.current?.isConnected ? launcher.current : dateControl())?.focus());
     }} />}
     {live.length > 0 && context.filter && <p className="muted">Live timers are shown independently of the schedule filter.</p>}
-    {useList ? (hasEntries && <CalendarList {...scheduleProps} />) :
+    {useList ? (hasEntries && <CalendarList {...scheduleProps} mobile={mobile} />) :
       <CalendarGrid {...scheduleProps} mobile={mobile} taskPaints={taskPaints} dropTask={dropTask} selectRange={selectRange} gestures={gestures}
         railRemovalId={railRemovalId} scrollNow={scrollNow} cursor={keys.enabled ? keys.cursor : undefined} keyboard={keys.enabled} />}
     </div>
@@ -385,8 +389,11 @@ function CalendarWorkspace() {
   }
   function today() { showDate(localDay()); recenter(value => value + 1); }
   const range = calendarRange(context.date, context.view, firstDay);
-  const rangeLabel = context.view === "dayGridMonth" ? monthDate.format(noon(context.date)) :
-    rangeDate.formatRange(noon(range.start), noon(shiftDay(range.end, -1)));
+  const lastDay = noon(shiftDay(range.end, -1));
+  const monthView = context.view === "dayGridMonth";
+  const rangeLabel = monthView ? monthDate.format(noon(context.date)) : rangeDate.formatRange(noon(range.start), lastDay);
+  const phoneDateLabel = monthView ? rangeLabel : context.view === "timeGridDay" ? phoneDayDate.format(noon(context.date))
+    : phoneRangeDate.formatRange(noon(range.start), lastDay);
   return <main className="calendar-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page="calendar"
       links={previewLinks("calendar", context.date)} />
@@ -404,9 +411,11 @@ function CalendarWorkspace() {
       <section className="calendar-range" aria-labelledby="calendar-range">
         {mobile ? <div className="calendar-phone-toolbar" role="group" aria-label="Calendar controls">
           <button type="button" aria-label="Previous" onClick={() => showDate(moveCalendarDate(context.date, context.view, -1, firstDay))}>‹</button>
-          <button type="button" onClick={today}>{context.date === localDay() ? "Today" : "Back to today"}</button>
+          <button ref={dateButton} type="button" className="calendar-phone-date" aria-haspopup="dialog"
+            aria-label={`Go to date: ${phoneDateLabel}`} onClick={event => setDatePicker(event.currentTarget)}>
+            <span>{phoneDateLabel}</span><span aria-hidden="true">▾</span>
+          </button>
           <button type="button" aria-label="Next" onClick={() => showDate(moveCalendarDate(context.date, context.view, 1, firstDay))}>›</button>
-          <button ref={dateButton} type="button" aria-haspopup="dialog" onClick={event => setDatePicker(event.currentTarget)}>Go to date</button>
           <button type="button" aria-label="Calendar options" aria-haspopup="dialog"
             onClick={event => setOptions(event.currentTarget)}>···</button>
         </div> : <div className="calendar-controls" role="group" aria-label="Calendar controls">
@@ -432,9 +441,9 @@ function CalendarWorkspace() {
             </details>
           </div>
         </div>}
-        {mobile && <h2 id="calendar-range" className={context.view === "timeGridDay" && !listLayout
-          ? "preview-visually-hidden" : "calendar-phone-range"}>{rangeLabel}</h2>}
-        {datePicker && <GoToDate date={context.date} launcher={datePicker} close={() => setDatePicker(undefined)} go={showDate} fallbackFocus={dateControl} />}
+        {mobile && <h2 id="calendar-range" className="preview-visually-hidden">{rangeLabel}</h2>}
+        {datePicker && <GoToDate date={context.date} launcher={datePicker} close={() => setDatePicker(undefined)}
+          go={showDate} jumpToday={today} fallbackFocus={dateControl} />}
         {options && <PlanDialog title="Calendar options" launcher={options} cancel={() => setOptions(undefined)}
           className="calendar-options-sheet" fallbackFocus={dateControl}>
           <button type="button" className="calendar-options-close" aria-label="Close Calendar options" onClick={() => setOptions(undefined)}>×</button>

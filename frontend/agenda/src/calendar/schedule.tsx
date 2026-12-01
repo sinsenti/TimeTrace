@@ -117,6 +117,7 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
   return <div className={compactMonth ? "calendar-grid calendar-month-compact" : "calendar-grid"} role="region" aria-label="Calendar grid" tabIndex={keyboard ? 0 : undefined} ref={grid}>
     <FullCalendar ref={calendar} key={`${context.date}:${context.view}:${firstDay}:${autoScroll}`} plugins={plugins}
       initialDate={context.date} initialView={context.view} firstDay={firstDay} headerToolbar={false}
+      dayHeaders={!mobile || context.view !== "timeGridDay"}
       height={compactMonth ? "auto" : "max(26rem, calc(100dvh - 10rem))"} allDaySlot={localEvents.length > 0 || googleEvents.some(row => row.kind === "google_all_day_event")} scrollTime={calendarScrollTime(autoScroll)} scrollTimeReset={false}
       slotDuration={{ minutes: slotMinutes }} defaultTimedEventDuration={{ minutes: slotMinutes }} nowIndicator
       droppable={Boolean(dropTask)} dropAccept="[data-calendar-drag]"
@@ -164,7 +165,6 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       }}
       dayCellClassNames={({ date }) => localDay(date) === context.date ? ["calendar-anchor"] : []}
       views={{ timeGrid: { dayHeaderFormat: { weekday: "short", month: "numeric", day: "numeric" } },
-        timeGridDay: mobile ? { dayHeaderFormat: { weekday: "long", month: "long", day: "numeric" } } : {},
         timeGridThreeDay: { type: "timeGrid", duration: { days: 3 }, dateAlignment: "day" } }}
       events={[...rows.map(row => {
         const paint = row.task_id ? taskPaints.get(row.task_id) : undefined;
@@ -214,7 +214,8 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
   </div>;
 }
 
-export function CalendarList({ range, context, rows, titles, live, inspect, googleEvents, inspectGoogle, localEvents, inspectLocal, ghosts }: ScheduleProps) {
+export function CalendarList({ range, context, rows, titles, live, inspect, googleEvents, inspectGoogle, localEvents, inspectLocal, ghosts, mobile }:
+  ScheduleProps & { mobile: boolean }) {
   const intervals = rows.map(row => ({ row, start: Date.parse(row.start_time), end: Date.parse(row.end_time ?? row.start_time) }));
   const groups = [];
   for (let day = range.start; day < range.end; day = shiftDay(day, 1)) {
@@ -241,7 +242,9 @@ export function CalendarList({ range, context, rows, titles, live, inspect, goog
         </a>
       </li>)}</ul>;
       return <section key={day} data-date={day}>
-        <h3>{dayLabel.format(new Date(`${day}T12:00:00`))}</h3>
+        <h3 className={mobile && context.view === "timeGridDay" ? "preview-visually-hidden" : undefined}>
+          {dayLabel.format(new Date(`${day}T12:00:00`))}
+        </h3>
         {timers.length > 0 && <ul>{timers.map(timer => <li key={timer.id}>
           <a className="calendar-live-link" href={timer.href}><strong>{timer.title}</strong>
             <span>{timer.label} · {clock.format(new Date(timer.start))} – {clock.format(new Date(timer.end))}</span>
