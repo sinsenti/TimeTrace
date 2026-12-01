@@ -1,14 +1,14 @@
 /** Targeted shared timers. Receipted writes are journaled before HTTP; refresh retries are reads. */
 function createTimerController({api, storage, onState, operationId = () => crypto.randomUUID(), confirmDiscard = null, noteDraftVersion = () => 0, preserveRecoverySelection = false, keepPlanContextDuringRefresh = false}) {
-    const key = 'timetrace_timer_v2_operation';
+    const key = 'timetrace_timer_v2_operation', legacyKey = 'timetrace_timer_receipt';
     let timers = [], revision = null, receipt = null, pending = false, fresh = false, message = '', lastResult = null;
     let informationNotice = '', readGeneration = 0, selectedTimerId = null, selectionGeneration = 0, writeGeneration = 0;
     try {
         receipt = JSON.parse(storage.getItem(key) || 'null');
-        const legacy = JSON.parse(storage.getItem('timetrace_timer_receipt') || 'null');
+        const legacy = JSON.parse(storage.getItem(legacyKey) || 'null');
         if (legacy && legacy.outcome !== 'acknowledged' && !receipt) {
             receipt = {outcome:'legacy'};
-            message = 'A legacy timer write is unconfirmed. Use the existing Calendar verification hold before starting new work.';
+            message = 'An older timer action is unconfirmed. Review the hold before using timer controls.';
         }
     }
     catch (_) { message = 'Timer safety storage unavailable; writes are blocked.'; receipt = {outcome:'storage'}; }
@@ -105,13 +105,13 @@ function createTimerController({api, storage, onState, operationId = () => crypt
             statusReads++;
             timers = data.timers; revision = data.revision; fresh = true; observedAt = data.observed_at;
             if (!timers.some(timer => timer.id === selectedTimerId)) selectedTimerId = timers[0]?.id || null;
-            if (receipt?.outcome === 'legacy' && !storage.getItem('timetrace_timer_receipt')) receipt = null;
+            if (receipt?.outcome === 'legacy' && !storage.getItem(legacyKey)) receipt = null;
             if (receipt?.outcome === 'acknowledged') { storage.removeItem(key); receipt = null; }
             if (!receipt) {
-                const legacy = JSON.parse(storage.getItem('timetrace_timer_receipt') || 'null');
+                const legacy = JSON.parse(storage.getItem(legacyKey) || 'null');
                 if (legacy && legacy.outcome !== 'acknowledged') {
                     receipt = {outcome:'legacy'};
-                    message = 'A legacy timer write is unconfirmed. Verify it in the existing Calendar recovery hold.';
+                    message = 'An older timer action is unconfirmed. Review the hold before using timer controls.';
                 } else message = informationNotice;
             }
             publish();
@@ -189,6 +189,33 @@ function createTimerController({api, storage, onState, operationId = () => crypt
             return true;
         } finally { if (!acknowledged && ownership === writeGeneration) pending = false; publish(); }
     }
+    function inspectLegacyHold() {
+        if (!fresh || pending || receipt?.outcome !== 'legacy') return null;
+        let captured, legacy;
+        try {
+            captured = storage.getItem(legacyKey);
+            legacy = JSON.parse(captured || 'null');
+            if (legacy?.outcome !== 'uncertain' || typeof legacy.operation !== 'string' || storage.getItem(key)) return null;
+        } catch (_) { return null; }
+        return {
+            operation: legacy.operation,
+            start: typeof legacy.start === 'string' ? legacy.start : null,
+            end: typeof legacy.end === 'string' ? legacy.end : null,
+            release() {
+                if (!fresh || pending || receipt?.outcome !== 'legacy') return false;
+                try {
+                    if (storage.getItem(legacyKey) !== captured || storage.getItem(key)) return false;
+                    storage.removeItem(legacyKey);
+                } catch (_) { return false; }
+                // Keep timer writes blocked until a fresh read confirms the current timer state.
+                fresh = false;
+                message = informationNotice = 'Timer hold cleared in this tab. The earlier action was not retried.';
+                publish();
+                void refresh();
+                return true;
+            },
+        };
+    }
     async function recover() {
         if (!receipt?.payload?.operation_id || pending) return;
         if (receipt.outcome === 'acknowledged' && receipt.url.endsWith('/correction')) return refresh();
@@ -264,7 +291,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
         }
         return write(`/timers/${encodeURIComponent(captured.id)}/discard`, {expected_revision:captured.revision}, false, null, false);
     }
-    return {snapshot, refresh, recover, review, discardSelected,
+    return {snapshot, refresh, recover, inspectLegacyHold, review, discardSelected,
         initializeFocus:()=>write('/timer-focus/initialize',{},false,null,false),
         saveFocusDefaults:({enabled,work_minutes,break_minutes,behavior,sound_enabled,expected_revision},onAcknowledged=null)=>write('/timer-focus/defaults',
             {enabled,work_minutes,break_minutes,behavior,sound_enabled,expected_revision},false,onAcknowledged,false),

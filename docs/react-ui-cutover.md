@@ -34,6 +34,13 @@ An older unconfirmed manual recording without a tracking ID can still be inspect
 Read the saved-work candidates and explicitly clear the warning after review; no recording is
 retried. An empty candidate list is not proof of failure.
 
+For an unconfirmed action from the old timer controls, select **Review old timer hold** in
+the React timer controls. Check the current timer and the captured time range in Calendar.
+The old action might already have saved work. After checking, explicitly clear the hold in
+this tab. This only removes that browser safety warning; it does not retry the action or
+change a timer or any saved work. Timer controls wait for a fresh status read before enabling
+writes again. This is separate from tracked timer save recovery and manual recording review.
+
 Server-saved dashboards are unaffected; the old importer for widgets stored only in a browser
 was retired with Statistics. Session edits and ratings are available through Agenda and Revision,
 not inline in Task details. The Assistant and AI settings are in React; standalone AI Quick Add

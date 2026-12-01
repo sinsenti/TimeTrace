@@ -55,10 +55,17 @@ export type Correction = Schema["CorrectionCommitRequest"]["preview"];
 export type IdleDecision = {
   timer_id: string; gap_id: string; expected_revision: number; decision: "claim" | "discard";
 };
+export type LegacyTimerHoldReview = {
+  operation: string;
+  start: string | null;
+  end: string | null;
+  release(): boolean;
+};
 export type TimerController = {
   snapshot(): TimerState;
   refresh(): Promise<Schema["ActiveTimerListRead"] | null>;
   recover(): Promise<void>;
+  inspectLegacyHold(): LegacyTimerHoldReview | null;
   retry(): Promise<boolean | Schema["ActiveTimerListRead"] | null> | undefined;
   select(id: string): boolean;
   discardSelected(target: { id: string; revision: number }): Promise<boolean>;

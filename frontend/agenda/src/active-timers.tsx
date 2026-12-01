@@ -3,6 +3,7 @@ import { preventRepeatedButtonActivation, type TimerShortcuts } from "./agenda-k
 import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./timer-workspace";
 import { formatTimerElapsed } from "./timer-display";
 import { IdleReview } from "./idle-review";
+import { LegacyTimerRecovery } from "./legacy-timer-recovery";
 import { TimerEntryNote } from "./timer-entry-note";
 import { TimerPlanContext } from "./timer-plan-context";
 import { ActiveTimeCorrection } from "./active-time-correction";
@@ -214,11 +215,11 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
     </p>
     <p role="status" className="timer-notice">{quick.message}</p>
     {(openingStop || stopNotice) && <p role="status" className="timer-notice">{openingStop ? "Opening Stop review…" : stopNotice}</p>}
-    {state.receipt && <div className="timer-actions" aria-label="Operation recovery">
+    {state.receipt?.outcome === "legacy" && <LegacyTimerRecovery onCleared={() => refreshButton.current?.focus()} />}
+    {state.receipt && state.receipt.outcome !== "legacy" && <div className="timer-actions" aria-label="Operation recovery">
       {state.receipt.outcome === "uncertain" && state.receipt.payload && <button type="button"
         disabled={state.pending} onClick={() => void control.recover()}>Check saved operation</button>}
       {canRetry && <button type="button" disabled={state.pending} onClick={() => void control.retry()}>Retry same operation</button>}
-      {state.receipt.outcome === "legacy" && <p>Resolve this hold in the existing timer controls.</p>}
     </div>}
   </section>;
 }

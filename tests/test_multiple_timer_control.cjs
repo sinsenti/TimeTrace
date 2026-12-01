@@ -42,21 +42,67 @@ test('definite stale-target rejection is released only after operation-not-found
     assert.equal(posts, 1);
 });
 
-test('migration cannot bypass an uncertain legacy timer verification hold', async () => {
+test('an uncertain legacy timer hold releases only after explicit review, without replay', async () => {
     const values = new Map([['timetrace_timer_receipt', JSON.stringify({operation:'stop', outcome:'uncertain'})]]);
-    let posts = 0;
+    let posts = 0, failRead = false;
     const storage = {getItem: key => values.get(key), setItem: (key,value) => values.set(key,value), removeItem: key => values.delete(key)};
     const control = createTimerController({api: {
-        get: async () => ({timers:[]}),
+        get: async () => { if (failRead) throw Error('offline'); return {timers:[]}; },
         post: async (path,payload) => { posts++; return {operation_id:payload.operation_id,timer:{id:'new',state:'running'}}; }
     }, storage, operationId: () => 'new-op', onState() {}});
     await control.refresh();
     assert.equal(await control.start({}), false);
     assert.equal(posts, 0);
-    storage.removeItem('timetrace_timer_receipt'); // Existing explicit human-verification action.
+    const review = control.inspectLegacyHold();
+    assert.equal(review.operation, 'stop');
+    assert.equal(await control.retry(), undefined);
+    assert.equal(values.has('timetrace_timer_receipt'), true, 'inspection and recovery checks cannot clear a hold');
+    failRead = true;
+    assert.equal(review.release(), true);
     await control.refresh();
+    assert.equal(values.has('timetrace_timer_receipt'), false);
+    assert.equal(await control.start({}), false, 'a failed status read leaves writes blocked');
+    failRead = false;
+    await control.refresh();
+    assert.equal(control.snapshot().receipt, null);
+    assert.equal(posts, 0, 'clearing a hold never submits a write');
     assert.equal(await control.start({}), true);
     assert.equal(posts, 1);
+});
+
+test('an old hold review cannot clear a changed value, a newer journal, or a stale timer state', async () => {
+    const old = 'timetrace_timer_receipt', current = 'timetrace_timer_v2_operation';
+    const original = JSON.stringify({operation: 'stop', outcome: 'uncertain', start: '2026-01-01T10:00:00Z'});
+    const changed = JSON.stringify({operation: 'resolve', outcome: 'uncertain'});
+    const values = new Map([[old, original]]);
+    let failRead = false, failRemove = false;
+    const control = createTimerController({api: {
+        get: async () => { if (failRead) throw Error('offline'); return {timers:[]}; },
+        post: async () => assert.fail('legacy hold review must not write'),
+    }, storage: {
+        getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+        removeItem: key => { if (failRemove) throw Error('storage is unavailable'); values.delete(key); },
+    }, onState() {}});
+    assert.equal(control.inspectLegacyHold(), null, 'no review before the current timer read');
+    await control.refresh();
+    const review = control.inspectLegacyHold();
+    assert.equal(review.start, '2026-01-01T10:00:00Z');
+    values.set(old, changed);
+    assert.equal(review.release(), false);
+    assert.equal(values.get(old), changed);
+    const currentReview = control.inspectLegacyHold();
+    values.set(current, 'newer operation journal');
+    assert.equal(currentReview.release(), false);
+    assert.equal(values.get(current), 'newer operation journal');
+    values.delete(current);
+    failRemove = true;
+    assert.equal(currentReview.release(), false);
+    assert.equal(values.get(old), changed);
+    failRead = true;
+    await control.refresh();
+    assert.equal(currentReview.release(), false);
+    assert.equal(values.get(old), changed);
+    assert.equal(control.snapshot().receipt.outcome, 'legacy');
 });
 
 test('uncertain capture recovery retains committed identities after a failed refresh without another POST', async () => {
