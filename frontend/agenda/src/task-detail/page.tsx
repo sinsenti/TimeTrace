@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { localDay } from "../local-day";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { PreviewNavigation } from "../preview-navigation";
@@ -34,6 +34,7 @@ function Accounting({ stats, focus, statusColor, completion }: {
         <span className="td-badge td-priority"><span className="td-sr">Priority </span>{task.priority || "-"}</span>
       </div>
     </header>
+    <p className="td-mobile-only td-breakdown-label">Task time breakdown · Own task only</p>
     <dl className="td-accounting">
       <div><dt>{task.is_recurring ? "Estimate per occurrence" : "Estimate"}</dt><dd>{task.estimated_minutes == null ? "—" : `${task.estimated_minutes} min`}</dd></div>
       <div><dt>Logged</dt><dd className="td-logged">{stats.logged_hours} h</dd></div>
@@ -49,9 +50,26 @@ function Accounting({ stats, focus, statusColor, completion }: {
   </section>;
 }
 
+const taskSections = [["details-title", "Summary"], ["task-properties", "Properties"], ["task-hierarchy", "Subtasks"],
+  ["task-history", "History"], ["td-postmortem", "Review"]] as const;
+
+function requestedSection() {
+  try {
+    const id = decodeURIComponent(location.hash.slice(1));
+    return taskSections.find(([section]) => section === id)?.[0];
+  } catch { return undefined; }
+}
+
+function SectionJumps() {
+  return <nav className="td-section-jumps" aria-label="Task sections">
+    {taskSections.map(([id, label]) =>
+      <a key={id} href={`#${id}`} onClick={() => document.getElementById(id)?.focus({ preventScroll: true })}>{label}</a>)}
+  </nav>;
+}
+
 function History({ stats }: { stats: Stats }) {
   return <section className="panel td-panel" aria-labelledby="task-history">
-    <h2 id="task-history">Own session history</h2>
+    <h2 id="task-history" tabIndex={-1}>Own session history</h2>
     <p>Only rows linked directly to this task, not its descendants or projected occurrences. Not every row represents performed work.</p>
     {stats.sessions.length === 0 ? <p>No own history.</p> : <ul className="td-history">{stats.sessions.map(row => {
       const date = row.start_time ? new Date(row.start_time) : null;
@@ -96,6 +114,30 @@ export function TaskWorkspace({ id, returnTo, inline }: {
   const writing = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
+  const coldSection = useRef(inline ? undefined : requestedSection());
+  useLayoutEffect(() => {
+    const section = coldSection.current;
+    if (!section) return;
+    if (snapshot) {
+      coldSection.current = undefined;
+      const active = document.activeElement;
+      if (requestedSection() !== section || (active !== document.body && active !== document.documentElement && active !== refreshButton.current)) return;
+      const target = document.getElementById(section);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "start", behavior: "instant" });
+      return;
+    }
+    function yieldToInteraction(event: Event) {
+      // Retry explicitly requests the still-pending section; other interaction owns focus/scroll.
+      const retry = readState === "failed" && event.target instanceof Element && refreshButton.current?.contains(event.target);
+      if (retry && (event.type === "pointerdown" || event.type === "touchstart" || event.type === "click" || event.type === "focusin" ||
+        (event.type === "keydown" && ["Enter", " "].includes((event as KeyboardEvent).key)))) return;
+      coldSection.current = undefined;
+    }
+    const events = ["pointerdown", "click", "keydown", "wheel", "touchstart", "focusin", "hashchange"] as const;
+    events.forEach(event => window.addEventListener(event, yieldToInteraction, true));
+    return () => events.forEach(event => window.removeEventListener(event, yieldToInteraction, true));
+  }, [snapshot, readState]);
   const refresh = useCallback(async () => {
     request.current?.abort();
     const controller = new AbortController();
@@ -192,6 +234,7 @@ export function TaskWorkspace({ id, returnTo, inline }: {
         {task.parent_id && <Parent key={task.parent_id} id={task.parent_id} returnTo={returnTo} newTab={Boolean(inline)} />}
         <Accounting stats={ready} focus={heading} statusColor={snapshot.statuses.find(row => row.name === task.status)?.color}
           completion={descendantCompletion(snapshot.tree, isCompleted)} />
+        {!inline && <SectionJumps />}
         <p className="td-accounting-note">Own-task totals only. Logged counts closed session rows ended by the measurement time. Scheduled ahead includes future closed rows and saved plans. Open or straddling rows, running timers and virtual occurrences are excluded. These totals do not certify individual legacy rows as performed work.</p>
       </>}
       <div className="td-actions td-context-actions">
@@ -205,7 +248,8 @@ export function TaskWorkspace({ id, returnTo, inline }: {
       </div>
       {ready && snapshot && task && <>
         <Properties task={task} statuses={snapshot.statuses} blocked={blocked} onDirty={inline ? setPropertiesDirty : undefined} submit={(body, launcher) => update(id, body, launcher)} />
-        <Hierarchy root={snapshot.tree} actions={{ blocked, isCompleted, returnTo, select: inline?.select,
+        <Hierarchy root={snapshot.tree} mobileCompletion={!inline ? descendantCompletion(snapshot.tree, isCompleted) : undefined}
+          actions={{ blocked, isCompleted, returnTo, select: inline?.select,
           add: (parent, launcher) => setChild({ parent, launcher }), remove: node => void remove(node),
           toggle: (node, launcher) => void update(node.id, { status: isCompleted(node.status)
             ? snapshot.statuses.find(row => !row.is_completed && !row.is_scheduled_trigger)?.name ?? "To Do"

@@ -40,7 +40,7 @@ function readback(stats: Stats, definitions: Definition[], prior?: Form, attempt
 
 export function Postmortem({ stats, blocked, onActivity }: { stats: Stats; blocked: boolean; onActivity?: ReviewActivity }) {
   const { read, retry } = useRead(readRatingDefinitions, stats.task.id);
-  return <section className="panel td-panel" aria-labelledby="td-postmortem"><h2 id="td-postmortem">Task post-mortem</h2>
+  return <section className="panel td-panel" aria-labelledby="td-postmortem"><h2 id="td-postmortem" tabIndex={-1}>Task post-mortem</h2>
     <p>This review is for this task only. It does not change task status or schedules.</p>
     {read.status === "loading" && <p role="status">Loading task rating definitions…</p>}
     {read.status === "failed" && <p role="alert">Task ratings unavailable. <button type="button" onClick={retry}>Retry ratings</button></p>}
