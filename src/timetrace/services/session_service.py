@@ -778,7 +778,7 @@ class SessionService:
     ) -> ScheduledSessionRead:
         start, end = self._scheduled_interval(req.start_time, req.end_time)
         try:
-            lock_sqlite_writer(self.db)
+            lock_planning_writer(self.db)
             try:
                 occurrence = self.recurrence.projected_occurrence(occurrence_id, planning=True)
             except EntityNotFoundError, ValidationError:

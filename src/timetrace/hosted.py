@@ -47,6 +47,7 @@ from timetrace.interfaces.api.schemas import (
     AgendaRecordedWorkRead,
     AnalyticsQueryResponse,
     PlanRemovalRequest,
+    ScheduledOccurrenceUpdate,
     ScheduledSessionCreate,
     ScheduledSessionRead,
     ScheduledSessionUpdate,
@@ -178,7 +179,10 @@ def create_hosted_app(
 
         @app.put("/scheduled-sessions/{plan_id}", response_model=ScheduledSessionRead)
         def update_workspace_plan(
-            plan_id: str, req: ScheduledSessionUpdate, scope: str = "only_this", db: Session = Depends(get_session)
+            plan_id: str,
+            req: ScheduledSessionUpdate | ScheduledOccurrenceUpdate,
+            scope: str = "only_this",
+            db: Session = Depends(get_session),
         ):
             return HostedPlanService(db).update(plan_id, req, scope)
 
