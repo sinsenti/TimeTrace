@@ -19,7 +19,7 @@ from timetrace.core.query_spec import (
     RangePreset,
 )
 from timetrace.db.models import GoalDefinition, GoalReportingContext, GoalSettingsReceipt, GoalSettingsVersion, Task
-from timetrace.db.session import lock_sqlite_writer, sqlite_read_snapshot
+from timetrace.db.session import lock_sqlite_writer, planning_read_snapshot
 from timetrace.interfaces.api.schemas import QueryContextRequest
 from timetrace.services.query_service import QueryService, _resolve_timezone, _week_start
 
@@ -79,6 +79,15 @@ class GoalService:
     def __init__(self, db: Session):
         self.db = db
 
+    def _timezone(self, requested=None, warnings=None):
+        if self.db.get_bind().dialect.name == "postgresql":
+            from timetrace.core.timezones import reporting_timezone
+            from timetrace.services.workspace_preferences_service import WorkspacePreferencesService
+
+            name = requested or WorkspacePreferencesService(self.db).read().preferences.reportingTimezone
+            return reporting_timezone(name), name
+        return _resolve_timezone(requested, warnings if warnings is not None else [])
+
     def reporting_context(self, revision=None, selected_date=None, cadence="day"):
         epochs = self.db.exec(select(GoalReportingContext).order_by(GoalReportingContext.revision)).all()
         if revision is not None:
@@ -90,12 +99,17 @@ class GoalService:
             eligible = [e for e in epochs if selected_date is None or getattr(e, field) <= selected_date.isoformat()]
             epoch = eligible[-1] if eligible else epochs[0]
         else:
-            _, timezone = _resolve_timezone(None, [])
-            return {"revision": 0, "timezone": timezone, "first_day_of_week": 1}
+            _, timezone = self._timezone()
+            first_day = 1
+            if self.db.get_bind().dialect.name == "postgresql":
+                from timetrace.services.workspace_preferences_service import WorkspacePreferencesService
+
+                first_day = WorkspacePreferencesService(self.db).read().preferences.firstDayOfWeek
+            return {"revision": 0, "timezone": timezone, "first_day_of_week": first_day}
         result = epoch.model_dump(mode="json")
         following = next((e for e in epochs if e.revision > epoch.revision), None)
         result["closed_at"] = following.effective_at if following else None
-        result["daemon_timezone"] = _resolve_timezone(None, [])[1]
+        result["daemon_timezone"] = self._timezone()[1]
         result["epochs"] = [e.model_dump(mode="json") for e in epochs]
         result["warnings"] = (
             ["Context epochs are incomparable; never add totals across epochs."] if len(epochs) > 1 else []
@@ -126,7 +140,7 @@ class GoalService:
         previous = self.reporting_context()
         if previous["revision"] != request.expected_revision:
             raise ConflictError("Reporting context changed; refresh before saving")
-        tz, timezone = _resolve_timezone(None, [])
+        tz, timezone = self._timezone()
         now = datetime.now(UTC)
         today = now.astimezone(tz).date()
         epoch = GoalReportingContext(
@@ -182,7 +196,7 @@ class GoalService:
                 raise ConflictError("Goal operation ID already used with another payload")
             return json.loads(receipt.response)
         warnings = []
-        tz, timezone = _resolve_timezone(request.timezone, warnings)
+        tz, timezone = self._timezone(request.timezone, warnings)
         today = datetime.now(tz).date()
         current_context = self.reporting_context()
         first = (
@@ -274,7 +288,7 @@ class GoalService:
         ).first()
         direction = request.direction if "direction" in request.model_fields_set else previous.direction
         _validate_direction(direction, request.target_seconds, goal.owner_key, goal.cadence)
-        tz, effective_timezone = _resolve_timezone(previous.timezone, [])
+        tz, effective_timezone = self._timezone(previous.timezone)
         if effective_timezone != previous.timezone:
             raise ConflictError(
                 "Daemon timezone changed; explicitly start a new reporting epoch before editing targets"
@@ -308,7 +322,7 @@ class GoalService:
         return response
 
     def weekly_review(self, selected_date, context, *, context_revision=None):
-        with sqlite_read_snapshot(self.db) as reader:
+        with planning_read_snapshot(self.db) as reader:
             return GoalService(reader)._weekly_review(selected_date, context, context_revision=context_revision)
 
     def _weekly_review(self, selected_date, context, *, context_revision=None):
@@ -322,7 +336,7 @@ class GoalService:
         warnings = []
         epoch = self.reporting_context(context_revision, selected_date, "week")
         requested = epoch["timezone"] if epoch["revision"] else context.timezone
-        effective_tz, name = _resolve_timezone(requested, warnings)
+        effective_tz, name = self._timezone(requested, warnings)
         tz = ZoneInfo(epoch["timezone"]) if epoch["revision"] else effective_tz
         first = (
             epoch["first_day_of_week"]
@@ -344,7 +358,7 @@ class GoalService:
         if period_warning:
             warnings.append(period_warning)
         cutoff = datetime.now(UTC).replace(tzinfo=None)
-        with sqlite_read_snapshot(self.db) as reader:
+        with planning_read_snapshot(self.db) as reader:
             service = QueryService(reader)
 
             def query(measure, groups=None, filters=None):
@@ -470,7 +484,7 @@ class GoalService:
     ):
         cutoff = measurement_at or datetime.now(UTC).replace(tzinfo=None)
         instant = cutoff if cutoff.tzinfo else cutoff.replace(tzinfo=UTC)
-        with sqlite_read_snapshot(self.db) as reader:
+        with planning_read_snapshot(self.db) as reader:
             goals = []
             definitions = select(GoalDefinition)
             if cadences is not None:

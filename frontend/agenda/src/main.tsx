@@ -38,7 +38,7 @@ function HostedWorkspace() {
     {error && <button onClick={() => { setError(""); retry(value => value + 1); }}>Retry workspace</button>}</main>;
   const enabled = [previewRoutes.tasks.preview, previewRoutes.preferences.preview,
     ...(hostedNativePlanning ? [previewRoutes.agenda.preview, previewRoutes.calendar.preview,
-      "/all-day-events-preview", previewRoutes.taskDetail.preview, previewRoutes.revision.preview, previewRoutes.habits.preview] : [])];
+      "/all-day-events-preview", previewRoutes.taskDetail.preview, previewRoutes.revision.preview, previewRoutes.habits.preview, previewRoutes.focus.preview] : [])];
   if (!hostedTaskWorkspace || !enabled.includes(path)) {
     return <main><p>This page is unavailable on hosted.</p><a href="/tasks-preview">Tasks</a></main>;
   }

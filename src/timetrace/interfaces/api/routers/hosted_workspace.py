@@ -12,6 +12,9 @@ router = APIRouter()
 _SHARED_ASSETS = frozenset(
     {
         "js/settings.js",
+        "js/timer_focus.js",
+        "js/api_client.js",
+        "js/personal_goals.js",
         "js/app_dialogs.js",
         "js/workspace_history.js",
         "js/plan_create_safety.js",
@@ -57,11 +60,17 @@ def revision_redirect(request: Request):
     return RedirectResponse("/revision-preview" + (f"?{query}" if query else ""))
 
 
+@router.get("/timer-settings")
+def focus_redirect(request: Request):
+    return _workspace_redirect(request, "/timer-settings-preview")
+
+
 @router.get("/habits-view")
 def habits_redirect(request: Request):
     return _workspace_redirect(request, "/habits-preview")
 
 
+@router.get("/timer-settings-preview")
 @router.get("/habits-preview")
 @router.get("/settings-preview")
 @router.get("/tasks-preview")

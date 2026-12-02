@@ -1,3 +1,4 @@
+import { hostedWorkspace } from "../hosted-workspace";
 import { useEffect, useRef, useState } from "react";
 import { useRead } from "../use-read";
 import { useTimerWorkspace, type ActiveTimer, type TimerController } from "../timer-workspace";
@@ -78,7 +79,8 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
   const values = (global ? focus.defaultsDraft() : id ? focus.draft(id) : undefined) ?? saved;
   const dirty = global ? focus.hasDefaultsDraft() : Boolean(id && focus.hasTimerDraft(id));
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending;
-  const canEdit = !blocked && Boolean(saved) && (!global || defaultsStatus === "ready");
+  const retainedSound = hostedWorkspace && global && Boolean(defaults?.sound_enabled);
+  const canEdit = !retainedSound && !blocked && Boolean(saved) && (!global || defaultsStatus === "ready");
 
   function adopt(next: Defaults) {
     setDefaults(previous => !previous || next.revision >= previous.revision ? next : previous);
@@ -171,6 +173,8 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
 
   return <section className="focus-routine" aria-labelledby="focus-routine-title">
     <h2 id="focus-routine-title" tabIndex={-1} ref={heading}>Focus &amp; breaks</h2>
+    {hostedWorkspace && <p>Hosted Focus checks this open, visible page only. In-app notices never pause recording automatically.
+      No sound, browser/OS delivery or closed-page guarantees. Retained automatic-break routines are preserved but do not auto-pause here.</p>}
     <label className="focus-scope">Apply to<select value={target.scope} onChange={event => {
       setMessage("");
       changeTarget(event.target.value === "defaults" ? { scope: "defaults" } : { scope: "timer", id: control.snapshot().selectedTimerId });
@@ -194,9 +198,10 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
         <div><strong>{saved.work_minutes} min</strong><small>Work</small></div>
         <div><strong>{saved.break_minutes} min</strong><small>Break</small></div>
       </div>
-      <p>{saved.behavior === "automatic_break" ? "When time is up: pause this timer for a break." : "When time is up: notify me and keep recording."}</p></>}
+      <p>{saved.behavior === "automatic_break" ? hostedWorkspace ? "Retained automatic-break routine: unavailable on hosted; recording continues." : "When time is up: pause this timer for a break." : "When time is up: notify me and keep recording."}</p></>}
       {timer?.focus && <p className="focus-desktop-summary">Current period: {timer.focus.phase.replaceAll("_", " ")}{state.fresh && timer.focus.remaining_seconds != null &&
         ` · ${Math.ceil(timer.focus.remaining_seconds / 60)} min remaining as of last read`}</p>}
+      {retainedSound && <p>Retained sound-enabled defaults are read-only on hosted. Their saved settings have not been changed.</p>}
       {dirty && <p>Unsaved changes kept.</p>}
       <p role="status">{state.pending ? "Timer operation pending…" : message}</p>
       {!open && <button type="button" ref={editButton} disabled={!canEdit} onClick={() => { focusNewView.current = true; setOpen(true); }}>Edit routine</button>}
@@ -211,12 +216,13 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
           onChange={event => update({ break_minutes: Number(event.target.value) })} /></label>
       </div>
       <label>When time is up<select value={values.behavior} onChange={event => update({ behavior: event.target.value as Routine["behavior"] })}>
-        <option value="notify_only">Notify me; keep recording</option><option value="automatic_break">Pause this timer for a break</option>
+        <option value="notify_only">Notify me; keep recording</option>
+        {hostedWorkspace && values.behavior === "automatic_break" && <option value="automatic_break" disabled>Retained automatic break (unavailable on hosted)</option>}{!hostedWorkspace && <option value="automatic_break">Pause this timer for a break</option>}
       </select></label>
-      <label><input type="checkbox" disabled={!global} checked={(global ? focus.defaultsDraft()?.sound_enabled : undefined) ?? defaults?.sound_enabled ?? false}
-        onChange={event => update({ sound_enabled: event.target.checked })} /> Play a sound (global preference)</label>
+      {!hostedWorkspace && <label><input type="checkbox" disabled={!global} checked={(global ? focus.defaultsDraft()?.sound_enabled : undefined) ?? defaults?.sound_enabled ?? false}
+        onChange={event => update({ sound_enabled: event.target.checked })} /> Play a sound (global preference)</label>}
       <p>Settings affect subsequent periods. Breaks never resume work automatically. Disabling focus does not resume the timer.</p>
-      <div className="focus-settings-actions"><button type="submit" disabled={!canEdit || !dirty}>Save routine</button>
+      <div className="focus-settings-actions"><button type="submit" disabled={!canEdit || !dirty || (hostedWorkspace && (values.behavior !== "notify_only" || Boolean((values as Defaults).sound_enabled)))}>Save routine</button>
         <button type="button" disabled={blocked} onClick={() => void reset()}>Reset to saved</button>
         <button type="button" onClick={() => { focusNewView.current = true; setOpen(false); }}>Close editor</button></div>
     </form>}
@@ -230,10 +236,10 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
     <details className="focus-settings-disclosure"><summary>Notifications and details</summary><p>Future defaults do not change existing timer overrides. The fixed two-hour warning includes pauses and never stops recording.</p>
       <p>{capability.read.status === "ready" ? capability.read.data.reason : capability.read.status === "loading" ? "Reading notification capability…" : "Notification capability unavailable."}</p>
       {capability.read.status === "failed" && <button type="button" onClick={capability.retry}>Retry capability read</button>}{" "}
-      <button type="button" onClick={async () => {
+      {!hostedWorkspace && <button type="button" onClick={async () => {
         await focus.requestPermission();
         setMessage(focus.snapshot().deliveryMessage || "Browser permission requested. Closed-page delivery still depends on the daemon desktop adapter.");
-      }}>Allow browser notifications (open page only)</button>
+      }}>Allow browser notifications (open page only)</button>}
     </details>
   </section>;
 }

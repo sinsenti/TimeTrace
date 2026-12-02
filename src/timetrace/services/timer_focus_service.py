@@ -150,7 +150,8 @@ def evaluate_state(service, state, cutoff, continuity):
                 anchor = datetime.fromisoformat(focus["recording_anchor"])
                 boundary = anchor + timedelta(seconds=max(0, duration - focus["active_seconds"]))
                 live = (
-                    focus["active_seconds"] < duration
+                    not service.postgres  # Host/process activity can never establish owner continuity.
+                    and focus["active_seconds"] < duration
                     and continuity["continuous"]
                     and token == continuity.get("previous_tokens", {}).get(timer["id"])
                     and continuity["previous_wall"] is not None
@@ -194,7 +195,8 @@ class TimerNotificationService:
 
         service = MultipleTimerService(self.db)
         with _writes, service.store.locked():
-            service._reconcile()
+            if not service.postgres:
+                service._reconcile()
             lock_sqlite_writer(self.db)
             try:
                 yield

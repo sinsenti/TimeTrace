@@ -226,7 +226,7 @@ def test_built_tasks_browser_survives_reload_and_process_replacement(task_runtim
             for name in ("Clear Completed", "Assistant"):
                 assert page.get_by_role("button", name=name, exact=True).count() == 0
             navigation = page.get_by_role("navigation", name="TimeTrace destinations")
-            assert navigation.get_by_role("link").count() == 5
+            assert navigation.get_by_role("link").count() == 6
             assert navigation.get_by_role("link", name="Preferences").get_attribute("href") == "/settings-preview"
             assert page.get_by_label("Recurring", exact=True).count() == 0
             assert page.get_by_label("Subtask title", exact=True).count() == 0

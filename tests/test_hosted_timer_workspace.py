@@ -338,8 +338,6 @@ def test_hosted_timer_unsupported_controls_stay_absent_and_plan_start_refuses(ti
             "/timers/id/idle_preference",
             "/timers/id/resolve",
             "/timers/id/correction",
-            "/timers/id/focus-action",
-            "/timer-focus/initialize",
             "/idle/toggle",
         ):
             assert app.post(path, json={"operation_id": "unsupported", "expected_revision": 1}).status_code == 404

@@ -1,3 +1,4 @@
+import { hostedWorkspace } from "../hosted-workspace";
 import { useEffect, useState } from "react";
 import { useRead } from "../use-read";
 import { goalTransport, readActivities } from "./transport";
@@ -143,7 +144,7 @@ function GoalSettingsEditors({ focusOpen, weekly }: { focusOpen: boolean; weekly
       })}</div>
       {draft && <GoalForm key={draft.id ?? "new"} {...{ draft, saved, state, uncertain, goals, taskRows, title }} />}
       <details className="focus-settings-disclosure"><summary>How goals are counted</summary><p>Goals add saved work durations, including overlaps. Live timers count after recording. Goals are separate from estimates and elapsed-time totals. A task group includes its selected task and, optionally, child activities—not a tag or category filter.</p></details>
-      <p><a href={weekly}>Weekly overview / review</a></p>
+      {!hostedWorkspace && <p><a href={weekly}>Weekly overview / review</a></p>}
       <details className="focus-settings-disclosure" open={uncertain || undefined}><summary>Retained request and recovery</summary>
         <p>{state.journal ? `Retained ${state.journal.outcome} request: ${state.journal.payload.target_seconds} seconds; direction: ${state.journal.payload.direction === "at_most" ? "At most" : state.journal.payload.direction === "at_least" ? "At least" : "Unspecified"}; enabled: ${state.journal.payload.enabled}; include children: ${state.journal.payload.include_descendants}. Exact retry confirms only this request.` : "No retained request."}</p>
         <div className="focus-settings-actions"><button type="button" onClick={() => { activities.retry(); void goals.refresh(); }}>Refresh latest goal settings</button>

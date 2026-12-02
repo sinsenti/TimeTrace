@@ -1019,13 +1019,15 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
             raise ValidationError("Summed recorded work does not support tag attribution.")
         columns = ", ".join(group_names) + "," if group_names else ""
         group = " GROUP BY " + ", ".join(group_names) if group_names else ""
+        nonnegative = "GREATEST" if ctx.postgres_spike else "MAX"
         return CompiledQuery(
             sql=f"""WITH selected AS (
                 SELECT s.id,{microseconds("s.start_time")} AS a,{microseconds("s.end_time")} AS b
                 {group_select} FROM session s LEFT JOIN task t ON t.id=s.task_id
                 WHERE s.kind='recorded_work' AND s.end_time<=:measurement
                   AND s.start_time>=:start AND s.start_time<:end {predicate}
-            ) SELECT {columns}COALESCE(SUM(MAX(b-a,0)),0)/1000000.0/{1 if ctx.recorded_work_seconds else 3600} AS value,
+            ) SELECT {columns}COALESCE(SUM({nonnegative}(b-a,0)),0)
+                /1000000.0/{1 if ctx.recorded_work_seconds else 3600} AS value,
                 COUNT(*) FROM selected{group}""",
             params=params,
             source=query.source,
@@ -1218,13 +1220,24 @@ def validate_query(query: AnalyticsQuery) -> None:
 
 
 def compile_query(query: AnalyticsQuery, ctx: QueryContext) -> CompiledQuery:
-    if ctx.postgres_spike and (
-        query.source != QuerySource.RECORDED_WORK
-        or query.measure != Measure.ELAPSED_RECORDED_TIME
-        or query.group_by not in ([], [Dimension.DAY])
-        or query.filters
-        or ctx.recorded_work_ids is not None
-        or ctx.recorded_work_descendant_root is not None
+    goal_scalar = (
+        ctx.recorded_work_all_time_scalar
+        and query.source == QuerySource.RECORDED_WORK
+        and query.measure == Measure.SUMMED_RECORDED_WORK
+        and not query.group_by
+        and all(f.field == FilterField.TASK for f in query.filters)
+    )
+    if (
+        ctx.postgres_spike
+        and not goal_scalar
+        and (
+            query.source != QuerySource.RECORDED_WORK
+            or query.measure != Measure.ELAPSED_RECORDED_TIME
+            or query.group_by not in ([], [Dimension.DAY])
+            or query.filters
+            or ctx.recorded_work_ids is not None
+            or ctx.recorded_work_descendant_root is not None
+        )
     ):
         raise ValidationError("The PostgreSQL spike supports only unfiltered elapsed recorded time, optionally by day.")
     validate_query(query)

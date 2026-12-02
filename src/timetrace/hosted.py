@@ -166,13 +166,43 @@ def create_hosted_app(
     app.add_api_route("/analytics/query", run_analytics_query, methods=["POST"], response_model=AnalyticsQueryResponse)
 
     if workspace_ui:
+        from timetrace.interfaces.api.routers import timers as focus_routes
         from timetrace.interfaces.api.routers.all_day_events import router as all_day_events_router
+        from timetrace.interfaces.api.routers.goals import change_reporting_context, reporting_context
+        from timetrace.interfaces.api.routers.goals import router as goals_router
         from timetrace.interfaces.api.routers.habits import router as habits_router
         from timetrace.interfaces.api.routers.hosted_reviews import router as reviews_router
         from timetrace.interfaces.api.routers.hosted_tasks import install_hosted_tasks
         from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
         from timetrace.interfaces.api.routers.workspace_preferences import router as preferences_router
+        from timetrace.services.timer_focus_service import FocusEvaluator, TimerNotificationService
 
+        app.add_api_route("/timer-focus/defaults", focus_routes.focus_defaults, methods=["GET"])
+        app.add_api_route("/timer-focus/defaults", focus_routes.set_focus_defaults, methods=["POST"])
+        app.add_api_route("/timer-focus/initialize", focus_routes.focus_initialize, methods=["POST"])
+        app.add_api_route("/timers/{timer_id}/focus-settings", focus_routes.focus_settings, methods=["POST"])
+        app.add_api_route("/timers/{timer_id}/focus-action", focus_routes.focus_action, methods=["POST"])
+        app.add_api_route("/timer-notifications/{event_id}/ack", focus_routes.notification_ack, methods=["POST"])
+
+        @app.get("/timer-notifications/capability")
+        def in_app_capability():
+            return {
+                "available": False,
+                "sound_supported": False,
+                "in_app_only": True,
+                "reason": "Hosted notices are in-app only while this page is open. "
+                "No automatic pauses or closed-page delivery.",
+            }
+
+        @app.get("/timer-notifications", response_model=focus_routes.TimerNotificationListRead)
+        def interactive_notices(db: Session = Depends(get_session)):
+            # A fresh execution epoch can catch up but can never infer continuous activity.
+            FocusEvaluator(db).evaluate()
+            return TimerNotificationService(db).list_notices()
+
+        app.include_router(goals_router)
+        app.add_api_route("/goal-reporting-context", reporting_context, methods=["GET"])
+        app.add_api_route("/goal-reporting-context", change_reporting_context, methods=["PUT"])
         app.include_router(preferences_router)
         app.add_api_route("/timers/{timer_id}/stop-review", stop_review, methods=["POST"])
         app.add_api_route("/timers/{timer_id}/stop-preview", stop_preview, methods=["POST"])
