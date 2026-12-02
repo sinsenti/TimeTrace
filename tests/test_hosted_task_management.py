@@ -486,3 +486,106 @@ def test_plan_create_and_task_delete_share_the_integrated_graph_lock(runtime_url
         with Session(pg_engine) as db:
             plans = db.exec(select(ScheduledSession).where(ScheduledSession.task_id == task["id"])).all()
             assert bool(db.get(Task, task["id"])) == bool(plans)
+
+
+def test_active_recurrence_workspace_reads_never_autoflush_or_write(runtime_url, pg_engine):
+    from datetime import UTC
+
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+    from test_hosted_workspace_reads import add_workspace_fixture
+    from uuid_utils import uuid7
+
+    from timetrace.core.timezones import daemon_tzinfo
+    from timetrace.db.models import RecurrenceException, TaskReview
+
+    start = datetime.now(UTC).replace(tzinfo=None, minute=0, second=0, microsecond=0) + timedelta(days=2)
+    fixture = {name: str(uuid7()) for name in ("task", "child", "plan", "work", "review", "definition", "rating")}
+    fixture.update(start=start, past=start - timedelta(days=4))
+    models = (Task, ScheduledSession, Work, RecurrenceException, TaskReview)
+    with Session(pg_engine) as db:
+        add_workspace_fixture(db, fixture)
+        before = {
+            model.__tablename__: [r.model_dump(mode="json") for r in db.exec(select(model).order_by(model.id))]
+            for model in models
+        }
+    writes, flushes = [], []
+
+    def observe_sql(connection, cursor, statement, params, context, many):
+        if statement.lstrip().split()[0].upper() in {"INSERT", "UPDATE", "DELETE"}:
+            writes.append(statement)
+
+    def observe_flush(session, context, instances):
+        flushes.append(len(session.dirty))
+
+    event.listen(Engine, "before_cursor_execute", observe_sql)
+    event.listen(Session, "before_flush", observe_flush)
+    try:
+        with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+            revisions = []
+            for path in ("/api/tasks?status=all&sort=title", "/api/tasks?status=all", f"/api/tasks/{fixture['task']}"):
+                read = app.get(path)
+                assert read.status_code == 200, read.text
+                revisions.append(read.headers["etag"])
+                if path.startswith("/api/tasks?"):
+                    active = next(row for row in read.json() if row["id"] == fixture["task"])
+                    expected_day = (start + timedelta(days=2)).replace(tzinfo=UTC).astimezone(daemon_tzinfo()).date()
+                    assert active["next_occurrence_date"] == expected_day.isoformat()
+            assert len(set(revisions)) == 1
+    finally:
+        event.remove(Engine, "before_cursor_execute", observe_sql)
+        event.remove(Session, "before_flush", observe_flush)
+    assert writes == [] and flushes == []
+    with Session(pg_engine) as db:
+        after = {
+            model.__tablename__: [r.model_dump(mode="json") for r in db.exec(select(model).order_by(model.id))]
+            for model in models
+        }
+    assert after == before
+
+
+def test_renamed_or_mismatched_hosted_status_is_rejected_even_with_fresh_token(runtime_url, pg_engine):
+    with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+        task = create(app, "Status identity owner", status="To Do")
+        child = create(app, "Status child", parent_id=task["id"])
+        _, _, plan, work = seed_schedule(pg_engine, task["id"], child["id"])
+        statuses = app.get("/api/tasks/statuses").json()
+        done = next(row for row in statuses if row["name"] == "Done")
+        todo = next(row for row in statuses if row["name"] == "To Do")
+        with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as other:
+            assert (
+                other.put(
+                    f"/api/tasks/statuses/{done['id']}", json={"name": "Closed"}, headers=headers(other)
+                ).status_code
+                == 200
+            )
+        before = app.get(f"/api/tasks/{task['id']}").json()
+        plan_before = app.get(f"/scheduled-sessions/{plan}").json()
+        work_before = app.get(f"/recorded-work/{work}").json()
+        fresh = headers(app)
+        for fields in ({"status": "Done"}, {"status": "Closed", "status_id": todo["id"]}):
+            rejected = app.put(f"/api/tasks/{task['id']}", json=fields, headers=fresh)
+            assert rejected.status_code == 409, rejected.text
+            assert rejected.json()["code"] == "task_status_stale"
+            assert app.get(f"/api/tasks/{task['id']}").json() == before
+        rejected_create = app.post("/api/tasks", json={"title": "No stale creation", "status": "Done"})
+        assert rejected_create.status_code == 409
+        assert len(app.get("/api/tasks?status=all").json()) == 2
+        completed = app.put(
+            f"/api/tasks/{task['id']}", json={"status": "Closed", "status_id": done["id"]}, headers=fresh
+        )
+        assert completed.status_code == 200, completed.text
+        assert completed.json()["status_id"] == done["id"]
+        assert completed.json()["completion_policy"]["reason"] == "completed"
+        assert app.get(f"/scheduled-sessions/{plan}").json() == plan_before
+        assert app.get(f"/recorded-work/{work}").json() == work_before
+
+
+def test_local_daemon_keeps_loose_status_text_semantics(client):
+    statuses = client.get("/api/tasks/statuses").json()
+    todo = next(row for row in statuses if row["name"] == "To Do")
+    task = client.post("/api/tasks", json={"title": "Loose local status", "status": "To Do"}).json()
+    changed = client.put(f"/api/tasks/{task['id']}", json={"status": "Unconfigured local text"})
+    assert changed.status_code == 200
+    assert changed.json()["status"] == "Unconfigured local text"
+    assert changed.json()["status_id"] == todo["id"]

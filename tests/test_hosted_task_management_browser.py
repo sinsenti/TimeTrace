@@ -197,3 +197,65 @@ def test_lost_edit_acknowledgment_blocks_replay_and_recovers_by_read(runtime_url
         expect(editor.get_by_label("Task title", exact=True)).to_have_value("Ack140 saved")
         assert len(page.request.get(origin + "/api/tasks?status=all").json()) == 1
         assert len(writes) == 1
+
+
+def test_second_client_status_rename_refuses_mixed_editor_snapshot(runtime_url, pg_engine, tmp_path):
+    with hosted_task_browser(runtime_url, tmp_path) as (page, origin, restart):
+        parent = page.request.post(origin + "/api/tasks", data={"title": "Rename140", "status": "To Do"}).json()
+        snapshot = page.request.get(origin + "/api/tasks?status=all")
+        child = page.request.post(
+            origin + "/api/tasks",
+            data={"title": "Rename child", "parent_id": parent["id"]},
+            headers={"If-Match": snapshot.headers["etag"]},
+        ).json()
+        _, _, plan, work = seed_schedule(pg_engine, parent["id"], child["id"])
+        plan_before = page.request.get(origin + f"/scheduled-sessions/{plan}").json()
+        work_before = page.request.get(origin + f"/recorded-work/{work}").json()
+        writes, errors = [], []
+        page.on(
+            "request", lambda req: writes.append((req.method, req.url)) if req.method not in {"GET", "HEAD"} else None
+        )
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        with page.expect_response(origin + "/api/tasks?status=all&sort=smart_gap_filler") as board:
+            page.goto(origin + "/tasks-preview?view=grouped")
+        edit = page.get_by_role("button", name="Edit Rename140", exact=True)
+        expect(edit).to_be_enabled()
+        # A genuinely separate online client renames the board's old Done choice.
+        other = page.context.browser.new_context()
+        try:
+            statuses = other.request.get(origin + "/api/tasks/statuses")
+            assert statuses.headers["etag"] == board.value.headers["etag"]
+            done = next(row for row in statuses.json() if row["name"] == "Done")
+            renamed = other.request.put(
+                origin + f"/api/tasks/statuses/{done['id']}",
+                data={"name": "Closed"},
+                headers={"If-Match": statuses.headers["etag"]},
+            )
+            assert renamed.status == 200
+        finally:
+            other.close()
+        with page.expect_response(origin + f"/api/tasks/{parent['id']}") as latest:
+            edit.click()
+        assert latest.value.status == 200
+        assert latest.value.headers["etag"] != board.value.headers["etag"]
+        editor = page.get_by_role("dialog", name="Edit task", exact=True)
+        expect(editor.get_by_role("alert")).to_contain_text("Saved workspace changed")
+        assert editor.get_by_role("button", name="Save task", exact=True).count() == 0
+        assert editor.get_by_role("combobox").count() == 0
+        editor.press("Control+Enter")
+        assert writes == []
+        assert page.request.get(origin + f"/api/tasks/{parent['id']}").json()["status"] == "To Do"
+        editor.get_by_role("button", name="Close and refresh tasks", exact=True).click()
+        expect(editor).to_have_count(0)
+        expect(edit).to_be_enabled()
+        edit.click()
+        editor.get_by_role("combobox", name=re.compile("^Status")).select_option("Closed")
+        editor.get_by_role("button", name="Save task", exact=True).click()
+        policy = page.get_by_role("dialog", name="Task completed", exact=True)
+        expect(policy).to_be_visible()
+        policy.get_by_role("button", name="Keep them", exact=True).click()
+        assert writes == [("PUT", origin + f"/api/tasks/{parent['id']}")]
+        assert page.request.get(origin + f"/api/tasks/{parent['id']}").json()["status_id"] == done["id"]
+        assert page.request.get(origin + f"/scheduled-sessions/{plan}").json() == plan_before
+        assert page.request.get(origin + f"/recorded-work/{work}").json() == work_before
+        assert errors == []

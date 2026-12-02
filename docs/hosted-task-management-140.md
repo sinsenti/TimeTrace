@@ -162,3 +162,37 @@ Physical touch/Safari/other engines, accessibility audits, representative data s
 cloud cold starts, all-workflow concurrency, full suites, private Preview/Production, personal import,
 owner acceptance and independent review remain separate gates. The final candidate work belongs to
 #156–158; this slice does not waive it.
+
+## Independent review repairs
+
+Two P1 findings were reproduced against `88379b6f` before fixing them:
+
+- A `workspace_ui=True` active recurring-task list attempted datetime-normalization autoflush
+  during its recurrence exception lookup, returning 503 in the read-only transaction. Hosted GET
+  sessions now disable autoflush. The regression uses active recurrence with a moved occurrence,
+  skip, saved plan/work and review; both list sorts and exact reads return the expected next local
+  day and unchanged revision. SQL and ORM flush observation report zero writes/flushes, and persisted
+  task/history/exception rows remain byte-equivalent at the model boundary.
+- An exact task read could provide a new token while the editor retained the board's old status
+  choices. Another client renaming Done to Closed therefore allowed `status="Done"` to be saved
+  with the old To Do identity, bypassing the intended completion prompt. The editor now retains its
+  opening board context and refuses to mount an editable form if the exact-task token differs.
+  Close explicitly refreshes the board before reopening; existing drafts are not rebased onto a
+  newer token. Hosted explicit status names must resolve, and supplied name/identity pairs must
+  agree, or the backend returns `409 task_status_stale` before mutation. This validation is hosted-only;
+  unchanged legacy status text can still be read/edited in other fields, and SQLite retains its
+  original loose status-text synchronization.
+
+Red evidence: two new API regressions failed (503 and accepted stale status), and the actual built
+browser two-client rename-before-open case failed because the stale editable form appeared. With
+repairs, all four new cases passed. The browser uses a separate context's real public API request
+client to rename the status, verifies the old-board/new-task ETags differ, observes zero writes from
+blocked editing/Ctrl+Enter, then refreshes/reopens and completes through Closed with a real completion
+prompt. Saved plans and recorded work remain unchanged. No successful API response is faked.
+
+Scoped verification: **58 Python tests passed, two existing serializer warnings**; **17 focused Node
+cases**, generated-client freshness, TypeScript, Vite build, scoped Ruff/format and whitespace checks
+passed. Shared transaction/lock ordering and history guards were not modified; the four existing
+review/rating-versus-deletion orderings and plan/task race remain in the focused passing set. No schema
+or generated wire-contract change, full-suite run, integration-worktree write, cloud/issue/push operation
+or personal-data use accompanied these repairs. Fresh independent review remains required.

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { hostedTaskWorkspace, taskManagementAvailable } from "../hosted-workspace";
+import { hostedTaskManagement, hostedTaskWorkspace, taskManagementAvailable } from "../hosted-workspace";
 import { displayTaskDue, parseTaskDue } from "../task-due";
 import { useRead } from "../use-read";
 import { usePlanDepartureGuard } from "../plan-shared";
@@ -64,13 +64,18 @@ export function TaskEditor({ id, create = createTask, ...props }: Omit<TaskFormP
 }
 
 function ExistingTaskEditor({ id, ...props }: TaskFormProps & { id: string }) {
-  const { finish } = props;
+  const [openingContext] = useState(props);
+  const context = hostedTaskManagement ? openingContext : props;
   const { read, retry } = useRead(obtainTask, id);
-  if (read.status === "ready") return <TaskForm {...props} task={read.data} />;
-  return <TaskDialog title={props.readOnly ? "Saved task" : "Edit task"} onClose={() => finish()}>
-    <p role="status">{read.status === "failed" ? "Could not load the saved task." : "Loading task…"}</p>
+  const mismatched = hostedTaskManagement && read.status === "ready" &&
+    (!context.revision || read.data.workspaceRevision !== context.revision);
+  if (read.status === "ready" && !mismatched) return <TaskForm {...context} task={read.data} />;
+  const close = () => context.finish(mismatched ? "Task context changed. Refreshing saved tasks; reopen the editor." : undefined);
+  return <TaskDialog title={context.readOnly ? "Saved task" : "Edit task"} onClose={close}>
+    {mismatched ? <p role="alert">Saved workspace changed. Close this editor, refresh tasks and reopen it before editing.</p>
+      : <p role="status">{read.status === "failed" ? "Could not load the saved task." : "Loading task…"}</p>}
     {read.status === "failed" && <button onClick={retry}>Retry task read</button>}
-    <button onClick={() => finish()}>Cancel</button>
+    <button onClick={close}>{mismatched ? "Close and refresh tasks" : "Cancel"}</button>
   </TaskDialog>;
 }
 

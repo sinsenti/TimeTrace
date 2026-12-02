@@ -47,15 +47,30 @@ class HostedTaskService(TaskService):
             if parse_inline_task(fields["title"]).get("schedule_session_at") is not None:
                 raise ValidationError("Hosted task management does not yet support title scheduling.")
 
+    def _require_status_selection(self, fields: dict) -> None:
+        status_id = fields.get("status_id")
+        by_id = self.db.get(TaskStatus, status_id) if status_id is not None else None
+        if status_id is not None and by_id is None:
+            raise EntityNotFoundError("TaskStatus", status_id)
+        if "status" not in fields:
+            return
+        by_name = self.db.exec(select(TaskStatus).where(TaskStatus.name == fields["status"])).first()
+        if by_name is None or (by_id is not None and by_id.id != by_name.id):
+            raise ConflictError(
+                "Task status changed or is unavailable. Refresh saved statuses before trying again.",
+                code="task_status_stale",
+            )
+
     def create_task(self, req: TaskCreate) -> Task:
-        self._require_supported(req.model_dump(exclude_unset=True), creating=True)
+        fields = req.model_dump(exclude_unset=True)
+        self._require_supported(fields, creating=True)
+        self._require_status_selection(fields)
         return super().create_task(req, allow_title_schedule=False)
 
     def update_task(self, task_id: str, req: TaskUpdate) -> TaskWithPolicyResponse:
         fields = req.model_dump(exclude_unset=True)
         self._require_supported(fields)
-        if fields.get("status_id") and self.db.get(TaskStatus, fields["status_id"]) is None:
-            raise EntityNotFoundError("TaskStatus", fields["status_id"])
+        self._require_status_selection(fields)
         before = self.db.get(Task, task_id)
         if before is None:
             raise EntityNotFoundError("Task", task_id)

@@ -28,7 +28,8 @@ def install_hosted_tasks(app: FastAPI, engine: Engine) -> None:
         # TaskService commits stay inside this outer transaction: the state lock covers
         # validation, graph writes, completion-policy construction and the returned token.
         with engine.begin() as connection:
-            with Session(connection, join_transaction_mode="rollback_only") as db:
+            # List datetime normalization must not autoflush during recurrence lookups on a GET.
+            with Session(connection, join_transaction_mode="rollback_only", autoflush=request.method != "GET") as db:
                 if request.method == "GET":
                     db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
                 else:
