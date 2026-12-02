@@ -8,8 +8,9 @@ import { calendarReadKey, readCalendar } from "./calendar/data";
 import { calendarContext, calendarRange, calendarSlotMinutes, viewLabels, type CalendarView } from "./calendar/context";
 import { localDay, parseLocalDay } from "./local-day";
 import { LedgerEntries, rowTitle } from "./ledger";
-import { client, readDay } from "./reads";
-import { isSavedPlan, type Plan } from "./plan-api";
+import { readDay } from "./reads";
+import { readHostedEntry } from "./hosted-entry";
+import { type Plan } from "./plan-api";
 import { PlanCreate } from "./plan-create";
 import { PlanEdit } from "./plan-edit";
 import { PlanRemoval } from "./plan-removal";
@@ -18,25 +19,11 @@ import { planInterval } from "./plan-times";
 import { PreviewNavigation } from "./preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "./preview-routes";
 import { useRead } from "./use-read";
+import { ManualRecording, ManualRecordingRecovery, useAgendaWork } from "./work-recording";
 import "./agenda-page.css";
 import "./calendar/calendar.css";
 
 type Mode = "agenda" | "calendar";
-async function readExactPlan(key: string, signal: AbortSignal) {
-  const [id] = JSON.parse(key) as [string | null];
-  if (!id) return null;
-  const { data, response } = id.startsWith("virt:")
-    ? await client.GET("/agenda/occurrences/{occurrence_id}", {
-      signal, cache: "no-store", params: { path: { occurrence_id: id } },
-    })
-    : await client.GET("/scheduled-sessions/{plan_id}", {
-      signal, cache: "no-store", params: { path: { plan_id: id } },
-    });
-  if (!response.ok || !data || data.kind !== "scheduled_session" || "provider_backed" in data ||
-      (!data.is_virtual && !isSavedPlan(data))) throw Error("Native plan unavailable.");
-  return data;
-}
-
 // A capability-limited composition of the ordinary editors/grid/ledger, not another domain UI.
 // As hosted capabilities land, converge this composition with the full page containers.
 export function HostedPlanning({ mode }: { mode: Mode }) {
@@ -44,6 +31,11 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const slotMinutes = calendarSlotMinutes(settings);
   const [context, setContext] = useState(() => calendarContext(location.search, settings));
   const [version, setVersion] = useState(0);
+  const work = useAgendaWork(context.date);
+  const recordingSaved: typeof work.recordingSaved = row => {
+    work.recordingSaved(row);
+    setVersion(value => value + 1);
+  };
   const [intent, setIntent] = useState<{ action: "create" | "edit" | "remove"; launcher: HTMLButtonElement; plan?: Plan }>();
   const launcher = useRef<HTMLButtonElement>(null);
   const timerIdle = useRef(false);
@@ -53,8 +45,10 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const windowRead = useRead(mode === "agenda" ? readDay : readCalendar,
     mode === "agenda" ? context.date : calendarReadKey(range, version), 0, version);
   const data = windowRead.read.status === "ready" ? windowRead.read.data : null;
-  const selectedWork = data?.items.find(row => row.id === context.entry && row.kind === "recorded_work");
-  const exact = useRead(readExactPlan, JSON.stringify([data && !selectedWork ? context.entry : null, version]));
+  const selected = data?.items.find(row => row.id === context.entry);
+  const exact = useRead(readHostedEntry, JSON.stringify([context.entry, selected?.kind, version]));
+  const entry = exact.read.status === "ready" ? exact.read.data : null;
+  const selectedWork = entry?.kind === "recorded_work" ? entry : null;
   useEffect(() => {
     const refreshWork = () => setVersion(value => value + 1);
     window.addEventListener("timetrace:timer-mutated", refreshWork);
@@ -62,7 +56,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   }, []);
   const hold = usePlanSafetyHold();
   const blocked = Boolean(hold.operation || hold.error);
-  const plan = exact.read.status === "ready" ? exact.read.data : null;
+  const plan = entry?.kind === "scheduled_session" ? entry : null;
   const rows = data?.items.filter(row => row.kind === "recorded_work" ||
     (row.kind === "scheduled_session" && !("provider_backed" in row))) ?? [];
   const title = plan ? rowTitle(plan, data?.task_titles) : "";
@@ -86,7 +80,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   return <main className="agenda-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
     <section className="panel" aria-label="Native planning">
-      <p>Local PostgreSQL qualification: native plans, recurring occurrence edits and date-only events. Recurrence setup, Google and manual recording are unavailable. Reviewed Stop records actual timer work.</p>
+      <p>Local PostgreSQL qualification: native plans, recurring occurrence edits, date-only events and reviewed manual recording. Recurrence setup and Google are unavailable. Reviewed Stop records actual timer work.</p>
       <label>Local date<input type="date" value={context.date} onChange={event => {
         const date = parseLocalDay(event.currentTarget.value);
         if (date) {
@@ -103,7 +97,10 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       <button ref={launcher} type="button" disabled={blocked} onClick={event => {
         setIntent({ action: "create", launcher: event.currentTarget });
       }}>Plan session</button>
+      <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
       <button type="button" onClick={() => refresh()}>Refresh plans</button>
+      <ManualRecordingRecovery changed={work.journalChanged} onSaved={recordingSaved} />
+      {work.update && <p role="status">{work.update.message} {work.update.id && <code>{work.update.id}</code>}</p>}
       <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>
       <PlanRecovery {...hold} acknowledge={result => {
         if (result.removedId === context.entry) select(null);
@@ -134,9 +131,9 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       <p>Saved interval · read only</p>
     </section> : <section id="entry-details" className="panel" role="region" aria-label="Native plan details">
       <h2 id="details-title" tabIndex={-1}>Native plan details</h2>
-      {context.entry && exact.read.status === "loading" && <p role="status">Reading exact plan…</p>}
-      {context.entry && exact.read.status === "failed" && <p role="alert">This native plan is unavailable. It may have been removed or require an unsupported capability.
-        <button type="button" onClick={exact.retry}>Retry exact plan</button></p>}
+      {context.entry && exact.read.status === "loading" && <p role="status">Reading exact entry…</p>}
+      {context.entry && exact.read.status === "failed" && <p role="alert">This entry is unavailable. It may have been removed or require an unsupported capability.
+        <button type="button" onClick={exact.retry}>Retry exact entry</button></p>}
       {plan && <>
         <h3>{title}</h3><p>{plan.id} · {plan.is_virtual ? "Projected occurrence" : `Revision ${plan.revision}`}</p>
         <dl><dt>{plan.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt><dd>{planInterval(plan.original_start, plan.original_end)}</dd>
@@ -145,10 +142,13 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
         <p><a href={href(mode === "calendar" ? "agenda" : "calendar")}>Open this plan in {mode === "calendar" ? "Agenda" : "Calendar"}</a></p>
         <button disabled={blocked} onClick={event => setIntent({ action: "edit", launcher: event.currentTarget, plan })}>Edit current schedule</button>
         <button disabled={blocked} onClick={event => setIntent({ action: "remove", launcher: event.currentTarget, plan })}>Remove schedule</button>
+        <button disabled={work.recordingBlocked} onClick={() => work.recordFromPlan?.(plan, title)}>Record work from this plan</button>
       </>}
       {!context.entry && <p>Select a native plan or recorded interval to inspect it.</p>}
     </section>}
     {local.dialog}
+    {work.recording && <ManualRecording {...work.recording} onClose={work.closeRecording} onSaved={recordingSaved}
+      journalChanged={work.journalChanged} />}
     {intent?.action === "create" && <PlanCreate defaultMinutes={slotMinutes} day={context.date} launcher={intent.launcher} close={() => setIntent(undefined)} acknowledge={refresh} />}
     {intent?.action === "edit" && intent.plan && <PlanEdit plan={intent.plan} title={title} launcher={intent.launcher}
       close={() => setIntent(undefined)} acknowledge={refresh} />}

@@ -75,7 +75,7 @@ function TaskPicker({ choose, suggest = false }: { choose: (task: { id: string |
     {(suggest || query.trim()) && read.status === "loading" && <p role="status">Loading matching tasks…</p>}
     {read.status === "failed" && <p role="alert">Could not load tasks. <button type="button" onClick={retry}>Retry task search</button></p>}
     {read.status === "ready" && read.data && (read.data.suggestions.length ?
-      <ul aria-label={suggest && !query.trim() ? "Suggested tasks" : "Task choices"}>{read.data.suggestions.map((task) =>
+      <ul aria-label={suggest && !query.trim() ? "Suggested tasks" : "Task choices"}>{read.data.suggestions.slice(0, 20).map((task) =>
         <li key={task.id}><button type="button" onClick={() => choose({ id: task.id, title: task.title })}>
           {task.title}{task.parent_title ? ` · ${task.parent_title}` : ""} · {task.id.slice(-8)}
         </button></li>)}</ul> : <p role="status">No matching tasks.</p>)}

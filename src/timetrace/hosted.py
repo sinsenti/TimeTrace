@@ -19,10 +19,12 @@ from timetrace.db.session import get_session
 from timetrace.interfaces.api.routers.analytics import run_analytics_query
 from timetrace.interfaces.api.routers.ratings import list_rating_definitions
 from timetrace.interfaces.api.routers.sessions import (
+    create_recorded_work,
     get_agenda_occurrence,
     get_recorded_work,
     get_scheduled_session,
     list_agenda,
+    preview_recorded_work,
 )
 from timetrace.interfaces.api.routers.tasks import (
     get_task_by_id,
@@ -50,6 +52,9 @@ from timetrace.interfaces.api.schemas import (
     AgendaRecordedWorkRead,
     AnalyticsQueryResponse,
     PlanRemovalRequest,
+    RecordedWorkCreate,
+    RecordedWorkCreated,
+    RecordedWorkPreview,
     ScheduledOccurrenceUpdate,
     ScheduledSessionCreate,
     ScheduledSessionRead,
@@ -206,6 +211,18 @@ def create_hosted_app(
         app.include_router(all_day_events_router)
         app.include_router(reviews_router)
         app.include_router(habits_router)
+        app.add_api_route(
+            "/recorded-work/preview", preview_recorded_work, methods=["POST"], response_model=RecordedWorkPreview
+        )
+
+        @app.post("/recorded-work", response_model=RecordedWorkCreated, status_code=201)
+        def create_workspace_recorded_work(req: RecordedWorkCreate, db: Session = Depends(get_session)):
+            # Keep daemon compatibility, but hosted writes must use the reviewed receipt path.
+            if req.operation_id is None or not req.operation_id.strip():
+                raise ValidationError(
+                    "Reviewed recording requires an operation ID.", code="recording_operation_required"
+                )
+            return create_recorded_work(req, db)
 
         install_hosted_tasks(app, engine)
 

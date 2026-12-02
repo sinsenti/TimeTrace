@@ -25,7 +25,8 @@ Current entry points and implementations include:
   [hosted Preferences slice](research/hosted-preferences-151.md) persists its supported subset with
   fail-closed bootstrap; it does not qualify broader pages or activate cloud deployment.
   [Local hosted reviewed Stop](research/hosted-stop-review-145.md) qualifies the existing Stop
-  review/receipt workflow on disposable PostgreSQL; it does not enable cloud routes or manual entry.
+  review/receipt workflow on disposable PostgreSQL. [Hosted manual recording](hosted-manual-recording-146.md)
+  composes the same saved-work inspector and receipt boundary locally; neither enables cloud routes.
 - [React Tasks](react-tasks-preview.md) includes Kanban, Grouped and Outline with scoped scheduling
   and the retained task inspector.
 - [Browser Preferences](react-preferences-preview.md) is available through `/settings`. The old

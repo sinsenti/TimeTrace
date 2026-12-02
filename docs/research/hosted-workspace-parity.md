@@ -43,6 +43,19 @@ paths and combined route/cloud-default exclusion checks. Generated-client freshn
 Vite build and **81 frontend unit/contract tests** pass. Final broader checks are recorded in the
 integration receipt below; none implies owner/authenticated Preview/Production acceptance.
 
+## Reviewed manual recording (#146, local qualification only)
+
+Calendar and Agenda reuse the existing manual recording/overlap/optional-attachment preview,
+consent and per-tab receipt recovery; see the [bounded checks and grants](../hosted-manual-recording-146.md).
+The local workspace mounts the existing recorded-work POST and preview DTOs. Original/current
+plans are preserved, and all recording/attachment writes use the joint planning/timer reservation.
+A lost browser acknowledgment is recovered read-only after process replacement, without replay.
+Public API parity preserves microseconds; actual Chromium workflows preserve entered seconds,
+including explicit overlap acknowledgment and completed-task/unassigned recording. No new schema,
+Google, cloud capability or correction screen is introduced. #145 supplies the shared saved-row
+presentation. The combined integration checks in that receipt qualify reviewed Stop coexistence
+and exact read-only work links; later correction qualification remains a separate gate.
+
 ## Workspace reads (v2, local qualification only)
 
 - Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local workspace below adds ordinary task create/read, [bounded management (#140)](../hosted-task-management-140.md) and #141's native plan writes and #143's all-day events with a bounded browser shell.
