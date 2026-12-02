@@ -6,7 +6,7 @@ import re
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from timetrace.db.hosted import postgres_url
+from timetrace.db.hosted import postgres_url, with_verified_tls
 from timetrace.hosted import create_hosted_app
 
 
@@ -34,9 +34,7 @@ def create_preview_app() -> FastAPI:
                 and url.query.keys() <= {"sslmode", "channel_binding"}
                 and url.query.get("sslmode") == "verify-full"
             ):
-                return create_hosted_app(
-                    url.update_query_dict({"sslrootcert": "system"}), preview_origin=f"https://{hostname}"
-                )
+                return create_hosted_app(with_verified_tls(url), preview_origin=f"https://{hostname}")
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 

@@ -1,6 +1,7 @@
 from unittest.mock import Mock
 
 import pytest
+from certifi import where
 from fastapi.testclient import TestClient
 
 import timetrace.hosted_preview as entrypoint
@@ -78,7 +79,7 @@ def test_preview_schema_checked_before_first_request_without_lifespan_and_after_
 def test_neon_operator_url_requires_matching_dedicated_direct_endpoint():
     raw = f"postgresql://preview_owner:fake@{DIRECT}/timetrace_preview?sslmode=require"
     url = neon_preview_direct_url(raw, DIRECT)
-    assert url.query == {"sslmode": "verify-full", "sslrootcert": "system"}
+    assert url.query == {"sslmode": "verify-full", "sslrootcert": where()}
     for wrong in (
         raw.replace("timetrace_preview", "neondb"),
         raw.replace("preview_owner", "timetrace_runtime"),

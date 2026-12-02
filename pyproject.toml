@@ -35,7 +35,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-hosted = ["psycopg[binary]==3.3.2"]
+hosted = ["certifi", "psycopg[binary]==3.3.2"]
 
 [dependency-groups]
 dev = [

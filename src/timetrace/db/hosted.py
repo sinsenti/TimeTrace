@@ -3,6 +3,7 @@
 import os
 import re
 
+from certifi import where
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError, SQLAlchemyError
@@ -42,6 +43,11 @@ def postgres_url(env: str, supplied: str | URL | None = None) -> URL:
     return url.set(drivername="postgresql+psycopg")
 
 
+def with_verified_tls(url: URL) -> URL:
+    # The binary psycopg wheel can look at a different trust path than the host OpenSSL.
+    return url.update_query_dict({"sslmode": "verify-full", "sslrootcert": where()})
+
+
 def neon_preview_direct_url(raw_url: str | None, endpoint: str) -> URL:
     """Require explicit identity of a dedicated Neon preview before touching it."""
     url = postgres_url("TIMETRACE_HOSTED_MIGRATION_URL", raw_url)
@@ -57,7 +63,7 @@ def neon_preview_direct_url(raw_url: str | None, endpoint: str) -> URL:
         or url.query.get("sslmode") not in {"require", "verify-full"}
     ):
         raise RuntimeError("Select the matching direct endpoint of the dedicated Neon preview database.")
-    return url.update_query_dict({"sslmode": "verify-full", "sslrootcert": "system"})
+    return with_verified_tls(url)
 
 
 def hosted_engine(url: URL):
