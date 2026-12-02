@@ -76,6 +76,14 @@ no page errors or failed HTTP responses. The role was denied UPDATE, DELETE and 
 a role without INSERT got a visible 503 and no saved task. Existing datetime serialization and
 field-alias warnings remain; this is not a full-suite or whole-app/cloud qualification.
 
+## Supported Preferences checkpoint (#151)
+
+The later [hosted Preferences slice](hosted-preferences-151.md) extends the opt-in loopback UI to
+Tasks **and supported Preferences only**. It persists appearance/Calendar/reporting zone/week-start
+values with authoritative bootstrap and stale-write checks; broader Calendar/report pages remain
+unqualified. This supersedes the earlier Tasks-only navigation/Preferences limitation for this local
+shell, not its release/cloud restrictions. See that contract for exact proof and migration ordering.
+
 ## Full-app acceptance before release
 
 | Area | Hosted acceptance still required |

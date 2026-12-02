@@ -14,12 +14,19 @@ _SHARED_ASSETS = frozenset(
 )
 
 
+@router.get("/settings")
+@router.get("/settings/ai")
+def preferences_redirect():
+    return RedirectResponse("/settings-preview")
+
+
 @router.get("/tasks")
 def tasks_redirect():
     return RedirectResponse("/tasks-preview")
 
 
 @router.get("/tasks-preview")
+@router.get("/settings-preview")
 def tasks_shell():
     index = Path(web.STATIC_DIR) / "react-agenda" / "index.html"
     if not index.is_file():

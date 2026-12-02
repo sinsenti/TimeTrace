@@ -13,10 +13,11 @@ from sqlmodel import Session, create_engine
 from timetrace.core.exceptions import ConflictError
 from timetrace.db.postgres_timer_store import PostgresTimerStore
 
-HOSTED_REVISION = "0002_hosted_workspace_reads"
+HOSTED_REVISION = "0003_preferences_151"
 HOSTED_VERSION_TABLE = "timetrace_hosted_version"
 HOSTED_TABLES = frozenset(
     {
+        "workspace_preferences",
         "taskstatus",
         "task",
         "scheduled_session",

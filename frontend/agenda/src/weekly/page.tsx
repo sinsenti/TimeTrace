@@ -1,3 +1,4 @@
+import { currentReportingContext } from "../reporting-context";
 import { useEffect, useRef, useState } from "react";
 import { ActiveTimers } from "../active-timers";
 import { AgendaAssignment } from "../agenda-assignment";
@@ -40,7 +41,7 @@ function WeeklyReview() {
   const planSafety = usePlanSafetyHold();
   const query: WeeklyQuery = {
     week_start: selection.day, context_revision: selection.epoch ?? undefined, first_day_of_week: context,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timezone: currentReportingContext().timezone,
   };
   const key = JSON.stringify(query);
   const { read, retry } = useRead(readWeek, key);

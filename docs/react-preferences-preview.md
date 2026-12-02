@@ -112,3 +112,13 @@ fetch boundary. Cancel a dirty current-page link using the keyboard, then confir
 was not saved. Repeat relevant controls in 390px mobile emulation using touch-equivalent actions.
 The HTTP tests also cover an unbuilt fallback, unchanged current routes, and explicit idle retries.
 Physical phones, other browser engines, screen readers and release/cutover checks are separate.
+
+## Opt-in hosted qualification (#151)
+
+The local PostgreSQL qualification shell has a **separate supported workspace Preferences editor**,
+not the local Browser/Google/AI workspace above. It saves appearance, Calendar options, reporting
+IANA zone and week start through FastAPI/PostgreSQL and reads them before mounting supported pages.
+Google, Assistant, raw SQL and daemon-only settings stay unavailable even through deep links or
+stale browser storage. The ordinary local daemon behavior above is unchanged. See the
+[hosted Preferences contract and bounded evidence](research/hosted-preferences-151.md) for defaults,
+revision conflicts, migration order, exact checks and remaining Calendar/report page/release gates.

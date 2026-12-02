@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from functools import cache
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dateutil.relativedelta import relativedelta
 from pydantic import PrivateAttr
@@ -36,7 +36,7 @@ from timetrace.core.query_spec import (
     TagAttribution,
 )
 from timetrace.core.recurrence import is_occurrence_id
-from timetrace.core.timezones import daemon_timezone_name
+from timetrace.core.timezones import daemon_timezone_name, reporting_timezone
 from timetrace.db.models import Habit, Task
 from timetrace.db.session import sqlite_read_snapshot
 from timetrace.interfaces.api.schemas import (
@@ -452,7 +452,15 @@ class QueryService:
         start = time_module.monotonic()
         warnings: list[str] = []
 
-        tz, tz_name = _resolve_timezone(context.timezone, warnings)
+        if self.db.get_bind().dialect.name == "postgresql":
+            # PostgreSQL buckets using the compiler's bound :tz, not the daemon process zone.
+            tz_name = context.timezone if context.timezone is not None else "UTC"
+            try:
+                tz = reporting_timezone(tz_name)
+            except ValueError, ZoneInfoNotFoundError:
+                raise ValidationError("Expected an IANA reporting timezone.") from None
+        else:
+            tz, tz_name = _resolve_timezone(context.timezone, warnings)
         first_day_of_week = context.first_day_of_week if context.first_day_of_week is not None else 1
 
         if self.db.get_bind().dialect.name == "sqlite" and not _check_localtime_support(self.db):

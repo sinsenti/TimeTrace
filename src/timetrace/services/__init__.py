@@ -40,8 +40,10 @@ from timetrace.services.task_launcher_service import TaskLauncherService
 from timetrace.services.task_service import TaskService
 from timetrace.services.timer_focus_service import FocusEvaluator, TimerNotificationService
 from timetrace.services.timer_service import TimerService
+from timetrace.services.workspace_preferences_service import WorkspacePreferencesService
 
 __all__ = [
+    "WorkspacePreferencesService",
     "AllDayEventService",
     "SavedCorrectionService",
     "StopReviewService",

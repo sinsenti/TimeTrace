@@ -148,8 +148,10 @@ def create_hosted_app(
 
     if workspace_ui:
         from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
+        from timetrace.interfaces.api.routers.workspace_preferences import router as preferences_router
 
         app.include_router(workspace_router)
+        app.include_router(preferences_router)
 
         @app.post("/api/tasks", response_model=Task, status_code=201)
         def create_workspace_task(task: TaskCreate, db: Session = Depends(get_session)):

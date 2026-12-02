@@ -10,7 +10,7 @@ import { hostedTaskWorkspace } from "./hosted-workspace";
 
 declare global {
   function getUserSettings(): CalendarPreferences & CalendarTimePreferences & CalendarColorPreferences & {
-    appearance: "light" | "dark"; lightTheme: string; totalsVisible: boolean; calendarDensity: number;
+    reportingTimezone?: string; appearance: "light" | "dark"; lightTheme: string; totalsVisible: boolean; calendarDensity: number;
     hideLeftSidebar: boolean | string; lastHideLeftSidebar: boolean; enableVimMotions: boolean;
   };
   function applyAppearance(): void;
@@ -61,6 +61,10 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
     <div className="preview-app-bar">
       <span className="preview-brand">TimeTrace</span>
       <nav ref={desktopNav} className="preview-desktop-nav" aria-label="TimeTrace destinations">
+        {hostedTaskWorkspace && <>
+          {page === "tasks" ? <span aria-current="page">Tasks</span> : <a href="/tasks-preview">Tasks</a>}
+          {page === "preferences" ? <span aria-current="page">Preferences</span> : <a href="/settings-preview">Preferences</a>}
+        </>}
         {!hostedTaskWorkspace && Object.entries(previewRoutes).map(([key, route]) => {
           const link = links.find(item => item.label === route.label);
           return key === "taskDetail" ? null : key === page
@@ -70,13 +74,13 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
       </nav>
       <div className="preview-utilities" ref={utilities}>
         {!hostedTaskWorkspace && <><AssistantDrawer /><Notifications /></>}
-        <div className="agenda-appearance" ref={appearance} role="group" aria-label="Appearance">
+        {!hostedTaskWorkspace && <div className="agenda-appearance" ref={appearance} role="group" aria-label="Appearance">
           <select id="appearance_light_theme" aria-label="Light theme" defaultValue={getUserSettings().lightTheme}
             onChange={event => setAppearancePreference("lightTheme", event.currentTarget.value)}>
             <option value="refined">Refined Archive</option><option value="stone">Soft Stone</option><option value="porcelain">Porcelain</option>
           </select>
           <button type="button" id="appearance_toggle" onClick={() => setAppearancePreference("appearance", getUserSettings().appearance === "light" ? "dark" : "light")}>Dark</button>
-        </div>
+        </div>}
       </div>
     </div>
     <h1 className={page === "agenda" || page === "calendar" ? "preview-visually-hidden" : "preview-page-title"}>{label}</h1>
