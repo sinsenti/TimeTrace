@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { duration, matches, outline, taskDetailsFromBoard, taskStatus, type Context, type Filter, type Status, type Task } from "./model";
 import type { Board } from "./api";
-import { hostedTaskWorkspace } from "../hosted-workspace";
+import { hostedTaskWorkspace, taskManagementAvailable } from "../hosted-workspace";
 
 function dateBadge(task: Task) {
   const asDate = (value?: string | null) => {
@@ -63,11 +63,11 @@ function Summary({ task, parent, status, context, actions, disabled }: {
         <span className="tasks-chip tasks-priority"><span className="tasks-sr">Priority: </span>{task.priority || "-"}</span>
       </p>
       <div className="tasks-actions tasks-card-actions">
-        {hostedTaskWorkspace ? <button disabled={disabled} onClick={event => actions.edit(task, event.currentTarget)}>View {task.title}</button> : <>
+        {!taskManagementAvailable ? <button disabled={disabled} onClick={event => actions.edit(task, event.currentTarget)}>View {task.title}</button> : <>
         <button className="tasks-secondary" disabled={disabled} onClick={event => actions.edit(task, event.currentTarget)}>Edit<span className="tasks-sr"> {task.title}</span></button>
         <button disabled={disabled} onClick={event => actions.chooseStatus(task, event.currentTarget)}>Move<span className="tasks-sr"> {task.title}</span></button>
         {context.view === "grouped" && <>
-          <button className="tasks-secondary" disabled={disabled} onClick={event => actions.schedule(task, event.currentTarget)}>Schedule session</button>
+          {!hostedTaskWorkspace && <button className="tasks-secondary" disabled={disabled} onClick={event => actions.schedule(task, event.currentTarget)}>Schedule session</button>}
           <button type="button" className="tasks-row-disclosure" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
             {expanded ? "Less" : "More"}<span className="tasks-sr"> about {task.title}</span>
           </button>
@@ -146,9 +146,9 @@ export function TaskBoard({ board, context, filter, actions, disabled, selectOut
       {visible.map(status => {
         const rows = found.filter(task => kanban ? task.status_id === status.id || task.status === status.name : statusByTask.get(task.id)?.id === status.id);
         return <section key={status.id} className="tasks-group panel" aria-label={status.name} onDragOver={event => {
-          if (kanban && !disabled && !hostedTaskWorkspace && [taskDragType, statusDragType].some(type => event.dataTransfer.types.includes(type))) event.preventDefault();
+          if (kanban && !disabled && taskManagementAvailable && [taskDragType, statusDragType].some(type => event.dataTransfer.types.includes(type))) event.preventDefault();
         }} onDrop={event => {
-          if (!kanban || disabled || hostedTaskWorkspace) return;
+          if (!kanban || disabled || !taskManagementAvailable) return;
           event.preventDefault();
           const task = byId.get(event.dataTransfer.getData(taskDragType));
           const source = event.dataTransfer.getData(statusDragType);
@@ -156,7 +156,7 @@ export function TaskBoard({ board, context, filter, actions, disabled, selectOut
           if (source && source !== status.id) actions.reorder(source, status.id);
         }}>
           <h2 className="tasks-group-heading" id={kanban ? statusHeadingId(status.id) : undefined} tabIndex={kanban ? -1 : undefined}
-            draggable={kanban && !disabled && !hostedTaskWorkspace} onDragStart={event => event.dataTransfer.setData(statusDragType, status.id)}>
+            draggable={kanban && !disabled && taskManagementAvailable} onDragStart={event => event.dataTransfer.setData(statusDragType, status.id)}>
             <span className="tasks-swatch" aria-hidden="true" style={{ backgroundColor: /^#[\da-f]{3,8}$/i.test(status.color) ? status.color : undefined }} />
             <span>{status.name}</span> <span className="tasks-count">({rows.length})</span>
             {status.is_completed && <span className="tasks-chip tasks-completed">Completed</span>}
@@ -165,7 +165,7 @@ export function TaskBoard({ board, context, filter, actions, disabled, selectOut
             Back to status navigation
           </button>}
           {rows.length ? <ul className={kanban ? "tasks-column-cards" : undefined} tabIndex={kanban ? 0 : undefined}
-            aria-label={kanban ? `${status.name} tasks` : undefined}>{rows.map(task => <li key={task.id} draggable={kanban && !disabled && !hostedTaskWorkspace}
+            aria-label={kanban ? `${status.name} tasks` : undefined}>{rows.map(task => <li key={task.id} draggable={kanban && !disabled && taskManagementAvailable}
             onDragStart={event => event.dataTransfer.setData(taskDragType, task.id)}>{summary(task)}</li>)}</ul> : <p className="tasks-group-empty">No matching tasks</p>}
         </section>;
       })}

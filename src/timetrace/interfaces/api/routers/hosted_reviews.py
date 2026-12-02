@@ -4,22 +4,32 @@ from fastapi import APIRouter, Depends
 from sqlmodel import Session
 
 from timetrace.db.models import DayReview, RatingDefinition, RatingEntry, TaskReview
-from timetrace.db.session import get_session
+from timetrace.db.session import get_session, lock_planning_writer
 from timetrace.interfaces.api.routers.ratings import get_rating_entries
 from timetrace.interfaces.api.routers.revision import get_day_history_overview, get_day_summary, save_day_review
-from timetrace.interfaces.api.routers.tasks import create_or_update_task_review, get_task_review
-from timetrace.interfaces.api.schemas import RatingDefinitionCreate, RatingDefinitionUpdate, RatingEntryCreate
-from timetrace.services import HostedRatingService
+from timetrace.interfaces.api.routers.tasks import get_task_review
+from timetrace.interfaces.api.schemas import (
+    RatingDefinitionCreate,
+    RatingDefinitionUpdate,
+    RatingEntryCreate,
+    TaskReviewCreate,
+)
+from timetrace.services import HostedRatingService, TaskService
 
 router = APIRouter()
 router.add_api_route("/revision/day-summary", get_day_summary, methods=["GET"])
 router.add_api_route("/revision/day-history", get_day_history_overview, methods=["GET"])
 router.add_api_route("/revision/day-review", save_day_review, methods=["POST"], response_model=DayReview)
-router.add_api_route(
-    "/api/task-reviews", create_or_update_task_review, methods=["POST"], response_model=TaskReview, status_code=201
-)
 router.add_api_route("/api/task-reviews/{task_id}", get_task_review, methods=["GET"])
 router.add_api_route("/rating-entries", get_rating_entries, methods=["GET"])
+
+
+@router.post("/api/task-reviews", response_model=TaskReview, status_code=201)
+def save_task_review(req: TaskReviewCreate, db: Session = Depends(get_session)):
+    if db.get_bind().dialect.name == "postgresql":
+        # Task deletion checks this evidence under the same reservation.
+        lock_planning_writer(db)
+    return TaskService(db).create_or_update_task_review(req)
 
 
 @router.post("/rating-definitions", response_model=RatingDefinition, status_code=201)

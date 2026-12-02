@@ -1,22 +1,148 @@
-"""The deliberately bounded create contract of the hosted Tasks qualification slice."""
+"""Native task management for the opt-in PostgreSQL qualification workspace."""
 
-from timetrace.core.exceptions import ValidationError
+import hashlib
+import json
+
+from sqlmodel import or_, select, text
+
+from timetrace.core.exceptions import ConflictError, EntityNotFoundError, ValidationError
 from timetrace.core.inline_parser import parse_inline_task
-from timetrace.db.models import Task
-from timetrace.interfaces.api.schemas import TaskCreate
+from timetrace.db.models import RatingEntry, RecurrenceException, ScheduledSession, Task, TaskReview, TaskStatus
+from timetrace.db.models import Session as Work
+from timetrace.db.postgres_timer_store import PostgresTimerStore
+from timetrace.interfaces.api.schemas import TaskCreate, TaskUpdate, TaskWithPolicyResponse
 from timetrace.services.task_service import TaskService
 
 
 class HostedTaskService(TaskService):
-    def create_task(self, req: TaskCreate) -> Task:
+    def revision(self) -> str:
+        """Conservative workspace token, not a per-field merge or durable operation receipt."""
+        graph = {
+            model.__tablename__: self.db.execute(
+                text(f"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id), '[]'::jsonb) FROM {model.__tablename__} r")
+            ).scalar_one()
+            for model in (Task, TaskStatus, ScheduledSession, Work, RecurrenceException, TaskReview, RatingEntry)
+        }
+        graph["timers"] = PostgresTimerStore(self.db).inspect()
+        return '"' + hashlib.sha256(json.dumps(graph, sort_keys=True).encode()).hexdigest() + '"'
+
+    def require_revision(self, expected: str | None) -> None:
+        if expected is None or expected != self.revision():
+            raise ConflictError(
+                "Saved workspace changed or no revision was supplied. Reopen the editor before trying again.",
+                code="task_workspace_stale",
+            )
+
+    @staticmethod
+    def _require_supported(fields: dict, *, creating: bool = False) -> None:
         if (
-            req.parent_id
-            or req.is_recurring
-            or any(value is not None for key, value in req.model_dump().items() if key.startswith("recurrence_"))
+            fields.get("is_recurring")
+            or any(not creating or value is not None for key, value in fields.items() if key.startswith("recurrence_"))
+            or (not creating and "is_recurring" in fields)
         ):
-            raise ValidationError("Hosted task creation does not yet support subtasks or recurrence.")
-        if not req.title.strip():
-            raise ValidationError("Task title is required.")
-        if parse_inline_task(req.title).get("schedule_session_at") is not None:
-            raise ValidationError("Hosted task creation does not yet support scheduling.")
+            raise ValidationError("Hosted task management does not yet support recurrence edits.")
+        if "title" in fields:
+            if not fields["title"] or not fields["title"].strip():
+                raise ValidationError("Task title is required.")
+            if parse_inline_task(fields["title"]).get("schedule_session_at") is not None:
+                raise ValidationError("Hosted task management does not yet support title scheduling.")
+
+    def _require_status_selection(self, fields: dict) -> None:
+        status_id = fields.get("status_id")
+        by_id = self.db.get(TaskStatus, status_id) if status_id is not None else None
+        if status_id is not None and by_id is None:
+            raise EntityNotFoundError("TaskStatus", status_id)
+        if "status" not in fields:
+            return
+        by_name = self.db.exec(select(TaskStatus).where(TaskStatus.name == fields["status"])).first()
+        if by_name is None or (by_id is not None and by_id.id != by_name.id):
+            raise ConflictError(
+                "Task status changed or is unavailable. Refresh saved statuses before trying again.",
+                code="task_status_stale",
+            )
+
+    def create_task(self, req: TaskCreate) -> Task:
+        fields = req.model_dump(exclude_unset=True)
+        self._require_supported(fields, creating=True)
+        self._require_status_selection(fields)
         return super().create_task(req, allow_title_schedule=False)
+
+    def update_task(self, task_id: str, req: TaskUpdate) -> TaskWithPolicyResponse:
+        fields = req.model_dump(exclude_unset=True)
+        self._require_supported(fields)
+        self._require_status_selection(fields)
+        before = self.db.get(Task, task_id)
+        if before is None:
+            raise EntityNotFoundError("Task", task_id)
+        was_completed, was_scheduled = self._identity_status_flags(before)
+        result = super().update_task(task_id, req, allow_title_schedule=False)
+        after = self.db.get(Task, task_id)
+        if not after.is_recurring:
+            now_completed, now_scheduled = self._identity_status_flags(after)
+            reason = (
+                "completed"
+                if not was_completed and now_completed
+                else ("left_scheduled" if was_scheduled and not now_scheduled and not now_completed else None)
+            )
+            result.completion_policy = self._build_completion_policy(after, reason) if reason else None
+        return result
+
+    def _identity_status_flags(self, task: Task) -> tuple[bool, bool]:
+        status = self.db.get(TaskStatus, task.status_id) if task.status_id else None
+        return (status.is_completed, status.is_scheduled_trigger) if status else self._status_flags(task.status)
+
+    def delete_status(self, status_id: str) -> None:
+        status = self.db.get(TaskStatus, status_id)
+        if status is None:
+            raise EntityNotFoundError("TaskStatus", status_id)
+        # Retain the loose status text contract, but never leave a dangling PostgreSQL FK.
+        for task in self.db.exec(select(Task).where(Task.status_id == status_id)):
+            task.status_id = None
+            self.db.add(task)
+        self.db.flush()
+        self.db.delete(status)
+        self.db.commit()
+
+    def delete_task(self, task_id: str, *, allow_plan_detachment: bool = True) -> None:
+        task = self.db.get(Task, task_id)
+        if task is None:
+            raise EntityNotFoundError("Task", task_id)
+        scope = {task_id, *self._collect_subtree_ids(task_id)}
+        state = PostgresTimerStore(self.db).inspect()
+        for timer in state["timers"].values():
+            if timer["state"] == "stopped":
+                continue
+            contexts = [timer, *timer.get("segments", []), *timer.get("idle_gaps", [])]
+            if any(context.get("task_id") in scope for context in contexts):
+                raise ConflictError("A task in this subtree has unfinished timer work.", code="task_timer_protected")
+        recurring = (
+            self.db.exec(
+                select(Task.id).where(
+                    Task.id.in_(scope),
+                    or_(Task.is_recurring == True, Task.recurrence_rrule.is_not(None)),  # noqa: E712
+                )
+            ).first()
+            is not None
+        )
+        rated = (
+            self.db.exec(
+                select(RatingEntry.id).where(RatingEntry.target_type == "task", RatingEntry.target_id.in_(scope))
+            ).first()
+            is not None
+        )
+        if (
+            recurring
+            or rated
+            or any(
+                self.db.exec(select(model.id).where(model.task_id.in_(scope))).first() is not None
+                for model in (ScheduledSession, Work, RecurrenceException, TaskReview)
+            )
+        ):
+            raise ConflictError(
+                "This subtree has saved plans, sessions, recurrence or reviews. "
+                "Deletion is unavailable; history and links were kept.",
+                code="task_history_protected",
+            )
+        # Deleting only empty trees is intentional: no implicit task/work/plan detachment.
+        self.db.delete(task)
+        self.db.commit()

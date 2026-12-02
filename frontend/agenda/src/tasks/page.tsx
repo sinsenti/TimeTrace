@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { hostedTaskWorkspace, hostedTimerWorkspace } from "../hosted-workspace";
+import { hostedTaskWorkspace, hostedTimerWorkspace, taskManagementAvailable } from "../hosted-workspace";
 import { TaskToTime } from "../task-to-time";
 import { ActiveTimers } from "../active-timers";
 import { aiAppliedChanged } from "../assistant/review-events";
@@ -82,7 +82,7 @@ export default function TasksPage() {
   const timerIdle = useRef(false);
   const [context, setContext] = useState(() => {
     const context = viewContext();
-    return hostedTaskWorkspace ? { ...context, view: "grouped" as const, selected: null } : context;
+    return hostedTaskWorkspace ? { ...context, view: context.view === "outline" ? "grouped" as const : context.view, selected: null } : context;
   });
   const [{ filter, warning }, setFilter] = useState(readFilter);
   const [prefWarning, setPrefWarning] = useState("");
@@ -211,7 +211,7 @@ export default function TasksPage() {
       lock.current = false; setPending(false);
     }
   }
-  const move = (task: Task, status: Status) => void mutate(async () => (await updateTask(task.id, { status: status.name })).completion_policy, "Task status saved.");
+  const move = (task: Task, status: Status) => void mutate(async () => (await updateTask(task.id, { status: status.name }, task.workspaceRevision)).completion_policy, "Task status saved.");
   async function order(ids: string[]) {
     if (lock.current || !board || disabled || workspace.current?.().busy) throw new Error("Refresh task statuses or finish the inline task action before trying again.");
     const byId = new Map(board.statuses.map(status => [status.id, status]));
@@ -219,10 +219,11 @@ export default function TasksPage() {
     lock.current = true;
     setPending(true); setNotice("Saving order…");
     let acknowledged = 0;
+    let revision = board.workspaceRevision;
     try {
       for (const [position, id] of ids.entries()) {
         if (byId.get(id)?.position === position) continue;
-        await updateStatus(id, { position });
+        revision = (await updateStatus(id, { position }, revision)).workspaceRevision;
         acknowledged++;
       }
     } catch (e) {
@@ -258,17 +259,17 @@ export default function TasksPage() {
     <summary>Manage tasks</summary>
     <div className="tasks-actions tasks-toolbar-option-buttons">
       <button onClick={event => open({ kind: "statuses" }, event.currentTarget)}>Statuses Config</button>
-      <button className="tasks-urgent" disabled={disabled} onClick={event => open({ kind: "clear" }, event.currentTarget)}>Clear Completed</button>
+      {!hostedTaskWorkspace && <button className="tasks-urgent" disabled={disabled} onClick={event => open({ kind: "clear" }, event.currentTarget)}>Clear Completed</button>}
     </div>
   </details>;
   const management = <div key="management" className="tasks-actions tasks-toolbar-manage">
-    {hostedTaskWorkspace ? create : compact ? [create, options] : [options, create]}
+    {!taskManagementAvailable ? create : compact ? [create, options] : [options, create]}
   </div>;
   return <main className={`tasks-page tasks-page--${context.view}`}>
     <PreviewNavigation page="tasks" links={previewLinks("tasks", localDay())} />
     <section className="tasks-toolbar" aria-label="Task controls">
       <div className="tasks-toolbar-row">
-        <p className="tasks-toolbar-hint">{hostedTaskWorkspace ? "Local PostgreSQL qualification: create tasks and reopen saved values; schedule native plans in Calendar or Agenda, and save task/day reviews in Revision, and save supported Preferences. Task editing, subtasks and recurrence are unavailable." : "Plan work, then open a task for details."}</p>
+        <p className="tasks-toolbar-hint">{hostedTaskWorkspace ? taskManagementAvailable ? "Local PostgreSQL qualification: manage tasks, subtasks, tags and statuses. Deletion of tasks with saved history or unfinished work is unavailable. Native plans, reviews and supported Preferences are available in Calendar, Agenda, Revision and Preferences; recurrence edits remain unavailable." : "Local PostgreSQL qualification: create tasks and reopen saved values. Task management is unavailable." : "Plan work, then open a task for details."}</p>
         {compact ? [management, filters] : [filters, management]}
       </div>
       {(warning || prefWarning) && <p role="status">{[warning, prefWarning].filter(Boolean).join(" ")}</p>}
@@ -317,11 +318,11 @@ export default function TasksPage() {
       </aside>
     </div>
     {modal?.kind === "filter" && <FilterDialog value={filter} statuses={board?.statuses ?? []} apply={applyFilter} close={close} />}
-    {modal?.kind === "statuses" && <StatusManager statuses={board?.statuses ?? []} order={order} refresh={readBoardAndDetails} close={close} stale={disabled} />}
+    {modal?.kind === "statuses" && <StatusManager statuses={board?.statuses ?? []} revision={board?.workspaceRevision} order={order} refresh={readBoardAndDetails} close={close} stale={disabled} />}
     {modal?.kind === "schedule" && board && <GroupedSchedule task={modal.task} launcher={modal.launcher} openedAt={modal.openedAt}
       tasks={board.tasks} statuses={board.statuses} close={close} changed={readBoardAndDetails} />}
     {modal?.kind === "edit" && <TaskEditor id={modal.id} statuses={board?.statuses ?? []}
-      knownTags={taskTagCatalog(board?.tasks ?? [])} finish={finishEditor} readOnly={hostedTaskWorkspace && Boolean(modal.id)} />}
+      knownTags={taskTagCatalog(board?.tasks ?? [])} tasks={board?.tasks} revision={board?.workspaceRevision} finish={finishEditor} readOnly={!taskManagementAvailable && Boolean(modal.id)} />}
     {modal?.kind === "policy" && <CompletionDialog policy={modal.policy} finish={finishEditor} />}
     {modal?.kind === "move" && <MoveDialog task={modal.task} statuses={board?.statuses ?? []} busy={pending} close={close} move={status => move(modal.task, status)} />}
     {modal?.kind === "clear" && <TaskDialog title="Clear completed tasks?" onClose={close} busy={pending}>

@@ -128,6 +128,25 @@ def export():
     paths = {
         path: {method: schema["paths"][path][method] for method in methods} for path, methods in operations.items()
     }
+    # The same client serves both stores. Hosted task writes additionally require the
+    # ETag read with the draft; the daemon deliberately keeps its existing wire behavior.
+    for path, methods in {
+        "/api/tasks": ("post",),
+        "/api/tasks/{task_id}": ("put", "delete"),
+        "/api/tasks/{task_id}/clear-scheduled-sessions": ("post",),
+        "/api/tasks/statuses": ("post",),
+        "/api/tasks/statuses/{status_id}": ("put", "delete"),
+    }.items():
+        for method in methods:
+            paths[path][method].setdefault("parameters", []).append(
+                {
+                    "name": "if-match",
+                    "in": "header",
+                    "required": False,
+                    "description": "Hosted task workspace snapshot precondition; unused by the local daemon.",
+                    "schema": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                }
+            )
     models = {}
 
     def visit(node):

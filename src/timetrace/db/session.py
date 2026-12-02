@@ -68,7 +68,12 @@ def init_db() -> None:
 def lock_sqlite_writer(db: Session) -> None:
     # A zero-row UPDATE acquires the SQLite writer lock even in a session with prior reads.
     # Re-read ORM state after locking so guards and writes see the same committed graph.
-    db.execute(text("UPDATE task SET id = id WHERE 0"))
+    if db.get_bind().dialect.name == "postgresql":
+        from timetrace.db.postgres_timer_store import PostgresTimerStore
+
+        PostgresTimerStore(db).reserve()
+    else:
+        db.execute(text("UPDATE task SET id = id WHERE 0"))
     db.flush()
     db.expire_all()
 

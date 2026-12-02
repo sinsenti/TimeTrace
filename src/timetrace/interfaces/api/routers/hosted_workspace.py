@@ -85,7 +85,8 @@ def workspace_shell():
         html.replace(
             "</head>",
             '<meta name="timetrace-workspace" content="hosted-native-plans">'
-            '<meta name="timetrace-timer-controls" content="start-pause-resume"></head>',
+            '<meta name="timetrace-timer-controls" content="start-pause-resume">'
+            '<meta name="timetrace-task-management" content="enabled"></head>',
         )
     )
 
