@@ -10,7 +10,14 @@ import { AIBehavior } from "./ai-behavior";
 import { AIProviders } from "./ai-providers";
 import { mobilePreferencesCategory, preferencesCategories, preferencesCategoryHref, preferencesDirectoryHref } from "./directory";
 
+import { hostedTaskWorkspace } from "../hosted-workspace";
+import { HostedPreferencesPage } from "./hosted-page";
+
 export default function PreferencesPage() {
+  return hostedTaskWorkspace ? <HostedPreferencesPage /> : <BrowserPreferencesPage />;
+}
+
+function BrowserPreferencesPage() {
   const { draft, edited, dirty, saving, status, setStatus, change, cancel, save } = usePreferences();
   const leaving = useRef(false);
   const workspace = useRef<HTMLDivElement>(null);

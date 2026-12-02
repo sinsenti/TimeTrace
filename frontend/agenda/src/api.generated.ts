@@ -1,4 +1,4 @@
-// Generated from the FastAPI daemon. Run npm run generate; do not edit.
+// Generated from the FastAPI contracts. Run npm run generate; do not edit.
 
 export interface paths {
     "/agenda": {
@@ -826,6 +826,41 @@ export interface paths {
         /** Get Task Tree */
         get: operations["get_task_tree_api_tasks__task_id__tree_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspace/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Capabilities */
+        get: operations["workspace_capabilities_api_workspace_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspace/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Preferences */
+        get: operations["read_preferences_api_workspace_preferences_get"];
+        /** Save Preferences */
+        put: operations["save_preferences_api_workspace_preferences_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5129,6 +5164,87 @@ export interface components {
             /** Width */
             width?: ("half" | "full") | null;
         };
+        /** WorkspaceCapabilities */
+        WorkspaceCapabilities: {
+            /**
+             * Assistant
+             * @default false
+             * @constant
+             */
+            assistant: false;
+            /**
+             * Daemon
+             * @default false
+             * @constant
+             */
+            daemon: false;
+            /**
+             * Google
+             * @default false
+             * @constant
+             */
+            google: false;
+            /**
+             * Preferences
+             * @default true
+             * @constant
+             */
+            preferences: true;
+            /**
+             * Sql
+             * @default false
+             * @constant
+             */
+            sql: false;
+        };
+        /** WorkspacePreferences */
+        WorkspacePreferences: {
+            /**
+             * Appearance
+             * @enum {string}
+             */
+            appearance: "light" | "dark";
+            /** Autoscrollnow */
+            autoScrollNow: boolean;
+            /**
+             * Calendardensity
+             * @enum {integer}
+             */
+            calendarDensity: 56 | 72 | 88;
+            /**
+             * Defaultview
+             * @enum {string}
+             */
+            defaultView: "auto" | "timeGridDay" | "timeGridThreeDay" | "timeGridWeek" | "dayGridMonth";
+            /**
+             * Firstdayofweek
+             * @enum {integer}
+             */
+            firstDayOfWeek: 0 | 1;
+            /**
+             * Lighttheme
+             * @enum {string}
+             */
+            lightTheme: "refined" | "stone" | "porcelain";
+            /** Reportingtimezone */
+            reportingTimezone: string;
+            /**
+             * Slotduration
+             * @enum {unknown}
+             */
+            slotDuration: "auto" | 15 | 30 | 45 | 60;
+            /**
+             * Theme
+             * @enum {string}
+             */
+            theme: "midnight" | "nord" | "dracula" | "cyberpunk" | "monokai";
+        };
+        /** WorkspacePreferencesRead */
+        WorkspacePreferencesRead: {
+            preferences: components["schemas"]["WorkspacePreferences"];
+            /** Revision */
+            revision: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -6702,7 +6818,10 @@ export interface operations {
     create_task_api_tasks_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6812,7 +6931,10 @@ export interface operations {
     create_task_status_api_tasks_statuses_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6845,7 +6967,10 @@ export interface operations {
     update_task_status_api_tasks_statuses__status_id__put: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path: {
                 status_id: string;
             };
@@ -6880,7 +7005,10 @@ export interface operations {
     delete_task_status_api_tasks_statuses__status_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path: {
                 status_id: string;
             };
@@ -6940,7 +7068,10 @@ export interface operations {
     update_task_api_tasks__task_id__put: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path: {
                 task_id: string;
             };
@@ -6975,7 +7106,10 @@ export interface operations {
     delete_task_api_tasks__task_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path: {
                 task_id: string;
             };
@@ -7004,7 +7138,10 @@ export interface operations {
     clear_scheduled_sessions_api_tasks__task_id__clear_scheduled_sessions_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path: {
                 task_id: string;
             };
@@ -7085,6 +7222,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workspace_capabilities_api_workspace_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceCapabilities"];
+                };
+            };
+        };
+    };
+    read_preferences_api_workspace_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspacePreferencesRead"];
+                };
+            };
+        };
+    };
+    save_preferences_api_workspace_preferences_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspacePreferencesRead"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspacePreferencesRead"];
                 };
             };
             /** @description Validation Error */

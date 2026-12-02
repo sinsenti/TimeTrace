@@ -1,0 +1,85 @@
+"""Own loopback server and Chromium profile for hosted Tasks workflow probes."""
+
+import os
+import socket
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+
+import httpx
+import pytest
+
+
+@contextmanager
+def hosted_task_browser(url, tmp_path, *, width=1440):
+    if os.getenv("TIMETRACE_TASK_BROWSER") != "1":
+        pytest.skip("set TIMETRACE_TASK_BROWSER=1 for the built React browser workflow")
+    playwright = pytest.importorskip("playwright.sync_api")
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+    env = {
+        **os.environ,
+        "TIMETRACE_HOSTED_DATABASE_URL": url.render_as_string(hide_password=False),
+        "TIMETRACE_DB_FILE": str(tmp_path / "unused.sqlite"),
+        "TIMETRACE_IDLE_DETECTION_ENABLED": "false",
+        "TIMETRACE_NATIVE_NOTIFICATIONS_ENABLED": "false",
+        "LANGSMITH_TRACING": "false",
+    }
+    script = (
+        "import uvicorn; from timetrace.hosted import create_hosted_app; "
+        f"uvicorn.run(create_hosted_app(workspace_ui=True), host='127.0.0.1', port={port})"
+    )
+    processes = []
+    log_path = tmp_path / "management-server.log"
+    with log_path.open("w") as log:
+
+        def launch():
+            process = subprocess.Popen([sys.executable, "-P", "-c", script], env=env, stdout=log, stderr=log)
+            processes.append(process)
+            for _ in range(150):
+                assert process.poll() is None, log_path.read_text()
+                try:
+                    if httpx.get(origin + "/health").status_code == 200:
+                        return process
+                except httpx.ConnectError:
+                    pass
+                time.sleep(0.1)
+            pytest.fail("own loopback server did not start")
+
+        def restart():
+            previous = processes[-1]
+            previous.terminate()
+            assert previous.wait(timeout=15) == -15
+            assert launch().pid != previous.pid
+
+        try:
+            launch()
+            with playwright.sync_playwright() as pw:
+                browser = pw.chromium.launch(
+                    executable_path=os.getenv("TIMETRACE_TEST_CHROME", "/opt/google/chrome/chrome")
+                )
+                context = browser.new_context(timezone_id="UTC", viewport={"width": width, "height": 1000})
+                page = context.new_page()
+
+                def only_local(route):
+                    assert route.request.url.startswith(origin + "/"), "Unexpected off-origin request"
+                    route.continue_()
+
+                page.route("**/*", only_local)
+                try:
+                    yield page, origin, restart
+                except BaseException:
+                    (tmp_path / "browser-failure.html").write_text(page.content())
+                    page.screenshot(path=str(tmp_path / "browser-failure.png"), full_page=True)
+                    raise
+                context.close()
+                browser.close()
+                assert not (tmp_path / "unused.sqlite").exists()
+        finally:
+            for process in processes:
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=15)

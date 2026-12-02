@@ -88,7 +88,7 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             page.get_by_role("button", name="Create task", exact=True).click()
             page.get_by_label("Task title", exact=True).fill("Observe coast")
             page.get_by_role("button", name="Save task", exact=True).click()
-            page.get_by_role("button", name="View Observe coast", exact=True).wait_for()
+            page.get_by_role("button", name="Edit Observe coast", exact=True).wait_for()
             page.goto(origin + f"/{creation_mode}-preview?date=2090-05-04&view=timeGridDay")
             page.get_by_role("button", name="Add all-day event", exact=True).click()
             event_dialog = page.get_by_role("dialog", name="New all-day event", exact=True)

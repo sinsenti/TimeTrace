@@ -54,10 +54,9 @@ from timetrace.interfaces.api.schemas import (
     ScheduledSessionCreate,
     ScheduledSessionRead,
     ScheduledSessionUpdate,
-    TaskCreate,
     TaskReadResponse,
 )
-from timetrace.services import HostedPlanService, HostedTaskService
+from timetrace.services import HostedPlanService
 
 
 def create_hosted_app(
@@ -165,8 +164,11 @@ def create_hosted_app(
         from timetrace.interfaces.api.routers.all_day_events import router as all_day_events_router
         from timetrace.interfaces.api.routers.habits import router as habits_router
         from timetrace.interfaces.api.routers.hosted_reviews import router as reviews_router
+        from timetrace.interfaces.api.routers.hosted_tasks import install_hosted_tasks
         from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
+        from timetrace.interfaces.api.routers.workspace_preferences import router as preferences_router
 
+        app.include_router(preferences_router)
         app.include_router(workspace_router)
         app.include_router(all_day_events_router)
         app.include_router(reviews_router)
@@ -178,9 +180,7 @@ def create_hosted_app(
             "/recorded-work", create_recorded_work, methods=["POST"], response_model=RecordedWorkCreated, status_code=201
         )
 
-        @app.post("/api/tasks", response_model=Task, status_code=201)
-        def create_workspace_task(task: TaskCreate, db: Session = Depends(get_session)):
-            return HostedTaskService(db).create_task(task)
+        install_hosted_tasks(app, engine)
 
         @app.post("/scheduled-sessions", response_model=ScheduledSessionRead, status_code=201)
         def create_workspace_plan(req: ScheduledSessionCreate, db: Session = Depends(get_session)):
@@ -201,9 +201,10 @@ def create_hosted_app(
             return HostedPlanService(db).remove(plan_id, req)
 
     # Reuse the local response contracts without mounting other workspace writers or provider routes.
-    app.add_api_route("/api/tasks/statuses", list_task_statuses, methods=["GET"], response_model=list[TaskStatus])
-    app.add_api_route("/api/tasks", list_tasks, methods=["GET"], response_model=list[TaskReadResponse])
-    app.add_api_route("/api/tasks/{task_id}", get_task_by_id, methods=["GET"], response_model=Task)
+    if not workspace_ui:
+        app.add_api_route("/api/tasks/statuses", list_task_statuses, methods=["GET"], response_model=list[TaskStatus])
+        app.add_api_route("/api/tasks", list_tasks, methods=["GET"], response_model=list[TaskReadResponse])
+        app.add_api_route("/api/tasks/{task_id}", get_task_by_id, methods=["GET"], response_model=Task)
     app.add_api_route("/api/tasks/{task_id}/stats", get_task_statistics, methods=["GET"])
     app.add_api_route("/api/tasks/{task_id}/tree", get_task_tree, methods=["GET"])
     app.add_api_route(

@@ -2,8 +2,8 @@ import type { components } from "../api.generated";
 import { pageHref, previewRoutes } from "../preview-routes.ts";
 import { isTaskId, taskDetailHref } from "../task-detail/context.ts";
 
-export type Task = components["schemas"]["TaskReadResponse"];
-export type Status = components["schemas"]["TaskStatus"] & { id: string };
+export type Task = components["schemas"]["TaskReadResponse"] & { workspaceRevision?: string };
+export type Status = components["schemas"]["TaskStatus"] & { id: string; workspaceRevision?: string };
 export const views = ["kanban", "grouped", "outline"] as const;
 export type View = typeof views[number];
 export const categories = ["work", "family", "personal", "study"];

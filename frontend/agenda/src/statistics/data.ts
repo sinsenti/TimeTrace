@@ -1,4 +1,5 @@
 import type { components } from "../api.generated";
+import { currentReportingContext } from "../reporting-context";
 import { client } from "../reads";
 
 type Schemas = components["schemas"];
@@ -10,10 +11,7 @@ export type WidgetResult = { mode: "structured"; data: StructuredResult } | { mo
 export const dashboardPreference = "tt_last_dashboard_id";
 
 export function getContext(): Omit<Schemas["AnalyticsQueryRequest"], "query"> {
-  return {
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    first_day_of_week: getUserSettings().firstDayOfWeek,
-  };
+  return currentReportingContext();
 }
 
 export async function readDashboards(_key: string, signal: AbortSignal) {

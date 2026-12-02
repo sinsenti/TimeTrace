@@ -29,6 +29,12 @@ def _workspace_redirect(request: Request, destination: str):
     return RedirectResponse(destination + (f"?{request.url.query}" if request.url.query else ""))
 
 
+@router.get("/settings")
+@router.get("/settings/ai")
+def preferences_redirect():
+    return RedirectResponse("/settings-preview")
+
+
 @router.get("/tasks")
 def tasks_redirect(request: Request):
     return _workspace_redirect(request, "/tasks-preview")
@@ -56,6 +62,7 @@ def habits_redirect(request: Request):
 
 
 @router.get("/habits-preview")
+@router.get("/settings-preview")
 @router.get("/tasks-preview")
 @router.get("/agenda-preview")
 @router.get("/calendar-preview")
@@ -78,7 +85,8 @@ def workspace_shell():
         html.replace(
             "</head>",
             '<meta name="timetrace-workspace" content="hosted-native-plans">'
-            '<meta name="timetrace-timer-controls" content="start-pause-resume"></head>',
+            '<meta name="timetrace-timer-controls" content="start-pause-resume">'
+            '<meta name="timetrace-task-management" content="enabled"></head>',
         )
     )
 

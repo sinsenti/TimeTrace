@@ -5,6 +5,7 @@ from sqlmodel import select
 
 from timetrace.core.exceptions import ConflictError, EntityNotFoundError, ValidationError
 from timetrace.db.models import RatingDefinition, RatingEntry, Task
+from timetrace.db.session import lock_planning_writer
 from timetrace.interfaces.api.schemas import RatingDefinitionCreate, RatingDefinitionUpdate, RatingEntryCreate
 from timetrace.services.rating_service import RatingService
 
@@ -54,6 +55,10 @@ class HostedRatingService(RatingService):
 
     def create_entry(self, req: RatingEntryCreate) -> RatingEntry:
         self._require_context(req.target_type)
+        if req.target_type == "task" and self.db.get_bind().dialect.name == "postgresql":
+            # Reserve graph state before the scale row: task deletion must not race
+            # the existence check for polymorphic evidence (which has no task FK).
+            lock_planning_writer(self.db)
         definition = self.db.exec(
             select(RatingDefinition).where(RatingDefinition.id == req.rating_definition_id).with_for_update()
         ).first()

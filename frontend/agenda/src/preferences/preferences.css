@@ -55,7 +55,7 @@
   margin-top: 1.5rem;
 }
 .preferences-grid label { display: grid; gap: .5rem; align-content: start; min-width: 0; }
-.preferences-grid select {
+.preferences-grid :is(select, input[name="reportingTimezone"]) {
   min-width: 0;
   width: 100%;
   min-height: 44px;
