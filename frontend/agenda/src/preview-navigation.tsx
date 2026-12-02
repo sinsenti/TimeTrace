@@ -61,7 +61,7 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
     <div className="preview-app-bar">
       <span className="preview-brand">TimeTrace</span>
       <nav ref={desktopNav} className="preview-desktop-nav" aria-label="TimeTrace destinations">
-        {!hostedTaskWorkspace && Object.entries(previewRoutes).map(([key, route]) => {
+        {Object.entries(previewRoutes).filter(([key]) => !hostedTaskWorkspace || key === "tasks" || key === "revision").map(([key, route]) => {
           const link = links.find(item => item.label === route.label);
           return key === "taskDetail" ? null : key === page
             ? <span key={key} aria-current="page">{route.label}</span>
@@ -80,6 +80,9 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
       </div>
     </div>
     <h1 className={page === "agenda" || page === "calendar" ? "preview-visually-hidden" : "preview-page-title"}>{label}</h1>
-    {!hostedTaskWorkspace && <MobileNavigation page={page} links={links} focusDesktop={focusDesktop} />}
+    {hostedTaskWorkspace ? <nav className="mobile-tab-bar" aria-label="TimeTrace mobile navigation">
+      {(["tasks", "revision"] as const).map(key => key === page ? <span key={key} aria-current="page">{previewRoutes[key].label}</span> :
+        <a key={key} href={links.find(link => link.label === previewRoutes[key].label)?.href ?? previewRoutes[key].preview}>{previewRoutes[key].label}</a>)}
+    </nav> : <MobileNavigation page={page} links={links} focusDesktop={focusDesktop} />}
   </header>;
 }

@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from timetrace.interfaces.api.routers import web
@@ -19,8 +19,16 @@ def tasks_redirect():
     return RedirectResponse("/tasks-preview")
 
 
+@router.get("/revision")
+def revision_redirect(request: Request):
+    query = request.url.query
+    return RedirectResponse("/revision-preview" + (f"?{query}" if query else ""))
+
+
 @router.get("/tasks-preview")
-def tasks_shell():
+@router.get("/task-detail-preview")
+@router.get("/revision-preview")
+def workspace_shell():
     index = Path(web.STATIC_DIR) / "react-agenda" / "index.html"
     if not index.is_file():
         raise HTTPException(503, "Build the React UI before running local qualification.")

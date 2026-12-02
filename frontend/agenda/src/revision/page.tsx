@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PreviewNavigation } from "../preview-navigation";
+import { hostedTaskWorkspace } from "../hosted-workspace";
 import { previewLinks } from "../preview-routes";
 import { revisionContext, revisionHref, type RevisionContext, type Tab } from "./context";
 import { DatePicker, DayEditor, History } from "./day";
@@ -10,7 +11,7 @@ import { TaskEditor, TaskPicker } from "./tasks";
 import "./revision.css";
 
 const tabs: [Tab, string][] = [["day", "Day workspace"], ["sessions", "Sessions Review"], ["tasks", "Task Inspector"], ["ratings", "Custom Ratings"]];
-const sessionsEnabled = () => (getUserSettings() as ReturnType<typeof getUserSettings> & { enableSessionReview: boolean }).enableSessionReview !== false;
+const sessionsEnabled = () => !hostedTaskWorkspace && (getUserSettings() as ReturnType<typeof getUserSettings> & { enableSessionReview: boolean }).enableSessionReview !== false;
 const path = (context: RevisionContext, current = false) => revisionHref(context.day, context.tab,
   { ...(context.session ? { session: context.session } : {}), ...(context.task ? { task: context.task } : {}) }, current);
 
@@ -96,6 +97,7 @@ export default function RevisionPage() {
   return <>
     <PreviewNavigation page="revision" links={previewLinks("revision", context.day)} />
     <main className="revision-page">
+      {hostedTaskWorkspace && <p>Local PostgreSQL qualification: task and day reviews only. Session editing and session ratings are unavailable; recorded evidence is read only.</p>}
       <nav className="revision-tabs" aria-label="Revision views" ref={viewNav} tabIndex={-1}>
         <label className="revision-section-picker">Section
           <select value={tab} onChange={event => update({ ...context, tab: event.currentTarget.value as Tab, session: null })}>
