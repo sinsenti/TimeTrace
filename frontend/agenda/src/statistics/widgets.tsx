@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { previewRoutes } from "../preview-routes";
 import { canInspectGroup, inspectionHref, inspectionKind, ReportInspection, type ReportGroup } from "./inspection";
 import { useRead } from "../use-read";
+import { hostedWorkspace } from "../hosted-workspace";
+import { client } from "../reads";
+import { apiMessage } from "./report-api";
 import { measureUnit, ReportChart } from "./chart";
 import { getContext, runReport, type SqlResult, type StructuredResult, type Widget } from "./data";
 import { formatReportCell, formatTileValue } from "./format";
@@ -86,11 +89,40 @@ function WidgetCard({ widget, context, onSibling, subtitle, controls, target, da
       <div>{heading}{tileResult && <p className="statistics-value">{formatTileValue(tileResult.total, tileUnit)}</p>}</div>
     </div>}
     {read.status === "loading" && <p role="status">Loading report…</p>}
+    {hostedWorkspace && spec?.mode === "structured" && <CompleteExport widget={widget} context={context} />}
     {error && <div><p role="alert">{error}</p><button aria-label={`Retry ${title}`} onClick={() => { article.current?.focus(); retry(); }}>Retry</button></div>}
     {result?.mode === "structured" && <StructuredReport widget={widget} result={result.data} subtitle={subtitle} title={title} day={day} />}
     {result?.mode === "sql" && <SqlReport widget={widget} result={result.data} title={title} />}
     {target && read.status !== "loading" && <ReportInspection widget={widget} rows={result?.mode === "structured" ? result.data.rows : undefined} {...{ target, day }} />}
   </article>;
+}
+
+function CompleteExport({ widget, context }: { widget: Widget; context: ReturnType<typeof getContext> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef(false);
+  async function download() {
+    if (pending.current || widget.spec?.mode !== "structured") return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error, response } = await client.POST("/analytics/query/export", { body: { ...context, query: widget.spec.query } });
+      if (!response.ok || !data) throw new Error(apiMessage(error, "Complete export unavailable. No file was downloaded."));
+      if (data.result.meta.truncated || data.baseline?.meta.truncated) throw new Error("Incomplete export refused. Narrow the report range or grouping.");
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `timetrace-report-${widget.id}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (error) { setError(error instanceof Error ? error.message : "Complete export failed."); }
+    finally { pending.current = false; setBusy(false); }
+  }
+  return <div><button type="button" disabled={busy} aria-label={`Export complete ${widgetTitle(widget)}`} onClick={() => void download()}>
+    {busy ? "Preparing complete export…" : "Export complete JSON"}
+  </button><p className="statistics-note">Complete current and baseline results; up to 2000 rows per period. Oversized exports are refused, not clipped.</p>
+    {error && <p role="alert">{error}</p>}</div>;
 }
 
 function StructuredReport({ widget, result, title, subtitle, day }: {

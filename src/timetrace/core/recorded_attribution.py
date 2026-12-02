@@ -1,10 +1,12 @@
 """Bounded SQL tag attribution for explicit interval queries (no database access)."""
 
 
-def tag_union_sql(selected_sql, groups, tag_index, per_task, split, tag_predicate, *, per_record=False):
+def tag_union_sql(selected_sql, groups, tag_index, per_task, split, tag_predicate, *, per_record=False, postgres=False):
     """Allocate before filtering; per-record domains sum unassigned intervals, including overlaps."""
+    match = "IS NOT DISTINCT FROM" if postgres else "IS"
+    truth = "TRUE" if postgres else "1"
     keys = "".join(", " + key for key in groups)
-    domain = "id" if per_record else "task_id" if per_task else "'all'"
+    domain = "id" if per_record else "task_id" if per_task else "CAST(0 AS integer)" if postgres else "'all'"
     tagged_keys = keys + (f", tag AS g{tag_index}" if tag_index is not None else "")
     output_groups = list(groups)
     if tag_index is not None:
@@ -26,7 +28,7 @@ def tag_union_sql(selected_sql, groups, tag_index, per_task, split, tag_predicat
       ), tagged AS (SELECT r.*,t.tag FROM raw r JOIN tags t ON r.id=t.id)
     """
     if split:
-        joins = "".join(f" AND s.{key} IS t.{key}" for key in groups)
+        joins = "".join(f" AND s.{key} {match} t.{key}" for key in groups)
         ctes += f""", endpoints AS (
           SELECT {domain} AS domain{keys},a AS x FROM raw UNION
           SELECT {domain} AS domain{keys},b AS x FROM raw
@@ -61,12 +63,16 @@ def tag_union_sql(selected_sql, groups, tag_index, per_task, split, tag_predicat
         )
         SELECT {columns}COALESCE(SUM(b-a),0)/1000000.0/3600 AS value,
           (SELECT COUNT(DISTINCT id) FROM selected r
-            WHERE {" AND ".join(f"r.{key} IS merged.{key}" for key in output_groups) or "1"}) AS n
+            WHERE {" AND ".join(f"r.{key} {match} merged.{key}" for key in output_groups) or truth}) AS n
           FROM merged{group}
         """
+    if postgres:
+        ctes = ctes.replace("INSTR(rest,' ')", "STRPOS(rest,' ')")
     if split:
-        physical = tag_union_sql(selected_sql, groups, tag_index, per_task, False, tag_predicate, per_record=per_record)
-        joins = " AND ".join(f"a.{key} IS p.{key}" for key in output_groups) or "1"
+        physical = tag_union_sql(
+            selected_sql, groups, tag_index, per_task, False, tag_predicate, per_record=per_record, postgres=postgres
+        )
+        joins = " AND ".join(f"a.{key} {match} p.{key}" for key in output_groups) or truth
         columns = "".join(f"a.{key}," for key in output_groups)
         return (
             f"SELECT {columns}a.value AS value,p.n AS n,p.value*3600 AS physical_seconds "

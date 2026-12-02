@@ -54,7 +54,7 @@ class QueryContext:
     recorded_work_descendant_root: str | None = None  # bound current-hierarchy cohort with cycle defense
     recorded_work_all_time_scalar: bool = False  # trusted internal scalar SUM only, never a public widget flag
     recorded_work_seconds: bool = False  # internal evidence only; public widgets stay hours
-    postgres_spike: bool = False  # only bounded, unfiltered elapsed recorded work by day or scalar
+    postgres_spike: bool = False  # PostgreSQL dialect; SQLite fragments remain the default
 
 
 @dataclass
@@ -74,7 +74,29 @@ class CompiledQuery:
 # ---------------------------------------------------------------------------
 
 
-def _time_dimension_sql(dim: Dimension, anchor: str, anchor_kind: TimeAnchorKind) -> str:
+def _time_dimension_sql(
+    dim: Dimension, anchor: str, anchor_kind: TimeAnchorKind, ctx: QueryContext | None = None
+) -> str:
+    if ctx is not None and ctx.postgres_spike:
+        local = (
+            f"timezone(:__timezone, timezone('UTC', {anchor}))"
+            if anchor_kind == TimeAnchorKind.UTC_DATETIME
+            else f"CAST({anchor} AS date)"
+        )
+        if dim == Dimension.DAY:
+            return f"CAST(CAST({local} AS date) AS text)"
+        if dim == Dimension.WEEK:
+            offset = f"CAST(MOD(CAST(EXTRACT(DOW FROM {local}) AS integer) - :__first_day + 7, 7) AS integer)"
+            return f"CAST(CAST({local} AS date) - {offset} AS text)"
+        if dim == Dimension.MONTH:
+            return f"TO_CHAR({local}, 'YYYY-MM-01')"
+        if dim == Dimension.HOUR_OF_DAY:
+            if anchor_kind != TimeAnchorKind.UTC_DATETIME:
+                raise ValidationError("hour_of_day is not available on a date-only source")
+            return f"CAST(EXTRACT(HOUR FROM {local}) AS integer)"
+        if dim == Dimension.WEEKDAY:
+            return f"CAST(EXTRACT(DOW FROM {local}) AS integer)"
+
     localtime = anchor_kind == TimeAnchorKind.UTC_DATETIME
     mod = ", 'localtime'" if localtime else ""
 
@@ -165,9 +187,11 @@ _NON_TIME_FILTER_SQL: dict[QuerySource, dict[FilterField, str]] = {
 }
 
 
-def _dimension_sql(source: QuerySource, dim: Dimension, anchor: str, anchor_kind: TimeAnchorKind) -> str:
+def _dimension_sql(
+    source: QuerySource, dim: Dimension, anchor: str, anchor_kind: TimeAnchorKind, ctx: QueryContext
+) -> str:
     if dim in _TIME_DIMENSIONS:
-        return _time_dimension_sql(dim, anchor, anchor_kind)
+        return _time_dimension_sql(dim, anchor, anchor_kind, ctx)
     expr = _NON_TIME_DIMENSION_SQL.get(source, {}).get(dim)
     if expr is None:
         raise ValidationError(f"Dimension {dim} is not directly selectable for source {source}")
@@ -221,9 +245,12 @@ def _build_filter_clause(
             FilterField.HOUR_OF_DAY,
             FilterField.WEEKDAY,
         ):
-            col = _time_dimension_sql(Dimension(f.field.value), anchor, anchor_kind)
+            col = _time_dimension_sql(Dimension(f.field.value), anchor, anchor_kind, ctx)
         else:
             col = _NON_TIME_FILTER_SQL.get(source, {}).get(f.field)
+
+        if ctx.postgres_spike and f.field == FilterField.HAS_TASK:
+            col = "(s.task_id IS NOT NULL)"
 
         if col is None:
             raise ValidationError(f"Filter field {f.field} is not supported for source {source}")
@@ -280,9 +307,9 @@ def _order_by_sql(sort: SortKey, has_group_by: bool) -> str:
 
 
 def _select_group_columns(
-    query: AnalyticsQuery, source: QuerySource, anchor: str, anchor_kind: TimeAnchorKind
+    query: AnalyticsQuery, source: QuerySource, anchor: str, anchor_kind: TimeAnchorKind, ctx: QueryContext
 ) -> list[str]:
-    return [_dimension_sql(source, dim, anchor, anchor_kind) for dim in query.group_by]
+    return [_dimension_sql(source, dim, anchor, anchor_kind, ctx) for dim in query.group_by]
 
 
 def _group_by_clause(n: int) -> str:
@@ -353,7 +380,7 @@ def _compile_sessions_plain(query: AnalyticsQuery, ctx: QueryContext, anchor_kin
             raise ValidationError(f"Measure {query.measure} is not supported for source sessions")
         measure_sql = measure_sql.replace("weight", "COALESCE(s.duration_seconds, 0)")
 
-    group_cols = _select_group_columns(query, QuerySource.SESSIONS, anchor, anchor_kind)
+    group_cols = _select_group_columns(query, QuerySource.SESSIONS, anchor, anchor_kind, ctx)
     select_parts = [f"{col} AS k{i}" for i, col in enumerate(group_cols)]
     select_parts.append(f"{measure_sql} AS value")
     select_parts.append("COUNT(*) AS n")
@@ -458,7 +485,7 @@ attributed AS (
         if dim in attributed_dimensions:
             group_cols.append(attributed_dimensions[dim])
         else:
-            group_cols.append(_dimension_sql(QuerySource.SESSIONS, dim, "ts", anchor_kind))
+            group_cols.append(_dimension_sql(QuerySource.SESSIONS, dim, "ts", anchor_kind, ctx))
 
     select_parts = [f"{col} AS k{i}" for i, col in enumerate(group_cols)]
 
@@ -475,6 +502,8 @@ attributed AS (
     if Dimension.WEEK in query.group_by:
         params["__week_start"] = f"weekday {ctx.first_day_of_week}"
 
+    if ctx.postgres_spike:
+        cte = cte.replace("INSTR(rest, ' ')", "STRPOS(rest, ' ')")
     all_params = {**params, **tag_params}
 
     sql = (
@@ -547,7 +576,7 @@ def _compile_tasks_plain(query: AnalyticsQuery, ctx: QueryContext) -> CompiledQu
         if measure_sql is None:
             raise ValidationError(f"Measure {query.measure} is not supported for source tasks")
 
-    group_cols = _select_group_columns(query, QuerySource.TASKS, anchor, anchor_kind)
+    group_cols = _select_group_columns(query, QuerySource.TASKS, anchor, anchor_kind, ctx)
     select_parts = [f"{col} AS k{i}" for i, col in enumerate(group_cols)]
     select_parts.append(f"{measure_sql} AS value")
     select_parts.append("COUNT(*) AS n")
@@ -616,6 +645,15 @@ base AS (
 )
 """.strip()
 
+    if ctx.postgres_spike:
+        prelude = prelude.replace(
+            "t.created_at,", "t.created_at, t.estimated_minutes, COALESCE(ts.is_completed, false) AS is_completed,"
+        )
+        prelude = prelude.replace(
+            "LEFT JOIN actual a ON a.task_id = t.id",
+            "LEFT JOIN actual a ON a.task_id = t.id LEFT JOIN taskstatus ts ON ts.id=t.status_id",
+        )
+
     bucket_conditions: list[str] = []
     bucket_params: dict[str, object] = {}
     for i, f in enumerate([flt for flt in query.filters if flt.field == FilterField.ESTIMATION_BUCKET]):
@@ -666,12 +704,17 @@ base AS (
         if dim in base_dimensions:
             group_cols.append(base_dimensions[dim])
         else:
-            group_cols.append(_dimension_sql(QuerySource.TASKS, dim, "created_at", anchor_kind))
+            group_cols.append(_dimension_sql(QuerySource.TASKS, dim, "created_at", anchor_kind, ctx))
 
     measure_sql = _TASK_MEASURE_SQL.get(query.measure)
     if measure_sql is None:
         raise ValidationError(f"Measure {query.measure} is not supported alongside estimation_bucket")
 
+    if ctx.postgres_spike:
+        measure_sql = measure_sql.replace(
+            _IS_DONE_SQL, "(is_completed OR LOWER(COALESCE(status, '')) IN ('done', 'completed'))"
+        )
+        measure_sql = measure_sql.replace("t.estimated_minutes", "estimated_minutes")
     select_parts = [f"{col} AS k{i}" for i, col in enumerate(group_cols)]
     select_parts.append(f"{measure_sql} AS value")
     select_parts.append("COUNT(*) AS n")
@@ -722,7 +765,7 @@ def _compile_habit_logs(query: AnalyticsQuery, ctx: QueryContext) -> CompiledQue
     conditions.extend(filt_sql)
     params.update(filt_params)
 
-    group_cols = _select_group_columns(query, QuerySource.HABIT_LOGS, anchor, anchor_kind)
+    group_cols = _select_group_columns(query, QuerySource.HABIT_LOGS, anchor, anchor_kind, ctx)
     select_parts = [f"{col} AS k{i}" for i, col in enumerate(group_cols)]
     select_parts.append("100.0 * SUM(CASE WHEN hl.status = 'completed' THEN 1 ELSE 0 END) / COUNT(*) AS value")
     select_parts.append("COUNT(*) AS n")
@@ -772,7 +815,7 @@ def _compile_day_reviews(query: AnalyticsQuery, ctx: QueryContext) -> CompiledQu
     conditions.extend(filt_sql)
     params.update(filt_params)
 
-    group_cols = _select_group_columns(query, QuerySource.DAY_REVIEWS, anchor, anchor_kind)
+    group_cols = _select_group_columns(query, QuerySource.DAY_REVIEWS, anchor, anchor_kind, ctx)
     select_parts = [f"{col} AS k{i}" for i, col in enumerate(group_cols)]
     select_parts.append("AVG(dr.rating) AS value")
     select_parts.append("COUNT(*) AS n")
@@ -824,7 +867,7 @@ def _compile_rating_entries(query: AnalyticsQuery, ctx: QueryContext) -> Compile
     conditions.extend(filt_sql)
     params.update(filt_params)
 
-    group_cols = _select_group_columns(query, QuerySource.RATING_ENTRIES, anchor, anchor_kind)
+    group_cols = _select_group_columns(query, QuerySource.RATING_ENTRIES, anchor, anchor_kind, ctx)
     select_parts = [f"{col} AS k{i}" for i, col in enumerate(group_cols)]
     select_parts.append("AVG(re.score) AS value")
     select_parts.append("COUNT(*) AS n")
@@ -948,9 +991,12 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
         if f.field == FilterField.PROVENANCE:
             col = "s.provenance"
         elif f.field in _TIME_DIMENSIONS:
-            col = _time_dimension_sql(Dimension(f.field.value), "s.start_time", TimeAnchorKind.UTC_DATETIME)
+            col = _time_dimension_sql(Dimension(f.field.value), "s.start_time", TimeAnchorKind.UTC_DATETIME, ctx)
         else:
             col = _NON_TIME_FILTER_SQL[QuerySource.SESSIONS].get(f.field)
+        if ctx.postgres_spike and f.field == FilterField.HAS_TASK:
+            col = "(s.task_id IS NOT NULL)"
+
         if col is None:
             raise ValidationError(f"Unsupported recorded-work filter: {f.field}")
         names = []
@@ -968,7 +1014,11 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
         import json
 
         params["cohort_ids"] = json.dumps(ctx.recorded_work_ids)
-        predicate += " AND s.id IN (SELECT value FROM json_each(:cohort_ids))"
+        predicate += (
+            " AND s.id IN (SELECT jsonb_array_elements_text(CAST(:cohort_ids AS jsonb)))"
+            if ctx.postgres_spike
+            else " AND s.id IN (SELECT value FROM json_each(:cohort_ids))"
+        )
     if ctx.recorded_work_descendant_root is not None:
         params["descendant_root"] = ctx.recorded_work_descendant_root
         predicate += """ AND s.task_id IN (
@@ -993,10 +1043,9 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
             QuerySource.SESSIONS,
             "s.start_time",
             TimeAnchorKind.UTC_DATETIME,
+            ctx,
         )
     )
-    if ctx.postgres_spike and query.group_by:
-        group_exprs = ["CAST(CAST(timezone(:tz, timezone('UTC', s.start_time)) AS date) AS text)"]
     group_names = [f"g{i}" for i, d in enumerate(query.group_by) if d != Dimension.TAG] if not fill else []
     group_select = "".join(f", {expr} AS {name}" for expr, name in zip(group_exprs, group_names, strict=True))
     group_keys = "".join(f", {name}" for name in group_names)
@@ -1050,8 +1099,9 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
             query.group_by.index(Dimension.TAG) if Dimension.TAG in query.group_by else None,
             task,
             query.tag_attribution == TagAttribution.SPLIT_EVENLY,
-            " AND ".join(tag_conditions) or "1",
+            " AND ".join(tag_conditions) or ("TRUE" if ctx.postgres_spike else "1"),
             per_record=query.measure == Measure.UNASSIGNED_RECORDED_TIME,
+            postgres=ctx.postgres_spike,
         )
         return CompiledQuery(
             sql=sql,
@@ -1086,7 +1136,8 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
     # Union clipped pieces as well as work: overlapping plan windows must not duplicate fill.
     pieces = f"SELECT task_id, a, b, id AS identity{group_keys} FROM selected"
     if comparison:
-        pieces = f"""SELECT s.task_id, MAX(s.a,p.a) AS a, MIN(s.b,p.b) AS b,
+        maximum, minimum = ("GREATEST", "LEAST") if ctx.postgres_spike else ("MAX", "MIN")
+        pieces = f"""SELECT s.task_id, {maximum}(s.a,p.a) AS a, {minimum}(s.b,p.b) AS b,
             p.plan_id AS identity{"".join(", s." + name for name in group_names)}
             FROM selected s JOIN plans p ON s.task_id=p.task_id AND s.a<p.b AND s.b>p.a"""
     key = "identity" if fill else partition
@@ -1094,7 +1145,7 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
     def merged_ctes(prefix, source, domain):
         return f"""{prefix}_prior AS (
           SELECT *, MAX(b) OVER (PARTITION BY {domain}{group_keys} ORDER BY a,b,identity
-            ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prior_end FROM ({source})
+            ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prior_end FROM ({source}) AS pieces
         ), {prefix}_islands AS (
           SELECT *, SUM(CASE WHEN prior_end IS NULL OR a>prior_end THEN 1 ELSE 0 END)
             OVER (PARTITION BY {domain}{group_keys} ORDER BY a,b,identity) AS island FROM {prefix}_prior
@@ -1115,7 +1166,9 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
             FROM credit_merged GROUP BY domain{group_keys})"""
         columns = "".join(f"w.{name}," for name in group_names)
         group = " GROUP BY " + ", ".join("w." + name for name in group_names) if group_names else ""
-        joins = "".join(f" AND w.{name} IS c.{name}" for name in group_names)
+        match = "IS NOT DISTINCT FROM" if ctx.postgres_spike else "IS"
+        joins = "".join(f" AND w.{name} {match} c.{name}" for name in group_names)
+        same_group = " AND ".join(f"r.{name} {match} w.{name}" for name in group_names)
         sql = f"""WITH selected AS (
           SELECT s.id,s.task_id,{microseconds("s.start_time")} AS a,{microseconds("s.end_time")} AS b
           {group_select} FROM session s LEFT JOIN task t ON t.id=s.task_id
@@ -1124,7 +1177,7 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
         ), plans AS ({plans}), {ctes}
         SELECT {columns}ROUND(COALESCE(SUM(w.seconds-COALESCE(c.seconds,0)),0),6)/3600 AS value,
             (SELECT COUNT(*) FROM selected r WHERE
-                {" AND ".join(f"r.{name} IS w.{name}" for name in group_names) or "1"})
+                {same_group or ("TRUE" if ctx.postgres_spike else "1")})
         FROM whole_totals w LEFT JOIN credit_totals c ON w.domain=c.domain{joins}{group}
         """
         return CompiledQuery(
@@ -1159,7 +1212,8 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
         ), plans AS ({plans}), {ctes}
         SELECT p.plan_id, ROUND(COALESCE(SUM(c.b-c.a)/1000000.0,0),6)/3600 AS value,
             (SELECT COUNT(*) FROM selected r WHERE r.task_id=p.task_id AND r.a<p.b AND r.b>p.a)
-        FROM plans p LEFT JOIN credit_merged c ON p.plan_id=c.domain GROUP BY p.plan_id
+        FROM plans p LEFT JOIN credit_merged c ON p.plan_id=c.domain
+        GROUP BY p.plan_id{", p.task_id, p.a, p.b" if ctx.postgres_spike else ""}
         """
     params["__limit"] = query.limit + 1
     return CompiledQuery(
@@ -1220,26 +1274,6 @@ def validate_query(query: AnalyticsQuery) -> None:
 
 
 def compile_query(query: AnalyticsQuery, ctx: QueryContext) -> CompiledQuery:
-    goal_scalar = (
-        ctx.recorded_work_all_time_scalar
-        and query.source == QuerySource.RECORDED_WORK
-        and query.measure == Measure.SUMMED_RECORDED_WORK
-        and not query.group_by
-        and all(f.field == FilterField.TASK for f in query.filters)
-    )
-    if (
-        ctx.postgres_spike
-        and not goal_scalar
-        and (
-            query.source != QuerySource.RECORDED_WORK
-            or query.measure != Measure.ELAPSED_RECORDED_TIME
-            or query.group_by not in ([], [Dimension.DAY])
-            or query.filters
-            or ctx.recorded_work_ids is not None
-            or ctx.recorded_work_descendant_root is not None
-        )
-    ):
-        raise ValidationError("The PostgreSQL spike supports only unfiltered elapsed recorded time, optionally by day.")
     validate_query(query)
     compiler = _COMPILERS.get(query.source)
     if compiler is None:
@@ -1248,5 +1282,11 @@ def compile_query(query: AnalyticsQuery, ctx: QueryContext) -> CompiledQuery:
     if query.source == QuerySource.RECORDED_WORK and query.group_by:
         compiled.sql += " " + _order_by_sql(query.sort, True) + ", 1 ASC LIMIT :__limit"
         compiled.has_rows_limit = True
+    if ctx.postgres_spike:
+        compiled.params.update(__timezone=ctx.timezone, __first_day=ctx.first_day_of_week)
+        compiled.sql = compiled.sql.replace("re.dismissed = 0", "re.dismissed = false")
+        compiled.sql = compiled.sql.replace("COALESCE(ts.is_completed, 0) = 1", "COALESCE(ts.is_completed, false)")
+        compiled.sql = compiled.sql.replace(" / COUNT(*)", " / NULLIF(COUNT(*), 0)")
+        compiled.sql = compiled.sql.replace("/ est_secs", "/ NULLIF(est_secs, 0)")
     compiled.params["__limit"] = query.limit + 1
     return compiled

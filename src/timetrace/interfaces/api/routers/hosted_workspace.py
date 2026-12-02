@@ -65,11 +65,17 @@ def focus_redirect(request: Request):
     return _workspace_redirect(request, "/timer-settings-preview")
 
 
+@router.get("/stats")
+def statistics_redirect(request: Request):
+    return _workspace_redirect(request, "/stats-preview")
+
+
 @router.get("/habits-view")
 def habits_redirect(request: Request):
     return _workspace_redirect(request, "/habits-preview")
 
 
+@router.get("/stats-preview")
 @router.get("/timer-settings-preview")
 @router.get("/habits-preview")
 @router.get("/settings-preview")

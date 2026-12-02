@@ -104,6 +104,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/analytics/query/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export Structured Query */
+        post: operations["export_structured_query_analytics_query_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/analytics/sql": {
         parameters: {
             query?: never;
@@ -3790,6 +3807,16 @@ export interface components {
              */
             sql_enabled: boolean;
         };
+        /**
+         * QueryContextRequest
+         * @description Request-scoped context that isn't part of a saved widget definition.
+         */
+        QueryContextRequest: {
+            /** First Day Of Week */
+            first_day_of_week?: number | null;
+            /** Timezone */
+            timezone?: string | null;
+        };
         /** QueryFilter */
         QueryFilter: {
             field: components["schemas"]["FilterField"];
@@ -4589,6 +4616,15 @@ export interface components {
             expected_revision: number;
             /** Operation Id */
             operation_id: string;
+        };
+        /** StructuredQueryExport */
+        StructuredQueryExport: {
+            baseline?: components["schemas"]["AnalyticsQueryResponse"] | null;
+            context: components["schemas"]["QueryContextRequest"];
+            query: components["schemas"]["AnalyticsQuery"];
+            result: components["schemas"]["AnalyticsQueryResponse"];
+            /** Row Limit */
+            row_limit: number;
         };
         /** StructuredWidgetSpec */
         StructuredWidgetSpec: {
@@ -5524,6 +5560,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalyticsQueryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_structured_query_analytics_query_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuredQueryExport"];
                 };
             };
             /** @description Validation Error */

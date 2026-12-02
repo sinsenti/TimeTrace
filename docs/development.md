@@ -32,6 +32,8 @@ Current entry points and implementations include:
 - [Local hosted Focus & goals](research/hosted-focus-goals-150.md) qualifies goals/caps and
   explicit focus actions with open-page in-app notices on disposable PostgreSQL. No OS-idle,
   automatic-break, browser/native delivery or closed-page behavior is enabled.
+- [Local hosted Statistics](research/hosted-statistics-152.md) qualifies saved structured dashboards,
+  comparisons and complete bounded JSON exports on disposable PostgreSQL; raw SQL remains unavailable.
 - [React Tasks](react-tasks-preview.md) includes Kanban, Grouped and Outline with scoped scheduling
   and the retained task inspector.
 - [Browser Preferences](react-preferences-preview.md) is available through `/settings`. The old

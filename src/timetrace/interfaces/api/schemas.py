@@ -599,6 +599,14 @@ class AnalyticsQueryResponse(BaseModel):
     comparison: ComparisonMeta | None = None
 
 
+class StructuredQueryExport(BaseModel):
+    query: AnalyticsQuery
+    context: QueryContextRequest
+    row_limit: int
+    result: AnalyticsQueryResponse
+    baseline: AnalyticsQueryResponse | None = None
+
+
 class AnalyticsQueryBatchResponse(BaseModel):
     results: dict[str, AnalyticsQueryResponse]
     errors: dict[str, str]
