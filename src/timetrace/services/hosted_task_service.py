@@ -7,11 +7,14 @@ from sqlmodel import or_, select, text
 
 from timetrace.core.exceptions import ConflictError, EntityNotFoundError, ValidationError
 from timetrace.core.inline_parser import parse_inline_task
+from timetrace.core.recurrence import PRESET_TO_RRULE
 from timetrace.db.models import RatingEntry, RecurrenceException, ScheduledSession, Task, TaskReview, TaskStatus
 from timetrace.db.models import Session as Work
 from timetrace.db.postgres_timer_store import PostgresTimerStore
 from timetrace.interfaces.api.schemas import TaskCreate, TaskUpdate, TaskWithPolicyResponse
-from timetrace.services.task_service import TaskService
+from timetrace.interfaces.api.utils import ensure_utc
+from timetrace.services.recurrence_service import RecurrenceService
+from timetrace.services.task_service import TaskService, apply_quick_task_syntax, parse_title_estimation
 
 
 class HostedTaskService(TaskService):
@@ -34,18 +37,45 @@ class HostedTaskService(TaskService):
             )
 
     @staticmethod
-    def _require_supported(fields: dict, *, creating: bool = False) -> None:
-        if (
-            fields.get("is_recurring")
-            or any(not creating or value is not None for key, value in fields.items() if key.startswith("recurrence_"))
-            or (not creating and "is_recurring" in fields)
-        ):
-            raise ValidationError("Hosted task management does not yet support recurrence edits.")
+    def _require_supported(fields: dict) -> None:
         if "title" in fields:
             if not fields["title"] or not fields["title"].strip():
                 raise ValidationError("Task title is required.")
             if parse_inline_task(fields["title"]).get("schedule_session_at") is not None:
                 raise ValidationError("Hosted task management does not yet support title scheduling.")
+
+    def _require_valid_recurrence(self, fields: dict, before: Task | None = None) -> None:
+        if (
+            before is not None
+            and before.recurrence_dtstart is not None
+            and "recurrence_dtstart" in fields
+            and ensure_utc(fields["recurrence_dtstart"]) != ensure_utc(before.recurrence_dtstart)
+        ):
+            raise ValidationError("Recurrence DTSTART is immutable once established.")
+        newly_active = fields.get("is_recurring") is True and (before is None or not before.is_recurring)
+        if not newly_active and not any(key.startswith("recurrence_") for key in fields):
+            return
+        duration = fields.get("recurrence_duration_minutes")
+        if duration is not None and duration <= 0:
+            raise ValidationError("Recurrence duration must be positive.")
+        if "recurrence_rule" in fields and fields["recurrence_rule"] not in PRESET_TO_RRULE:
+            raise ValidationError("Choose a supported recurrence preset or submit a valid RRULE.")
+        if "recurrence_rrule" in fields and not fields["recurrence_rrule"]:
+            raise ValidationError("Recurrence rule is empty.")
+        # Share title parsing and recurrence defaults with the writer, including paused rule edits.
+        # This detached candidate never rewrites an unsubmitted legacy rule on ordinary edits.
+        effective_fields = dict(fields)
+        if "title" in effective_fields:
+            apply_quick_task_syntax(effective_fields, allow_schedule=False)
+            title, estimate = parse_title_estimation(effective_fields["title"])
+            effective_fields["title"] = title
+            if estimate is not None:
+                effective_fields["estimated_minutes"] = estimate
+        candidate = Task.model_validate({**(before.model_dump() if before else {}), **effective_fields})
+        candidate.is_recurring = True
+        RecurrenceService(self.db).apply_recurrence_fields(candidate, effective_fields)
+        if candidate.recurrence_duration_minutes is None or candidate.recurrence_duration_minutes <= 0:
+            raise ValidationError("Recurrence duration must be positive.")
 
     def _require_status_selection(self, fields: dict) -> None:
         status_id = fields.get("status_id")
@@ -63,8 +93,9 @@ class HostedTaskService(TaskService):
 
     def create_task(self, req: TaskCreate) -> Task:
         fields = req.model_dump(exclude_unset=True)
-        self._require_supported(fields, creating=True)
+        self._require_supported(fields)
         self._require_status_selection(fields)
+        self._require_valid_recurrence(fields)
         return super().create_task(req, allow_title_schedule=False)
 
     def update_task(self, task_id: str, req: TaskUpdate) -> TaskWithPolicyResponse:
@@ -74,6 +105,7 @@ class HostedTaskService(TaskService):
         before = self.db.get(Task, task_id)
         if before is None:
             raise EntityNotFoundError("Task", task_id)
+        self._require_valid_recurrence(fields, before)
         was_completed, was_scheduled = self._identity_status_flags(before)
         result = super().update_task(task_id, req, allow_title_schedule=False)
         after = self.db.get(Task, task_id)

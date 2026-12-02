@@ -80,7 +80,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   return <main className="agenda-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
     <section className="panel" aria-label="Native planning">
-      <p>Local PostgreSQL qualification: native plans, recurring occurrence edits, date-only events and reviewed manual recording. Recurrence setup and Google are unavailable. Reviewed Stop records actual timer work.</p>
+      <p>Local PostgreSQL qualification: native plans, recurring occurrence edits, date-only events and reviewed manual recording. Set up native task recurrence in Tasks. Google is unavailable. Reviewed Stop records actual timer work.</p>
       <label>Local date<input type="date" value={context.date} onChange={event => {
         const date = parseLocalDay(event.currentTarget.value);
         if (date) {

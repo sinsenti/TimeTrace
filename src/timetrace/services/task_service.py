@@ -226,9 +226,10 @@ class TaskService:
         # Recurring tasks pre-generate nothing: preserve the normal creation contract.
         RecurrenceService(self.db).apply_recurrence_fields(db_task, task_dict)
         self.db.flush()
-        from timetrace.services.google_plan_series_service import stage_new_series_publication
+        if self.db.get_bind().dialect.name == "sqlite":
+            from timetrace.services.google_plan_series_service import stage_new_series_publication
 
-        stage_new_series_publication(self.db, db_task)
+            stage_new_series_publication(self.db, db_task)
         return db_task
 
     def _create_scheduled_session(self, task: Task, start_at: datetime) -> None:

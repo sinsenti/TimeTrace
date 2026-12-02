@@ -248,9 +248,8 @@ def test_built_tasks_browser_survives_reload_and_process_replacement(task_runtim
 def test_workspace_rejects_unsupported_creates_and_writes_without_partial_tasks(task_runtime_url):
     with TestClient(create_hosted_app(task_runtime_url, workspace_ui=True)) as app:
         for body in (
-            {"title": "Recurring", "is_recurring": True},
-            {"title": "Rule", "recurrence_rule": "daily"},
-            {"title": "Rule", "recurrence_rrule": "FREQ=DAILY"},
+            {"title": "Invalid rule", "is_recurring": True, "recurrence_rrule": "FREQ=HOURLY"},
+            {"title": "Invalid preset", "recurrence_rule": "every-ish"},
             {"title": "Child", "parent_id": "missing-parent"},
             {"title": "Scheduled t:2h"},
             {"title": "   "},

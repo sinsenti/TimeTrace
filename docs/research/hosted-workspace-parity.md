@@ -56,6 +56,15 @@ Google, cloud capability or correction screen is introduced. #145 supplies the s
 presentation. The combined integration checks in that receipt qualify reviewed Stop coexistence
 and exact read-only work links; later correction qualification remains a separate gate.
 
+## Native task recurrence (#159, local qualification only)
+
+The [#159 boundary](../hosted-task-recurrence-159.md) extends the integrated Task editor and
+existing native recurrence domain with create/revise/reopen on PostgreSQL. Future-projection
+confirmation, saved anchors/custom rules, moved/skipped anchors, Original plans and explicit
+recorded-work links are preserved; no read materialization, new recurrence engine, schema or
+cloud activation is introduced. The dedicated public API and built-browser regressions distinguish
+this slice from #142's existing-series occurrence editing and from final release qualification.
+
 ## Workspace reads (v2, local qualification only)
 
 - Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local workspace below adds ordinary task create/read, [bounded management (#140)](../hosted-task-management-140.md) and #141's native plan writes and #143's all-day events with a bounded browser shell.
