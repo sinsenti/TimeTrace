@@ -458,11 +458,12 @@ class RecurrenceService:
             task.recurrence_dtstart.isoformat(),
             task.recurrence_timezone,
         )
-        from timetrace.services.google_plan_scope_service import overlays
+        if self.db.get_bind().dialect.name == "sqlite":
+            from timetrace.services.google_plan_scope_service import overlays
 
-        policies = overlays(self.db, task_id=task.id)
-        if policies:
-            basis += ([(p.id, p.changes_json, p.reset) for p in policies],)
+            policies = overlays(self.db, task_id=task.id)
+            if policies:
+                basis += ([(p.id, p.changes_json, p.reset) for p in policies],)
         return ProjectedOccurrence(
             occurrence_id=occurrence_id,
             task_id=task.id,
@@ -588,10 +589,12 @@ class RecurrenceService:
         end = occurrence.end_utc
         if planning:
             cutoff = accepted_at.astimezone(UTC).replace(tzinfo=None) if accepted_at is not None else _now_naive()
-            from timetrace.services.google_plan_scope_service import native_fields
+            effective_end = end
+            if self.db.get_bind().dialect.name == "sqlite":
+                from timetrace.services.google_plan_scope_service import native_fields
 
-            effective, _ = native_fields(self.db, task.id, occurrence_start, end)
-            effective_end = datetime.fromisoformat(effective["time"][1]).replace(tzinfo=None)
+                effective, _ = native_fields(self.db, task.id, occurrence_start, end)
+                effective_end = datetime.fromisoformat(effective["time"][1]).replace(tzinfo=None)
             if effective_end <= cutoff or (task.status or "").strip().lower() in self._completed_status_names():
                 raise EntityNotFoundError("Occurrence", occurrence_id)
             intervals = self._real_session_intervals([task.id], occurrence_start, end)

@@ -14,9 +14,23 @@ from starlette.concurrency import run_in_threadpool
 
 from timetrace.core.exceptions import ConflictError, EntityNotFoundError, TimerError, ValidationError
 from timetrace.db.hosted import hosted_engine, postgres_url, require_hosted_schema
+from timetrace.db.models import RatingDefinition, Task, TaskStatus
 from timetrace.db.session import get_session
 from timetrace.interfaces.api.routers.analytics import run_analytics_query
-from timetrace.interfaces.api.routers.sessions import get_recorded_work
+from timetrace.interfaces.api.routers.ratings import list_rating_definitions
+from timetrace.interfaces.api.routers.sessions import (
+    get_agenda_occurrence,
+    get_recorded_work,
+    get_scheduled_session,
+    list_agenda,
+)
+from timetrace.interfaces.api.routers.tasks import (
+    get_task_by_id,
+    get_task_statistics,
+    get_task_tree,
+    list_task_statuses,
+    list_tasks,
+)
 from timetrace.interfaces.api.routers.timers import (
     ActiveTimerListRead,
     TimerMutation,
@@ -26,7 +40,15 @@ from timetrace.interfaces.api.routers.timers import (
     mutate_timer,
     start_timer,
 )
-from timetrace.interfaces.api.schemas import AgendaRecordedWorkRead, AnalyticsQueryResponse
+from timetrace.interfaces.api.schemas import (
+    AgendaLegacyRead,
+    AgendaProjectedPlanRead,
+    AgendaRead,
+    AgendaRecordedWorkRead,
+    AnalyticsQueryResponse,
+    ScheduledSessionRead,
+    TaskReadResponse,
+)
 
 
 def create_hosted_app(database_url: str | URL | None = None, *, preview_origin: str | None = None) -> FastAPI:
@@ -117,4 +139,27 @@ def create_hosted_app(database_url: str | URL | None = None, *, preview_origin: 
         "/recorded-work/{work_id}", get_recorded_work, methods=["GET"], response_model=AgendaRecordedWorkRead
     )
     app.add_api_route("/analytics/query", run_analytics_query, methods=["POST"], response_model=AnalyticsQueryResponse)
+
+    # Reuse the local response contracts, without mounting any workspace writers or provider routes.
+    app.add_api_route("/api/tasks/statuses", list_task_statuses, methods=["GET"], response_model=list[TaskStatus])
+    app.add_api_route("/api/tasks", list_tasks, methods=["GET"], response_model=list[TaskReadResponse])
+    app.add_api_route("/api/tasks/{task_id}", get_task_by_id, methods=["GET"], response_model=Task)
+    app.add_api_route("/api/tasks/{task_id}/stats", get_task_statistics, methods=["GET"])
+    app.add_api_route("/api/tasks/{task_id}/tree", get_task_tree, methods=["GET"])
+    app.add_api_route(
+        "/rating-definitions", list_rating_definitions, methods=["GET"], response_model=list[RatingDefinition]
+    )
+    app.add_api_route("/agenda", list_agenda, methods=["GET"], response_model=AgendaRead)
+    app.add_api_route(
+        "/agenda/occurrences/{occurrence_id}",
+        get_agenda_occurrence,
+        methods=["GET"],
+        response_model=ScheduledSessionRead | AgendaProjectedPlanRead | AgendaLegacyRead,
+    )
+    app.add_api_route(
+        "/scheduled-sessions/{plan_id}",
+        get_scheduled_session,
+        methods=["GET"],
+        response_model=ScheduledSessionRead | AgendaProjectedPlanRead,
+    )
     return app

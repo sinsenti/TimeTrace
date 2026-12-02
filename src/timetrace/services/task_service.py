@@ -10,7 +10,7 @@ from timetrace.core.inline_parser import parse_inline_task
 from timetrace.core.timezones import daemon_tzinfo, to_local_naive
 from timetrace.db.models import RatingDefinition, RatingEntry, Task, TaskReview, TaskStatus
 from timetrace.db.models import Session as SessionModel
-from timetrace.db.session import lock_sqlite_writer
+from timetrace.db.session import lock_sqlite_writer, planning_read_snapshot
 from timetrace.interfaces.api.schemas import (
     ClearScheduledSessionsRequest,
     ClearScheduledSessionsResponse,
@@ -76,7 +76,7 @@ class TaskService:
 
     def list_statuses(self) -> list[TaskStatus]:
         statuses = self.db.exec(select(TaskStatus).order_by(TaskStatus.position)).all()
-        if not statuses:
+        if not statuses and self.db.get_bind().dialect.name == "sqlite":
             defaults = [
                 TaskStatus(
                     name="To Do",
@@ -671,6 +671,12 @@ class TaskService:
         }
 
     def get_task_statistics(self, task_id: str) -> dict[str, Any]:
+        if self.db.get_bind().dialect.name == "postgresql":
+            with planning_read_snapshot(self.db) as reader:
+                return TaskService(reader)._get_task_statistics(task_id)
+        return self._get_task_statistics(task_id)
+
+    def _get_task_statistics(self, task_id: str) -> dict[str, Any]:
         task = self.db.get(Task, task_id)
         if not task:
             raise EntityNotFoundError("Task", task_id)

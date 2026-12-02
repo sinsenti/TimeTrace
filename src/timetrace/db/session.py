@@ -94,6 +94,18 @@ def sqlite_read_snapshot(db: Session) -> Iterator[Session]:
             connection.exec_driver_sql("ROLLBACK")
 
 
+@contextmanager
+def planning_read_snapshot(db: Session) -> Iterator[Session]:
+    """Take a bounded workspace read snapshot on the daemon or hosted database."""
+    if db.get_bind().dialect.name == "postgresql":
+        with db.begin():
+            db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+            yield db
+    else:
+        with sqlite_read_snapshot(db) as reader:
+            yield reader
+
+
 def get_session():
     with Session(engine) as session:
         yield session

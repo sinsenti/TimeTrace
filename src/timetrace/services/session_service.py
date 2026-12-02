@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import batched
 from typing import Any, Literal
 
-from sqlalchemy import case, insert, literal, or_, update
+from sqlalchemy import BigInteger, case, cast, extract, insert, literal, or_, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
@@ -21,7 +21,7 @@ from timetrace.db.models import (
 )
 from timetrace.db.models import Session as SessionModel
 from timetrace.db.postgres_timer_store import PostgresTimerStore
-from timetrace.db.session import lock_sqlite_writer, sqlite_read_snapshot
+from timetrace.db.session import lock_sqlite_writer, planning_read_snapshot, sqlite_read_snapshot
 from timetrace.interfaces.api.schemas import (
     AgendaLegacyRead,
     AgendaProjectedPlanRead,
@@ -548,6 +548,8 @@ class SessionService:
         self, plan_id: str
     ) -> ScheduledSessionRead | AgendaProjectedPlanRead | AgendaProviderPlanRead:
         if plan_id.startswith("gplan:"):
+            if self.db.get_bind().dialect.name == "postgresql":
+                raise EntityNotFoundError("Scheduled session", plan_id)
             from timetrace.services.google_plan_recurrence_service import planning_occurrences
 
             items = planning_occurrences(self.db, identity=plan_id.removeprefix("gplan:"))
@@ -841,6 +843,8 @@ class SessionService:
                 "projection_revision": occurrence.projection_revision,
             }
         )
+        if self.db.get_bind().dialect.name == "postgresql":
+            return read
         return native_projection(self.db, occurrence, read)
 
     @staticmethod
@@ -945,6 +949,12 @@ class SessionService:
                 self._plans_with_series().where(ScheduledSession.start_time < end, ScheduledSession.end_time > start)
             )
         ]
+        if self.db.get_bind().dialect.name == "postgresql":
+            items.extend(
+                self._read_projected_plan(occurrence)
+                for occurrence in self.recurrence.project_range(start, end, overlap=True)
+            )
+            return items
         from timetrace.services.google_plan_scope_service import native_planning_occurrences
 
         items.extend(native_planning_occurrences(self, start, end))
@@ -956,7 +966,7 @@ class SessionService:
     ) -> AgendaRead:
         start, end = self._planning_bounds(start, end)
         measurement_at = datetime.now(UTC)
-        with sqlite_read_snapshot(self.db) as reader:
+        with planning_read_snapshot(self.db) as reader:
             agenda = SessionService(reader)
             items = agenda._planning_plans(start, end)
             if legacy_start_cohort:
@@ -993,7 +1003,7 @@ class SessionService:
         anchor = parse_occurrence_id(occurrence_id)
         if anchor is None:
             raise EntityNotFoundError("Occurrence", occurrence_id)
-        with sqlite_read_snapshot(self.db) as reader:
+        with planning_read_snapshot(self.db) as reader:
             agenda = SessionService(reader)
             exception = agenda.recurrence.get_exception(*anchor)
             if exception is None:
@@ -1478,11 +1488,14 @@ class SessionService:
         # SQLite stores naive UTC datetimes as text. Use integer seconds and adjust for
         # fractional endpoints to match the per-row truncated duration returned by the API.
         start, end = ScheduledSession.start_time, ScheduledSession.end_time
-        duration = (
-            func.unixepoch(func.substr(end, 1, 19))
-            - func.unixepoch(func.substr(start, 1, 19))
-            - case((func.substr(end, 20) < func.substr(start, 20), 1), else_=0)
-        )
+        if self.db.get_bind().dialect.name == "postgresql":
+            duration = cast(func.trunc(extract("epoch", end - start)), BigInteger)
+        else:
+            duration = (
+                func.unixepoch(func.substr(end, 1, 19))
+                - func.unixepoch(func.substr(start, 1, 19))
+                - case((func.substr(end, 20) < func.substr(start, 20), 1), else_=0)
+            )
         plan_seconds = self.db.exec(
             select(func.coalesce(func.sum(duration), 0)).where(
                 ScheduledSession.task_id.in_(task_ids), ScheduledSession.start_time > now_naive
