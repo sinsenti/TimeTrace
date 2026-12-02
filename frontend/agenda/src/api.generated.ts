@@ -1166,6 +1166,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recorded-work/{work_id}/association": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Association Commit */
+        post: operations["association_commit_recorded_work__work_id__association_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recorded-work/{work_id}/association-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Association Preview */
+        post: operations["association_preview_recorded_work__work_id__association_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recorded-work/{work_id}/correction": {
         parameters: {
             query?: never;
@@ -5164,6 +5198,37 @@ export interface components {
             /** Width */
             width?: ("half" | "full") | null;
         };
+        /** WorkAssociationCommit */
+        WorkAssociationCommit: {
+            /** Operation Id */
+            operation_id: string;
+            preview: components["schemas"]["WorkAssociationPreview"];
+        };
+        /** WorkAssociationPreview */
+        WorkAssociationPreview: {
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            };
+            /** Plans */
+            plans: {
+                [key: string]: unknown;
+            }[];
+            request: components["schemas"]["WorkAssociationRequest"];
+            /** Resource */
+            resource: string;
+            /** Signature */
+            signature: string;
+        };
+        /** WorkAssociationRequest */
+        WorkAssociationRequest: {
+            /** Expected Plan Revision */
+            expected_plan_revision?: number | null;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Scheduled Session Id */
+            scheduled_session_id: string | null;
+        };
         /** WorkspaceCapabilities */
         WorkspaceCapabilities: {
             /**
@@ -8116,6 +8181,76 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    association_commit_recorded_work__work_id__association_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAssociationCommit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    association_preview_recorded_work__work_id__association_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAssociationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAssociationPreview"];
+                };
             };
             /** @description Validation Error */
             422: {

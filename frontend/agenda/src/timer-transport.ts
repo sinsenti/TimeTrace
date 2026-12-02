@@ -64,6 +64,7 @@ export const timerTransport = {
     }
     if (resource === "recorded-work") {
       const params = { path: { work_id: id } };
+      if (action === "association") return unwrap(client.POST("/recorded-work/{work_id}/association", { params, body: body as Schema["WorkAssociationCommit"] }));
       if (action === "correction-preview") return unwrap(client.POST("/recorded-work/{work_id}/correction-preview", { params, body: body as Schema["SavedPreviewRequest"] }));
       if (action === "correction") return unwrap(client.POST("/recorded-work/{work_id}/correction", { params, body: body as Schema["SavedCommitRequest"] }));
     }

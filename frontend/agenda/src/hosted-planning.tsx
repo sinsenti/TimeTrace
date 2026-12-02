@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { SavedWorkRecovery, WorkInspectorActions, WorkInspectorEditor, type WorkIntent } from "./work-inspector";
 import { WorkInterval } from "./work-fields";
 import { ActiveTimers } from "./active-timers";
 import { TaskToTime } from "./task-to-time";
@@ -27,6 +28,7 @@ type Mode = "agenda" | "calendar";
 // A capability-limited composition of the ordinary editors/grid/ledger, not another domain UI.
 // As hosted capabilities land, converge this composition with the full page containers.
 export function HostedPlanning({ mode }: { mode: Mode }) {
+  const [workIntent, setWorkIntent] = useState<WorkIntent>();
   const [settings] = useState(getUserSettings);
   const slotMinutes = calendarSlotMinutes(settings);
   const [context, setContext] = useState(() => calendarContext(location.search, settings));
@@ -99,6 +101,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       }}>Plan session</button>
       <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
       <button type="button" onClick={() => refresh()}>Refresh plans</button>
+      <SavedWorkRecovery />
       <ManualRecordingRecovery changed={work.journalChanged} onSaved={recordingSaved} />
       {work.update && <p role="status">{work.update.message} {work.update.id && <code>{work.update.id}</code>}</p>}
       <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>
@@ -128,7 +131,8 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       <p><WorkInterval start={selectedWork.start_time} end={selectedWork.end_time} /></p>
       <p>Linked scheduled session: {selectedWork.scheduled_session_id ?? "None"}</p>
       {selectedWork.notes && <p className="notes">{selectedWork.notes}</p>}
-      <p>Saved interval · read only</p>
+      <p>Saved interval · Revision {selectedWork.revision}</p>
+      <WorkInspectorActions hosted row={selectedWork} title={rowTitle(selectedWork, data?.task_titles)} onIntent={setWorkIntent} />
     </section> : <section id="entry-details" className="panel" role="region" aria-label="Native plan details">
       <h2 id="details-title" tabIndex={-1}>Native plan details</h2>
       {context.entry && exact.read.status === "loading" && <p role="status">Reading exact entry…</p>}
@@ -146,6 +150,9 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       </>}
       {!context.entry && <p>Select a native plan or recorded interval to inspect it.</p>}
     </section>}
+    {workIntent && <WorkInspectorEditor intent={workIntent} onClose={() => setWorkIntent(undefined)} onChanged={(_message, id) => {
+      if (id) select(id); setVersion(value => value + 1);
+    }} />}
     {local.dialog}
     {work.recording && <ManualRecording {...work.recording} onClose={work.closeRecording} onSaved={recordingSaved}
       journalChanged={work.journalChanged} />}

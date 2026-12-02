@@ -392,9 +392,11 @@ class SessionService:
         lock_sqlite_writer(self.db)
         from timetrace.services.google_publication_service import guard_linked_work_mutation
 
-        guard_linked_work_mutation(
-            self.db, [change["before"]["id"] for change in changes], accepted_publication_id=accepted_publication_id
-        )
+        # Hosted has no provider routes or publication tables.
+        if self.db.get_bind().dialect.name != "postgresql":
+            guard_linked_work_mutation(
+                self.db, [change["before"]["id"] for change in changes], accepted_publication_id=accepted_publication_id
+            )
         for change in changes:
             row = self.db.get(SessionModel, change["before"]["id"])
             if row is None or row.model_dump(mode="json") != change["before"]:

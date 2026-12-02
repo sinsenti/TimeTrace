@@ -479,3 +479,35 @@ def list_timers(db: Session = Depends(get_session)):
 @router.post("/timers")
 def start_timer(req: StartTimer, db: Session = Depends(get_session)):
     return MultipleTimerService(db).start(req.model_dump())
+
+
+class WorkAssociationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expected_revision: int = Field(ge=1)
+    scheduled_session_id: str | None
+    expected_plan_revision: int | None = Field(default=None, ge=1)
+
+
+class WorkAssociationPreview(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    resource: str
+    request: WorkAssociationRequest
+    before: dict
+    plans: list[dict]
+    signature: str = Field(pattern="^[0-9a-f]{64}$")
+
+
+class WorkAssociationCommit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    operation_id: str = Field(min_length=1, max_length=128)
+    preview: WorkAssociationPreview
+
+
+@router.post("/recorded-work/{work_id}/association-preview", response_model=WorkAssociationPreview)
+def association_preview(work_id: str, req: WorkAssociationRequest, db: Session = Depends(get_session)):
+    return MultipleTimerService(db).association_preview(work_id, req.model_dump())
+
+
+@router.post("/recorded-work/{work_id}/association")
+def association_commit(work_id: str, req: WorkAssociationCommit, db: Session = Depends(get_session)):
+    return MultipleTimerService(db).mutate("association", "/recorded-work/" + work_id, req.model_dump())

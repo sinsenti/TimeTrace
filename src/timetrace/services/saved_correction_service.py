@@ -11,8 +11,7 @@ from uuid import uuid7
 
 from sqlmodel import or_, select
 
-from timetrace.config import settings
-from timetrace.core.correction_identity import evidence, signing_key
+from timetrace.core.correction_identity import evidence
 from timetrace.core.correction_step import fingerprint, signature
 from timetrace.core.exceptions import ConflictError, EntityNotFoundError
 from timetrace.core.timezones import daemon_tzinfo
@@ -46,7 +45,8 @@ class SavedCorrectionService:
             raise ConflictError("Saved route requires its own explicit saved target.", code="correction_target_stale")
         from timetrace.services.google_publication_service import guard_linked_work_mutation
 
-        guard_linked_work_mutation(self.db, [t["work_id"] for t in targets if t["kind"] == "saved"])
+        if not self.timers.postgres:
+            guard_linked_work_mutation(self.db, [t["work_id"] for t in targets if t["kind"] == "saved"])
         rows = {}
         for target in targets:
             if target["kind"] != "saved":
@@ -167,7 +167,7 @@ class SavedCorrectionService:
             allocated,
             excluded_work_ids=tuple(rows),
         )
-        key = signing_key(settings.db_file.parent / "correction-signing.key")
+        key = self.timers.correction_key()
         plan["resource"] = resource
         plan["signature"] = signature(plan, key)
         if plan["action"] == "exclude":
@@ -192,11 +192,15 @@ class SavedCorrectionService:
             else None
             for r in ratings
         ]
-        drafts = self.db.exec(
-            select(AIDraftItem)
-            .where(or_(AIDraftItem.target_id.in_(ids), AIDraftItem.applied_entity_id.in_(ids)))
-            .order_by(AIDraftItem.id)
-        ).all()
+        drafts = (
+            []
+            if self.timers.postgres
+            else self.db.exec(
+                select(AIDraftItem)
+                .where(or_(AIDraftItem.target_id.in_(ids), AIDraftItem.applied_entity_id.in_(ids)))
+                .order_by(AIDraftItem.id)
+            ).all()
+        )
         for _identity, row in sorted(rows.items()):
             history = self.db.exec(
                 select(WorkCorrection)
@@ -256,7 +260,7 @@ class SavedCorrectionService:
                 }
             ),
         }
-        envelope["signature"] = signature(envelope, signing_key(settings.db_file.parent / "correction-signing.key"))
+        envelope["signature"] = signature(envelope, self.timers.correction_key())
         return envelope
 
     def accept(self, state, resource, envelope, operation_id):

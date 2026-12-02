@@ -83,6 +83,7 @@ export type TimerController = {
   initializeFocus(): Promise<boolean>;
   previewCorrection(resource: `/recorded-work/${string}`, request: Schema["SavedPreviewRequest"]): Promise<Schema["SavedCorrectionEnvelope"]>;
   previewCorrection(resource: string, request: Schema["CorrectionPreviewRequest"]): Promise<Correction>;
+  commitAssociation(resource: string, preview: Schema["WorkAssociationPreview"]): Promise<boolean>;
   commitCorrection(resource: string, preview: Correction): Promise<boolean>;
   previewStop(id: string, payload: Schema["StopPreviewRequest"]): Promise<unknown>;
   commitStop(id: string, payload: Omit<Schema["StopCommitRequest"], "operation_id">): Promise<boolean>;

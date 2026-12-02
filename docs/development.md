@@ -27,6 +27,8 @@ Current entry points and implementations include:
   [Local hosted reviewed Stop](research/hosted-stop-review-145.md) qualifies the existing Stop
   review/receipt workflow on disposable PostgreSQL. [Hosted manual recording](hosted-manual-recording-146.md)
   composes the same saved-work inspector and receipt boundary locally; neither enables cloud routes.
+  [Saved-work corrections and explicit associations](hosted-work-corrections-147.md) reuse that inspector,
+  signed interval review and operation recovery with separately provisioned hosted signing material.
 - [React Tasks](react-tasks-preview.md) includes Kanban, Grouped and Outline with scoped scheduling
   and the retained task inspector.
 - [Browser Preferences](react-preferences-preview.md) is available through `/settings`. The old

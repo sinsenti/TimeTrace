@@ -27,10 +27,11 @@ def assert_exact_recorded_work(page, row):
     expect(inspector).to_contain_text(row["id"])
     expect(inspector).to_contain_text(row["notes"])
     expect(inspector).to_contain_text(row["scheduled_session_id"] or "None")
-    expect(inspector).to_contain_text("Saved interval · read only")
+    expect(inspector).to_contain_text("Saved interval · Revision")
     assert inspector.locator("time").nth(0).get_attribute("datetime") == row["start_time"]
     assert inspector.locator("time").nth(1).get_attribute("datetime") == row["end_time"]
-    expect(inspector.get_by_role("button")).to_have_count(0)
+    expect(inspector.get_by_role("button", name="Adjust saved actual time", exact=True)).to_be_visible()
+    expect(inspector.get_by_role("button", name="Change scheduled-session association", exact=True)).to_be_visible()
 
 
 def test_calendar_manual_recording_lost_ack_recovers_without_replay(recording_runtime_url, tmp_path):
