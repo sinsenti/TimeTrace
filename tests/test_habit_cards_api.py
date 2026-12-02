@@ -36,6 +36,7 @@ def test_target_update_preserves_logs_notes_metadata_and_recorded_denominator(cl
         "/habits",
         json={
             "name": "Numeric",
+            "effective_from": "2026-01-01",
             "habit_type": "numeric",
             "target_value": 5,
             "frequency": "custom schedule",
@@ -64,7 +65,7 @@ def test_target_update_preserves_logs_notes_metadata_and_recorded_denominator(cl
     changed = client.post(f"/habits/{id}/log", json={"date_str": "2025-01-01", "set_value": 1}).json()
     assert changed["notes"] == "Retain historic notes"
     assert changed["id"] == old.id
-    assert changed["status"] == "completed"
+    assert changed["status"] == "in_progress"
     zero = client.post(f"/habits/{id}/log", json={"date_str": "2025-01-01", "set_value": 0}).json()
     assert zero["notes"] == "Retain historic notes"
     assert zero["status"] == "pending"

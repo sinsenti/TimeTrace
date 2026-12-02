@@ -325,9 +325,15 @@ def test_built_reviews_survive_reload_and_process_replacement(review_runtime_url
             for name in ("Schedule session", "Delete task", "Save task properties"):
                 assert page.get_by_role("button", name=name, exact=True).count() == 0
             assert page.get_by_role("link", name="Open exact entry in Agenda", exact=False).count() == 0
-            page.get_by_role(
-                "navigation", name="TimeTrace mobile navigation" if width == 390 else "TimeTrace destinations"
-            ).get_by_role("link", name="Revision", exact=True).click()
+            if width == 390:
+                page.get_by_role("button", name="More", exact=True).click()
+                page.get_by_role("navigation", name="More TimeTrace pages").get_by_role(
+                    "link", name="Revision", exact=True
+                ).click()
+            else:
+                page.get_by_role("navigation", name="TimeTrace destinations").get_by_role(
+                    "link", name="Revision", exact=True
+                ).click()
             if width == 390:
                 page.get_by_role("combobox", name="Section", exact=False).select_option("tasks")
             else:

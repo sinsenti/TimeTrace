@@ -60,7 +60,7 @@ def create_hosted_app(
     database_url: str | URL | None = None, *, preview_origin: str | None = None, workspace_ui: bool = False
 ) -> FastAPI:
     if workspace_ui and preview_origin is not None:
-        raise RuntimeError("The Tasks workspace is for local qualification only.")
+        raise RuntimeError("The workspace is for local qualification only.")
     url = postgres_url("TIMETRACE_HOSTED_DATABASE_URL", database_url)
     engine = hosted_engine(url)
     schema_lock = Lock()
@@ -159,12 +159,14 @@ def create_hosted_app(
 
     if workspace_ui:
         from timetrace.interfaces.api.routers.all_day_events import router as all_day_events_router
+        from timetrace.interfaces.api.routers.habits import router as habits_router
         from timetrace.interfaces.api.routers.hosted_reviews import router as reviews_router
         from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
 
         app.include_router(workspace_router)
         app.include_router(all_day_events_router)
         app.include_router(reviews_router)
+        app.include_router(habits_router)
 
         @app.post("/api/tasks", response_model=Task, status_code=201)
         def create_workspace_task(task: TaskCreate, db: Session = Depends(get_session)):

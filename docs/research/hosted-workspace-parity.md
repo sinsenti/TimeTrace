@@ -2,6 +2,41 @@
 
 The hosted Preview will reuse the existing React pages. Do not mount the SQLite daemon on Vercel, or expose an editor whose writes are not supported. The live `dev` Git deployment is still the protected synthetic v1 API (timers, receipts, and a bounded report). No real-data cutover, offline capture, or multi-user rollout is included. The [#154 release-disposition inventory and acceptance matrix](hosted-release-dispositions.md) records the candidate deferrals for Google Calendar, Assistant, raw SQL widgets and daemon/OS-only behavior, with actual route/UI seams and outstanding fail-closed checks. Supported interactive focus/in-app timer notices remain #150 work; they are not blanket-deferred with unattended/native delivery. The inventory does not establish full-app UI gating or acceptance; the bounded local-only #139/#141/#143/#144 capabilities below do not qualify those release gates.
 
+## Combined local candidate (#141, #144, #143, #148, #149)
+
+The integration workspace composes these qualified slices rather than selecting alternative
+page shells. All opt-in pages emit `hosted-native-plans` plus the `start-pause-resume` timer
+capability. Navigation exposes only Tasks, Calendar, Agenda, Revision and Habits. Calendar and
+Agenda reuse the native-plan editors **and** the date-only event list/dialogs; Calendar renders
+both in the same grid. The standalone `/all-day-events-preview` remains an additional bounded
+entry point, not a replacement Calendar. Shared timer controls remain on Tasks. Task details and
+Revision retain their bounded task/day review controls; unsupported task edits and session review
+remain unavailable. Mobile navigation reuses the ordinary tabs and filtered More menu.
+
+The three unreleased sibling migrations are preserved, joined by the explicit no-DDL merge
+revision `0004_hosted_workspace_merge` with parents `0003_all_day_143`,
+`0003_hosted_reviews_148` and `0003_hosted_habits149`. Startup requires that single head and all
+three table sets. The frozen `0001` and `0002` files are unchanged. Fresh installation and
+upgrades from v1, v2 and each individual sibling preserve existing rows, followed by a safe
+migration rerun. Runtime grants are the **union** of the documented slice grants below, not
+migration/admin credentials. No Preview grant script or cloud entrypoint is changed.
+
+The individual slice receipts below describe their original branches, including old capability
+markers/navigation and schema heads. This combined boundary supersedes those composition details,
+not their retained failures, limitations or release gates. The combined app still rejects
+`workspace_ui=True` with `preview_origin`; default/Preview API-only shells and unsupported writers
+are tested absent. Vercel defaults and the deployed v1 app/database pair are unchanged. The local
+shell has no authentication and must bind only to loopback. This is not a release authorization.
+
+Combined checks: **97 focused Python tests passed (6 existing serialization warnings)** with all
+six browser opt-ins enabled. Built React native-plan workflows additionally create a date-only
+event, reopen it in both Calendar and Agenda after process replacement, and retain it across
+plan edits/removal. Existing all-day two-zone, timer two-profile, task, phone/desktop review and
+habit browser workflows pass. `tests/test_hosted_workspace_integration.py` adds six fresh/upgrade
+paths and combined route/cloud-default exclusion checks. Generated-client freshness, TypeScript,
+Vite build and **81 frontend unit/contract tests** pass. Final broader checks are recorded in the
+integration receipt below; none implies owner/authenticated Preview/Production acceptance.
+
 ## Workspace reads (v2, local qualification only)
 
 - Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local workspace below adds ordinary task create/read and #141's native plan writes and #143's all-day events with a bounded browser shell.
@@ -164,6 +199,7 @@ above, and its SQLite idle fixture failed under the globally disabled idle setti
 final focused commands pass with the documented environments. Full suites, cloud Preview, physical
 devices, broader/imported timer data, auth and whole-app acceptance were not run or qualified.
 No deployment, issue mutation, personal data or provider calls accompany this local slice.
+
 ## Local all-day events (#143)
 
 The opt-in local workspace also serves `/all-day-events-preview`, reusing the existing React
@@ -172,6 +208,89 @@ routes. The shared capability shell composes these events into native Calendar/A
 The default hosted API and deployed Preview remain unchanged/API-only. See the
 [qualification receipt and migration ordering](hosted-all-day-events-143.md) for the additive
 `0003_all_day_143` schema, restricted-role grants, built-browser checks and explicit release limits.
+## Habits edit/log/progress (#149, local qualification only)
+
+The same `workspace_ui=True` opt-in now serves `/habits-preview` (`/habits-view` redirects)
+with the existing React Habits editors, explicit per-day Save/Clear, delete confirmation,
+Reminders metadata and Progress inspector. Only this local opt-in mounts `/habits` and its
+native definition/log/stats routes. The default hosted/Preview API still has no Habits routes or
+browser shell. On the original branch, `hosted-habits` suppressed Google/timer providers, Assistant, Notifications and
+unavailable navigation. Stored reminders are metadata, **not notification delivery**; the page
+says so. The loopback/authentication/cloud restrictions above remain unchanged.
+
+### Local dates, history and duplicate semantics
+
+- React sends its calendar day as optional `effective_from` on definition create/update. Both it
+  and log `date_str` require a real, exact `YYYY-MM-DD`; no UTC slicing or database timezone
+  conversion is involved. Legacy callers omitting `effective_from` retain the server-day default.
+  This additive field is in the generated daemon contract, not a second hosted schema.
+- A target change upserts only the effective day's target entry. Other days' targets and saved
+  log outcomes/notes are untouched; editing today's definition does not reclassify old logs.
+  An explicit numeric log write derives completion from the target effective on that log date.
+  Before all known history, it uses the earliest recorded target (matching the chart); only
+  imports with no history use the definition's current target. Zero remains Pending.
+- Hosted mutations lock the parent habit through commit, including absent daily rows and delete.
+  PostgreSQL enforces unique `(habit_id, date_str)` and `(habit_id, effective_from)` keys.
+  Repeating an absolute `set_value`/boolean result updates the same log ID; simultaneous deltas
+  are serialized without lost increments. **Delta requests remain additive, not replay-safe.**
+  There are no habit operation receipts or exactly-once/ambiguous-create guarantees. After an
+  unknown response, read/check the saved record before retrying. Distinct-habit creates are not
+  deduplicated by name. SQLite has unchanged schema and sequential upsert behavior; the new
+  concurrency/uniqueness qualification is PostgreSQL-only.
+- Clear removes only the chosen habit/day; deleting a definition explicitly removes its logs
+  and targets. The existing list window (365 days), stats' latest 30 logged dates and UI coverage
+  warnings remain unchanged; outside-window absence is not evidence that no record exists.
+
+### Forward migration ordering and runtime privileges
+
+The frozen `0001_hosted_timer_slice` → `0002_hosted_workspace_reads` revisions are unchanged.
+This branch adds `0003_hosted_habits149` **after 0002**, then requires that exact revision. It
+creates only `habit`, `habitlog`, `habitgoalhistory`, indexes and daily uniqueness constraints;
+it rewrites no existing tasks, plans, work or history. Use explicit `migrate_hosted` before
+starting the candidate; startup never performs DDL. As other slices integrate, order/merge new
+unreleased revisions explicitly; do not modify the frozen revisions, stamp over a failed
+upgrade, or migrate the deployed v1 pair in place. Destructive downgrade remains refused.
+
+The local test runtime role has SELECT on hosted tables, INSERT on `task` (the #139 grant),
+and SELECT/INSERT/UPDATE/DELETE on the three habit tables only. `FOR UPDATE` requires habit
+UPDATE privilege even for logging. Migration/admin credentials are not used by the API process.
+The fixture denies DDL and task UPDATE; revoking habit UPDATE returns a visible safe 503 without
+changing the habit, targets or logs. No deployment grants/entrypoint change is included here.
+
+### Reproduce and bounded evidence
+
+Use the isolated directory/container/URL setup above (choose your own container/ports). Build the
+actual bundle first, then run only the focused slice checks:
+
+```bash
+(cd frontend/agenda && npm ci && npm run generate && node scripts/generate.mjs --check && npm run check && npm run build)
+TIMETRACE_HABITS_BROWSER=1 TIMETRACE_TASK_BROWSER=1 uv run --extra hosted --with playwright python -P -m pytest -q \
+  tests/test_hosted_habits.py tests/test_hosted_habits_browser.py tests/test_habit_cards_api.py \
+  tests/test_react_habits_preview.py tests/test_hosted_task_create.py tests/test_hosted_workspace_reads.py \
+  tests/test_hosted_vercel_preview.py tests/test_postgres_spike.py
+(cd frontend/agenda && node --test tests/local-day.test.ts)
+```
+
+TDD: the initial local-day/history tests failed on SQLite (ignored effective dates) and PostgreSQL
+(unmounted Habits). Current focused run: **71 Python passed**, including both real Habits browser
+cases and the existing Tasks browser regression; **3 local-day Node tests passed**. Generated
+contract, TypeScript, Vite build, scoped Ruff and whitespace checks passed. The final rerun reported five existing task datetime
+serialization warnings; an earlier run also reported the existing field-alias warning class.
+
+Each Habits browser uses a restricted runtime role, actual built React and real FastAPI/PostgreSQL,
+with no fake API responses. LA's UTC/local day mismatch and DST transition, and Kiritimati's
+UTC/local year mismatch, exercise create/edit target dates, historical logs, exact absolute retry
+identity, visible 50% progress, target progression, reload and actual server process replacement.
+Each observes exactly five intended browser writes, zero page errors/failed HTTP responses, only
+same-origin traffic and no SQLite file. API tests additionally cover Boolean result upsert/Clear,
+invalid dates, no-history/earliest-history fallback, concurrent increments/target changes, direct
+SQL daily uniqueness with distinct row IDs, restricted-role refusal, fresh migration and preserved
+pre-Habits workspace upgrade with migration rerun. SQLite habit API regressions pass with the
+approved historical-target correction (explicit old-day writes no longer use today's target).
+
+Full Python/JS suites, physical devices/accessibility, private Preview/auth/denial/cold-function,
+Neon, import/restore/rollback and owner acceptance were **not run** for #149. This is local slice
+qualification, not completion of #138/#155–158 or approval for Production/personal-data cutover.
 
 ## Full-app acceptance before release
 

@@ -12,6 +12,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlmodel import Session, create_engine, text
 from test_postgres_spike import pg_engine as pg_engine
 
+from timetrace.db.hosted import HOSTED_REVISION
 from timetrace.db.hosted_migrate import migrate_hosted
 from timetrace.db.models import Session as Work
 from timetrace.db.models import Task
@@ -188,8 +189,6 @@ def test_event_migration_upgrades_frozen_workspace_without_changing_history(pg_e
         assert conn.execute(text("SELECT * FROM session")).all() == before
         assert conn.scalar(text("SELECT title FROM task WHERE id='keep'")) == "Keep"
         assert conn.scalar(text("SELECT count(*) FROM local_all_day_event")) == 0
-        from timetrace.db.hosted import HOSTED_REVISION
-
         assert conn.scalar(text("SELECT version_num FROM timetrace_hosted_version")) == HOSTED_REVISION
 
 

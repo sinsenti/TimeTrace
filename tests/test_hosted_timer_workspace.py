@@ -348,7 +348,7 @@ def test_hosted_timer_unsupported_controls_stay_absent_and_plan_start_refuses(ti
         ):
             assert app.post(path, json={"operation_id": "unsupported", "expected_revision": 1}).status_code == 404
         assert app.get("/api/tasks/launcher").status_code == 404
-        assert app.get("/agenda-preview").status_code == 404
+        assert app.get("/agenda-preview").status_code == 200
 
 
 @pytest.mark.parametrize("action", ["pause", "resume"])

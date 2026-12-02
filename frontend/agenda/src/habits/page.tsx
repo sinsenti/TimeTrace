@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { hostedHabitsWorkspace } from "../hosted-workspace";
 import { localDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks } from "../preview-routes";
@@ -58,6 +59,7 @@ export default function HabitsPage() {
   return <>
     <PreviewNavigation page="habits" links={previewLinks("habits", day)} />
     <main className="habits-preview">
+      {hostedHabitsWorkspace && <p>Local PostgreSQL qualification: habits and saved reminder metadata only. Notification delivery is unavailable.</p>}
       <header className="habit-workspace-header">
         <div className="habit-workspace-title"><h2>{headings[view][0]}</h2><p>{headings[view][1]}</p></div>
         <div className="habit-preview-toolbar">

@@ -50,6 +50,12 @@ def revision_redirect(request: Request):
     return RedirectResponse("/revision-preview" + (f"?{query}" if query else ""))
 
 
+@router.get("/habits-view")
+def habits_redirect(request: Request):
+    return _workspace_redirect(request, "/habits-preview")
+
+
+@router.get("/habits-preview")
 @router.get("/tasks-preview")
 @router.get("/agenda-preview")
 @router.get("/calendar-preview")

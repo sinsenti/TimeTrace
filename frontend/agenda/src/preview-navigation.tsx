@@ -6,7 +6,7 @@ import "./agenda-navigation.css";
 import { AssistantDrawer } from "./assistant/drawer";
 import { Notifications } from "./notifications";
 import { MobileNavigation } from "./mobile-navigation";
-import { hostedNativePlanning, hostedTaskWorkspace } from "./hosted-workspace";
+import { hostedNativePlanning, hostedTaskWorkspace, hostedWorkspace } from "./hosted-workspace";
 
 declare global {
   function getUserSettings(): CalendarPreferences & CalendarTimePreferences & CalendarColorPreferences & {
@@ -19,7 +19,7 @@ declare global {
 
 export function PreviewNavigation({ page, links }: { page: PreviewPage; links: PreviewLink[] }) {
   const { label } = previewRoutes[page];
-  const availableLinks = hostedNativePlanning ? links.filter(link => ["Tasks", "Agenda", "Calendar", "Revision"].includes(link.label)) : links;
+  const availableLinks = hostedNativePlanning ? links.filter(link => ["Tasks", "Agenda", "Calendar", "Revision", "Habits"].includes(link.label)) : links;
   const desktopNav = useRef<HTMLElement>(null);
   const utilities = useRef<HTMLDivElement>(null);
   const appearance = useRef<HTMLDivElement>(null);
@@ -70,7 +70,7 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
         })}
       </nav>
       <div className="preview-utilities" ref={utilities}>
-        {!hostedTaskWorkspace && <><AssistantDrawer /><Notifications /></>}
+        {!hostedWorkspace && <><AssistantDrawer /><Notifications /></>}
         <div className="agenda-appearance" ref={appearance} role="group" aria-label="Appearance">
           <select id="appearance_light_theme" aria-label="Light theme" defaultValue={getUserSettings().lightTheme}
             onChange={event => setAppearancePreference("lightTheme", event.currentTarget.value)}>

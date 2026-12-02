@@ -8,4 +8,5 @@ export const hostedTaskWorkspace = hostedNativePlanning || capability === "hoste
 export const hostedTimerWorkspace = hostedTaskWorkspace &&
   document.querySelector('meta[name="timetrace-timer-controls"]')?.getAttribute("content") === "start-pause-resume";
 
-export const hostedAllDayWorkspace = hostedNativePlanning;
+export const hostedHabitsWorkspace = hostedNativePlanning;
+export const hostedWorkspace = hostedTaskWorkspace;

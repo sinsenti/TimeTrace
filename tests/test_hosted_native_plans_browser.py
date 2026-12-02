@@ -19,6 +19,12 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
     if os.getenv("TIMETRACE_PLAN_BROWSER") != "1":
         pytest.skip("set TIMETRACE_PLAN_BROWSER=1 after building React")
     pw = pytest.importorskip("playwright.sync_api")
+    # The integrated shell also supports date-only events; retain the restricted runtime role.
+    schema = pg_engine.url.query["options"].split("search_path=")[1].split()[0]
+    with pg_engine.begin() as conn:
+        conn.exec_driver_sql(
+            f"GRANT INSERT, UPDATE, DELETE ON {schema}.local_all_day_event TO {plan_runtime_url.username}"
+        )
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -84,6 +90,15 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             page.get_by_role("button", name="Save task", exact=True).click()
             page.get_by_role("button", name="View Observe coast", exact=True).wait_for()
             page.goto(origin + f"/{creation_mode}-preview?date=2090-05-04&view=timeGridDay")
+            page.get_by_role("button", name="Add all-day event", exact=True).click()
+            event_dialog = page.get_by_role("dialog", name="New all-day event", exact=True)
+            event_dialog.get_by_label("Title", exact=True).fill("Coastal all-day briefing")
+            with page.expect_response(
+                lambda response: response.request.method == "POST" and response.url == origin + "/all-day-events"
+            ) as event_created:
+                event_dialog.get_by_role("button", name="Save event", exact=True).click()
+            assert event_created.value.status == 201
+            pw.expect(event_dialog).not_to_be_visible()
             page.get_by_role("button", name="Plan session", exact=True).click()
             dialog = page.get_by_role("dialog", name="Plan session", exact=True)
             dialog.get_by_label("Start", exact=True).fill("2090-05-04T09:00:00")
@@ -118,6 +133,13 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             assert replacement.pid != first.pid
             page.reload()
             pw.expect(inspector).to_contain_text("Revision 1")
+            # Both page compositions retain the all-day event and exact native-plan inspector.
+            page.get_by_role(
+                "button" if creation_mode == "calendar" else "link", name=re.compile("Coastal all-day briefing")
+            ).click()
+            briefing = page.get_by_role("dialog", name="Coastal all-day briefing", exact=True)
+            pw.expect(briefing).to_contain_text("2090-05-04")
+            briefing.get_by_role("button", name="Close", exact=True).click()
             assert page.request.get(origin + f"/scheduled-sessions/{plan['id']}").json() == plan
             page.get_by_role("button", name="Edit current schedule", exact=True).click()
             edit = page.get_by_role("dialog", name="Edit current schedule", exact=True)
@@ -133,6 +155,10 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             edit.get_by_role("button", name="Done", exact=True).click()
             page.goto(calendar_link)
             pw.expect(inspector).to_contain_text("Revision 2")
+            page.get_by_role("link", name=re.compile("Coastal all-day briefing")).click()
+            briefing = page.get_by_role("dialog", name="Coastal all-day briefing", exact=True)
+            pw.expect(briefing).to_contain_text("does not count as recorded work")
+            briefing.get_by_role("button", name="Close", exact=True).click()
             assert page.request.get(origin + f"/scheduled-sessions/{plan['id']}").json() == current
             # A second public client wins revision 2 while this editor retains its attempt.
             page.get_by_role("button", name="Edit current schedule", exact=True).click()
@@ -199,6 +225,7 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             ]
             assert writes == [
                 ("POST", origin + "/api/tasks"),
+                ("POST", origin + "/all-day-events"),
                 ("POST", origin + "/scheduled-sessions"),
                 ("PUT", origin + f"/scheduled-sessions/{plan['id']}?scope=only_this"),
                 ("PUT", origin + f"/scheduled-sessions/{plan['id']}?scope=only_this"),
