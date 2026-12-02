@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRead } from "../use-read";
+import { hostedTaskWorkspace } from "../hosted-workspace";
 import { readScales, writes, type Scale, type ScaleFields } from "./data";
 import { confirm, errorText, handleSave, saveShortcut } from "./editor";
 
@@ -20,12 +21,13 @@ export function Scales() {
   return <section className="panel" aria-label="Custom Ratings"><div className="revision-line"><h2 ref={heading} tabIndex={-1}>Rating scales</h2>
     <button type="button" onClick={e => { launcher.current = e.currentTarget; setEditing("new"); }}>New Rating Scale</button>
     <button type="button" onClick={state.retry}>Refresh scales</button></div>
-    <p>Configure how you rate days, sessions and tasks.</p>
+    <p>{hostedTaskWorkspace ? "Configure how you rate days and tasks. Other contexts and scales with unsupported historical entries are read only." : "Configure how you rate days, sessions and tasks."}</p>
     <p role="status">{notice} {state.read.status === "loading" ? "Loading scales…" : state.read.status === "failed" ? "List refresh failed. Retry refresh reads only." : ""}</p>
     <div className="revision-list">{scales.map(scale => <article key={scale.id} className="revision-list-row">
       <div><h3>{scale.name}</h3><p>{scale.target_type} · {scale.is_required ? "Essential" : "Optional"} · {scale.min_score} to {scale.max_score}</p>
         {scale.description && <p>{scale.description}</p>}</div>
-      <button type="button" aria-label={`Edit ${scale.name}`} onClick={e => { launcher.current = e.currentTarget; setEditing(scale); }}>Edit</button>
+      {(!hostedTaskWorkspace || ["task", "day"].includes(scale.target_type)) ?
+        <button type="button" aria-label={`Edit ${scale.name}`} onClick={e => { launcher.current = e.currentTarget; setEditing(scale); }}>Edit</button> : <span>Read only on hosted</span>}
     </article>)}</div>
     {!scales.length && state.read.status === "ready" && <p>No custom rating scales yet.</p>}
     {editing && <ScaleEditor initial={editing === "new" ? undefined : editing} close={close}
@@ -38,7 +40,7 @@ export function Scales() {
 
 function ScaleEditor({ initial, close, onSaved, onDeleted }: { initial?: Scale; close: () => void; onSaved: (scale: Scale) => void; onDeleted: (id: string) => void }) {
   const [id, setId] = useState(initial?.id);
-  const [fields, setFields] = useState(() => ({ name: initial?.name ?? "", target_type: initial?.target_type ?? "session",
+  const [fields, setFields] = useState(() => ({ name: initial?.name ?? "", target_type: initial?.target_type ?? (hostedTaskWorkspace ? "task" : "session"),
     min_score: String(initial?.min_score ?? 1), max_score: String(initial?.max_score ?? 10),
     is_required: initial?.is_required ?? false, description: initial?.description ?? "" }));
   const [busy, setBusy] = useState(false);
@@ -81,7 +83,7 @@ function ScaleEditor({ initial, close, onSaved, onDeleted }: { initial?: Scale; 
       else setMessage("Submitted changes saved. Newer edits remain unsaved.");
     }, "Save");
   }
-  const contexts = ["session", "day", "task"];
+  const contexts = hostedTaskWorkspace ? ["day", "task"] : ["session", "day", "task"];
   if (!contexts.includes(fields.target_type)) contexts.push(fields.target_type);
   return <dialog className="revision-dialog" ref={modal} aria-labelledby="revision-scale-title" onCancel={e => { e.preventDefault(); void requestClose(); }}>
     <h2 id="revision-scale-title">{id ? "Edit Rating Scale" : "New Rating Scale"}</h2>

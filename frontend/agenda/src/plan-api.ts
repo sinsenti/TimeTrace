@@ -1,5 +1,6 @@
 import createClient from "openapi-fetch";
 import type { components, paths } from "./api.generated";
+import { hostedNativePlanning } from "./hosted-workspace";
 
 export type SavedPlan = components["schemas"]["ScheduledSessionRead"];
 export type Plan = SavedPlan | components["schemas"]["AgendaProjectedPlanRead"];
@@ -133,7 +134,19 @@ export async function readPlanReceipt(operation_id: string): Promise<unknown> {
   }));
 }
 
-export async function findPlanTasks(query: string, signal: AbortSignal) {
+export async function findPlanTasks(query: string, signal: AbortSignal): Promise<{
+  suggestions: { id: string; title: string; parent_title: string | null }[];
+}> {
+  if (hostedNativePlanning) {
+    const tasks = unwrap(await client.GET("/api/tasks", {
+      signal, cache: "no-store", params: { query: { status: "all" } },
+    }));
+    const titles = new Map(tasks.map(task => [task.id, task.title]));
+    return { suggestions: tasks.filter(task => !task.is_recurring && !task.recurrence_rrule && !task.recurrence_rule &&
+      task.title.toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(task => ({
+        id: task.id, title: task.title, parent_title: task.parent_id ? titles.get(task.parent_id) ?? null : null,
+      })) };
+  }
   return unwrap(await client.GET("/api/tasks/launcher", {
     signal,
     cache: "no-store",

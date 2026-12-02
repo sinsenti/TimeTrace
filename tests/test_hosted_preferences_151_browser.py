@@ -137,6 +137,19 @@ def test_built_preferences_save_reload_restart_and_other_client(browser, workspa
     page.get_by_role("heading", name="Tasks", exact=True).wait_for()
     assert page.locator("html").get_attribute("data-appearance") == "dark"
     assert page.locator("html").get_attribute("data-theme") == "nord"
+    page.goto(origin + "/calendar-preview?date=2090-05-04")
+    try:
+        page.locator(".fc-timeGridWeek-view").wait_for(timeout=5000)
+    except Exception:
+        pytest.fail(f"Calendar did not open: {page.locator('body').inner_text()}; errors={errors}; failures={failures}")
+    assert page.locator(".fc-col-header-cell[data-date]").first.get_attribute("data-date") == "2090-04-30"
+    lanes = page.locator(".fc-timegrid-slot-lane[data-time]")
+    assert lanes.nth(1).get_attribute("data-time") == "00:30:00"
+    assert page.locator("main").evaluate("element => element.style.getPropertyValue('--preview-slot-height')") == "28px"
+    assert page.locator("html").get_attribute("data-appearance") == "dark"
+    page.reload()
+    page.locator(".fc-timeGridWeek-view").wait_for()
+    assert page.locator(".fc-col-header-cell[data-date]").first.get_attribute("data-date") == "2090-04-30"
     page.keyboard.press("Control+Shift+A")
     assert page.get_by_role("button", name="Assistant", exact=True).count() == 0
     assert not any(

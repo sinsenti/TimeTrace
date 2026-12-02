@@ -19,7 +19,7 @@ from timetrace.db.models import (
     ScheduledSession,
 )
 from timetrace.db.models import Session as Work
-from timetrace.db.session import lock_sqlite_writer
+from timetrace.db.session import lock_planning_writer
 
 
 def _canonical(value):
@@ -80,16 +80,21 @@ class PlanRemovalService:
             )
             .order_by(RecurrenceException.id)
         ).all()
-        drafts = self.db.exec(
-            select(AIDraftItem)
-            .where(
-                or_(
-                    AIDraftItem.target_id.in_(ids),
-                    AIDraftItem.applied_entity_id.in_(ids),
+        postgres = self.db.get_bind().dialect.name == "postgresql"
+        drafts = (
+            []
+            if postgres
+            else self.db.exec(
+                select(AIDraftItem)
+                .where(
+                    or_(
+                        AIDraftItem.target_id.in_(ids),
+                        AIDraftItem.applied_entity_id.in_(ids),
+                    )
                 )
-            )
-            .order_by(AIDraftItem.id)
-        ).all()
+                .order_by(AIDraftItem.id)
+            ).all()
+        )
         from timetrace.db.models import WorkCorrection
 
         lineage = self.db.exec(
@@ -107,6 +112,30 @@ class PlanRemovalService:
             )
             .order_by(WorkCorrection.id)
         ).all()
+        native_manifest = {
+            "lineage": [
+                {"id": e.id, "source_work_id": e.source_work_id, "fingerprint": _fingerprint(e.model_dump(mode="json"))}
+                for e in lineage
+            ],
+            "plan": plan.model_dump(mode="json"),
+            "work": [row.model_dump(mode="json") for row in work],
+            "ratings": [row.model_dump(mode="json") for row in ratings],
+            "recurrence": [row.model_dump(mode="json") for row in anchors],
+            # Snapshot/audit content is not a mutable domain FK. Retain it, never cascade.
+            "drafts": [
+                {
+                    "id": row.id,
+                    "status": row.status,
+                    "updated_at": row.updated_at.isoformat(),
+                    "snapshot_fingerprint": _fingerprint(row.model_dump(mode="json")),
+                }
+                for row in drafts
+            ],
+            "unfinished_timers": MultipleTimerService(self.db).unfinished_for_plan(plan_id),
+        }
+        if postgres:
+            # Hosted schemas have no provider or AI tables; never probe local integrations.
+            return native_manifest
         from timetrace.db.models import GoogleWorkPublication
         from timetrace.services.google_publication_service import linked_plan_publication
 
@@ -136,25 +165,7 @@ class PlanRemovalService:
             else None,
             "google_work_publications": [p.model_dump(mode="json") for p in work_publications],
             "google_publication": publication.model_dump(mode="json") if publication else None,
-            "lineage": [
-                {"id": e.id, "source_work_id": e.source_work_id, "fingerprint": _fingerprint(e.model_dump(mode="json"))}
-                for e in lineage
-            ],
-            "plan": plan.model_dump(mode="json"),
-            "work": [row.model_dump(mode="json") for row in work],
-            "ratings": [row.model_dump(mode="json") for row in ratings],
-            "recurrence": [row.model_dump(mode="json") for row in anchors],
-            # Snapshot/audit content is not a mutable domain FK. Retain it, never cascade.
-            "drafts": [
-                {
-                    "id": row.id,
-                    "status": row.status,
-                    "updated_at": row.updated_at.isoformat(),
-                    "snapshot_fingerprint": _fingerprint(row.model_dump(mode="json")),
-                }
-                for row in drafts
-            ],
-            "unfinished_timers": MultipleTimerService(self.db).unfinished_for_plan(plan_id),
+            **native_manifest,
         }
 
     def _work_detachment_blockers(self, work, publications):
@@ -249,7 +260,7 @@ class PlanRemovalService:
 
     def preview(self, plan_id):
         try:
-            lock_sqlite_writer(self.db)
+            lock_planning_writer(self.db)
             manifest = self._manifest(plan_id)
             result = {"manifest": manifest, "consent_token": _fingerprint(manifest), "blocked": self._blocked(manifest)}
             if manifest.get("google_publication"):
@@ -270,7 +281,7 @@ class PlanRemovalService:
         digest = _fingerprint(payload)
         operation_id = "plan-removal:" + request.operation_id
         try:
-            lock_sqlite_writer(self.db)
+            lock_planning_writer(self.db)
             receipt = self.db.get(MutationOperation, operation_id)
             if receipt is not None:
                 if receipt.payload_hash != digest:
@@ -282,7 +293,8 @@ class PlanRemovalService:
                 return result
             from timetrace.services.correction_guards import check_correction_guard
 
-            check_correction_guard(self.db, plan_ids=[plan_id])
+            if self.db.get_bind().dialect.name != "postgresql":
+                check_correction_guard(self.db, plan_ids=[plan_id])
             try:
                 manifest = self._manifest(plan_id)
             except EntityNotFoundError:

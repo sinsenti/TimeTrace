@@ -5,7 +5,23 @@ under [#138](https://github.com/sinsenti/TimeTrace/issues/138). The
 [#154 disposition contract](hosted-release-dispositions.md) remains the release boundary.
 This is **local disposable PostgreSQL qualification**, not Preview deployment or owner acceptance.
 
-## Supported boundary
+## Current integrated local candidate
+
+The checkpoint `f823fac0` was qualified against the original Tasks-only baseline. Its integration
+with `8cca2028` preserves the already-qualified native Calendar/Agenda/date-only, Revision, Habits
+and Tasks timer capabilities and their guards, while requiring successful authoritative Preferences
+bootstrap **before** those pages/providers mount. Preferences is added to desktop/mobile navigation;
+Statistics, Weekly, Focus and all excluded providers/actions remain unavailable. This composition
+supersedes the initial Tasks/Preferences-only navigation described below, not the cloud restrictions.
+
+The integrated hosted planning container now consumes the saved Calendar view, week start, slots,
+density and initial-scroll intent rather than hardcoded Day/Monday/15-minute values. The actual built
+Calendar is checked after save/reload/server replacement: Sunday week starts `2090-04-30`, slots are
+30 minutes, density computes to 28px per slot (56px/hour), and appearance remains dark. Existing
+Calendar/Agenda plan, Habits, Revision and timer workflows are exercised with their existing real
+PostgreSQL/browser probes; no provider or deferred page was enabled to make tests pass.
+
+## Initial checkpoint supported boundary
 
 The existing opt-in `create_hosted_app(..., workspace_ui=True)` shell now serves Tasks and
 Preferences (`/settings-preview`, with `/settings` and `/settings/ai` redirecting there). Only those
@@ -57,10 +73,12 @@ on the local calendar day of session **start**.
 
 ## Migration and least privilege
 
-The new hosted-only revision `0003_preferences_151` follows `0002_hosted_workspace_reads` and
-creates/seeds a single `workspace_preferences` row (JSONB values, positive revision, singleton check).
-The suffix includes **151** to avoid sibling-ticket collisions. No frozen revisions or SQLite
-schema/migrations were edited. Apply this revision **before starting this candidate**; then grant
+The hosted-only revision `0003_preferences_151` now follows frozen `0004_hosted_workspace_merge`
+(which joins the three sibling additions after `0002_hosted_workspace_reads`) and creates/seeds a single `workspace_preferences` row (JSONB values, positive revision, singleton check).
+The suffix includes **151** to avoid sibling-ticket collisions. Only this lane's unpublished
+migration was linearized when integration advanced; its retained numeric filename is not ordering
+authority: Alembic follows `down_revision`. No sibling/frozen revisions or SQLite schema/migrations
+were edited. Apply this revision **before starting this candidate**; then grant
 runtime `SELECT, UPDATE` on this table. It needs no INSERT/DELETE/DDL grants. Runtime tests retain
 #139's task INSERT permission and read-only access to the other tables. Startup only checks the
 schema; it does not migrate or seed data. No SQLite fallback exists.
@@ -95,7 +113,7 @@ TIMETRACE_PREFERENCES_BROWSER=1 TIMETRACE_TASK_BROWSER=1 uv run --with playwrigh
 TDD failures were observed for absent storage/API, incomplete browser bootstrap being incorrectly
 accepted, wrong PostgreSQL day bucketing, numeric coercion, incomplete PUT replacement,
 host-dependent `localtime` zone acceptance and a late reload overwriting newer edits. Local client-schema
-generation is also checked with the PostgreSQL driver explicitly unavailable. The corresponding implementation fixes passed. Bounded final checks: **113 focused Python tests**
+generation is also checked with the PostgreSQL driver explicitly unavailable. The corresponding implementation fixes passed. Before integration, bounded checks: **113 focused Python tests**
 (including six new Chromium Preferences cases and the existing Tasks browser case), **17 focused
 Node cases**, generated-client check, TypeScript, Vite build, scoped Ruff/format and whitespace checks.
 Existing datetime serializer/SQLite adapter warnings remain.
@@ -111,12 +129,26 @@ real read/write acknowledgements preserve newer edits. Restricted SQL roles prov
 Downstream evidence is deliberately bounded: an actual saved HTTP read from a replacement app feeds
 the shared React Calendar/reporting context functions, then the real PostgreSQL analytics endpoint.
 A known `2000-01-04 00:30 UTC` interval buckets to `2000-01-03` in Los Angeles; Sunday context yields
-the expected Calendar week range and report metadata. Calendar, Statistics and Weekly **pages are
-not exposed or claimed end-to-end qualified** by this slice. Their later integration must verify
-actual grid density/slot/scroll/week behavior, saved structured widgets/exports and Weekly contexts
-using these values, including cross-view rendering and frozen epochs. No new partial report surface
-was built just to claim those checks.
+the expected Calendar week range and report metadata. The initial checkpoint did not expose Calendar, Statistics or Weekly pages. The integrated
+Calendar checks above now prove its actual grid view/week/slot/density and appearance consumption.
+Automatic current-hour scroll timing still needs separate verification. Statistics and Weekly remain
+unmounted: later integration must verify saved structured widgets/exports and Weekly contexts using
+these values, including cross-view rendering and frozen epochs. No new partial report surface was
+built just to claim those checks.
 
 Full Python/JS suites, complete #154 E1–E8, physical devices/accessibility, private cloud/denial/cold
 function tests, import/restore, Production, personal data and owner acceptance were **not run**.
 No provider, issue mutation, push or cloud operation is part of this qualification.
+
+
+### Post-merge validation
+
+The resumed lane committed its safe checkpoint before merging `integration/hosted-release-73` at
+`8cca2028` into its own branch. A focused API/SQLite/bootstrap/Tasks-browser/schema-convergence batch
+passed **47 tests**, including upgrade from the frozen integrated merge head and preserved sibling
+rows. The existing sibling probes are run with `TIMETRACE_PLAN_BROWSER=1`,
+`TIMETRACE_HABITS_BROWSER=1`, `TIMETRACE_REVIEW_BROWSER=1` and `TIMETRACE_TIMER_BROWSER=1` on the same
+owned disposable PostgreSQL container. An initial new Calendar assertion failed on the hardcoded
+hosted container described above; its focused corrected run passed **8 tests**. The final combined sibling/Preferences batch passed **28 tests** (including real browser workflows)
+after the Calendar consumer correction. These focused checks do
+not replace the parent's pending final-candidate full suite.

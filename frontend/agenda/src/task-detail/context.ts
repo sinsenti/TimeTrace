@@ -1,4 +1,5 @@
 import { pageHref, previewRoutes } from "../preview-routes.ts";
+import { hostedTaskWorkspace } from "../hosted-workspace.ts";
 
 export const taskDetailPath = previewRoutes.taskDetail.preview;
 const taskBoard = previewRoutes.tasks.current;
@@ -30,7 +31,8 @@ export function taskDetailContext(href: string) {
   let returnTo: string = taskBoard;
   if (requested?.startsWith("/") && !requested.startsWith("//") && !requested.startsWith("/\\")) {
     const source = new URL(requested, url);
-    if (source.origin === url.origin && sourcePaths.has(source.pathname)) {
+    if (source.origin === url.origin && sourcePaths.has(source.pathname) &&
+      (!hostedTaskWorkspace || [previewRoutes.tasks.preview, taskBoard, previewRoutes.revision.preview, previewRoutes.revision.current].some(path => path === source.pathname))) {
       returnTo = `${source.pathname}${source.search}${source.hash}`;
     }
   }

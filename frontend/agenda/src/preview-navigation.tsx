@@ -6,7 +6,7 @@ import "./agenda-navigation.css";
 import { AssistantDrawer } from "./assistant/drawer";
 import { Notifications } from "./notifications";
 import { MobileNavigation } from "./mobile-navigation";
-import { hostedTaskWorkspace } from "./hosted-workspace";
+import { hostedNativePlanning, hostedTaskWorkspace, hostedWorkspace } from "./hosted-workspace";
 
 declare global {
   function getUserSettings(): CalendarPreferences & CalendarTimePreferences & CalendarColorPreferences & {
@@ -19,6 +19,7 @@ declare global {
 
 export function PreviewNavigation({ page, links }: { page: PreviewPage; links: PreviewLink[] }) {
   const { label } = previewRoutes[page];
+  const availableLinks = hostedNativePlanning ? links.filter(link => ["Tasks", "Agenda", "Calendar", "Revision", "Habits", "Preferences"].includes(link.label)) : links;
   const desktopNav = useRef<HTMLElement>(null);
   const utilities = useRef<HTMLDivElement>(null);
   const appearance = useRef<HTMLDivElement>(null);
@@ -61,20 +62,20 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
     <div className="preview-app-bar">
       <span className="preview-brand">TimeTrace</span>
       <nav ref={desktopNav} className="preview-desktop-nav" aria-label="TimeTrace destinations">
-        {hostedTaskWorkspace && <>
+        {hostedTaskWorkspace && !hostedNativePlanning && <>
           {page === "tasks" ? <span aria-current="page">Tasks</span> : <a href="/tasks-preview">Tasks</a>}
           {page === "preferences" ? <span aria-current="page">Preferences</span> : <a href="/settings-preview">Preferences</a>}
         </>}
-        {!hostedTaskWorkspace && Object.entries(previewRoutes).map(([key, route]) => {
-          const link = links.find(item => item.label === route.label);
+        {(!hostedTaskWorkspace || hostedNativePlanning) && Object.entries(previewRoutes).map(([key, route]) => {
+          const link = availableLinks.find(item => item.label === route.label);
           return key === "taskDetail" ? null : key === page
             ? <span key={key} aria-current="page">{route.label}</span>
             : link && <a key={key} href={link.href}>{link.label}</a>;
         })}
       </nav>
       <div className="preview-utilities" ref={utilities}>
-        {!hostedTaskWorkspace && <><AssistantDrawer /><Notifications /></>}
-        {!hostedTaskWorkspace && <div className="agenda-appearance" ref={appearance} role="group" aria-label="Appearance">
+        {!hostedWorkspace && <><AssistantDrawer /><Notifications /></>}
+        {!hostedWorkspace && <div className="agenda-appearance" ref={appearance} role="group" aria-label="Appearance">
           <select id="appearance_light_theme" aria-label="Light theme" defaultValue={getUserSettings().lightTheme}
             onChange={event => setAppearancePreference("lightTheme", event.currentTarget.value)}>
             <option value="refined">Refined Archive</option><option value="stone">Soft Stone</option><option value="porcelain">Porcelain</option>
@@ -84,6 +85,6 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
       </div>
     </div>
     <h1 className={page === "agenda" || page === "calendar" ? "preview-visually-hidden" : "preview-page-title"}>{label}</h1>
-    {!hostedTaskWorkspace && <MobileNavigation page={page} links={links} focusDesktop={focusDesktop} />}
+    {(!hostedTaskWorkspace || hostedNativePlanning) && <MobileNavigation page={page} links={availableLinks} focusDesktop={focusDesktop} nativeOnly={false} />}
   </header>;
 }

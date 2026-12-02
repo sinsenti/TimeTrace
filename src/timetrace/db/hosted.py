@@ -18,6 +18,9 @@ HOSTED_VERSION_TABLE = "timetrace_hosted_version"
 HOSTED_TABLES = frozenset(
     {
         "workspace_preferences",
+        "habit",
+        "habitlog",
+        "habitgoalhistory",
         "taskstatus",
         "task",
         "scheduled_session",
@@ -28,8 +31,10 @@ HOSTED_TABLES = frozenset(
         "hosted_timer_state",
         "recurrenceexception",
         "taskreview",
+        "dayreview",
         "ratingdefinition",
         "ratingentry",
+        "local_all_day_event",
         HOSTED_VERSION_TABLE,
     }
 )

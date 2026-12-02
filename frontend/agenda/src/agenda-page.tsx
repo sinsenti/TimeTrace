@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { hostedNativePlanning } from "./hosted-workspace";
+import { HostedPlanning } from "./hosted-planning";
 import { AgendaDialogHost, AgendaDialogPortal } from "./agenda-dialog-host";
 import { aiAppliedChanged } from "./assistant/review-events";
 import { localDay, shiftDay } from "./local-day";
@@ -334,4 +336,6 @@ function App() {
   </main>;
 }
 
-export default App;
+export default function AgendaPage() {
+  return hostedNativePlanning ? <HostedPlanning mode="agenda" /> : <App />;
+}

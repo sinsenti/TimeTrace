@@ -21,7 +21,7 @@ from timetrace.db.models import (
 )
 from timetrace.db.models import Session as SessionModel
 from timetrace.db.postgres_timer_store import PostgresTimerStore
-from timetrace.db.session import lock_sqlite_writer, planning_read_snapshot, sqlite_read_snapshot
+from timetrace.db.session import lock_planning_writer, lock_sqlite_writer, planning_read_snapshot, sqlite_read_snapshot
 from timetrace.interfaces.api.schemas import (
     AgendaLegacyRead,
     AgendaProjectedPlanRead,
@@ -674,8 +674,11 @@ class SessionService:
     ) -> ScheduledSessionRead:
         from timetrace.services.correction_guards import check_correction_guard
 
-        lock_sqlite_writer(self.db)
-        check_correction_guard(self.db, plan_ids=[plan_id])
+        lock_planning_writer(self.db)
+        postgres = self.db.get_bind().dialect.name == "postgresql"
+        # The hosted row reservation already refuses pending operations; never inspect local timer files.
+        if not postgres:
+            check_correction_guard(self.db, plan_ids=[plan_id])
         from timetrace.services.google_plan_sync_service import guard_local_plan_edit
 
         current = self.db.get(ScheduledSession, plan_id)
@@ -685,7 +688,8 @@ class SessionService:
             and current is not None
             and (start == current.start_time and end == current.end_time)
         )
-        guard_local_plan_edit(self.db, plan_id, assignment_only=assignment_only, start=start)
+        if not postgres:
+            guard_local_plan_edit(self.db, plan_id, assignment_only=assignment_only, start=start)
         if metadata and metadata.get("task_id") is not None and self.db.get(Task, metadata["task_id"]) is None:
             raise EntityNotFoundError("Task", metadata["task_id"])
         if metadata and "task_id" in metadata:
@@ -702,7 +706,7 @@ class SessionService:
                 )
         from timetrace.services.google_publication_service import linked_plan_publication
 
-        link = linked_plan_publication(self.db, plan_id)
+        link = None if postgres else linked_plan_publication(self.db, plan_id)
         values = dict(metadata or {})
         if link and link.origin == "google":
             values.update(original_start=start, original_end=end)

@@ -3623,6 +3623,11 @@ export interface components {
              */
             color: string;
             /**
+             * Effective From
+             * @description Local YYYY-MM-DD for target history; omitted uses server day.
+             */
+            effective_from?: string | null;
+            /**
              * Frequency
              * @default Every day
              */
@@ -3662,6 +3667,11 @@ export interface components {
         HabitUpdate: {
             /** Color */
             color?: string | null;
+            /**
+             * Effective From
+             * @description Local YYYY-MM-DD for target history; omitted uses server day.
+             */
+            effective_from?: string | null;
             /** Frequency */
             frequency?: string | null;
             /** Habit Type */

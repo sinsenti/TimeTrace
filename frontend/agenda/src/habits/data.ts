@@ -1,5 +1,6 @@
 import type { components, paths } from "../api.generated";
 import { client } from "../reads";
+import { localDay } from "../local-day";
 
 export type Definition = components["schemas"]["Habit"] & { id: string };
 export type DefinitionInput = components["schemas"]["HabitCreate"];
@@ -33,7 +34,8 @@ export async function readStats(id: string, signal: AbortSignal): Promise<Stats>
   return stats;
 }
 
-export async function saveDefinition(id: string | undefined, body: DefinitionInput) {
+export async function saveDefinition(id: string | undefined, fields: DefinitionInput) {
+  const body = { ...fields, effective_from: localDay() };
   const result = id
     ? await client.PUT("/habits/{habit_id}", { params: path(id), body })
     : await client.POST("/habits", { body });

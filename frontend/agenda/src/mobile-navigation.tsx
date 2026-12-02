@@ -21,8 +21,8 @@ function TabIcon({ name }: { name: Tab | "more" }) {
   </svg>;
 }
 
-export function MobileNavigation({ page, links, focusDesktop }: {
-  page: PreviewPage; links: PreviewLink[]; focusDesktop: () => HTMLElement | null;
+export function MobileNavigation({ page, links, focusDesktop, nativeOnly = false }: {
+  page: PreviewPage; links: PreviewLink[]; focusDesktop: () => HTMLElement | null; nativeOnly?: boolean;
 }) {
   const [launcher, setLauncher] = useState<HTMLButtonElement>();
   const moreSelected = rest.some(key => page === key);
@@ -51,8 +51,8 @@ export function MobileNavigation({ page, links, focusDesktop }: {
         if (key === page) return <span key={key} aria-current="page">{contents}</span>;
         return href && <a key={key} href={href} aria-current={page === "taskDetail" && key === "tasks" ? "location" : undefined}>{contents}</a>;
       })}
-      <button type="button" aria-haspopup="dialog" aria-expanded={Boolean(launcher)} aria-current={moreSelected ? "true" : undefined}
-        onClick={event => setLauncher(event.currentTarget)}><TabIcon name="more" />More</button>
+      {!nativeOnly && <button type="button" aria-haspopup="dialog" aria-expanded={Boolean(launcher)} aria-current={moreSelected ? "true" : undefined}
+        onClick={event => setLauncher(event.currentTarget)}><TabIcon name="more" />More</button>}
     </nav>, document.body)}
     {launcher && <PlanDialog title="More pages" launcher={launcher} cancel={() => setLauncher(undefined)} fallbackFocus={focusDesktop}>
       <nav className="mobile-more-links" aria-label="More TimeTrace pages">

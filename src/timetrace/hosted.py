@@ -46,18 +46,21 @@ from timetrace.interfaces.api.schemas import (
     AgendaRead,
     AgendaRecordedWorkRead,
     AnalyticsQueryResponse,
+    PlanRemovalRequest,
+    ScheduledSessionCreate,
     ScheduledSessionRead,
+    ScheduledSessionUpdate,
     TaskCreate,
     TaskReadResponse,
 )
-from timetrace.services import HostedTaskService
+from timetrace.services import HostedPlanService, HostedTaskService
 
 
 def create_hosted_app(
     database_url: str | URL | None = None, *, preview_origin: str | None = None, workspace_ui: bool = False
 ) -> FastAPI:
     if workspace_ui and preview_origin is not None:
-        raise RuntimeError("The Tasks workspace is for local qualification only.")
+        raise RuntimeError("The workspace is for local qualification only.")
     url = postgres_url("TIMETRACE_HOSTED_DATABASE_URL", database_url)
     engine = hosted_engine(url)
     schema_lock = Lock()
@@ -137,6 +140,14 @@ def create_hosted_app(
     def stop(timer_id: str, req: TimerMutation, db: Session = Depends(get_session)):
         return mutate_timer(timer_id, "stop", req, db)
 
+    @app.post("/timers/{timer_id}/pause")
+    def pause(timer_id: str, req: TimerMutation, db: Session = Depends(get_session)):
+        return mutate_timer(timer_id, "pause", req, db)
+
+    @app.post("/timers/{timer_id}/resume")
+    def resume(timer_id: str, req: TimerMutation, db: Session = Depends(get_session)):
+        return mutate_timer(timer_id, "resume", req, db)
+
     app.add_api_route("/timers", list_timers, methods=["GET"], response_model=ActiveTimerListRead)
     app.add_api_route("/timers", start_timer, methods=["POST"])
     app.add_api_route("/timers/{timer_id}", get_timer, methods=["GET"])
@@ -147,15 +158,39 @@ def create_hosted_app(
     app.add_api_route("/analytics/query", run_analytics_query, methods=["POST"], response_model=AnalyticsQueryResponse)
 
     if workspace_ui:
+        from timetrace.interfaces.api.routers.all_day_events import router as all_day_events_router
+        from timetrace.interfaces.api.routers.habits import router as habits_router
+        from timetrace.interfaces.api.routers.hosted_reviews import router as reviews_router
         from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
         from timetrace.interfaces.api.routers.workspace_preferences import router as preferences_router
 
-        app.include_router(workspace_router)
         app.include_router(preferences_router)
+        app.include_router(workspace_router)
+        app.include_router(all_day_events_router)
+        app.include_router(reviews_router)
+        app.include_router(habits_router)
 
         @app.post("/api/tasks", response_model=Task, status_code=201)
         def create_workspace_task(task: TaskCreate, db: Session = Depends(get_session)):
             return HostedTaskService(db).create_task(task)
+
+        @app.post("/scheduled-sessions", response_model=ScheduledSessionRead, status_code=201)
+        def create_workspace_plan(req: ScheduledSessionCreate, db: Session = Depends(get_session)):
+            return HostedPlanService(db).create(req)
+
+        @app.put("/scheduled-sessions/{plan_id}", response_model=ScheduledSessionRead)
+        def update_workspace_plan(
+            plan_id: str, req: ScheduledSessionUpdate, scope: str = "only_this", db: Session = Depends(get_session)
+        ):
+            return HostedPlanService(db).update(plan_id, req, scope)
+
+        @app.get("/scheduled-sessions/{plan_id}/removal-preview")
+        def preview_workspace_plan_removal(plan_id: str, db: Session = Depends(get_session)):
+            return HostedPlanService(db).preview_removal(plan_id)
+
+        @app.post("/scheduled-sessions/{plan_id}/removal")
+        def remove_workspace_plan(plan_id: str, req: PlanRemovalRequest, db: Session = Depends(get_session)):
+            return HostedPlanService(db).remove(plan_id, req)
 
     # Reuse the local response contracts without mounting other workspace writers or provider routes.
     app.add_api_route("/api/tasks/statuses", list_task_statuses, methods=["GET"], response_model=list[TaskStatus])

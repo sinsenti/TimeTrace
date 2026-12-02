@@ -1,9 +1,9 @@
-"""Persist the supported hosted workspace Preferences (#151), after workspace reads."""
+"""Persist the supported hosted workspace Preferences (#151), after the integrated workspace merge."""
 
 from alembic import op
 
 revision = "0003_preferences_151"
-down_revision = "0002_hosted_workspace_reads"
+down_revision = "0004_hosted_workspace_merge"
 branch_labels = None
 depends_on = None
 
