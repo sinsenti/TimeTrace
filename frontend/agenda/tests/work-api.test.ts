@@ -6,7 +6,8 @@ const draft = {
   start_time: "2025-08-01T08:00:00Z", end_time: "2025-08-01T08:20:00Z",
   task_id: null, notes: "Reviewed an essay",
 };
-const saved = { ...draft, id: "saved-work", revision: 1, kind: "recorded_work" };
+const saved = { ...draft, id: "saved-work", revision: 1, kind: "recorded_work", provenance: "manual",
+  scheduled_session_id: null };
 const json = (value: unknown, status = 200) => Response.json(value, { status });
 
 function fixture(respond: (request: Request) => Promise<Response>) {
@@ -147,4 +148,25 @@ test("saved note and whole-entry deletion target the exact reviewed work revisio
   assert.equal((await api.saveNote(original.id, original.revision, "Revised note")).notes, "Revised note");
   await assert.rejects(api.remove(original.id, original.revision), { status: 409 });
   assert.equal((await api.readWork(original.id)).revision, 8);
+});
+
+test("exact work reads preserve identity and timestamps, reject malformed intervals, and never write", async () => {
+  const requests: Request[] = [];
+  let response: unknown = saved;
+  const api = fixture(async request => {
+    requests.push(request);
+    return json(response);
+  }).create();
+  const controller = new AbortController();
+  assert.deepEqual(await api.readWork(saved.id, controller.signal), saved);
+  for (const patch of [
+    { id: "unrelated" }, { kind: "scheduled_session" }, { revision: 0 },
+    { start_time: "invalid" }, { end_time: null }, { end_time: draft.start_time },
+    { provenance: "inferred" }, { task_id: {} }, { scheduled_session_id: 1 }, { notes: {} },
+  ]) {
+    response = { ...saved, ...patch };
+    await assert.rejects(api.readWork(saved.id), /Invalid recorded work response/);
+  }
+  assert.ok(requests.every(request => request.method === "GET" &&
+    new URL(request.url).pathname === "/recorded-work/saved-work" && request.cache === "no-store"));
 });

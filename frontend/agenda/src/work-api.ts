@@ -1,5 +1,6 @@
 import createClient from "openapi-fetch";
 import type { components, paths } from "./api.generated.ts";
+import { hostedNativePlanning } from "./hosted-workspace.ts";
 
 export type WorkRow = components["schemas"]["AgendaRecordedWorkRead"];
 export type RecordingPreview = components["schemas"]["RecordedWorkPreview"];
@@ -56,6 +57,17 @@ export function createWorkApi(baseUrl: string, fetcher: typeof fetch, storage: (
     recordingAttempt,
     async findTasks(query: string, signal: AbortSignal) {
       if (!query) return null;
+      if (hostedNativePlanning) {
+        const { data, error, response } = await client.GET("/api/tasks", {
+          signal, cache: "no-store", params: { query: { status: "all" } },
+        });
+        if (!response.ok) throw new WorkHttpError(response, error);
+        if (!data) throw new Error("Task registry unavailable.");
+        const titles = new Map(data.map(task => [task.id, task.title]));
+        return { suggestions: data.filter(task => task.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
+          .slice(0, 20).map(task => ({ id: task.id, title: task.title,
+            parent_title: task.parent_id ? titles.get(task.parent_id) ?? null : null })) };
+      }
       const { data, error, response } = await client.GET("/api/tasks/launcher", {
         signal, cache: "no-store", params: { query: { q: query, limit: 20, include_completed: true, view: "priority",
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } },
@@ -78,12 +90,19 @@ export function createWorkApi(baseUrl: string, fetcher: typeof fetch, storage: (
       if (!data || data.id !== planId || "provider_backed" in data) throw new Error("Plan identity changed or must be captured first.");
       return data;
     },
-    async readWork(id: string) {
+    async readWork(id: string, signal?: AbortSignal) {
       const { data, error, response } = await client.GET("/recorded-work/{work_id}", {
-        params: { path: { work_id: id } }, cache: "no-store",
+        params: { path: { work_id: id } }, cache: "no-store", signal,
       });
       if (!response.ok) throw new WorkHttpError(response, error);
-      if (!isWork(data) || data.id !== id) throw new Error("Invalid recorded work response.");
+      if (!isWork(data) || data.id !== id || data.revision < 1 ||
+          typeof data.start_time !== "string" || typeof data.end_time !== "string" ||
+          !Number.isFinite(Date.parse(data.start_time)) || !Number.isFinite(Date.parse(data.end_time)) ||
+          Date.parse(data.end_time) <= Date.parse(data.start_time) ||
+          !["manual", "timer"].includes(data.provenance) ||
+          !(data.task_id === null || typeof data.task_id === "string") ||
+          !(data.scheduled_session_id === null || typeof data.scheduled_session_id === "string") ||
+          typeof data.notes !== "string") throw new Error("Invalid recorded work response.");
       return data;
     },
     async saveNote(id: string, revision: number, notes: string) {

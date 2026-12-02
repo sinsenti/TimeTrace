@@ -212,16 +212,18 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             assert work["end_time"] == linked["end_time"] + "Z"
             assert page.request.get(origin + f"/recorded-work/{unrelated['id']}").json()["scheduled_session_id"] is None
             page.goto(calendar_link)
-            pw.expect(inspector.get_by_role("alert")).to_contain_text("This native plan is unavailable")
+            pw.expect(inspector.get_by_role("alert")).to_contain_text("This entry is unavailable")
             assert inspector.get_by_role("button", name="Edit current schedule", exact=True).count() == 0
             page.goto(agenda_link.split("&entry=")[0])
             pw.expect(page.get_by_text("No history or plans for this day.", exact=True)).to_be_visible()
-            for name in ("Record actual work", "Assistant", "Start working", "Extend current schedule"):
+            pw.expect(page.get_by_role("button", name="Record actual work", exact=True)).to_be_enabled()
+            for name in ("Assistant", "Start working", "Extend current schedule"):
                 assert page.get_by_role("button", name=name, exact=True).count() == 0
             assert errors == []
             assert failed == [
                 (409, origin + f"/scheduled-sessions/{plan['id']}?scope=only_this"),
                 (404, origin + f"/scheduled-sessions/{plan['id']}"),
+                (404, origin + f"/recorded-work/{plan['id']}"),
             ]
             assert writes == [
                 ("POST", origin + "/api/tasks"),
