@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { hostedTaskWorkspace } from "../hosted-workspace";
 import { aiAppliedChanged } from "../assistant/review-events";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks, previewRoutes } from "../preview-routes";
@@ -76,7 +77,10 @@ function MoveDialog({ task, statuses, busy, move, close }: {
 
 export default function TasksPage() {
   const { board, state, refresh } = useBoard();
-  const [context, setContext] = useState(viewContext);
+  const [context, setContext] = useState(() => {
+    const context = viewContext();
+    return hostedTaskWorkspace ? { ...context, view: "grouped" as const, selected: null } : context;
+  });
   const [{ filter, warning }, setFilter] = useState(readFilter);
   const [prefWarning, setPrefWarning] = useState("");
   const [modal, setModal] = useState<Modal>();
@@ -109,12 +113,13 @@ export default function TasksPage() {
 
   useEffect(() => {
     // The initial entry must keep its original view even after changing the saved default.
-    const initial = viewContext();
+    const initial = current.current;
     history.replaceState(history.state, "", taskBoardHref(previewRoutes.tasks.preview, initial));
     const restore = () => {
       const previous = current.current;
       // In-page Back/Forward restores view/search without replacing a live inspector owner.
       const next = { ...viewContext(), selected: previous.selected };
+      if (hostedTaskWorkspace && next.view === "outline") next.view = "grouped";
       if (workspace.current?.().busy && next.view !== previous.view) next.view = previous.view;
       history.replaceState(history.state, "", taskBoardHref(previewRoutes.tasks.preview, next));
       setContext(next);
@@ -237,7 +242,7 @@ export default function TasksPage() {
 
   const filters = <div key="filters" className="tasks-actions tasks-toolbar-filters">
     <label>View<select id="tasks-view" value={context.view} onChange={event => chooseView(event.target.value as View)}>
-      <Options current={context.view} values={[["kanban", "Kanban"], ["grouped", "Grouped list"], ["outline", "Outline"]]} />
+      <Options current={context.view} values={hostedTaskWorkspace ? [["kanban", "Kanban"], ["grouped", "Grouped list"]] : [["kanban", "Kanban"], ["grouped", "Grouped list"], ["outline", "Outline"]]} />
     </select></label>
     <label className="tasks-toolbar-search"><span className="tasks-sr">Search tasks</span><input type="search" value={context.q} placeholder="Search tasks or tags"
       onChange={event => navigate({ ...context, q: event.target.value }, "replaceState")} /></label>
@@ -254,13 +259,13 @@ export default function TasksPage() {
     </div>
   </details>;
   const management = <div key="management" className="tasks-actions tasks-toolbar-manage">
-    {compact ? [create, options] : [options, create]}
+    {hostedTaskWorkspace ? create : compact ? [create, options] : [options, create]}
   </div>;
   return <main className={`tasks-page tasks-page--${context.view}`}>
     <PreviewNavigation page="tasks" links={previewLinks("tasks", localDay())} />
     <section className="tasks-toolbar" aria-label="Task controls">
       <div className="tasks-toolbar-row">
-        <p className="tasks-toolbar-hint">Plan work, then open a task for details.</p>
+        <p className="tasks-toolbar-hint">{hostedTaskWorkspace ? "Local PostgreSQL qualification: create tasks and reopen saved values. Editing, subtasks, recurrence, scheduling and other pages are unavailable." : "Plan work, then open a task for details."}</p>
         {compact ? [management, filters] : [filters, management]}
       </div>
       {(warning || prefWarning) && <p role="status">{[warning, prefWarning].filter(Boolean).join(" ")}</p>}
@@ -309,7 +314,7 @@ export default function TasksPage() {
     {modal?.kind === "schedule" && board && <GroupedSchedule task={modal.task} launcher={modal.launcher} openedAt={modal.openedAt}
       tasks={board.tasks} statuses={board.statuses} close={close} changed={readBoardAndDetails} />}
     {modal?.kind === "edit" && <TaskEditor id={modal.id} statuses={board?.statuses ?? []}
-      knownTags={taskTagCatalog(board?.tasks ?? [])} finish={finishEditor} />}
+      knownTags={taskTagCatalog(board?.tasks ?? [])} finish={finishEditor} readOnly={hostedTaskWorkspace && Boolean(modal.id)} />}
     {modal?.kind === "policy" && <CompletionDialog policy={modal.policy} finish={finishEditor} />}
     {modal?.kind === "move" && <MoveDialog task={modal.task} statuses={board?.statuses ?? []} busy={pending} close={close} move={status => move(modal.task, status)} />}
     {modal?.kind === "clear" && <TaskDialog title="Clear completed tasks?" onClose={close} busy={pending}>

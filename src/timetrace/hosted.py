@@ -47,11 +47,17 @@ from timetrace.interfaces.api.schemas import (
     AgendaRecordedWorkRead,
     AnalyticsQueryResponse,
     ScheduledSessionRead,
+    TaskCreate,
     TaskReadResponse,
 )
+from timetrace.services import HostedTaskService
 
 
-def create_hosted_app(database_url: str | URL | None = None, *, preview_origin: str | None = None) -> FastAPI:
+def create_hosted_app(
+    database_url: str | URL | None = None, *, preview_origin: str | None = None, workspace_ui: bool = False
+) -> FastAPI:
+    if workspace_ui and preview_origin is not None:
+        raise RuntimeError("The Tasks workspace is for local qualification only.")
     url = postgres_url("TIMETRACE_HOSTED_DATABASE_URL", database_url)
     engine = hosted_engine(url)
     schema_lock = Lock()
@@ -140,7 +146,16 @@ def create_hosted_app(database_url: str | URL | None = None, *, preview_origin: 
     )
     app.add_api_route("/analytics/query", run_analytics_query, methods=["POST"], response_model=AnalyticsQueryResponse)
 
-    # Reuse the local response contracts, without mounting any workspace writers or provider routes.
+    if workspace_ui:
+        from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
+
+        app.include_router(workspace_router)
+
+        @app.post("/api/tasks", response_model=Task, status_code=201)
+        def create_workspace_task(task: TaskCreate, db: Session = Depends(get_session)):
+            return HostedTaskService(db).create_task(task)
+
+    # Reuse the local response contracts without mounting other workspace writers or provider routes.
     app.add_api_route("/api/tasks/statuses", list_task_statuses, methods=["GET"], response_model=list[TaskStatus])
     app.add_api_route("/api/tasks", list_tasks, methods=["GET"], response_model=list[TaskReadResponse])
     app.add_api_route("/api/tasks/{task_id}", get_task_by_id, methods=["GET"], response_model=Task)

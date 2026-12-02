@@ -180,7 +180,9 @@ class TaskService:
         self, req: TaskCreate, parse_title_syntax: bool = True, *, allow_title_schedule: bool = True
     ) -> Task:
         """Normal task creation in the caller's transaction, including title syntax."""
-        lock_sqlite_writer(self.db)
+        # New PostgreSQL rows need no SQLite writer-lock UPDATE privilege.
+        if self.db.get_bind().dialect.name == "sqlite":
+            lock_sqlite_writer(self.db)
         task_dict = req.model_dump(exclude_unset=True)
         schedule_session_at = None
         # `parse_title_syntax=False` is for the AI draft engine restoring an exact prior

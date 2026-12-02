@@ -6,6 +6,7 @@ import "./agenda-navigation.css";
 import { AssistantDrawer } from "./assistant/drawer";
 import { Notifications } from "./notifications";
 import { MobileNavigation } from "./mobile-navigation";
+import { hostedTaskWorkspace } from "./hosted-workspace";
 
 declare global {
   function getUserSettings(): CalendarPreferences & CalendarTimePreferences & CalendarColorPreferences & {
@@ -60,7 +61,7 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
     <div className="preview-app-bar">
       <span className="preview-brand">TimeTrace</span>
       <nav ref={desktopNav} className="preview-desktop-nav" aria-label="TimeTrace destinations">
-        {Object.entries(previewRoutes).map(([key, route]) => {
+        {!hostedTaskWorkspace && Object.entries(previewRoutes).map(([key, route]) => {
           const link = links.find(item => item.label === route.label);
           return key === "taskDetail" ? null : key === page
             ? <span key={key} aria-current="page">{route.label}</span>
@@ -68,8 +69,7 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
         })}
       </nav>
       <div className="preview-utilities" ref={utilities}>
-        <AssistantDrawer />
-        <Notifications />
+        {!hostedTaskWorkspace && <><AssistantDrawer /><Notifications /></>}
         <div className="agenda-appearance" ref={appearance} role="group" aria-label="Appearance">
           <select id="appearance_light_theme" aria-label="Light theme" defaultValue={getUserSettings().lightTheme}
             onChange={event => setAppearancePreference("lightTheme", event.currentTarget.value)}>
@@ -80,6 +80,6 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
       </div>
     </div>
     <h1 className={page === "agenda" || page === "calendar" ? "preview-visually-hidden" : "preview-page-title"}>{label}</h1>
-    <MobileNavigation page={page} links={links} focusDesktop={focusDesktop} />
+    {!hostedTaskWorkspace && <MobileNavigation page={page} links={links} focusDesktop={focusDesktop} />}
   </header>;
 }

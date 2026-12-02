@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { hostedTaskWorkspace } from "../hosted-workspace";
 import { displayTaskDue, parseTaskDue } from "../task-due";
 import { useRead } from "../use-read";
 import { usePlanDepartureGuard } from "../plan-shared";
@@ -52,7 +53,7 @@ type Finish = (notice?: string, policy?: Policy | null, created?: CreatedTask) =
 type EditorStatuses = Pick<Status, "name">[];
 type CreateForEditor = (body: NewTask) => Promise<CreatedTask & { category: string; tags: string }>;
 type TaskFormProps = {
-  statuses: EditorStatuses; finish: Finish; forAttachment?: boolean; guardDraft?: boolean;
+  statuses: EditorStatuses; finish: Finish; forAttachment?: boolean; guardDraft?: boolean; readOnly?: boolean;
   create: CreateForEditor; knownTags?: readonly string[];
 };
 export function TaskEditor({ id, create = createTask, ...props }: Omit<TaskFormProps, "create"> & {
@@ -66,14 +67,14 @@ function ExistingTaskEditor({ id, ...props }: TaskFormProps & { id: string }) {
   const { finish } = props;
   const { read, retry } = useRead(obtainTask, id);
   if (read.status === "ready") return <TaskForm {...props} task={read.data} />;
-  return <TaskDialog title="Edit task" onClose={() => finish()}>
+  return <TaskDialog title={props.readOnly ? "Saved task" : "Edit task"} onClose={() => finish()}>
     <p role="status">{read.status === "failed" ? "Could not load the saved task." : "Loading task…"}</p>
     {read.status === "failed" && <button onClick={retry}>Retry task read</button>}
     <button onClick={() => finish()}>Cancel</button>
   </TaskDialog>;
 }
 
-function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, knownTags = [] }: TaskFormProps & { task?: TaskFields }) {
+function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly = false, create, knownTags = [] }: TaskFormProps & { task?: TaskFields }) {
   const [initial] = useState(() => initialFields(task));
   const [fields, setFields] = useState(initial);
   const [child, setChild] = useState("");
@@ -121,7 +122,7 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, k
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (lock.current || blocked || deleting) return;
+    if (lock.current || blocked || deleting || readOnly) return;
     if (!fields.title.trim()) { setError("Task title is required."); return; }
     const body: Partial<NewTask> = {};
     const title = fields.title.trim();
@@ -176,10 +177,10 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, k
     finally { lock.current = false; setBusy(false); }
   }
 
-  const deleteAction = task && !savedParent && <button type="button" disabled={busy || blocked}
+  const deleteAction = !readOnly && task && !savedParent && <button type="button" disabled={busy || blocked}
     onClick={() => { setError(""); setDeleting(true); }}>Delete task</button>;
 
-  return <TaskDialog title={deleting ? "Delete task?" : task ? "Edit task" : "Create task"} onClose={close} busy={busy}
+  return <TaskDialog title={readOnly ? "Saved task" : deleting ? "Delete task?" : task ? "Edit task" : "Create task"} onClose={close} busy={busy}
     className={deleting ? undefined : "task-editor-dialog"}>
     <SaveShortcut className={deleting ? undefined : "task-editor-content"} submit={() => form.current?.requestSubmit()}>
       {deleting ? <>
@@ -188,7 +189,7 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, k
           <button onClick={() => void remove()} disabled={busy || blocked}>Confirm delete</button></div>
       </> : <form ref={form} className="task-editor-form" onSubmit={save}>
         <div className="task-editor-scroll tasks-fields">
-          <fieldset className="task-editor-basics tasks-fields" disabled={busy || blocked || Boolean(savedParent)}>
+          <fieldset className="task-editor-basics tasks-fields" disabled={readOnly || busy || blocked || Boolean(savedParent)}>
             <TaskTagInput label="Task title" value={fields.title} change={value => change("title", value)} tags={knownTags} inTitle />
             {!task && <p className="muted task-editor-example">Quick add: <code>Prepare notes [45m] #writing !high</code></p>}
             <TaskTagInput label="Default tags" value={fields.tags} change={value => change("tags", value)} tags={knownTags} />
@@ -199,7 +200,7 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, k
           </fieldset>
           <details className="task-editor-section" ref={details} open={task ? true : undefined}>
             <summary>More task details</summary>
-            <fieldset className="tasks-fields" disabled={busy || blocked || Boolean(savedParent)}>
+            <fieldset className="tasks-fields" disabled={readOnly || busy || blocked || Boolean(savedParent)}>
               <label>Description<textarea className="task-editor-description" rows={2} value={fields.description}
                 onChange={event => change("description", event.target.value)} /></label>
               <div className="task-editor-pair">
@@ -213,9 +214,9 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, k
               {input("attachments", "Attachments / links")}
             </fieldset>
           </details>
-          <details className="task-editor-section">
+          {!hostedTaskWorkspace && <details className="task-editor-section">
             <summary>Recurrence, review &amp; color</summary>
-            <fieldset className="tasks-fields" disabled={busy || blocked || Boolean(savedParent)}>
+            <fieldset className="tasks-fields" disabled={readOnly || busy || blocked || Boolean(savedParent)}>
               <div className="task-editor-settings">
                 <label className="tasks-check"><input type="checkbox" checked={fields.recurring} onChange={event => change("recurring", event.target.checked)} /> Recurring</label>
                 <label className="tasks-check"><input type="checkbox" checked={fields.review} onChange={event => change("review", event.target.checked)} /> Require review</label>
@@ -224,8 +225,8 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, k
               {fields.recurring && choices("preset", "Recurrence frequency", initial.preset === "custom" ? [...presets, "custom"] : presets)}
               {fields.color !== "auto" && <label>Task color<input type="color" value={/^#[\da-f]{6}$/i.test(fields.color) ? fields.color : "#7c3aed"} onChange={event => change("color", event.target.value)} /></label>}
             </fieldset>
-          </details>
-          <details className="task-editor-section" open={task ? true : undefined}>
+          </details>}
+          {!hostedTaskWorkspace && <details className="task-editor-section" open={task ? true : undefined}>
             <summary>Subtasks{queue.length > 0 && ` (${queue.length})`}</summary>
             <fieldset className="tasks-fields" disabled={busy || blocked}>
               <label>Subtask title<input value={child} onChange={event => setChild(event.target.value)} onKeyDown={event => {
@@ -235,15 +236,15 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, create, k
               <ul>{queue.map((row, i) => <li key={i}>{row.title}{row.id ? " (saved)" : <button type="button" onClick={() => setQueue(rows => rows.filter((_, index) => index !== i))} aria-label={`Remove queued ${row.title}`}>Remove</button>}</li>)}</ul>
               <p className="muted">Queued until Save. Children use the saved parent’s tags and category.</p>
             </fieldset>
-          </details>
+          </details>}
           {deleteAction && <div className="task-editor-delete-phone">{deleteAction}</div>}
         </div>
         <div className="task-editor-footer">
           {error && <p role="alert">{error}</p>}
           <div className="tasks-actions">
             {deleteAction && <span className="task-editor-delete-desktop">{deleteAction}</span>}
-            <button type="button" disabled={busy} onClick={close}>{blocked ? "Close" : "Cancel"}</button>
-            <button type="submit" className="tasks-primary" disabled={busy || blocked}>{busy ? "Saving…" : savedParent ? "Retry unsaved subtasks" : "Save task"}</button>
+            <button type="button" disabled={busy} onClick={close}>{readOnly || blocked ? "Close" : "Cancel"}</button>
+            {!readOnly && <button type="submit" className="tasks-primary" disabled={busy || blocked}>{busy ? "Saving…" : savedParent ? "Retry unsaved subtasks" : "Save task"}</button>}
           </div>
         </div>
       </form>}
