@@ -224,3 +224,42 @@ def test_rule_revision_and_restore_preserve_moved_skip_and_linked_history_after_
             ).to_be_visible()
             expect(plan_entries(page, view, "Anchors159")).to_have_count(0)
         assert page.request.get(work_path).json() == before_work
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_negative_effective_recurrence_duration_is_refused_without_losing_editor_draft(
+    recurrence_runtime_url, tmp_path, width
+):
+    with hosted_task_browser(recurrence_runtime_url, tmp_path, width=width) as (page, origin, restart):
+        page.goto(origin + "/tasks-preview?view=grouped")
+        page.get_by_role("button", name="Create task", exact=True).click()
+        editor = page.get_by_role("dialog", name="Create task", exact=True)
+        editor.get_by_label("Task title", exact=True).fill("Invalid duration159")
+        editor.get_by_label("Estimated duration", exact=True).fill("-5m")
+        editor.get_by_text("More task details", exact=True).click()
+        editor.get_by_label("Target day", exact=True).fill("2090-05-04")
+        editor.get_by_text("Recurrence", exact=True).click()
+        editor.get_by_label("Recurring", exact=True).check()
+        with page.expect_response(
+            lambda response: response.request.method == "POST" and response.url == origin + "/api/tasks"
+        ) as refused:
+            editor.get_by_role("button", name="Save task", exact=True).click()
+        assert refused.value.status == 400
+        expect(editor.get_by_role("alert")).to_contain_text("Recurrence duration must be positive")
+        expect(editor.get_by_label("Estimated duration", exact=True)).to_have_value("-5m")
+        expect(editor.get_by_label("Recurring", exact=True)).to_be_checked()
+        assert page.request.get(origin + "/api/tasks?status=all").json() == []
+        assert (
+            page.request.get(origin + "/agenda?start=2090-05-04T00:00:00Z&end=2090-05-08T00:00:00Z").json()["items"]
+            == []
+        )
+        editor.get_by_label("Estimated duration", exact=True).fill("60m")
+        editor.get_by_role("button", name="Save task", exact=True).click()
+        expect(editor).to_have_count(0)
+        saved = page.request.get(origin + "/api/tasks?status=all").json()
+        assert len(saved) == 1 and saved[0]["recurrence_duration_minutes"] == 60
+        restart()
+        page.reload()
+        expect(page.get_by_role("article", name="Invalid duration159", exact=True)).to_be_visible()
+        rows = page.request.get(origin + "/agenda?start=2090-05-04T00:00:00Z&end=2090-05-08T00:00:00Z").json()["items"]
+        assert len(rows) == 4 and all(row["is_virtual"] for row in rows)

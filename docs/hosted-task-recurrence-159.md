@@ -81,3 +81,49 @@ existing task management and existing recurring occurrence probes, all browser f
 Vite build, all **89 frontend tests**, changed-Python Ruff/format and whitespace checks passed.
 No full Python/legacy-JS suite was run in this bounded worker handoff. Fresh independent review
 and the parent's final integrated full-suite/release gates remain required.
+
+### Independent-review repairs: immutable anchors and positive duration
+
+The initial `cab79718` candidate was independently blocked on two defects, not accepted as complete:
+existing hosted task requests could clear/change an established DTSTART, and a negative estimate
+could default a newly active recurrence to a negative duration while returning success with no
+projections. Both defects were reproduced through the approved public seams before fixing them.
+
+Hosted validation now rejects null, changed-instant and changed-subsecond established anchors before
+writing. Offset-equivalent timestamps are compared in UTC and accepted without changing the saved
+anchor, projections or captured-plan revisions. An unset anchor can still be established/derived on
+first activation through the existing model. This guard applies whether the established series is
+active or paused; it does not add a re-anchor operation.
+
+New activations/creates and explicitly submitted recurrence fields validate their effective positive
+occurrence duration using the existing normalizer. Explicit numeric zero/negative durations refuse
+rather than silently defaulting; omitted/null duration may use a positive domain default. Candidate
+title parsing also calls the same shared quick-add/estimate helpers as the writer, so a valid title
+estimate is honored rather than validating a different effective duration. Negative estimates on
+ordinary tasks, unrelated edits of unchanged legacy duration and pause-only actions retain their
+existing behavior. All production edits for these repairs are confined to `HostedTaskService`;
+SQLite recurrence/model behavior is unchanged.
+
+Public API tests now reject anchor changes atomically with unchanged workspace revision, projections,
+moved Original/current plans, skipped anchors and explicit historical work links. They cover first
+anchor establishment, equivalent offsets, refused numeric/effective duration, allowed defaults and
+legacy/unrelated/pause behavior. A controlled wall clock places the moved/skip fixture within the
+400-day reconciliation horizon. A separate SQLite/PostgreSQL fixture visibly detaches an obsolete
+future legacy override when changing daily to weekly, preserves its row, then re-adopts its exact
+anchor when restoring daily. Its public occurrence lookup would remain occupied, and the assertion
+would fail, if the fixture lay outside that cleanup horizon.
+
+Built Chromium desktop/390px tests first observed the invalid negative-estimate recurring create
+returning 201, then verify 400, an intact editable draft and zero saved tasks/projections. Correcting
+the estimate saves one projecting series that survives real process replacement. No response-success
+fakes or provider calls are used. Red receipts also captured the anchor-clear acceptance and numeric
+0/-5 duration acceptance before their respective guards. A 15-second orchestration command timeout
+interrupted an initial combined check; its partial output is not counted as a pass.
+
+Repair checks on the final source revision: **167 focused API/core/service tests passed, 1 opt-in
+browser skipped, 4 inherited SQLite serialization warnings** across the same six files as above.
+Browser-enabled composition: **12 passed** (six recurrence, four task-management, two existing
+occurrence-edit cases), on dedicated disposable PostgreSQL and Chromium. TypeScript, generated-client
+freshness, six focused hosted frontend contracts, Vite build, changed-Python Ruff/format and whitespace
+passed. No full-suite, integration-worktree edit, cloud/issue write or push was performed. These repair
+receipts do not substitute for fresh independent re-review or the parent's final candidate gates.

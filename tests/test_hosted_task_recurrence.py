@@ -94,12 +94,16 @@ def test_create_native_task_recurrence_reopens_rule_and_projects_without_saved_s
     assert client.get("/api/tasks/" + saved["id"]).json() == read
 
 
-def test_future_rule_changes_and_restore_keep_moved_skipped_anchors_originals_and_explicit_work(recurrence_tasks):
+def test_future_rule_changes_and_restore_keep_moved_skipped_anchors_originals_and_explicit_work(
+    recurrence_tasks, monkeypatch
+):
     from datetime import datetime
     from uuid import uuid4
 
     from timetrace.db.models import Session as Work
 
+    # Keep these anchors inside the reconciliation horizon, not decades beyond its cleanup branch.
+    monkeypatch.setattr("timetrace.services.recurrence_service._now_naive", lambda: datetime(2090, 5, 1))
     client, engine = recurrence_tasks
     task = create_series(client)
     path = "/api/tasks/" + task["id"]
@@ -140,6 +144,28 @@ def test_future_rule_changes_and_restore_keep_moved_skipped_anchors_originals_an
     history_path = "/agenda?start=2020-05-04T00:00:00Z&end=2020-05-05T00:00:00Z"
     before_history = client.get(history_path).json()
     assert len(before_history["items"]) == 1
+    if engine.dialect.name == "postgresql":
+        before_task = client.get(path).json()
+        before_rows = projections(client)
+        before_plan = client.get("/scheduled-sessions/" + moved["id"]).json()
+        revision = precondition(client)
+        for anchor in (None, "2090-05-04T10:00:00Z", "2090-05-04T09:00:00.001Z"):
+            refused = client.put(
+                path, json={"recurrence_dtstart": anchor, "description": "Must not save"}, headers=revision
+            )
+            assert refused.status_code == 400, refused.text
+            assert precondition(client) == revision
+            assert client.get(path).json() == before_task
+            assert projections(client) == before_rows
+            assert client.get("/scheduled-sessions/" + moved["id"]).json() == before_plan
+            assert client.get(work_path).json() == before_work
+            assert client.get(history_path).json()["items"] == before_history["items"]
+            assert client.get(skip_path).status_code == 404
+        equivalent = client.put(path, json={"recurrence_dtstart": "2090-05-04T11:00:00+02:00"}, headers=revision)
+        assert equivalent.status_code == 200, equivalent.text
+        assert client.get(path).json() == before_task
+        assert projections(client) == before_rows
+        assert client.get("/scheduled-sessions/" + moved["id"]).json() == before_plan
     for rule in ("weekly", "daily"):
         saved = client.put(path, json={"recurrence_rule": rule}, headers=precondition(client))
         assert saved.status_code == 200, saved.text
@@ -228,3 +254,180 @@ def test_hosted_rejects_explicit_invalid_paused_rules_and_unknown_presets(recurr
             assert refused.status_code == 400, refused.text
             assert client.get(path).json() == before
             assert projections(client) == []
+
+
+@pytest.mark.parametrize("duration", [0, -5])
+def test_hosted_refuses_explicit_nonpositive_duration_without_replacing_it_with_a_default(
+    recurrence_runtime_url, duration
+):
+    with TestClient(create_hosted_app(recurrence_runtime_url, workspace_ui=True)) as client:
+        revision = precondition(client)
+        refused = client.post(
+            "/api/tasks",
+            json={
+                "title": "Invalid duration159",
+                "is_recurring": True,
+                "recurrence_rule": "daily",
+                "estimated_minutes": 60,
+                "recurrence_duration_minutes": duration,
+            },
+        )
+        assert refused.status_code == 400, refused.text
+        assert client.get("/api/tasks?status=all").json() == []
+        assert precondition(client) == revision
+        task = create_series(client)
+        path = "/api/tasks/" + task["id"]
+        before = client.get(path).json()
+        rows = projections(client)
+        revision = precondition(client)
+        refused = client.put(
+            path, json={"recurrence_duration_minutes": duration, "description": "Must not save"}, headers=revision
+        )
+        assert refused.status_code == 400, refused.text
+        assert client.get(path).json() == before
+        assert projections(client) == rows
+        assert precondition(client) == revision
+
+
+def test_hosted_activation_validates_effective_duration_but_ordinary_negative_estimates_and_defaults_still_work(
+    recurrence_runtime_url,
+):
+    with TestClient(create_hosted_app(recurrence_runtime_url, workspace_ui=True)) as client:
+        created = client.post(
+            "/api/tasks",
+            json={
+                "title": "Ordinary159",
+                "estimated_minutes": -5,
+                "assigned_date": "2090-05-04",
+            },
+        )
+        assert created.status_code == 201
+        path = "/api/tasks/" + created.json()["id"]
+        before = client.get(path).json()
+        refused = client.put(
+            path, json={"is_recurring": True, "description": "Must not save"}, headers=precondition(client)
+        )
+        assert refused.status_code == 400, refused.text
+        assert client.get(path).json() == before
+        assert projections(client) == []
+        saved = client.put(path, json={"is_recurring": True, "estimated_minutes": 60}, headers=precondition(client))
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["recurrence_duration_minutes"] == 60
+        assert len(projections(client)) == 4
+        defaulted = client.post(
+            "/api/tasks",
+            json={
+                "title": "Positive default159 [45m]",
+                "estimated_minutes": -5,
+                "is_recurring": True,
+                "recurrence_duration_minutes": None,
+                "assigned_date": "2090-05-04",
+                "recurrence_timezone": "UTC",
+            },
+        )
+        assert defaulted.status_code == 201, defaulted.text
+        assert defaulted.json()["estimated_minutes"] == defaulted.json()["recurrence_duration_minutes"] == 45
+
+
+@pytest.mark.parametrize("anchor", [None, "2090-05-04T11:00:00+02:00"])
+def test_hosted_allows_first_anchor_establishment_and_normalizes_an_equivalent_offset(recurrence_runtime_url, anchor):
+    with TestClient(create_hosted_app(recurrence_runtime_url, workspace_ui=True)) as client:
+        created = client.post(
+            "/api/tasks", json={"title": "First anchor159", "assigned_date": "2090-05-04", "recurrence_timezone": "UTC"}
+        )
+        assert created.status_code == 201 and created.json()["recurrence_dtstart"] is None
+        path = "/api/tasks/" + created.json()["id"]
+        saved = client.put(
+            path, json={"is_recurring": True, "recurrence_dtstart": anchor}, headers=precondition(client)
+        )
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["recurrence_dtstart"].startswith("2090-05-04T09:00:00")
+        before = client.get(path).json()
+        rows = projections(client)
+        equivalent = client.put(
+            path, json={"recurrence_dtstart": "2090-05-04T05:00:00-04:00"}, headers=precondition(client)
+        )
+        assert equivalent.status_code == 200, equivalent.text
+        assert client.get(path).json() == before
+        assert projections(client) == rows
+
+
+def test_hosted_unrelated_edit_and_pause_do_not_reject_unedited_legacy_duration(recurrence_runtime_url, pg_engine):
+    from datetime import datetime
+
+    from timetrace.db.models import Task
+
+    with Session(pg_engine) as db:
+        task = Task(
+            title="Legacy duration159",
+            is_recurring=True,
+            recurrence_rule="daily",
+            recurrence_rrule="FREQ=DAILY",
+            recurrence_dtstart=datetime(2090, 5, 4, 9),
+            recurrence_timezone="UTC",
+            recurrence_duration_minutes=-5,
+            estimated_minutes=-5,
+        )
+        db.add(task)
+        db.commit()
+        path = "/api/tasks/" + task.id
+    with TestClient(create_hosted_app(recurrence_runtime_url, workspace_ui=True)) as client:
+        edited = client.put(path, json={"description": "Ordinary legacy edit"}, headers=precondition(client))
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["recurrence_duration_minutes"] == -5
+        before = client.get(path).json()
+        for fields in ({"recurrence_rule": "weekly"}, {"recurrence_duration_minutes": None}):
+            refused = client.put(path, json={**fields, "description": "Must not save"}, headers=precondition(client))
+            assert refused.status_code == 400, refused.text
+            assert client.get(path).json() == before
+        paused = client.put(path, json={"is_recurring": False}, headers=precondition(client))
+        assert paused.status_code == 200, paused.text
+        before = client.get(path).json()
+        refused = client.put(path, json={"is_recurring": True}, headers=precondition(client))
+        assert refused.status_code == 400, refused.text
+        assert client.get(path).json() == before
+
+
+def test_future_legacy_override_is_detached_then_readopted_within_reconciliation_horizon(recurrence_tasks, monkeypatch):
+    from datetime import datetime
+
+    from timetrace.db.models import RecurrenceException
+    from timetrace.db.models import Session as Work
+
+    monkeypatch.setattr("timetrace.services.recurrence_service._now_naive", lambda: datetime(2090, 5, 1))
+    client, engine = recurrence_tasks
+    task = create_series(client)
+    path = "/api/tasks/" + task["id"]
+    third = projections(client)[2]
+    with Session(engine) as db:
+        legacy = Work(
+            task_id=task["id"],
+            kind="legacy_uncertain",
+            start_time=datetime(2090, 5, 6, 9),
+            end_time=datetime(2090, 5, 6, 10),
+            duration_seconds=3600,
+            notes="Recurring: Survey159",
+        )
+        db.add(legacy)
+        db.flush()
+        db.add(
+            RecurrenceException(
+                task_id=task["id"], occurrence_start=datetime(2090, 5, 6, 9), kind="override", session_id=legacy.id
+            )
+        )
+        db.commit()
+        legacy_id = legacy.id
+    occurrence_path = "/agenda/occurrences/" + third["id"]
+    occupant = client.get(occurrence_path).json()
+    assert occupant["id"] == legacy_id and occupant["series_task_id"] == task["id"]
+    saved = client.put(path, json={"recurrence_rule": "weekly"}, headers=precondition(client))
+    assert saved.status_code == 200, saved.text
+    assert client.get(occurrence_path).status_code == 404
+    detached = next(row for row in projections(client) if row["id"] == legacy_id)
+    assert detached["kind"] == "legacy_uncertain" and "series_task_id" not in detached
+    assert detached["start_time"] == "2090-05-06T09:00:00Z"
+    restored = client.put(path, json={"recurrence_rule": "daily"}, headers=precondition(client))
+    assert restored.status_code == 200, restored.text
+    assert client.get(occurrence_path).json() == occupant
+    assert [row["id"] for row in projections(client)].count(legacy_id) == 1
+    assert third["id"] not in [row["id"] for row in projections(client)]
