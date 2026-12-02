@@ -1,10 +1,10 @@
 # Full-app hosted Preview: parity checklist (#73)
 
-The hosted Preview will reuse the existing React pages. Do not mount the SQLite daemon on Vercel, or expose an editor whose writes are not supported. The live `dev` Git deployment is still the protected synthetic v1 API (timers, receipts, and a bounded report). No real-data cutover, offline capture, or multi-user rollout is included. The [#154 release-disposition inventory and acceptance matrix](hosted-release-dispositions.md) records the candidate deferrals for Google Calendar, Assistant, raw SQL widgets and daemon/OS-only behavior, with actual route/UI seams and outstanding fail-closed checks. Supported interactive focus/in-app timer notices remain #150 work; they are not blanket-deferred with unattended/native delivery. The inventory does not establish full-app UI gating or acceptance; the bounded local-only #139 capability below does not qualify those release gates.
+The hosted Preview will reuse the existing React pages. Do not mount the SQLite daemon on Vercel, or expose an editor whose writes are not supported. The live `dev` Git deployment is still the protected synthetic v1 API (timers, receipts, and a bounded report). No real-data cutover, offline capture, or multi-user rollout is included. The [#154 release-disposition inventory and acceptance matrix](hosted-release-dispositions.md) records the candidate deferrals for Google Calendar, Assistant, raw SQL widgets and daemon/OS-only behavior, with actual route/UI seams and outstanding fail-closed checks. Supported interactive focus/in-app timer notices remain #150 work; they are not blanket-deferred with unattended/native delivery. The inventory does not establish full-app UI gating or acceptance; the bounded local-only #139 and #143 capabilities below do not qualify those release gates.
 
 ## Workspace reads (v2, local qualification only)
 
-- Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local Tasks slice below adds only ordinary task create/read and its bounded browser shell.
+- Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local workspace adds ordinary task create/read and the separately bounded [#143 all-day workflow](hosted-all-day-events-143.md); neither enables the full Calendar or Agenda editor.
 - Calendar keeps the distinction between recorded work, uncertain legacy entries, persisted native plans and live projected occurrences. A moved occurrence retains its original anchor, skipped occurrences stay absent, and the same projection identity can be opened directly. PostgreSQL uses a repeatable, read-only snapshot for the Agenda range and task totals/detail; native reads do not query or expose Google state.
 - The additive PostgreSQL migration preserves existing v1 records and custom statuses, and seeds normal board statuses only when the status table is empty. The hosted app enforces its exact schema revision. The old v1 app will reject a v2 database: **do not run this migration against the deployed Preview in place**. Use an isolated synthetic database or branch to qualify the complete workspace, then use an explicit deployment switch; keep a matched v1 app/database pair for rollback. The optional `deploy/vercel/preview-workspace-read-grants.sql` grants only SELECT on the added tables to the existing restricted role.
 - The parity fixture compares JSON from the existing SQLite ASGI app and hosted PostgreSQL app on the same IDs and synthetic values. It includes a parent and subtask, a fractional-duration saved plan, recorded work, a task review with rating, a skipped occurrence, a moved occurrence and an unmaterialized occurrence. It checks read-back via exact links, absence of workspace writes and no read-side materialization. A separate test checks fresh schema startup, and v1 → v2 upgrade, preservation of a custom status and rerunning the migration.
@@ -25,14 +25,14 @@ status management/movement/dragging, deletion, subtasks, recurrence, scheduling,
 navigation, Google, Assistant, Notifications and timer providers. Ordinary title estimates, tags,
 priority and description syntax remain native. Subtask/recurrence requests and hourly target-title
 scheduling are refused before writes, not accepted as no-ops. Other workspace writers remain
-unmounted. No auxiliary fake-success endpoints are needed. Assets are restricted to the built
+unmounted except for separately listed slices below. No auxiliary fake-success endpoints are needed. Assets are restricted to the built
 bundle and appearance/dialog helpers, with resolved-path containment checks.
 
 This flag is **not a hosted release capability**: combining it with `preview_origin` is refused,
 and the Vercel entrypoint is unchanged/API-only. Bind the qualification process to loopback only;
 this slice adds no authentication and must not be exposed to the internet. Cloud Preview and
-Production, broader editing, multi-device recovery, all-day events, Preferences persistence and
-owner acceptance remain unqualified. Lost create acknowledgments are not idempotent receipts;
+Production, broader task editing, multi-device recovery, full Calendar integration, Preferences
+persistence and owner acceptance remain unqualified. Lost create acknowledgments are not idempotent receipts;
 the retained editor blocks uncertain writes rather than claiming exactly-once creation.
 
 ### Reproduce the disposable qualification
@@ -75,6 +75,15 @@ and values after reload and actual process replacement, observed exactly one POS
 no page errors or failed HTTP responses. The role was denied UPDATE, DELETE and CREATE TABLE;
 a role without INSERT got a visible 503 and no saved task. Existing datetime serialization and
 field-alias warnings remain; this is not a full-suite or whole-app/cloud qualification.
+
+## Local all-day events (#143)
+
+The opt-in local workspace also serves `/all-day-events-preview`, reusing the existing React
+all-day list/editor and authoritative `AllDayEventService` through the real `/all-day-events`
+routes. Its separate capability marker omits unsupported Calendar, Google and timer providers.
+The default hosted API and deployed Preview remain unchanged/API-only. See the
+[qualification receipt and migration ordering](hosted-all-day-events-143.md) for the additive
+`0003_all_day_143` schema, restricted-role grants, built-browser checks and explicit release limits.
 
 ## Full-app acceptance before release
 

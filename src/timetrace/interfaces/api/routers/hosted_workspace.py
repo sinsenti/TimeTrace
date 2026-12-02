@@ -21,6 +21,15 @@ def tasks_redirect():
 
 @router.get("/tasks-preview")
 def tasks_shell():
+    return workspace_shell("hosted-task-create-read")
+
+
+@router.get("/all-day-events-preview")
+def all_day_events_shell():
+    return workspace_shell("hosted-all-day-events")
+
+
+def workspace_shell(capability: str):
     index = Path(web.STATIC_DIR) / "react-agenda" / "index.html"
     if not index.is_file():
         raise HTTPException(503, "Build the React UI before running local qualification.")
@@ -31,9 +40,7 @@ def tasks_shell():
         lambda match: match[0] if match[1] in _SHARED_ASSETS or match[1].startswith("react-agenda/") else "",
         html,
     )
-    return HTMLResponse(
-        html.replace("</head>", '<meta name="timetrace-workspace" content="hosted-task-create-read"></head>')
-    )
+    return HTMLResponse(html.replace("</head>", f'<meta name="timetrace-workspace" content="{capability}"></head>'))
 
 
 @router.get("/static/{file_path:path}")

@@ -1,13 +1,14 @@
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { previewRoutes } from "./preview-routes";
-import { hostedTaskWorkspace } from "./hosted-workspace";
+import { hostedAllDayWorkspace, hostedTaskWorkspace } from "./hosted-workspace";
 import "./styles.css";
 import { GoogleProvider } from "./google/state";
 import { TimerWorkspaceProvider } from "./timer-workspace";
 import "./google/google.css";
 
 const pages = {
+  "/all-day-events-preview": lazy(() => import("./all-day-events-page")),
   [previewRoutes.agenda.preview]: lazy(() => import("./agenda-page")),
   [previewRoutes.calendar.preview]: lazy(() => import("./calendar/page")),
   [previewRoutes.tasks.preview]: lazy(() => import("./tasks/page")),
@@ -22,5 +23,5 @@ const pages = {
 const path = location.pathname as keyof typeof pages;
 const Page = pages[path] ?? pages[previewRoutes.agenda.preview]; // Vite's local root opens Agenda.
 createRoot(document.getElementById("root")!).render(<Suspense fallback={<main><p role="status">Loading TimeTrace…</p></main>}>
-  {hostedTaskWorkspace ? <Page /> : <GoogleProvider><TimerWorkspaceProvider><Page /></TimerWorkspaceProvider></GoogleProvider>}
+  {hostedTaskWorkspace || hostedAllDayWorkspace ? <Page /> : <GoogleProvider><TimerWorkspaceProvider><Page /></TimerWorkspaceProvider></GoogleProvider>}
 </Suspense>);
