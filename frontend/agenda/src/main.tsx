@@ -8,6 +8,7 @@ import { TimerWorkspaceProvider } from "./timer-workspace";
 import "./google/google.css";
 
 const pages = {
+  "/all-day-events-preview": lazy(() => import("./all-day-events-page")),
   [previewRoutes.agenda.preview]: lazy(() => import("./agenda-page")),
   [previewRoutes.calendar.preview]: lazy(() => import("./calendar/page")),
   [previewRoutes.tasks.preview]: lazy(() => import("./tasks/page")),

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { LocalEventList, useLocalEvents } from "./all-day-events";
 import { CalendarGrid } from "./calendar/schedule";
 import { calendarReadKey, readCalendar } from "./calendar/data";
 import { calendarContext, calendarRange, viewLabels, type CalendarView } from "./calendar/context";
@@ -39,6 +40,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const launcher = useRef<HTMLButtonElement>(null);
   const selectedButton = useRef<HTMLButtonElement>(null);
   const range = calendarRange(context.date, mode === "agenda" ? "timeGridDay" : context.view, 1);
+  const local = useLocalEvents(range.startDay, range.endDay);
   const windowRead = useRead(readCalendar, calendarReadKey(range, version));
   const exact = useRead(readExactPlan, JSON.stringify([context.entry, version]));
   const hold = usePlanSafetyHold();
@@ -68,7 +70,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   return <main className="agenda-page">
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
     <section className="panel" aria-label="Native planning">
-      <p>Local PostgreSQL qualification: native plans only. Recurrence, Google, recording, timers and other pages are unavailable.</p>
+      <p>Local PostgreSQL qualification: native plans and date-only events. Plan recurrence, Google and recording are unavailable. Timer controls are available on Tasks.</p>
       <label>Local date<input type="date" value={context.date} onChange={event => {
         const date = parseLocalDay(event.currentTarget.value);
         if (date) {
@@ -85,16 +87,20 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
         setIntent({ action: "create", launcher: event.currentTarget });
       }}>Plan session</button>
       <button type="button" onClick={() => refresh()}>Refresh plans</button>
+      <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>
       <PlanRecovery {...hold} acknowledge={result => {
         if (result.removedId === context.entry) select(null);
         refresh(result.saved);
       }} />
     </section>
+    {local.error}
+    {mode === "agenda" && <section aria-label="All day"><h2>All day</h2>
+      <LocalEventList events={local.events} inspect={local.inspect} /></section>}
     {windowRead.read.status === "loading" && <p role="status">Loading native plans…</p>}
     {windowRead.read.status === "failed" && <p role="alert">Could not load plans. <button onClick={windowRead.retry}>Retry plans</button></p>}
     {data && (mode === "calendar" ? <CalendarGrid context={context} range={range} firstDay={1} slotMinutes={15}
       autoScroll={false} rows={rows} titles={data.task_titles} live={[]} ghosts={[]} taskPaints={new Map()}
-      googleEvents={[]} inspectGoogle={() => {}} localEvents={[]} inspectLocal={() => {}}
+      googleEvents={[]} inspectGoogle={() => {}} localEvents={local.events} inspectLocal={local.inspect}
       scrollNow={0} keyboard={false} mobile={matchMedia("(max-width: 44rem)").matches}
       inspect={id => select(id)} /> : <LedgerEntries items={rows} titles={data.task_titles} day={context.date}
         selection={context.entry} selectedButton={selectedButton} onSelect={select} chronological
@@ -115,6 +121,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       </>}
       {!context.entry && <p>Select a native plan to inspect it.</p>}
     </section>
+    {local.dialog}
     {intent?.action === "create" && <PlanCreate day={context.date} launcher={intent.launcher} close={() => setIntent(undefined)} acknowledge={refresh} />}
     {intent?.action === "edit" && intent.plan && <PlanEdit plan={intent.plan} title={title} launcher={intent.launcher}
       close={() => setIntent(undefined)} acknowledge={refresh} />}

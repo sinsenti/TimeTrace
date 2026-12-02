@@ -47,6 +47,7 @@ def calendar_redirect(request: Request):
 @router.get("/tasks-preview")
 @router.get("/agenda-preview")
 @router.get("/calendar-preview")
+@router.get("/all-day-events-preview")
 def workspace_shell():
     index = Path(web.STATIC_DIR) / "react-agenda" / "index.html"
     if not index.is_file():

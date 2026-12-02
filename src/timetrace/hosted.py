@@ -158,9 +158,11 @@ def create_hosted_app(
     app.add_api_route("/analytics/query", run_analytics_query, methods=["POST"], response_model=AnalyticsQueryResponse)
 
     if workspace_ui:
+        from timetrace.interfaces.api.routers.all_day_events import router as all_day_events_router
         from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
 
         app.include_router(workspace_router)
+        app.include_router(all_day_events_router)
 
         @app.post("/api/tasks", response_model=Task, status_code=201)
         def create_workspace_task(task: TaskCreate, db: Session = Depends(get_session)):
