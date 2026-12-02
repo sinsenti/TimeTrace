@@ -696,9 +696,8 @@ class MultipleTimerService:
 
     def mutate(self, action, timer_id, payload, *, _evaluation=None):
         if self.postgres:
-            if (
-                action not in ("start", "stop", "pause", "resume", "stop_review", "stop_commit")
-                or payload.get("scheduled_session_id") is not None
+            if action not in ("start", "stop", "pause", "resume", "stop_review", "stop_commit") or (
+                action != "stop_commit" and payload.get("scheduled_session_id") is not None
             ):
                 raise TimerError("Hosted timers support unlinked Start, Pause, Resume, direct Stop and reviewed Stop.")
             if action in ("pause", "resume") and (not timer_id or type(payload.get("expected_revision")) is not int):

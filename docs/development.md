@@ -22,6 +22,8 @@ Current entry points and implementations include:
   Hosted qualification has a separate [parity checklist](research/hosted-workspace-parity.md) and
   [release-disposition contract](research/hosted-release-dispositions.md) for deferred features;
   local delivery does not establish hosted route support or UI gating.
+  [Local hosted reviewed Stop](research/hosted-stop-review-145.md) qualifies the existing Stop
+  review/receipt workflow on disposable PostgreSQL; it does not enable cloud routes or manual entry.
 - [React Tasks](react-tasks-preview.md) includes Kanban, Grouped and Outline with scoped scheduling
   and the retained task inspector.
 - [Browser Preferences](react-preferences-preview.md) is available through `/settings`. The old
