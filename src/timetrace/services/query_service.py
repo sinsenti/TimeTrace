@@ -379,8 +379,12 @@ class QueryService:
     ) -> dict:
         """Internal all-time task scalar; retain public recorded-work date-cap policy."""
         warnings = []
-        tz, name = _resolve_timezone(timezone, warnings)
-        if not _check_localtime_support(self.db):
+        if self.db.get_bind().dialect.name == "postgresql":
+            name = timezone or "UTC"
+            tz = reporting_timezone(name)
+        else:
+            tz, name = _resolve_timezone(timezone, warnings)
+        if self.db.get_bind().dialect.name == "sqlite" and not _check_localtime_support(self.db):
             warnings.append("This SQLite build does not support localtime; frozen goal context is unavailable.")
         lower = (
             datetime.combine(start_date, time.min, tz).astimezone(UTC).replace(tzinfo=None)
@@ -413,6 +417,7 @@ class QueryService:
             now_utc=cutoff,
             recorded_work_seconds=True,
             recorded_work_all_time_scalar=True,
+            postgres_spike=self.db.get_bind().dialect.name == "postgresql",
         )
         compiled = compile_query(query, ctx)
         seconds = self.db.exec(text(compiled.sql), params=compiled.params).first()[0]

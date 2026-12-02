@@ -44,6 +44,7 @@ function createFocusController({control,api,notifications=typeof Notification===
                 const [events,cap,defaults]=await Promise.all([api.get('/timer-notifications'),api.get('/timer-notifications/capability'),api.get('/timer-focus/defaults')]);
                 notices=events.notices;capability=cap;
                 if(defaults.sound_enabled&&cap.available&&!cap.sound_supported)deliveryMessage='This desktop server does not advertise sound support; visible notification only.';
+                if(cap.in_app_only)return; // Hosted passive cards never authorize browser/native delivery.
                 for(const n of notices.filter(n=>n.status==='pending'&&!n.acknowledged)){
                     if(cap.available)continue;
                     const browser=notifications?.permission==='granted';

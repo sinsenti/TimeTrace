@@ -1,3 +1,4 @@
+import { hostedWorkspace } from "./hosted-workspace";
 import { useEffect, useState } from "react";
 import { preventRepeatedButtonActivation } from "./agenda-keyboard";
 import { useTimerWorkspace, type ActiveTimer, type TimerController } from "./timer-workspace";
@@ -32,6 +33,7 @@ export function AgendaFocus() {
   useEffect(() => {
     let live = true;
     async function update() {
+      if (hostedWorkspace && document.visibilityState !== "visible") return;
       await focus.refreshNotices();
       if (live) setRead(focus.snapshot());
     }
