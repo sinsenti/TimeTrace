@@ -142,8 +142,8 @@ TIMETRACE_HABITS_BROWSER=1 TIMETRACE_TASK_BROWSER=1 uv run --extra hosted --with
 TDD: the initial local-day/history tests failed on SQLite (ignored effective dates) and PostgreSQL
 (unmounted Habits). Current focused run: **71 Python passed**, including both real Habits browser
 cases and the existing Tasks browser regression; **3 local-day Node tests passed**. Generated
-contract, TypeScript, Vite build, scoped Ruff and whitespace checks passed. The six warnings are
-existing task datetime serialization/field-alias warning classes, not habit failures.
+contract, TypeScript, Vite build, scoped Ruff and whitespace checks passed. The final rerun reported five existing task datetime
+serialization warnings; an earlier run also reported the existing field-alias warning class.
 
 Each Habits browser uses a restricted runtime role, actual built React and real FastAPI/PostgreSQL,
 with no fake API responses. LA's UTC/local day mismatch and DST transition, and Kiritimati's
