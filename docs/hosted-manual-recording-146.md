@@ -31,23 +31,37 @@ Calendar/Agenda consumer owned by #145, not a second manual-recording-only displ
 - `tests/test_hosted_manual_recording.py`: public SQLite/PostgreSQL parity verifies exact
   microsecond endpoints, explicit/no inferred attachment, original/current plan preservation,
   receipt readback/replay, overlap consent, invalid future/taskless association refusal, actual
-  lost-response fault, parallel fresh operations, concurrent exact retry, and receipt-insert
-  failure rolling back work and plan revision. Reads use public endpoints; DDL permission
+  lost-response fault, parallel fresh operations, concurrent exact retry, plan-edit/attachment
+  concurrency, and receipt-insert failure rolling back work and plan revision. Reads use public endpoints; DDL permission
   revocation is the explicit disposable-database fault boundary.
 - `tests/test_hosted_manual_recording_browser.py`: existing loopback/Chromium harness, restricted
   PostgreSQL role and built React. A real overlapping recording requires deliberate approval,
   commits through the real endpoint and loses only its acknowledgment at browser transport.
   A different server process then serves the reloaded page; receipt recovery sends no new POST
   and returns the same saved interval and plan association. No successful domain response is
-  fabricated. Fixtures and readbacks use public APIs. The original missing-button RED and the
-  passing implementation run are separate results.
+  fabricated. A second workflow saves unassigned work and work for a completed task without
+  inferred plan links, then verifies exact saved-row readback after process replacement. Browser
+  inputs exercise exact seconds; public API parity separately proves microsecond preservation.
+  Fixtures and readbacks use public APIs. The original missing-button RED and the passing
+  implementation run are separate results.
 
 Initial API RED: PostgreSQL preview returned 405. Initial API GREEN: 9 focused cases passed
-(including inherited SQLite recording coverage). Expanded API checks: 11 passed. Browser
-workflow: 1 passed with actual Chromium and disposable loopback PostgreSQL. TypeScript check,
-Vite build and scoped Ruff/format/whitespace checks passed after the composition change. An
-intermediate test-harness lifespan mistake failed before the dropped-response assertion; the
-wrapper was corrected to preserve the existing no-lifespan SQLite fixture.
+(including inherited SQLite recording coverage). Final API checks: 12 passed. Combined focused
+checks: 30 passed with 2 existing serialization warnings (11 recording API cases, 2 new Chromium
+workflows, 2 predecessor Calendar/Agenda Chromium workflows, 8 workspace integration cases and
+7 inherited SQLite recording cases). The subsequently added plan-edit race brings recording
+API coverage to 12 cases; it passed in the final API invocation. Separate shared recording/timer
+regressions: 51 passed with 445 existing datetime/serialization warnings. Seven focused
+`work-api` Node tests, generated-client freshness, TypeScript, Vite build and scoped
+Ruff/format/whitespace checks passed. An intermediate test-harness lifespan mistake failed
+before the dropped-response assertion; the wrapper was corrected to preserve the existing
+no-lifespan SQLite fixture.
+
+The own branch incorporates completed integration tips `297ae599` and `6ba426b6`, without writes
+to integration or a sibling merge. Merge conflict resolution only composed the schema import
+union and the shared capability sentence. No #142 source or migration was replaced. The older
+native-plan browser absence assertion now expects the qualified manual launcher; unrelated
+controls remain absent, and both predecessor browser cases pass unchanged workflows.
 
 These are local synthetic checks, not cloud, owner acceptance, authentication or Production
 qualification. Full suites are deliberately not run for this ticket handoff. #145 reviewed-Stop

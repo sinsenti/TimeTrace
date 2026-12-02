@@ -216,7 +216,8 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             assert inspector.get_by_role("button", name="Edit current schedule", exact=True).count() == 0
             page.goto(agenda_link.split("&entry=")[0])
             pw.expect(page.get_by_text("No history or plans for this day.", exact=True)).to_be_visible()
-            for name in ("Record actual work", "Assistant", "Start working", "Extend current schedule"):
+            pw.expect(page.get_by_role("button", name="Record actual work", exact=True)).to_be_enabled()
+            for name in ("Assistant", "Start working", "Extend current schedule"):
                 assert page.get_by_role("button", name=name, exact=True).count() == 0
             assert errors == []
             assert failed == [

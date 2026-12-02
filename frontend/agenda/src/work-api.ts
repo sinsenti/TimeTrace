@@ -1,5 +1,6 @@
 import createClient from "openapi-fetch";
 import type { components, paths } from "./api.generated.ts";
+import { hostedNativePlanning } from "./hosted-workspace.ts";
 
 export type WorkRow = components["schemas"]["AgendaRecordedWorkRead"];
 export type RecordingPreview = components["schemas"]["RecordedWorkPreview"];
@@ -56,6 +57,17 @@ export function createWorkApi(baseUrl: string, fetcher: typeof fetch, storage: (
     recordingAttempt,
     async findTasks(query: string, signal: AbortSignal) {
       if (!query) return null;
+      if (hostedNativePlanning) {
+        const { data, error, response } = await client.GET("/api/tasks", {
+          signal, cache: "no-store", params: { query: { status: "all" } },
+        });
+        if (!response.ok) throw new WorkHttpError(response, error);
+        if (!data) throw new Error("Task registry unavailable.");
+        const titles = new Map(data.map(task => [task.id, task.title]));
+        return { suggestions: data.filter(task => task.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
+          .slice(0, 20).map(task => ({ id: task.id, title: task.title,
+            parent_title: task.parent_id ? titles.get(task.parent_id) ?? null : null })) };
+      }
       const { data, error, response } = await client.GET("/api/tasks/launcher", {
         signal, cache: "no-store", params: { query: { q: query, limit: 20, include_completed: true, view: "priority",
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } },

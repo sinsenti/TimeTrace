@@ -97,3 +97,47 @@ def test_calendar_manual_recording_lost_ack_recovers_without_replay(recording_ru
         assert len([row for row in writes if row == ("POST", origin + "/recorded-work")]) == before + 1
         assert not any("google-calendar" in url for _, url in writes)
         assert errors == []
+
+
+def test_calendar_records_unassigned_and_completed_task_without_inferred_links(recording_runtime_url, tmp_path):
+    from playwright.sync_api import expect
+
+    with hosted_task_browser(recording_runtime_url, tmp_path) as (page, origin, restart):
+        page.set_default_timeout(7000)
+        task = page.request.post(origin + "/api/tasks", data={"title": "Finished fieldwork", "status": "Done"})
+        assert task.status == 201
+        saved = []
+        page.goto(origin + "/calendar-preview?date=2025-01-02&view=timeGridDay")
+        for assigned in (False, True):
+            page.get_by_role("button", name="Record actual work", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Record actual work", exact=True)
+            if assigned:
+                dialog.get_by_label("Find a task for this entry", exact=True).fill("Finished fieldwork")
+                dialog.get_by_role("button", name="Finished fieldwork", exact=False).click()
+            dialog.get_by_label("Recorded start", exact=True).fill("2025-01-02T09:13:27")
+            dialog.get_by_label("Recorded end", exact=True).fill("2025-01-02T09:47:53")
+            dialog.get_by_label("Entry note", exact=True).fill("Assigned entry" if assigned else "Taskless entry")
+            dialog.get_by_role("button", name="Preview recording", exact=True).click()
+            expect(dialog.get_by_role("region", name="Recording preview")).to_contain_text("No plan will be linked.")
+            with page.expect_response(
+                lambda response: response.request.method == "POST" and response.url == origin + "/recorded-work"
+            ) as created:
+                dialog.get_by_role("button", name="Save recorded work", exact=True).click()
+            assert created.value.status == 201
+            row = created.value.json()
+            saved.append(row)
+            expect(dialog).not_to_be_visible()
+            expect(page.get_by_text(row["id"], exact=True)).to_be_visible()
+            assert row["task_id"] == (task.json()["id"] if assigned else None)
+            assert row["scheduled_session_id"] is None
+            assert row["start_time"] == "2025-01-02T09:13:27Z"
+            assert row["end_time"] == "2025-01-02T09:47:53Z"
+        restart()
+        page.reload()
+        expect(page.get_by_role("button", name="Record actual work", exact=True)).to_be_enabled()
+        for row in saved:
+            read = page.request.get(origin + "/recorded-work/" + row["id"]).json()
+            assert {
+                key: read[key] for key in ("id", "start_time", "end_time", "task_id", "scheduled_session_id", "notes")
+            } == {key: row[key] for key in ("id", "start_time", "end_time", "task_id", "scheduled_session_id", "notes")}
+        assert page.request.get(origin + "/api/tasks/" + task.json()["id"]).json()["status"] == "Done"

@@ -96,6 +96,8 @@ def test_combined_shell_and_writers_remain_local_only(pg_engine, tmp_path, monke
                 "/revision/day-review",
                 "/api/task-reviews",
                 "/rating-entries",
+                "/recorded-work",
+                "/recorded-work/preview",
             ):
                 assert default.post(path, json={}).status_code in {404, 405}
     with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
@@ -116,7 +118,9 @@ def test_combined_shell_and_writers_remain_local_only(pg_engine, tmp_path, monke
             "/focus-preview",
         ):
             assert app.get(path).status_code == 404
-        for path in ("/analytics/sql", "/idle/toggle", "/recorded-work"):
+        for path in ("/analytics/sql", "/idle/toggle"):
             assert app.post(path, json={}).status_code == 404
+        for path in ("/recorded-work", "/recorded-work/preview"):
+            assert app.post(path, json={}).status_code == 422
     with pytest.raises(RuntimeError, match="local qualification"):
         create_hosted_app(pg_engine.url, workspace_ui=True, preview_origin="https://example.test")

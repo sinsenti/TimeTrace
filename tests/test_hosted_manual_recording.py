@@ -221,3 +221,48 @@ def test_receipt_failure_rolls_back_work_and_plan_revision(recording_runtime_url
         assert client.get("/scheduled-sessions/" + plan["id"]).json() == plan
         assert work_rows(client) == []
         assert client.get("/operations/recorded-work:" + request["operation_id"]).status_code == 404
+
+
+def test_manual_attachment_racing_plan_edit_never_accepts_stale_review(recording_runtime_url):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    with TestClient(create_hosted_app(recording_runtime_url, workspace_ui=True)) as client:
+        plan = past_plan(client)
+        request = reviewed(client, draft_for(plan))
+        barrier = Barrier(2)
+
+        def record():
+            barrier.wait(timeout=10)
+            return client.post("/recorded-work", json=request)
+
+        def edit():
+            barrier.wait(timeout=10)
+            return client.put(
+                "/scheduled-sessions/" + plan["id"],
+                json={
+                    "expected_revision": 1,
+                    "start_time": "2025-01-02T11:00:00Z",
+                    "end_time": "2025-01-02T12:00:00Z",
+                },
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            recording, editing = pool.submit(record), pool.submit(edit)
+            recorded, edited = recording.result(), editing.result()
+        current = client.get("/scheduled-sessions/" + plan["id"]).json()
+        assert current["original_start"] == plan["original_start"]
+        assert current["original_end"] == plan["original_end"]
+        assert current["revision"] == 2
+        if recorded.status_code == 201:
+            assert edited.status_code == 409, edited.text
+            assert edited.json()["code"] == "revision_stale"
+            assert current == {**plan, "revision": 2}
+            assert [row["id"] for row in work_rows(client)] == [recorded.json()["id"]]
+        else:
+            assert recorded.status_code == 409, recorded.text
+            assert recorded.json()["code"] in {"recording_preview_stale", "revision_stale"}
+            assert edited.status_code == 200, edited.text
+            assert current == edited.json()
+            assert work_rows(client) == []
+            assert client.get("/operations/recorded-work:" + request["operation_id"]).status_code == 404

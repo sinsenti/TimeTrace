@@ -1,8 +1,6 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { components } from "./api.generated";
 import { localDay } from "./local-day";
-import { hostedNativePlanning } from "./hosted-workspace";
-import { findPlanTasks } from "./plan-api";
 import type { CreateDraftTask } from "./plan-create";
 import { CalendarTagsField, readCalendarTaskTags, submitCalendarDraft } from "./calendar/draft-fields";
 import { CalendarTimeField } from "./calendar/time-field";
@@ -69,7 +67,7 @@ export function useAgendaWork(day: string) {
 
 function TaskPicker({ choose, suggest = false }: { choose: (task: { id: string | null; title: string }) => void; suggest?: boolean }) {
   const [query, setQuery] = useState("");
-  const { read, retry } = useRead(hostedNativePlanning ? findPlanTasks : suggest ? findCalendarDraftTasks : workApi.findTasks, query.trim(), 200);
+  const { read, retry } = useRead(suggest ? findCalendarDraftTasks : workApi.findTasks, query.trim(), 200);
   return <div>
     <label>Find a task for this entry<input data-draft-task-search type="search" value={query} maxLength={200}
       onChange={(event) => setQuery(event.target.value)} /></label>
