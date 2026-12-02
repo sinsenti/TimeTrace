@@ -65,6 +65,15 @@ class StopReviewService:
 
     def preview(self, timer_id, request):
         # Inspect only: previews must never reconcile, migrate, or install an intent.
+        if self.timers.postgres:
+            # Planning and timer mutations share this row reservation. Preview reads
+            # one coherent context without reconciling or writing any receipt.
+            with self.timers._locked():
+                state = self.timers.store.inspect()
+                timer = state["timers"].get(timer_id)
+                if timer is None:
+                    raise EntityNotFoundError("Timer", timer_id)
+                return self.context(state, timer, request)
         state = self.timers.store.inspect()
         with sqlite_read_snapshot(self.db) as reader:
             if (
@@ -101,6 +110,12 @@ class StopReviewService:
                 .where(ScheduledSession.task_id == timer["task_id"])
                 .order_by(ScheduledSession.id)
             ).all()
+        if self.timers.postgres:
+            from timetrace.services.hosted_plan_service import HostedPlanService
+
+            capability = HostedPlanService(self.db)
+            for candidate in plans:
+                capability._require_native_plan(candidate.id)
         link = timer["scheduled_session_id"]
         candidates = [
             p
@@ -177,7 +192,7 @@ class StopReviewService:
             blocked[policy].extend(reasons)
         from timetrace.services.google_publication_service import linked_plan_publication
 
-        if plan and linked_plan_publication(self.db, plan.id):
+        if plan and not self.timers.postgres and linked_plan_publication(self.db, plan.id):
             for policy in ("fit", "split"):
                 blocked[policy].append("Linked Google schedule edits require sync review, not supported in this slice.")
         if len(parts) != 1:

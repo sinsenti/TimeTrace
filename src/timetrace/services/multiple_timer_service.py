@@ -696,8 +696,10 @@ class MultipleTimerService:
 
     def mutate(self, action, timer_id, payload, *, _evaluation=None):
         if self.postgres:
-            if action not in ("start", "stop", "pause", "resume") or payload.get("scheduled_session_id") is not None:
-                raise TimerError("Hosted timers support Start, Pause, Resume and direct Stop without a plan link.")
+            if action not in ("start", "stop", "pause", "resume", "stop_review", "stop_commit") or (
+                action != "stop_commit" and payload.get("scheduled_session_id") is not None
+            ):
+                raise TimerError("Hosted timers support unlinked Start, Pause, Resume, direct Stop and reviewed Stop.")
             if action in ("pause", "resume") and (not timer_id or type(payload.get("expected_revision")) is not int):
                 raise TimerError("An explicit timer ID and current revision are required to pause or resume it.")
         if action == "focus_evaluate" and _evaluation is None:
