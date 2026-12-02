@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { localDay, parseLocalDay } from "../local-day";
+import { hostedTaskWorkspace } from "../hosted-workspace";
 import { pageHref, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
 import { readDay, readHistory, writes, type Day, type DayWrite, type Session } from "./data";
@@ -61,7 +62,7 @@ export function DayEditor({ day, active, open, promote, changed, evidenceVersion
       <div className="revision-line revision-day-header-actions">
         <button type="button" disabled={editor.busy || editor.loading} onClick={() => void editor.refresh()}>Refresh day</button>
         {promote && <button type="button" onClick={promote}>Use as main day</button>}
-        <a href={calendar} target="_blank" rel="noopener">Open in Calendar</a>
+        {!hostedTaskWorkspace && <a href={calendar} target="_blank" rel="noopener">Open in Calendar</a>}
       </div>
     </header>
     <p className="revision-day-receipt" role="status">{editor.message}</p>
@@ -123,7 +124,8 @@ export function DayEditor({ day, active, open, promote, changed, evidenceVersion
 export function SessionRow({ row, open, compact = false }: { row: Session; open: (row: Session) => void; compact?: boolean }) {
   const start = new Date(row.start_time);
   const duration = `${Math.round((row.duration_seconds ?? 0) / 6) / 10} min`;
-  return <button type="button" className="revision-session-row" onClick={() => open(row)}>
+  const Row = hostedTaskWorkspace ? "div" : "button";
+  return <Row className="revision-session-row" {...(!hostedTaskWorkspace && { type: "button" as const, onClick: () => open(row) })}>
     <strong>{row.task?.title || row.notes || "Direct session log"}</strong>
     {compact ? <>
       <strong className="revision-session-duration">{duration}</strong>
@@ -132,7 +134,7 @@ export function SessionRow({ row, open, compact = false }: { row: Session; open:
     </> : <span>{start.toLocaleString()} · {duration} · {row.tags || "#general"}</span>}
     {row.task?.description && <span>{row.task.description}</span>}
     {row.task && row.notes && <span>{row.notes}</span>}
-  </button>;
+  </Row>;
 }
 
 export function History({ day, expanded, select, version }: {

@@ -27,6 +27,7 @@ HOSTED_TABLES = frozenset(
         "hosted_timer_state",
         "recurrenceexception",
         "taskreview",
+        "dayreview",
         "ratingdefinition",
         "ratingentry",
         "local_all_day_event",

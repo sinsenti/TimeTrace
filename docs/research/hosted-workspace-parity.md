@@ -31,6 +31,10 @@ scheduling are refused before writes, not accepted as no-ops. Other workspace wr
 unmounted except for separately listed slices below. No auxiliary fake-success endpoints are needed. Assets are restricted to the built
 bundle and appearance/dialog helpers, with resolved-path containment checks.
 
+[#148](hosted-reviews-148.md) extends this same local-only flag with Task details and Revision
+(task/day reviews and scoped scales/ratings). The preceding #139 boundary and check counts describe
+its original slice, not the current combined capability. Other task edits remain unavailable.
+
 This flag is **not a hosted release capability**: combining it with `preview_origin` is refused,
 and the Vercel entrypoint is unchanged/API-only. Bind the qualification process to loopback only;
 this slice adds no authentication and must not be exposed to the internet. Cloud Preview and

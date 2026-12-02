@@ -44,10 +44,18 @@ def calendar_redirect(request: Request):
     return _workspace_redirect(request, "/calendar-preview")
 
 
+@router.get("/revision")
+def revision_redirect(request: Request):
+    query = request.url.query
+    return RedirectResponse("/revision-preview" + (f"?{query}" if query else ""))
+
+
 @router.get("/tasks-preview")
 @router.get("/agenda-preview")
 @router.get("/calendar-preview")
 @router.get("/all-day-events-preview")
+@router.get("/task-detail-preview")
+@router.get("/revision-preview")
 def workspace_shell():
     index = Path(web.STATIC_DIR) / "react-agenda" / "index.html"
     if not index.is_file():

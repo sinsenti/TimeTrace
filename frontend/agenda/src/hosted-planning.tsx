@@ -40,7 +40,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const launcher = useRef<HTMLButtonElement>(null);
   const selectedButton = useRef<HTMLButtonElement>(null);
   const range = calendarRange(context.date, mode === "agenda" ? "timeGridDay" : context.view, 1);
-  const local = useLocalEvents(range.startDay, range.endDay);
+  const local = useLocalEvents(range.start, range.end);
   const windowRead = useRead(readCalendar, calendarReadKey(range, version));
   const exact = useRead(readExactPlan, JSON.stringify([context.entry, version]));
   const hold = usePlanSafetyHold();

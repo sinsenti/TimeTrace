@@ -19,7 +19,7 @@ declare global {
 
 export function PreviewNavigation({ page, links }: { page: PreviewPage; links: PreviewLink[] }) {
   const { label } = previewRoutes[page];
-  const availableLinks = hostedNativePlanning ? links.filter(link => ["Tasks", "Agenda", "Calendar"].includes(link.label)) : links;
+  const availableLinks = hostedNativePlanning ? links.filter(link => ["Tasks", "Agenda", "Calendar", "Revision"].includes(link.label)) : links;
   const desktopNav = useRef<HTMLElement>(null);
   const utilities = useRef<HTMLDivElement>(null);
   const appearance = useRef<HTMLDivElement>(null);
@@ -81,6 +81,6 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
       </div>
     </div>
     <h1 className={page === "agenda" || page === "calendar" ? "preview-visually-hidden" : "preview-page-title"}>{label}</h1>
-    {(!hostedTaskWorkspace || hostedNativePlanning) && <MobileNavigation page={page} links={availableLinks} focusDesktop={focusDesktop} nativeOnly={hostedNativePlanning} />}
+    {(!hostedTaskWorkspace || hostedNativePlanning) && <MobileNavigation page={page} links={availableLinks} focusDesktop={focusDesktop} nativeOnly={false} />}
   </header>;
 }

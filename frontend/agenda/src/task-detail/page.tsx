@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { localDay } from "../local-day";
+import { hostedTaskWorkspace } from "../hosted-workspace";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { PreviewNavigation } from "../preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
@@ -62,7 +63,7 @@ function requestedSection() {
 
 function SectionJumps() {
   return <nav className="td-section-jumps" aria-label="Task sections">
-    {taskSections.map(([id, label]) =>
+    {taskSections.filter(([id]) => !hostedTaskWorkspace || (id !== "task-properties" && id !== "task-hierarchy")).map(([id, label]) =>
       <a key={id} href={`#${id}`} onClick={() => document.getElementById(id)?.focus({ preventScroll: true })}>{label}</a>)}
   </nav>;
 }
@@ -81,7 +82,7 @@ function History({ stats }: { stats: Stats }) {
         <strong>{valid ? date.toLocaleString() : "Start unavailable"}</strong> · {row.duration_seconds == null ? "Open / duration unavailable" : `${Math.round(row.duration_seconds / 6) / 10} min`}
         {row.kind === "legacy_uncertain" && " · Legacy (uncertain)"}
         {row.notes && <p className="td-note">{row.notes}</p>}{row.tags && <p>{row.tags}</p>}
-        {href && <a href={href} target="_blank" rel="noopener">{isMidnightPoint ? "Open Agenda day" : "Open exact entry in Agenda"}<span className="td-sr"> · {row.id.slice(-8)} (new tab)</span></a>}
+        {!hostedTaskWorkspace && href && <a href={href} target="_blank" rel="noopener">{isMidnightPoint ? "Open Agenda day" : "Open exact entry in Agenda"}<span className="td-sr"> · {row.id.slice(-8)} (new tab)</span></a>}
       </li>;
     })}</ul>}
   </section>;
@@ -238,7 +239,7 @@ export function TaskWorkspace({ id, returnTo, inline }: {
         <p className="td-accounting-note">Own-task totals only. Logged counts closed session rows ended by the measurement time. Scheduled ahead includes future closed rows and saved plans. Open or straddling rows, running timers and virtual occurrences are excluded. These totals do not certify individual legacy rows as performed work.</p>
       </>}
       <div className="td-actions td-context-actions">
-        {task && <>
+        {task && !hostedTaskWorkspace && <>
           <button type="button" disabled={blocked} onClick={e => setSchedule(e.currentTarget)}>Schedule session</button>
           <a href={pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id })}
             target="_blank" rel="noopener">Task schedule in Calendar (new tab)</a>
@@ -247,16 +248,19 @@ export function TaskWorkspace({ id, returnTo, inline }: {
           onClick={() => void refresh()}>{readState === "failed" ? "Retry refresh" : "Refresh task"}</button>
       </div>
       {ready && snapshot && task && <>
-        <Properties task={task} statuses={snapshot.statuses} blocked={blocked} onDirty={inline ? setPropertiesDirty : undefined} submit={(body, launcher) => update(id, body, launcher)} />
-        <Hierarchy root={snapshot.tree} mobileCompletion={!inline ? descendantCompletion(snapshot.tree, isCompleted) : undefined}
+        {hostedTaskWorkspace ? <section className="panel td-panel" aria-label="Saved task properties">
+          <h2>Saved task properties</h2><p>{task.description || "No description provided"}</p>
+          <p>{task.tags}</p><p>Task properties are read only in this hosted workspace.</p>
+        </section> : <Properties task={task} statuses={snapshot.statuses} blocked={blocked} onDirty={inline ? setPropertiesDirty : undefined} submit={(body, launcher) => update(id, body, launcher)} />}
+        {!hostedTaskWorkspace && <Hierarchy root={snapshot.tree} mobileCompletion={!inline ? descendantCompletion(snapshot.tree, isCompleted) : undefined}
           actions={{ blocked, isCompleted, returnTo, select: inline?.select,
           add: (parent, launcher) => setChild({ parent, launcher }), remove: node => void remove(node),
           toggle: (node, launcher) => void update(node.id, { status: isCompleted(node.status)
             ? snapshot.statuses.find(row => !row.is_completed && !row.is_scheduled_trigger)?.name ?? "To Do"
-            : snapshot.statuses.find(row => row.is_completed)?.name ?? "Done" }, launcher) }} />
+            : snapshot.statuses.find(row => row.is_completed)?.name ?? "Done" }, launcher) }} />}
         <History stats={ready} />
         <Postmortem stats={ready} blocked={blocked} onActivity={setReview} />
-        <section className="panel td-panel" aria-label="Delete task"><button className="td-danger" type="button" disabled={blocked} onClick={() => void remove(task)}>Delete task</button></section>
+        {!hostedTaskWorkspace && <section className="panel td-panel" aria-label="Delete task"><button className="td-danger" type="button" disabled={blocked} onClick={() => void remove(task)}>Delete task</button></section>}
         {schedule && <Schedule task={task} launcher={schedule} close={() => setSchedule(undefined)} refresh={() => { void refresh(); inline?.changed(); }} />}
         {child && <ChildEditor intent={child} statuses={snapshot.statuses} pending={pending} blocked={pending || uncertain || readState !== "ready"} close={() => setChild(undefined)}
           submit={async body => Boolean(await mutate(() => addChild(child.parent.id, { ...body, category: child.parent.category }),

@@ -222,7 +222,7 @@ def test_built_tasks_browser_survives_reload_and_process_replacement(task_runtim
                 assert read.json()["description"] == "Synthetic shoreline notes"
             for name in ("Statuses Config", "Clear Completed", "Move Observe coast", "Edit Observe coast", "Assistant"):
                 assert page.get_by_role("button", name=name, exact=True).count() == 0
-            assert page.get_by_role("navigation", name="TimeTrace destinations").get_by_role("link").count() == 2
+            assert page.get_by_role("navigation", name="TimeTrace destinations").get_by_role("link").count() == 3
             assert page.get_by_label("Recurring", exact=True).count() == 0
             assert page.get_by_label("Subtask title", exact=True).count() == 0
             assert errors == []
@@ -260,7 +260,7 @@ def test_workspace_rejects_unsupported_creates_and_writes_without_partial_tasks(
         assert app.delete("/api/tasks/missing").status_code == 405
         assert app.post("/api/tasks/statuses", json={"name": "not saved"}).status_code == 405
         assert app.post("/scheduled-sessions", json={}).status_code == 422
-        assert app.post("/api/task-reviews", json={}).status_code == 404
+        assert app.post("/api/task-reviews", json={}).status_code == 422
     with TestClient(create_hosted_app(task_runtime_url)) as default:
         assert default.post("/api/tasks", json={"title": "not enabled"}).status_code == 405
         assert default.get("/tasks-preview").status_code == 404
