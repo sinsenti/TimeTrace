@@ -118,6 +118,16 @@ no page errors or failed HTTP responses. The role was denied UPDATE, DELETE and 
 a role without INSERT got a visible 503 and no saved task. Existing datetime serialization and
 field-alias warnings remain; this is not a full-suite or whole-app/cloud qualification.
 
+## Supported Preferences checkpoint (#151)
+
+The [hosted Preferences slice](hosted-preferences-151.md) persists appearance/Calendar/reporting
+zone/week-start values with authoritative bootstrap and stale-write checks. Its initial checkpoint
+served Tasks and Preferences; integration with the sibling slices below preserves their qualified
+pages/guards and adds saved view/week/slot/density consumption to native Calendar. Statistics and
+Weekly pages remain unmounted. This supersedes the earlier Preferences-persistence limitation for
+the local shell, not its release/cloud restrictions. See the contract for exact proof and migration
+ordering after the frozen integrated schema merge head.
+
 ## Native plans (#141, local qualification only)
 
 The opt-in workspace now adds native Calendar/Agenda scheduling, exact-link reopening,

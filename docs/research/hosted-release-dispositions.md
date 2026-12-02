@@ -202,3 +202,13 @@ interactive focus/notice boundary; #155 preservation/restore/rollback rehearsal;
 client-contract, typecheck/build and SQLite regression evidence; #157 private Preview device/auth/
 cold-process checks; #158 owner acceptance and the separate Production/personal-import decisions.
 This inventory neither waives those gates nor asks the owner to retest partial slices.
+
+
+### Later local Preferences boundary (#151)
+
+The [#151 implementation contract](hosted-preferences-151.md) records the opt-in loopback
+Preferences/Tasks shell's capability bootstrap, explicit exclusions, negative requests and real
+PostgreSQL/browser evidence. It does not expose Calendar/report pages, activate the Preview or
+claim E1–E8 completion. The earlier observed-source inventory remains historical; the final
+whole-candidate UI/API/runtime/device matrix is still required. Google/Assistant/SQL/daemon settings
+are not Preferences fields and cannot be enabled through storage or the hosted Preferences API.

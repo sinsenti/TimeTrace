@@ -162,7 +162,9 @@ def create_hosted_app(
         from timetrace.interfaces.api.routers.habits import router as habits_router
         from timetrace.interfaces.api.routers.hosted_reviews import router as reviews_router
         from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
+        from timetrace.interfaces.api.routers.workspace_preferences import router as preferences_router
 
+        app.include_router(preferences_router)
         app.include_router(workspace_router)
         app.include_router(all_day_events_router)
         app.include_router(reviews_router)

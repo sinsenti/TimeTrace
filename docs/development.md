@@ -21,7 +21,9 @@ Current entry points and implementations include:
   [Cutover and explicit legacy rollback](react-ui-cutover.md) describes compatibility aliases and limits.
   Hosted qualification has a separate [parity checklist](research/hosted-workspace-parity.md) and
   [release-disposition contract](research/hosted-release-dispositions.md) for deferred features;
-  local delivery does not establish hosted route support or UI gating.
+  local delivery does not establish hosted route support or UI gating. The opt-in loopback
+  [hosted Preferences slice](research/hosted-preferences-151.md) persists its supported subset with
+  fail-closed bootstrap; it does not qualify broader pages or activate cloud deployment.
 - [React Tasks](react-tasks-preview.md) includes Kanban, Grouped and Outline with scoped scheduling
   and the retained task inspector.
 - [Browser Preferences](react-preferences-preview.md) is available through `/settings`. The old

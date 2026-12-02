@@ -1,8 +1,8 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { LocalEventList, useLocalEvents } from "./all-day-events";
 import { CalendarGrid } from "./calendar/schedule";
 import { calendarReadKey, readCalendar } from "./calendar/data";
-import { calendarContext, calendarRange, viewLabels, type CalendarView } from "./calendar/context";
+import { calendarContext, calendarRange, calendarSlotMinutes, viewLabels, type CalendarView } from "./calendar/context";
 import { localDay, parseLocalDay } from "./local-day";
 import { LedgerEntries, rowTitle } from "./ledger";
 import { client } from "./reads";
@@ -32,14 +32,14 @@ async function readExactPlan(key: string, signal: AbortSignal) {
 // A capability-limited composition of the ordinary editors/grid/ledger, not another domain UI.
 // As hosted capabilities land, converge this composition with the full page containers.
 export function HostedPlanning({ mode }: { mode: Mode }) {
-  const [context, setContext] = useState(() => calendarContext(location.search, {
-    firstDayOfWeek: 1, defaultView: "timeGridDay", lastSelectedView: "timeGridDay",
-  }));
+  const [settings] = useState(getUserSettings);
+  const slotMinutes = calendarSlotMinutes(settings);
+  const [context, setContext] = useState(() => calendarContext(location.search, settings));
   const [version, setVersion] = useState(0);
   const [intent, setIntent] = useState<{ action: "create" | "edit" | "remove"; launcher: HTMLButtonElement; plan?: Plan }>();
   const launcher = useRef<HTMLButtonElement>(null);
   const selectedButton = useRef<HTMLButtonElement>(null);
-  const range = calendarRange(context.date, mode === "agenda" ? "timeGridDay" : context.view, 1);
+  const range = calendarRange(context.date, mode === "agenda" ? "timeGridDay" : context.view, settings.firstDayOfWeek);
   const local = useLocalEvents(range.start, range.end);
   const windowRead = useRead(readCalendar, calendarReadKey(range, version));
   const exact = useRead(readExactPlan, JSON.stringify([context.entry, version]));
@@ -67,7 +67,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       view: "timeGridDay", ...(context.entry ? { entry: context.entry } : {}),
     });
   }
-  return <main className="agenda-page">
+  return <main className="agenda-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
     <section className="panel" aria-label="Native planning">
       <p>Local PostgreSQL qualification: native plans and date-only events. Plan recurrence, Google and recording are unavailable. Timer controls are available on Tasks.</p>
@@ -80,6 +80,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       }} /></label>
       {mode === "calendar" && <label>Calendar view<select value={context.view} onChange={event => {
         const view = event.currentTarget.value as CalendarView;
+        try { saveUserSettings({ ...getUserSettings(), lastSelectedView: view }); } catch { /* The URL still owns the view. */ }
         setContext(current => ({ ...current, view }));
         const url = new URL(location.href); url.searchParams.set("view", view); history.replaceState(null, "", url);
       }}>{Object.entries(viewLabels).map(([view, label]) => <option key={view} value={view}>{label}</option>)}</select></label>}
@@ -98,8 +99,8 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       <LocalEventList events={local.events} inspect={local.inspect} /></section>}
     {windowRead.read.status === "loading" && <p role="status">Loading native plans…</p>}
     {windowRead.read.status === "failed" && <p role="alert">Could not load plans. <button onClick={windowRead.retry}>Retry plans</button></p>}
-    {data && (mode === "calendar" ? <CalendarGrid context={context} range={range} firstDay={1} slotMinutes={15}
-      autoScroll={false} rows={rows} titles={data.task_titles} live={[]} ghosts={[]} taskPaints={new Map()}
+    {data && (mode === "calendar" ? <CalendarGrid context={context} range={range} firstDay={settings.firstDayOfWeek} slotMinutes={slotMinutes}
+      autoScroll={settings.autoScrollNow} rows={rows} titles={data.task_titles} live={[]} ghosts={[]} taskPaints={new Map()}
       googleEvents={[]} inspectGoogle={() => {}} localEvents={local.events} inspectLocal={local.inspect}
       scrollNow={0} keyboard={false} mobile={matchMedia("(max-width: 44rem)").matches}
       inspect={id => select(id)} /> : <LedgerEntries items={rows} titles={data.task_titles} day={context.date}
@@ -122,7 +123,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       {!context.entry && <p>Select a native plan to inspect it.</p>}
     </section>
     {local.dialog}
-    {intent?.action === "create" && <PlanCreate day={context.date} launcher={intent.launcher} close={() => setIntent(undefined)} acknowledge={refresh} />}
+    {intent?.action === "create" && <PlanCreate defaultMinutes={slotMinutes} day={context.date} launcher={intent.launcher} close={() => setIntent(undefined)} acknowledge={refresh} />}
     {intent?.action === "edit" && intent.plan && <PlanEdit plan={intent.plan} title={title} launcher={intent.launcher}
       close={() => setIntent(undefined)} acknowledge={refresh} />}
     {intent?.action === "remove" && intent.plan && <PlanRemoval plan={intent.plan} title={title} launcher={intent.launcher}

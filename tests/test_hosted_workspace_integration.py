@@ -33,6 +33,7 @@ def migration_config():
         "0003_all_day_143",
         "0003_hosted_reviews_148",
         "0003_hosted_habits149",
+        "0004_hosted_workspace_merge",
     ],
 )
 def test_forward_merge_preserves_each_qualified_sibling(pg_engine, old_revision):
@@ -83,7 +84,7 @@ def test_combined_shell_and_writers_remain_local_only(pg_engine, tmp_path, monke
     root.mkdir()
     (root / "index.html").write_text("<html><head></head><body></body></html>")
     monkeypatch.setattr(web, "STATIC_DIR", str(tmp_path))
-    pages = ["tasks", "calendar", "agenda", "all-day-events", "task-detail", "revision", "habits"]
+    pages = ["tasks", "calendar", "agenda", "all-day-events", "task-detail", "revision", "habits", "settings"]
     for options in ({}, {"preview_origin": "https://example.test"}):
         with TestClient(create_hosted_app(pg_engine.url, **options)) as default:
             for page in pages:
@@ -103,9 +104,10 @@ def test_combined_shell_and_writers_remain_local_only(pg_engine, tmp_path, monke
             assert response.status_code == 200
             assert 'content="hosted-native-plans"' in response.text
             assert 'content="start-pause-resume"' in response.text
+        assert app.get("/settings/ai", follow_redirects=False).headers["location"] == "/settings-preview"
+        assert app.get("/api/workspace/capabilities").json()["preferences"] is True
+        assert app.get("/api/workspace/preferences").json()["revision"] == 1
         for path in (
-            "/settings",
-            "/settings/ai",
             "/preferences-preview",
             "/google-calendar/status",
             "/api/ai/status",

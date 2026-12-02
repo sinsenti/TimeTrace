@@ -61,6 +61,13 @@ def daemon_tzinfo() -> ZoneInfo:
 daemon_timezone = daemon_tzinfo
 
 
+def reporting_timezone(name: str) -> ZoneInfo:
+    """Resolve an explicit IANA reporting zone, never a deployment host's zoneinfo file."""
+    if name in {"localtime", "posixrules"} or name.startswith(("posix/", "right/")):
+        raise ValueError("Expected an IANA reporting timezone.")
+    return ZoneInfo(name)
+
+
 def resolve_timezone(name: str | None) -> ZoneInfo:
     """`ZoneInfo` for `name`, or the daemon's zone when `name` is empty/unknown. Never raises."""
     if name:

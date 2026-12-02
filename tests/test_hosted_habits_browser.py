@@ -163,7 +163,7 @@ def test_built_habits_edit_log_progress_reload_restart(habits_runtime_url, tmp_p
             assert all("/habits" in url for _, url, _ in writes)
             assert page.get_by_role("button", name="Assistant", exact=True).count() == 0
             assert page.get_by_role("button", name="Notifications", exact=True).count() == 0
-            assert page.get_by_role("navigation", name="TimeTrace destinations").get_by_role("link").count() == 4
+            assert page.get_by_role("navigation", name="TimeTrace destinations").get_by_role("link").count() == 5
             context.close()
             browser.close()
             assert not (tmp_path / "unused.sqlite").exists()

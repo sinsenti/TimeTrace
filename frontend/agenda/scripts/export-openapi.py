@@ -1,4 +1,4 @@
-"""Export the preview's daemon operations and their referenced models."""
+"""Export the preview's local and supported hosted operations and referenced models."""
 
 import json
 import os
@@ -15,7 +15,21 @@ def export():
 
         schema = create_daemon_app().openapi()
 
+    from fastapi import FastAPI
+
+    from timetrace.interfaces.api.routers.workspace_preferences import router as preferences_router
+
+    # Export the actual hosted handlers without constructing an engine or requiring the hosted extra.
+    hosted_contract = FastAPI()
+    hosted_contract.include_router(preferences_router)
+    hosted_schema = hosted_contract.openapi()
+    for path in ("/api/workspace/capabilities", "/api/workspace/preferences"):
+        schema["paths"][path] = hosted_schema["paths"][path]
+    schema["components"]["schemas"].update(hosted_schema["components"]["schemas"])
+
     operations = {
+        "/api/workspace/capabilities": ("get",),
+        "/api/workspace/preferences": ("get", "put"),
         "/agenda": ("get",),
         "/all-day-events": ("get", "post"),
         "/all-day-events/{occurrence_id}/change": ("post",),
