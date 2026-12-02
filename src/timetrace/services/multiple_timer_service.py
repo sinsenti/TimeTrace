@@ -79,8 +79,9 @@ class MultipleTimerService:
             yield self.store.inspect()
 
     def focus_defaults(self):
-        with _writes, self.store.locked():
-            return deepcopy(self._reconcile().get("focus_defaults", DEFAULTS))
+        with self._locked():
+            state = self.store.read() if self.postgres else self._reconcile()
+            return deepcopy(state.get("focus_defaults", DEFAULTS))
 
     def correction_preview(self, timer_id, request):
         """Inspect and sign explicit corrections without filesystem or database writes.
@@ -1548,6 +1549,9 @@ class MultipleTimerService:
 
     def _reconcile(self):
         state = self.store.read()
+        if self.postgres:
+            # The reservation refuses unfinished imports; PostgreSQL has no file replay phase.
+            return state
         pending = state.get("pending_operation")
         if pending:
             self._complete(pending)

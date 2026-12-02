@@ -96,3 +96,51 @@ Worktree-owned disposable loopback PostgreSQL, separate synthetic schema per tes
 Independent review and the final-candidate #156–158 gates remain required, including full suites,
 whole-app exclusions, private Preview authentication, cold hosted deployment, physical iPhone/
 Android, accessibility and owner acceptance. This receipt does not claim their completion.
+
+## Independent-review repair: unfinished receipt import gate
+
+The P1 review found that the original defaults GET still entered SQLite-style `_reconcile`.
+A retained `file_finalized=false` receipt could therefore install its `after_state_json`, including
+an old automatic-break pause, during passive polling. The original software checks above did not
+cover that adversarial import; they are not evidence that the defect was absent.
+
+PostgreSQL defaults now read committed defaults without reconciliation. The shared PostgreSQL
+writer reservation checks for **any unfinished mutation receipt** while holding the timer-state
+row lock and returns `409 reconciliation_required`, before a Focus check, dismissal or other
+serialized mutation can write. PostgreSQL reconciliation never replays file-era intents. Existing
+non-null `pending_operation` JSON remains refused. Both state and receipts are left exactly intact;
+no receipt is marked finalized, stamped, discarded or silently interpreted as hosted-compatible.
+Safe recorded Stop and manual work receipts still finalize transactionally, without a file-replay
+phase. SQLite defaults retain their existing reconciliation behavior.
+
+**Import gate (#155):** unresolved source receipts or pending file intents block hosted import
+qualification. Inventory/preserve them, reconcile the source using its supported local recovery
+workflow under the separately approved operator procedure, then export and verify a consistent
+snapshot. Never clear `pending_operation`, flip `file_finalized`, stamp a migration or replay saved
+receipt JSON on hosted to make an import pass. Health/schema success alone does not establish this
+receipt gate; schema-valid state with an unfinished database receipt remains readable for diagnosis,
+but Focus/serialized mutation access refuses it. This repair neither performs source recovery nor authorizes a personal-data import.
+
+Repair evidence (`tests/test_hosted_focus_receipt_safety_150.py`):
+
+- Red: a real PostgreSQL defaults request returned 200 instead of the required 409 with a matching
+  unfinished automatic-break receipt. After repair, six adversarial path/fixture combinations refuse
+  unfinished automatic-break state, malformed saved JSON and pending file intents, with exact
+  PostgreSQL state/receipt preservation. A separate SQLite case still installs/finalizes its saved
+  local receipt through the defaults read.
+- A built Chromium page is actually closed before a controlled three-hour wall-clock advance and
+  real server-process replacement. The retained automatic-break timer stays running with 10,800
+  seconds elapsed and unchanged recording geometry; reopening catches up notices without pausing.
+  After inserting an unfinished paused-state receipt and replacing the process again, the real
+  React page reports defaults unavailable, both passive endpoints return 409, and the complete
+  timer JSON plus all mutation receipts remain unchanged. The clock boundary alone is controlled;
+  page closure, HTTP, process termination/new PID, built React and PostgreSQL are real.
+- Focused combined check: **98 passed, 3 skipped, 2 serializer warnings**, covering the new repair,
+  original goals/focus, hosted reviewed Stop, manual recording and SQLite timer recovery. The three
+  skips are PostgreSQL-specific tests' SQLite parametrizations. An initial run with inherited
+  `TIMETRACE_IDLE_DETECTION_ENABLED=false` caused nine synthetic-idle fixture failures; unchanged
+  source passed with that local fixture input enabled. The hosted browser subprocess explicitly
+  keeps idle detection/native delivery off; local TestClient fixtures do not run an OS observer.
+- Scoped Ruff/format and whitespace checks pass. No migrations, frontend source, provider transport,
+  cloud deployment, integration worktree or full suite is changed/run for this repair. The earlier
+  expanded process-recovery timeout remains unclaimed; fresh independent review is still required.

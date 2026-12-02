@@ -21,6 +21,16 @@ class PostgresTimerStore:
 
     def reserve(self):
         self._load(for_update=True)
+        # Hosted transitions finalize state and receipts in one transaction. An unfinished
+        # file-era receipt is an import/recovery gate, never authority to replay its JSON.
+        unfinished = self.db.execute(
+            text("SELECT 1 FROM mutation_operation WHERE file_finalized = false LIMIT 1")
+        ).first()
+        if unfinished is not None:
+            raise ConflictError(
+                "Hosted timer state contains unfinished receipts; reconcile the source before import.",
+                code="reconciliation_required",
+            )
 
     def _load(self, *, for_update=False):
         sql = "SELECT state FROM hosted_timer_state WHERE id = 1"
