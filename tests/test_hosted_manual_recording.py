@@ -1,5 +1,6 @@
 """Reviewed manual recording through shared HTTP DTOs on SQLite and disposable PostgreSQL."""
 
+from urllib.parse import quote
 from uuid import uuid4
 
 import pytest
@@ -266,3 +267,82 @@ def test_manual_attachment_racing_plan_edit_never_accepts_stale_review(recording
             assert current == edited.json()
             assert work_rows(client) == []
             assert client.get("/operations/recorded-work:" + request["operation_id"]).status_code == 404
+
+
+@pytest.mark.parametrize("identity", [{}, {"operation_id": None}, {"operation_id": ""}, {"operation_id": " \t\n"}])
+def test_hosted_manual_creation_requires_nonblank_operation_id(recording_runtime_url, identity):
+    with TestClient(create_hosted_app(recording_runtime_url, workspace_ui=True)) as client:
+        plan = past_plan(client)
+        draft = draft_for(plan)
+        # A valid preview must not make a blank operation identity acceptable.
+        approval = reviewed(client, draft)
+        for consent in ({}, {"consent_token": approval["consent_token"]}):
+            refused = client.post("/recorded-work", json={**draft, **identity, **consent})
+            assert refused.status_code in {400, 422}, refused.text
+            assert work_rows(client) == []
+            assert client.get("/scheduled-sessions/" + plan["id"]).json() == plan
+        if identity.get("operation_id"):
+            assert (
+                client.get("/operations/recorded-work:" + quote(identity["operation_id"], safe="")).status_code == 404
+            )
+
+
+@pytest.mark.parametrize("consent", [{}, {"consent_token": None}, {"consent_token": ""}, {"consent_token": " "}])
+def test_hosted_manual_creation_requires_preview_consent(recording_runtime_url, consent):
+    with TestClient(create_hosted_app(recording_runtime_url, workspace_ui=True)) as client:
+        plan = past_plan(client)
+        operation_id = str(uuid4())
+        refused = client.post("/recorded-work", json={**draft_for(plan), "operation_id": operation_id, **consent})
+        assert refused.status_code in {400, 422}, refused.text
+        if refused.status_code == 400:
+            assert refused.json()["code"] == "recording_preview_required"
+        assert work_rows(client) == []
+        assert client.get("/scheduled-sessions/" + plan["id"]).json() == plan
+        assert client.get("/operations/recorded-work:" + operation_id).status_code == 404
+
+
+def test_hosted_fresh_consent_gates_new_work_but_not_finalized_receipt_replay(recording_runtime_url):
+    with TestClient(create_hosted_app(recording_runtime_url, workspace_ui=True)) as client:
+        plan = past_plan(client)
+        approved = reviewed(client, draft_for(plan))
+        created = client.post("/recorded-work", json=approved)
+        assert created.status_code == 201, created.text
+        saved = created.json()
+        current = client.get("/scheduled-sessions/" + plan["id"]).json()
+        assert current == {**plan, "revision": 2}
+        stale_operation = {**approved, "operation_id": str(uuid4())}
+        stale = client.post("/recorded-work", json=stale_operation)
+        assert stale.status_code == 409, stale.text
+        assert stale.json()["code"] in {"revision_stale", "recording_preview_stale"}
+        assert client.get("/operations/recorded-work:" + stale_operation["operation_id"]).status_code == 404
+        # A finalized operation uses its immutable receipt, not its now-outdated preview/revision.
+        assert client.post("/recorded-work", json=approved).json() == saved
+        changed = client.post("/recorded-work", json={**approved, "consent_token": "0" * 64})
+        assert changed.status_code == 409
+        assert changed.json()["code"] == "operation_payload_mismatch"
+        assert [row["id"] for row in work_rows(client)] == [saved["id"]]
+        fresh = reviewed(client, draft_for(current))
+        refused = client.post("/recorded-work", json=fresh)
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "recording_overlap_unacknowledged"
+        assert [row["id"] for row in work_rows(client)] == [saved["id"]]
+        assert client.get("/scheduled-sessions/" + plan["id"]).json() == current
+        assert client.get("/operations/recorded-work:" + fresh["operation_id"]).status_code == 404
+        accepted = client.post("/recorded-work", json={**fresh, "acknowledge_existing_work": True})
+        assert accepted.status_code == 201, accepted.text
+        assert len(work_rows(client)) == 2
+        assert (
+            client.post("/recorded-work", json={**fresh, "acknowledge_existing_work": True}).json() == accepted.json()
+        )
+
+
+def test_daemon_legacy_manual_recording_keeps_optional_receipt_compatibility(client):
+    plan = past_plan(client)
+    draft = draft_for(plan, linked=False)
+    first = client.post("/recorded-work", json=draft)
+    second = client.post("/recorded-work", json=draft)
+    assert first.status_code == second.status_code == 201
+    assert first.json()["id"] != second.json()["id"]
+    assert second.json()["warnings"][0]["record_ids"] == [first.json()["id"]]
+    assert len(work_rows(client)) == 2
+    assert client.get("/scheduled-sessions/" + plan["id"]).json() == plan

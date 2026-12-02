@@ -67,3 +67,39 @@ These are local synthetic checks, not cloud, owner acceptance, authentication or
 qualification. Full suites are deliberately not run for this ticket handoff. #145 reviewed-Stop
 coexistence and later #147 correction qualification remain integration gates; all writers must
 retain the joint planning/timer reservation. No sibling branch is merged for convenience.
+
+## Independent-review repair: hosted consent/receipt gate
+
+The initial registration reused the daemon's compatibility path, allowing an omitted operation
+ID to bypass preview/receipt enforcement. Hosted POST now rejects omitted/null/whitespace-only
+IDs before dispatching to that same shared handler. The unchanged DTO already rejects an empty
+string. A nonblank ID enters the shared locked receipt path, which requires and validates the
+preview token and explicit acknowledgment of existing linked/matching work. The daemon's legacy
+SQLite endpoint still accepts recording without a receipt; its behavior is deliberately unchanged.
+No DTO, generated contract, shared service, lock or token format changed in this repair.
+
+Consent is invalidated by changed context, not a new wall-clock expiry rule. A new operation
+cannot consume stale plan/context approval. An identical finalized operation replays its saved
+receipt even after its original preview becomes stale; a changed payload/token under that ID
+is refused. Missing consent and unaccepted overlapping work leave both work and plan revisions
+unchanged and create no receipt.
+
+TDD RED on actual restricted disposable PostgreSQL: three missing/null/whitespace-ID variants
+incorrectly returned 201; the empty-ID variant already returned 422. GREEN after the hosted-only
+guard: all four variants refuse with or without a valid token. An intermediate test lookup used
+raw control characters in a URL; URL-encoding that receipt lookup corrected the test, not the
+endpoint. Additional coverage verifies absent/null/blank consent, stale approval versus finalized
+replay, overlap refusal with zero writes, and unchanged SQLite compatibility.
+
+Final scoped command (with the disposable loopback `TIMETRACE_SPIKE_POSTGRES_URL` and
+`TIMETRACE_TASK_BROWSER=1`):
+
+```bash
+uv run python -P -m pytest -q tests/test_hosted_manual_recording.py \
+  tests/test_hosted_manual_recording_browser.py tests/test_calendar_recording_67.py \
+  tests/test_recorded_work.py tests/test_stop_review_67.py tests/test_postgres_spike.py
+```
+
+**82 passed**, including both real Chromium workflows, with 447 existing datetime/serialization
+warnings. Generated-client freshness, TypeScript, build, scoped Ruff/format and whitespace checks
+passed. No full suite, cloud, issue changes or push. #145 coexistence remains merger-owned.
