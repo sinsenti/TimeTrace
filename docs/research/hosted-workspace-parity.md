@@ -1,10 +1,10 @@
 # Full-app hosted Preview: parity checklist (#73)
 
-The hosted Preview will reuse the existing React pages. Do not mount the SQLite daemon on Vercel, or expose an editor whose writes are not supported. The live `dev` Git deployment is still the protected synthetic v1 API (timers, receipts, and a bounded report). No real-data cutover, offline capture, or multi-user rollout is included. The [#154 release-disposition inventory and acceptance matrix](hosted-release-dispositions.md) records the candidate deferrals for Google Calendar, Assistant, raw SQL widgets and daemon/OS-only behavior, with actual route/UI seams and outstanding fail-closed checks. Supported interactive focus/in-app timer notices remain #150 work; they are not blanket-deferred with unattended/native delivery. The inventory does not establish full-app UI gating or acceptance; the bounded local-only #139 capability below does not qualify those release gates.
+The hosted Preview will reuse the existing React pages. Do not mount the SQLite daemon on Vercel, or expose an editor whose writes are not supported. The live `dev` Git deployment is still the protected synthetic v1 API (timers, receipts, and a bounded report). No real-data cutover, offline capture, or multi-user rollout is included. The [#154 release-disposition inventory and acceptance matrix](hosted-release-dispositions.md) records the candidate deferrals for Google Calendar, Assistant, raw SQL widgets and daemon/OS-only behavior, with actual route/UI seams and outstanding fail-closed checks. Supported interactive focus/in-app timer notices remain #150 work; they are not blanket-deferred with unattended/native delivery. The inventory does not establish full-app UI gating or acceptance; the bounded local-only #139/#141 capabilities below do not qualify those release gates.
 
 ## Workspace reads (v2, local qualification only)
 
-- Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local Tasks slice below adds only ordinary task create/read and its bounded browser shell.
+- Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local workspace below adds ordinary task create/read and #141's native plan writes with a bounded browser shell.
 - Calendar keeps the distinction between recorded work, uncertain legacy entries, persisted native plans and live projected occurrences. A moved occurrence retains its original anchor, skipped occurrences stay absent, and the same projection identity can be opened directly. PostgreSQL uses a repeatable, read-only snapshot for the Agenda range and task totals/detail; native reads do not query or expose Google state.
 - The additive PostgreSQL migration preserves existing v1 records and custom statuses, and seeds normal board statuses only when the status table is empty. The hosted app enforces its exact schema revision. The old v1 app will reject a v2 database: **do not run this migration against the deployed Preview in place**. Use an isolated synthetic database or branch to qualify the complete workspace, then use an explicit deployment switch; keep a matched v1 app/database pair for rollback. The optional `deploy/vercel/preview-workspace-read-grants.sql` grants only SELECT on the added tables to the existing restricted role.
 - The parity fixture compares JSON from the existing SQLite ASGI app and hosted PostgreSQL app on the same IDs and synthetic values. It includes a parent and subtask, a fractional-duration saved plan, recorded work, a task review with rating, a skipped occurrence, a moved occurrence and an unmaterialized occurrence. It checks read-back via exact links, absence of workspace writes and no read-side materialization. A separate test checks fresh schema startup, and v1 → v2 upgrade, preservation of a custom status and rerunning the migration.
@@ -19,7 +19,9 @@ SELECT on the existing hosted tables and INSERT on `task`, not UPDATE/DELETE or 
 The ordinary PostgreSQL create path does not issue the daemon's SQLite writer-lock UPDATE.
 Migration credentials stay outside the runtime process.
 
-The shell emits an explicit `hosted-task-create-read` capability marker. React retains the board,
+The original #139 shell emitted `hosted-task-create-read`; #141 below replaces it with
+`hosted-native-plans` and enables only the additional native planning destinations. At the #139
+checkpoint, React retained the board,
 search/filter, create editor and a read-only **View** of saved task fields. It hides editing,
 status management/movement/dragging, deletion, subtasks, recurrence, scheduling, Outline, unrelated
 navigation, Google, Assistant, Notifications and timer providers. Ordinary title estimates, tags,
@@ -75,6 +77,14 @@ and values after reload and actual process replacement, observed exactly one POS
 no page errors or failed HTTP responses. The role was denied UPDATE, DELETE and CREATE TABLE;
 a role without INSERT got a visible 503 and no saved task. Existing datetime serialization and
 field-alias warnings remain; this is not a full-suite or whole-app/cloud qualification.
+
+## Native plans (#141, local qualification only)
+
+The opt-in workspace now adds native Calendar/Agenda scheduling, exact-link reopening,
+revision-checked current-schedule edits and consented **Remove schedule** with linked work kept.
+See [the capability boundary, migration order and focused evidence](hosted-native-plans.md).
+The #139 checkpoint above remains historical evidence; task edits and recurrence are not enabled
+by #141. The same local-only flag still cannot be combined with a cloud Preview origin.
 
 ## Full-app acceptance before release
 

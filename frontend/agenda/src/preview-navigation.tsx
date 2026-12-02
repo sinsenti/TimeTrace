@@ -6,7 +6,7 @@ import "./agenda-navigation.css";
 import { AssistantDrawer } from "./assistant/drawer";
 import { Notifications } from "./notifications";
 import { MobileNavigation } from "./mobile-navigation";
-import { hostedTaskWorkspace } from "./hosted-workspace";
+import { hostedNativePlanning, hostedTaskWorkspace } from "./hosted-workspace";
 
 declare global {
   function getUserSettings(): CalendarPreferences & CalendarTimePreferences & CalendarColorPreferences & {
@@ -19,6 +19,7 @@ declare global {
 
 export function PreviewNavigation({ page, links }: { page: PreviewPage; links: PreviewLink[] }) {
   const { label } = previewRoutes[page];
+  const availableLinks = hostedNativePlanning ? links.filter(link => ["Tasks", "Agenda", "Calendar"].includes(link.label)) : links;
   const desktopNav = useRef<HTMLElement>(null);
   const utilities = useRef<HTMLDivElement>(null);
   const appearance = useRef<HTMLDivElement>(null);
@@ -61,8 +62,8 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
     <div className="preview-app-bar">
       <span className="preview-brand">TimeTrace</span>
       <nav ref={desktopNav} className="preview-desktop-nav" aria-label="TimeTrace destinations">
-        {!hostedTaskWorkspace && Object.entries(previewRoutes).map(([key, route]) => {
-          const link = links.find(item => item.label === route.label);
+        {(!hostedTaskWorkspace || hostedNativePlanning) && Object.entries(previewRoutes).map(([key, route]) => {
+          const link = availableLinks.find(item => item.label === route.label);
           return key === "taskDetail" ? null : key === page
             ? <span key={key} aria-current="page">{route.label}</span>
             : link && <a key={key} href={link.href}>{link.label}</a>;
@@ -80,6 +81,6 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
       </div>
     </div>
     <h1 className={page === "agenda" || page === "calendar" ? "preview-visually-hidden" : "preview-page-title"}>{label}</h1>
-    {!hostedTaskWorkspace && <MobileNavigation page={page} links={links} focusDesktop={focusDesktop} />}
+    {(!hostedTaskWorkspace || hostedNativePlanning) && <MobileNavigation page={page} links={availableLinks} focusDesktop={focusDesktop} nativeOnly={hostedNativePlanning} />}
   </header>;
 }

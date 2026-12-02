@@ -517,10 +517,10 @@ class MultipleTimerService:
         Pending intent's after-state is included conservatively; this method never reconciles
         or writes while a caller holds SQLite, avoiding lock inversion.
         """
-        if not self.store.path.exists():
+        if not self.postgres and not self.store.path.exists():
             return []
         try:
-            state = json.loads(self.store.path.read_text(encoding="utf-8"))
+            state = self.store.inspect() if self.postgres else json.loads(self.store.path.read_text(encoding="utf-8"))
             if state.get("version") != 2:
                 return []  # V1 has no scheduled-plan associations.
             states = [state]
