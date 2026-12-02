@@ -160,7 +160,7 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 }
                 if (ownership !== writeGeneration) return false;
                 if (receipt?.outcome === 'acknowledged') return true;
-                message = /\/(discard|stop-review|stop-commit)$/.test(receipt.url) ? 'Outcome uncertain. Check saved operation status; recovery is read-only.' : 'Outcome uncertain. Check operation status or explicitly retry the same operation.'; return false;
+                message = /\/(discard|stop-review|stop-commit|association)$/.test(receipt.url) ? 'Outcome uncertain. Check saved operation status; recovery is read-only.' : 'Outcome uncertain. Check operation status or explicitly retry the same operation.'; return false;
             }
             if (result?.operation_id !== receipt.payload.operation_id || (isNote(receipt) && !matchesNote(receipt, result)) ||
                 (receipt.url.endsWith('/discard') &&
@@ -253,8 +253,8 @@ function createTimerController({api, storage, onState, operationId = () => crypt
                 publish();
                 if (typeof window !== 'undefined' && lastResult) window.dispatchEvent(new CustomEvent('timetrace:timer-mutated', {detail:lastResult}));
                 void refresh();
-            } else { message = /\/(discard|stop-review|stop-commit)$/.test(recovering.url) ? 'Operation needs daemon reconciliation. Keep the saved operation and check status again; no write will be replayed.' : 'Operation needs reconciliation. Retry the same operation to finish recovery.'; publish(); }
-        } catch (_) { if (receipt !== recovering || pending) return; message = /\/(discard|stop-review|stop-commit)$/.test(recovering.url) ? 'Operation not confirmed. Keep the saved operation and check status again; recovery is read-only.' : 'Operation not confirmed. Retry only this saved operation, never a new Start/Stop.'; publish(); }
+            } else { message = /\/(discard|stop-review|stop-commit|association)$/.test(recovering.url) ? 'Operation needs daemon reconciliation. Keep the saved operation and check status again; no write will be replayed.' : 'Operation needs reconciliation. Retry the same operation to finish recovery.'; publish(); }
+        } catch (_) { if (receipt !== recovering || pending) return; message = /\/(discard|stop-review|stop-commit|association)$/.test(recovering.url) ? 'Operation not confirmed. Keep the saved operation and check status again; recovery is read-only.' : 'Operation not confirmed. Retry only this saved operation, never a new Start/Stop.'; publish(); }
     }
     async function review(choices) {
         const acknowledged = [];
@@ -301,12 +301,16 @@ function createTimerController({api, storage, onState, operationId = () => crypt
             try {storage.setItem('timetrace_timer_selected',id);}catch(_){/* Display preference only; safety journal is independent. */}
             publish(); return true;
         },
-        retry: () => receipt?.outcome === 'acknowledged' ? refresh() : /\/(discard|stop-review|stop-commit)$/.test(receipt?.url || '') ? recover() : receipt?.payload && write(receipt.url, receipt.payload, true),
+        retry: () => receipt?.outcome === 'acknowledged' ? refresh() : /\/(discard|stop-review|stop-commit|association)$/.test(receipt?.url || '') ? recover() : receipt?.payload && write(receipt.url, receipt.payload, true),
         initializeCorrections: () => write('/timers/correction-initialize', {}),
         previewCorrection: (resource, request) => {
             if (pending || (receipt && receipt.outcome !== 'acknowledged')) return Promise.reject(Error('Finish timer recovery before previewing corrections.'));
             if (!/^\/(timers|recorded-work)\/[^/]+$/.test(resource)) return Promise.reject(Error('Choose an explicit correction resource.'));
             return api.post(`${resource}/correction-preview`, request);
+        },
+        commitAssociation: (resource, preview) => {
+            if (!/^\/recorded-work\/[^/]+$/.test(resource) || preview?.resource !== resource) return Promise.reject(Error('Association resource does not match approval.'));
+            return write(`${resource}/association`, {preview}, false, null, false);
         },
         commitCorrection: (resource, preview) => {
             if (!/^\/(timers|recorded-work)\/[^/]+$/.test(resource) || preview?.resource !== resource) return Promise.reject(Error('Correction resource does not match approval.'));
@@ -631,7 +635,7 @@ if (typeof window !== 'undefined') {
             }
             if (state.receipt?.payload) {
                 list.append(button('Check saved operation', () => window.multipleTimers.recover(), state.pending, 'receipt/check'));
-                list.append(button(state.receipt.outcome === 'acknowledged' ? 'Retry status refresh' : /\/(discard|stop-review|stop-commit)$/.test(state.receipt.url || '') ? 'Check operation status again' : 'Retry same operation',
+                list.append(button(state.receipt.outcome === 'acknowledged' ? 'Retry status refresh' : /\/(discard|stop-review|stop-commit|association)$/.test(state.receipt.url || '') ? 'Check operation status again' : 'Retry same operation',
                     () => window.multipleTimers.retry(), state.pending, 'receipt/retry'));
             }
             if (restoreFocus && !state.pending && region.contains(document.activeElement)) {

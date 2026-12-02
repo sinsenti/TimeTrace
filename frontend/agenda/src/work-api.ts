@@ -105,6 +105,14 @@ export function createWorkApi(baseUrl: string, fetcher: typeof fetch, storage: (
           typeof data.notes !== "string") throw new Error("Invalid recorded work response.");
       return data;
     },
+    async previewAssociation(id: string, body: components["schemas"]["WorkAssociationRequest"]) {
+      const { data, error, response } = await client.POST("/recorded-work/{work_id}/association-preview", {
+        params: { path: { work_id: id } }, body,
+      });
+      if (!response.ok) throw new WorkHttpError(response, error);
+      if (!data || data.resource !== `/recorded-work/${id}`) throw new Error("Invalid association review.");
+      return data;
+    },
     async saveNote(id: string, revision: number, notes: string) {
       const { data, error, response } = await client.PATCH("/recorded-work/{work_id}/note", {
         params: { path: { work_id: id } }, body: { expected_revision: revision, notes },

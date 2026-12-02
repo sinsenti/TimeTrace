@@ -114,6 +114,8 @@ def export():
         "/google-calendar/record-and-publish": ("post",),
         "/recorded-work/{work_id}": ("get", "delete"),
         "/recorded-work/{work_id}/note": ("patch",),
+        "/recorded-work/{work_id}/association-preview": ("post",),
+        "/recorded-work/{work_id}/association": ("post",),
         "/recorded-work/{work_id}/correction-preview": ("post",),
         "/recorded-work/{work_id}/correction": ("post",),
         "/revision/day-history": ("get",),

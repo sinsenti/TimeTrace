@@ -56,6 +56,8 @@ def check_correction_guard(
         if changes:
             for name, field in (("work_ids", "id"), ("task_ids", "task_id"), ("plan_ids", "scheduled_session_id")):
                 expected = {change["before"][field] for change in changes if change["before"][field] is not None}
+                if name == "plan_ids":
+                    expected.update(plan["id"] for plan in pending.get("association_plans", []))
                 actual = guard.get(name, [])
                 if (
                     not isinstance(actual, list)

@@ -36,10 +36,15 @@ from timetrace.interfaces.api.routers.tasks import (
 from timetrace.interfaces.api.routers.timers import (
     ActiveTimerListRead,
     TimerMutation,
+    association_commit,
+    association_preview,
+    correction_initialize,
     get_operation,
     get_timer,
     list_timers,
     mutate_timer,
+    saved_commit,
+    saved_preview,
     start_timer,
     stop_commit,
     stop_preview,
@@ -203,6 +208,11 @@ def create_hosted_app(
         app.include_router(goals_router)
         app.add_api_route("/goal-reporting-context", reporting_context, methods=["GET"])
         app.add_api_route("/goal-reporting-context", change_reporting_context, methods=["PUT"])
+        app.add_api_route("/recorded-work/{work_id}/association-preview", association_preview, methods=["POST"])
+        app.add_api_route("/recorded-work/{work_id}/association", association_commit, methods=["POST"])
+        app.add_api_route("/timers/correction-initialize", correction_initialize, methods=["POST"])
+        app.add_api_route("/recorded-work/{work_id}/correction-preview", saved_preview, methods=["POST"])
+        app.add_api_route("/recorded-work/{work_id}/correction", saved_commit, methods=["POST"])
         app.include_router(preferences_router)
         app.add_api_route("/timers/{timer_id}/stop-review", stop_review, methods=["POST"])
         app.add_api_route("/timers/{timer_id}/stop-preview", stop_preview, methods=["POST"])

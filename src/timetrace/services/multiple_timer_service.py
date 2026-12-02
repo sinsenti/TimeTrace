@@ -60,6 +60,14 @@ class MultipleTimerService:
             )
         )
 
+    def correction_key(self, *, create=False):
+        if self.postgres:
+            secret = os.environ.get("TIMETRACE_HOSTED_CORRECTION_SECRET", "")
+            if len(secret.encode()) < 32:
+                raise ConflictError("Hosted correction signing is unavailable.", code="correction_signing_unavailable")
+            return secret.encode()
+        return signing_key(settings.db_file.parent / "correction-signing.key", create=create)
+
     @contextmanager
     def _locked(self):
         if self.postgres:
@@ -83,12 +91,22 @@ class MultipleTimerService:
             state = self.store.read() if self.postgres else self._reconcile()
             return deepcopy(state.get("focus_defaults", DEFAULTS))
 
+    def association_preview(self, work_id, request):
+        from timetrace.db.session import lock_planning_writer
+        from timetrace.services.work_association_service import WorkAssociationService
+
+        with self._locked():
+            lock_planning_writer(self.db)
+            return WorkAssociationService(self).preview(work_id, request)
+
     def correction_preview(self, timer_id, request):
         """Inspect and sign explicit corrections without filesystem or database writes.
 
-        Do not use get/list/read or take the store lock here: those paths can
-        reconcile receipts, migrate legacy JSON or create directory entries.
+        Local reads do not lock/reconcile the timer file. Hosted reads reserve
+        the shared database row so dependency reads cannot span a planning write.
         """
+        if self.postgres:
+            self.store.reserve()
         state = self.store.inspect()
         with self.db.no_autoflush:
             pending_receipt = self.db.exec(
@@ -109,7 +127,7 @@ class MultipleTimerService:
                     from timetrace.services.saved_correction_service import SavedCorrectionService
 
                     resource = timer_id if timer_id.startswith("/recorded-work/") else "/timers/" + timer_id
-                    with sqlite_read_snapshot(self.db) as reader:
+                    with nullcontext(self.db) if self.postgres else sqlite_read_snapshot(self.db) as reader:
                         return SavedCorrectionService(MultipleTimerService(reader)).preview(
                             state, resource, request, datetime.now(UTC).isoformat()
                         )
@@ -125,7 +143,7 @@ class MultipleTimerService:
             return self._exclusion_preview(state, timer_id, request, cutoff, allocated, excluded_work_ids)
         if request["target"]["kind"] == "selection":
             raise TimerError("Multiple targets are only supported for explicit exclusions.")
-        key = signing_key(settings.db_file.parent / "correction-signing.key")
+        key = self.correction_key()
         timer = state["timers"].get(timer_id)
         if timer is None:
             raise EntityNotFoundError("Timer", timer_id)
@@ -227,14 +245,18 @@ class MultipleTimerService:
             self.db.get(RatingDefinition, i).model_dump(mode="json") if self.db.get(RatingDefinition, i) else None
             for i in definition_ids
         ]
-        drafts = self.db.exec(
-            select(AIDraftItem)
-            .where(or_(AIDraftItem.target_id.in_(task_ids), AIDraftItem.applied_entity_id.in_(task_ids)))
-            .order_by(AIDraftItem.id)
-        ).all()
+        drafts = (
+            []
+            if self.postgres
+            else self.db.exec(
+                select(AIDraftItem)
+                .where(or_(AIDraftItem.target_id.in_(task_ids), AIDraftItem.applied_entity_id.in_(task_ids)))
+                .order_by(AIDraftItem.id)
+            ).all()
+        )
         dependencies["task_drafts"] = [r.model_dump(mode="json") for r in drafts]
         dependencies["plan_manifests"] = []
-        for plan_id in plan_ids:
+        for plan_id in [] if self.postgres else plan_ids:
             manifest = PlanRemovalService(self.db)._manifest(plan_id)
             # Only the selected timer is approved; other timer activity is not a dependency.
             manifest.pop("unfinished_timers", None)
@@ -245,7 +267,7 @@ class MultipleTimerService:
         return dependencies
 
     def _accept_step(self, after, timer_id, envelope):
-        key = signing_key(settings.db_file.parent / "correction-signing.key")
+        key = self.correction_key()
         if not hmac.compare_digest(envelope["signature"], signature(envelope, key)):
             raise ConflictError("Correction approval authentication failed.", code="correction_preview_invalid")
         if envelope["resource"] != f"/timers/{timer_id}":
@@ -306,7 +328,7 @@ class MultipleTimerService:
         )
 
     def _exclusion_preview(self, state, timer_id, request, cutoff, allocated=None, excluded_work_ids=()):
-        key = signing_key(settings.db_file.parent / "correction-signing.key")
+        key = self.correction_key()
         timer = state["timers"].get(timer_id)
         if timer is None:
             raise EntityNotFoundError("Timer", timer_id)
@@ -669,7 +691,9 @@ class MultipleTimerService:
                 raise
 
     def operation(self, operation_id):
-        with self._locked():
+        # Hosted readback must expose pending imports even when writer reservations refuse them.
+        # Unlike SQLite, PostgreSQL receipt lookup never needs a file lock or reconciliation.
+        with nullcontext() if self.postgres else self._locked():
             receipt = self.db.get(MutationOperation, operation_id)
             pending = self.store.read().get("pending_operation")
             if receipt:
@@ -709,6 +733,9 @@ class MultipleTimerService:
                 "focus_action",
                 "focus_initialize",
                 "focus_evaluate",
+                "correction_initialize",
+                "correction",
+                "association",
             ) or (action != "stop_commit" and payload.get("scheduled_session_id") is not None):
                 raise TimerError("Hosted timers support unlinked Start, Pause, Resume, direct Stop and reviewed Stop.")
             if action in ("focus_defaults", "focus_settings") and (
@@ -763,7 +790,7 @@ class MultipleTimerService:
                     if receipt.payload_hash != digest:
                         raise ConflictError("Operation payload differs.", code="operation_payload_mismatch")
                     if action == "correction_initialize":
-                        signing_key(settings.db_file.parent / "correction-signing.key")
+                        self.correction_key()
                     return json.loads(receipt.result_json)
                 evaluation = _evaluation() if _evaluation is not None else None
                 cutoff = evaluation["cutoff"] if evaluation else datetime.now(UTC).isoformat()
@@ -793,7 +820,7 @@ class MultipleTimerService:
                         initialize_identities(item)
                         if item != previous:
                             item["revision"] += 1
-                    signing_key(settings.db_file.parent / "correction-signing.key", create=True)
+                    self.correction_key(create=True)
                     after["correction_initialized"] = True
                     timer, selected = None, False
                 elif action == "correction":
@@ -803,7 +830,7 @@ class MultipleTimerService:
                     if envelope["schema_version"] == 3:
                         from timetrace.services.saved_correction_service import SavedCorrectionService
 
-                        key = signing_key(settings.db_file.parent / "correction-signing.key")
+                        key = self.correction_key()
                         resource = timer_id if timer_id.startswith("/recorded-work/") else "/timers/" + timer_id
                         if envelope["resource"] != resource or not hmac.compare_digest(
                             envelope["signature"], signature(envelope, key)
@@ -830,6 +857,13 @@ class MultipleTimerService:
                             state["timers"][timer_id], timer, envelope, operation_id
                         )
                         correction_guard = {}
+                elif action == "association":
+                    from timetrace.services.work_association_service import WorkAssociationService
+
+                    correction_changes, correction_audits, correction_guard = WorkAssociationService(self).accept(
+                        timer_id, payload["preview"], operation_id, cutoff
+                    )
+                    timer, selected = None, False
                 elif action == "assignment":
                     destination = payload["destination"]
                     created = None
@@ -1102,6 +1136,8 @@ class MultipleTimerService:
                             }
                         ),
                     }
+                if action == "association":
+                    result["associated_work_id"] = correction_changes[0]["before"]["id"]
                 if stop_details:
                     result.update(stop_details)
                 if action == "focus_defaults":
@@ -1152,6 +1188,8 @@ class MultipleTimerService:
                         correction_audits=correction_audits,
                         correction_guard=correction_guard,
                     )
+                if action == "association":
+                    intent["association_plans"] = payload["preview"]["plans"]
                 if intent["plan_update"]:
                     result["plan_revision"] = intent["plan_update"]["expected_revision"] + 1
                     intent["result_json"] = json.dumps(result)
@@ -1409,6 +1447,12 @@ class MultipleTimerService:
                     or [r.model_dump(mode="json") for r in anchors] != dependencies["recurrence"]
                 ):
                     raise ConflictError("Accepted Stop dependencies changed.", code="reconciliation_required")
+            for snapshot in intent.get("association_plans", []):
+                plan = self.db.get(ScheduledSession, snapshot["id"])
+                if plan is None or not plan.matches_snapshot(snapshot):
+                    raise ConflictError("Association plan changed.", code="reconciliation_required")
+                plan.revision += 1
+                self.db.add(plan)
             if intent.get("stop_plan_changes"):
                 SessionService(self.db).stage_stop_plan_changes(intent["stop_plan_changes"])
             if intent.get("assignment"):
@@ -1528,6 +1572,7 @@ class MultipleTimerService:
                         "assignment",
                         "stop_plan_changes",
                         "stop_dependencies",
+                        "association_plans",
                     }
                 }
             )

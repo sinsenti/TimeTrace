@@ -1,3 +1,4 @@
+import { WorkAssociation } from "./work-association";
 import { useState } from "react";
 import { localDay } from "./local-day";
 import { revisionHref } from "./revision/context";
@@ -96,10 +97,10 @@ function WorkRevisionAction({ action, row, title, onClose, onChanged }: {
   </WorkDialog>;
 }
 
-export type WorkIntent = { action: Action | "correct"; row: WorkRow; title: string; launcher: HTMLButtonElement };
+export type WorkIntent = { action: Action | "correct" | "association"; row: WorkRow; title: string; launcher: HTMLButtonElement };
 
-export function WorkInspectorActions({ row, title, onIntent }: {
-  row: WorkRow; title: string; onIntent: (intent: WorkIntent) => void;
+export function WorkInspectorActions({ row, title, onIntent, hosted = false }: {
+  hosted?: boolean; row: WorkRow; title: string; onIntent: (intent: WorkIntent) => void;
 }) {
   const correction = useTimerWorkspace();
   const googleLink = useWorkLink(row.id);
@@ -115,16 +116,17 @@ export function WorkInspectorActions({ row, title, onIntent }: {
       <a href={`/rating-entries?target_type=session&target_id=${encodeURIComponent(lineage)}`} target="_blank" rel="noopener noreferrer">
         View original rating inputs (read only)
       </a></p>}
-    <p><a href={revisionHref(localDay(new Date(row.start_time)), "sessions", { session: row.id })} target="_blank" rel="noopener">
+    {!hosted && <p><a href={revisionHref(localDay(new Date(row.start_time)), "sessions", { session: row.id })} target="_blank" rel="noopener">
       Review this interval and its ratings
-    </a></p>
+    </a></p>}
     {row.tags && <p>Tags: {row.tags}</p>}
     {correctionHeld && <p className="muted">Resolve the saved correction before editing a note or deleting work.</p>}
     {googleHeld && <p className="muted">This entry is linked to Google. Use the Recorded Work sync actions for changes.</p>}
     {!googleHeld && <div className="work-editor-actions">
-      <button type="button" disabled={correctionHeld} onClick={event => launch("note", event.currentTarget)}>Edit entry note</button>
+      {!hosted && <button type="button" disabled={correctionHeld} onClick={event => launch("note", event.currentTarget)}>Edit entry note</button>}
       <button type="button" onClick={event => launch("correct", event.currentTarget)}>Adjust saved actual time</button>
-      <button type="button" disabled={correctionHeld} onClick={event => launch("remove", event.currentTarget)}>Delete entry…</button>
+      {hosted ? <button type="button" disabled={correctionHeld} onClick={event => launch("association", event.currentTarget)}>Change scheduled-session association</button>
+        : <button type="button" disabled={correctionHeld} onClick={event => launch("remove", event.currentTarget)}>Delete entry…</button>}
     </div>}
   </div>;
 }
@@ -139,7 +141,9 @@ export function WorkInspectorEditor({ intent: { action, row, title, launcher }, 
       if (!launcher.isConnected || launcher.disabled) document.getElementById("details-title")?.focus({ preventScroll: true });
     });
   }
-  return action === "correct" ? <WorkCorrection binding={correction} row={row} onClose={close}
+  return action === "association" ? <WorkAssociation row={row} onClose={close} onApplied={() => {
+    onChanged("Scheduled-session association acknowledged.", row.id); close();
+  }} /> : action === "correct" ? <WorkCorrection binding={correction} row={row} onClose={close}
     onApplied={() => {
       onChanged("Saved work correction acknowledged. Refreshing the ledger does not repeat this correction.", row.id);
       close();
@@ -147,7 +151,7 @@ export function WorkInspectorEditor({ intent: { action, row, title, launcher }, 
 }
 
 function isSavedWorkCorrection(url?: string) {
-  return /^\/recorded-work\/[^/]+\/correction$/.test(url ?? "");
+  return /^\/recorded-work\/[^/]+\/(correction|association)$/.test(url ?? "");
 }
 
 export function SavedWorkRecovery() {
@@ -155,11 +159,12 @@ export function SavedWorkRecovery() {
   const receipt = state.receipt;
   if (receipt?.outcome !== "uncertain" || !receipt.payload?.operation_id ||
       !isSavedWorkCorrection(receipt.url)) return null;
+  const association = receipt.url?.endsWith("/association");
   return <div className="work-notice">
     <p role="status">Saved work correction not confirmed. Check status or retry only that same approved operation.</p>
     <div className="work-editor-actions">
-      <button type="button" disabled={state.pending} onClick={() => void control.recover()}>Check saved correction</button>
-      <button type="button" disabled={state.pending} onClick={() => void control.retry()}>Retry same saved correction</button>
+      <button type="button" disabled={state.pending} onClick={() => void control.recover()}>{association ? "Check saved association" : "Check saved correction"}</button>
+      {!association && <button type="button" disabled={state.pending} onClick={() => void control.retry()}>Retry same saved correction</button>}
     </div>
   </div>;
 }
