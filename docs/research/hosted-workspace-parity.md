@@ -4,7 +4,7 @@ The hosted Preview will reuse the existing React pages. Do not mount the SQLite 
 
 ## Workspace reads (v2, local qualification only)
 
-- Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local Tasks slice below adds only ordinary task create/read and its bounded browser shell.
+- Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local workspace adds the bounded Tasks create/read and Habits workflows below.
 - Calendar keeps the distinction between recorded work, uncertain legacy entries, persisted native plans and live projected occurrences. A moved occurrence retains its original anchor, skipped occurrences stay absent, and the same projection identity can be opened directly. PostgreSQL uses a repeatable, read-only snapshot for the Agenda range and task totals/detail; native reads do not query or expose Google state.
 - The additive PostgreSQL migration preserves existing v1 records and custom statuses, and seeds normal board statuses only when the status table is empty. The hosted app enforces its exact schema revision. The old v1 app will reject a v2 database: **do not run this migration against the deployed Preview in place**. Use an isolated synthetic database or branch to qualify the complete workspace, then use an explicit deployment switch; keep a matched v1 app/database pair for rollback. The optional `deploy/vercel/preview-workspace-read-grants.sql` grants only SELECT on the added tables to the existing restricted role.
 - The parity fixture compares JSON from the existing SQLite ASGI app and hosted PostgreSQL app on the same IDs and synthetic values. It includes a parent and subtask, a fractional-duration saved plan, recorded work, a task review with rating, a skipped occurrence, a moved occurrence and an unmaterialized occurrence. It checks read-back via exact links, absence of workspace writes and no read-side materialization. A separate test checks fresh schema startup, and v1 → v2 upgrade, preservation of a custom status and rerunning the migration.
@@ -24,8 +24,8 @@ search/filter, create editor and a read-only **View** of saved task fields. It h
 status management/movement/dragging, deletion, subtasks, recurrence, scheduling, Outline, unrelated
 navigation, Google, Assistant, Notifications and timer providers. Ordinary title estimates, tags,
 priority and description syntax remain native. Subtask/recurrence requests and hourly target-title
-scheduling are refused before writes, not accepted as no-ops. Other workspace writers remain
-unmounted. No auxiliary fake-success endpoints are needed. Assets are restricted to the built
+scheduling are refused before writes, not accepted as no-ops. Other task/workspace writers remain
+unmounted except for the separately qualified Habits slice below. No auxiliary fake-success endpoints are needed. Assets are restricted to the built
 bundle and appearance/dialog helpers, with resolved-path containment checks.
 
 This flag is **not a hosted release capability**: combining it with `preview_origin` is refused,
@@ -75,6 +75,90 @@ and values after reload and actual process replacement, observed exactly one POS
 no page errors or failed HTTP responses. The role was denied UPDATE, DELETE and CREATE TABLE;
 a role without INSERT got a visible 503 and no saved task. Existing datetime serialization and
 field-alias warnings remain; this is not a full-suite or whole-app/cloud qualification.
+
+## Habits edit/log/progress (#149, local qualification only)
+
+The same `workspace_ui=True` opt-in now serves `/habits-preview` (`/habits-view` redirects)
+with the existing React Habits editors, explicit per-day Save/Clear, delete confirmation,
+Reminders metadata and Progress inspector. Only this local opt-in mounts `/habits` and its
+native definition/log/stats routes. The default hosted/Preview API still has no Habits routes or
+browser shell. `hosted-habits` suppresses Google/timer providers, Assistant, Notifications and
+unavailable navigation. Stored reminders are metadata, **not notification delivery**; the page
+says so. The loopback/authentication/cloud restrictions above remain unchanged.
+
+### Local dates, history and duplicate semantics
+
+- React sends its calendar day as optional `effective_from` on definition create/update. Both it
+  and log `date_str` require a real, exact `YYYY-MM-DD`; no UTC slicing or database timezone
+  conversion is involved. Legacy callers omitting `effective_from` retain the server-day default.
+  This additive field is in the generated daemon contract, not a second hosted schema.
+- A target change upserts only the effective day's target entry. Other days' targets and saved
+  log outcomes/notes are untouched; editing today's definition does not reclassify old logs.
+  An explicit numeric log write derives completion from the target effective on that log date.
+  Before all known history, it uses the earliest recorded target (matching the chart); only
+  imports with no history use the definition's current target. Zero remains Pending.
+- Hosted mutations lock the parent habit through commit, including absent daily rows and delete.
+  PostgreSQL enforces unique `(habit_id, date_str)` and `(habit_id, effective_from)` keys.
+  Repeating an absolute `set_value`/boolean result updates the same log ID; simultaneous deltas
+  are serialized without lost increments. **Delta requests remain additive, not replay-safe.**
+  There are no habit operation receipts or exactly-once/ambiguous-create guarantees. After an
+  unknown response, read/check the saved record before retrying. Distinct-habit creates are not
+  deduplicated by name. SQLite has unchanged schema and sequential upsert behavior; the new
+  concurrency/uniqueness qualification is PostgreSQL-only.
+- Clear removes only the chosen habit/day; deleting a definition explicitly removes its logs
+  and targets. The existing list window (365 days), stats' latest 30 logged dates and UI coverage
+  warnings remain unchanged; outside-window absence is not evidence that no record exists.
+
+### Forward migration ordering and runtime privileges
+
+The frozen `0001_hosted_timer_slice` → `0002_hosted_workspace_reads` revisions are unchanged.
+This branch adds `0003_hosted_habits149` **after 0002**, then requires that exact revision. It
+creates only `habit`, `habitlog`, `habitgoalhistory`, indexes and daily uniqueness constraints;
+it rewrites no existing tasks, plans, work or history. Use explicit `migrate_hosted` before
+starting the candidate; startup never performs DDL. As other slices integrate, order/merge new
+unreleased revisions explicitly; do not modify the frozen revisions, stamp over a failed
+upgrade, or migrate the deployed v1 pair in place. Destructive downgrade remains refused.
+
+The local test runtime role has SELECT on hosted tables, INSERT on `task` (the #139 grant),
+and SELECT/INSERT/UPDATE/DELETE on the three habit tables only. `FOR UPDATE` requires habit
+UPDATE privilege even for logging. Migration/admin credentials are not used by the API process.
+The fixture denies DDL and task UPDATE; revoking habit UPDATE returns a visible safe 503 without
+changing the habit, targets or logs. No deployment grants/entrypoint change is included here.
+
+### Reproduce and bounded evidence
+
+Use the isolated directory/container/URL setup above (choose your own container/ports). Build the
+actual bundle first, then run only the focused slice checks:
+
+```bash
+(cd frontend/agenda && npm ci && npm run generate && node scripts/generate.mjs --check && npm run check && npm run build)
+TIMETRACE_HABITS_BROWSER=1 TIMETRACE_TASK_BROWSER=1 uv run --extra hosted --with playwright python -P -m pytest -q \
+  tests/test_hosted_habits.py tests/test_hosted_habits_browser.py tests/test_habit_cards_api.py \
+  tests/test_react_habits_preview.py tests/test_hosted_task_create.py tests/test_hosted_workspace_reads.py \
+  tests/test_hosted_vercel_preview.py tests/test_postgres_spike.py
+(cd frontend/agenda && node --test tests/local-day.test.ts)
+```
+
+TDD: the initial local-day/history tests failed on SQLite (ignored effective dates) and PostgreSQL
+(unmounted Habits). Current focused run: **71 Python passed**, including both real Habits browser
+cases and the existing Tasks browser regression; **3 local-day Node tests passed**. Generated
+contract, TypeScript, Vite build, scoped Ruff and whitespace checks passed. The six warnings are
+existing task datetime serialization/field-alias warning classes, not habit failures.
+
+Each Habits browser uses a restricted runtime role, actual built React and real FastAPI/PostgreSQL,
+with no fake API responses. LA's UTC/local day mismatch and DST transition, and Kiritimati's
+UTC/local year mismatch, exercise create/edit target dates, historical logs, exact absolute retry
+identity, visible 50% progress, target progression, reload and actual server process replacement.
+Each observes exactly five intended browser writes, zero page errors/failed HTTP responses, only
+same-origin traffic and no SQLite file. API tests additionally cover Boolean result upsert/Clear,
+invalid dates, no-history/earliest-history fallback, concurrent increments/target changes, direct
+SQL daily uniqueness with distinct row IDs, restricted-role refusal, fresh migration and preserved
+pre-Habits workspace upgrade with migration rerun. SQLite habit API regressions pass with the
+approved historical-target correction (explicit old-day writes no longer use today's target).
+
+Full Python/JS suites, physical devices/accessibility, private Preview/auth/denial/cold-function,
+Neon, import/restore/rollback and owner acceptance were **not run** for #149. This is local slice
+qualification, not completion of #138/#155–158 or approval for Production/personal-data cutover.
 
 ## Full-app acceptance before release
 
