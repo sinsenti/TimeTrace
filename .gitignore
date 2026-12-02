@@ -154,7 +154,10 @@ activemq-data/
 
 # Environments
 .env
+.env.local
 .envrc
+/.vercel/
+/env
 .venv
 env/
 venv/

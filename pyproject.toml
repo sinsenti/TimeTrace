@@ -48,6 +48,9 @@ dev = [
 [project.scripts]
 timetrace = "timetrace.main:app"
 
+[tool.vercel]
+entrypoint = "deploy.vercel.git_app:app"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/timetrace"]
 

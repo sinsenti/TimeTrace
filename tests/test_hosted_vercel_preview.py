@@ -18,6 +18,8 @@ RUNTIME_URL = (
 
 @pytest.fixture(autouse=True)
 def preview_settings(monkeypatch):
+    monkeypatch.delenv("VERCEL_GIT_PROVIDER", raising=False)
+    monkeypatch.delenv("VERCEL_GIT_COMMIT_REF", raising=False)
     for key, value in {
         "VERCEL": "1",
         "VERCEL_ENV": "preview",
@@ -34,6 +36,8 @@ def preview_settings(monkeypatch):
     [
         ("VERCEL", ""),
         ("VERCEL_ENV", "production"),
+        ("VERCEL_GIT_PROVIDER", "github"),
+        ("VERCEL_GIT_COMMIT_REF", "feature/untrusted"),
         ("VERCEL_TARGET_ENV", "production"),
         ("VERCEL_URL", "timetrace.example.com"),
         ("TIMETRACE_PREVIEW_ENABLED", ""),
@@ -52,10 +56,22 @@ def test_preview_disabled_by_default_and_outside_dedicated_preview(monkeypatch, 
         assert client.post("/timers", json={"operation_id": "not-executed"}).status_code == 404
 
 
-def test_preview_schema_checked_before_first_request_without_lifespan_and_after_transient_error(monkeypatch):
+def test_git_entrypoint_requires_commit_ref_even_without_provider_metadata():
+    with TestClient(entrypoint.create_preview_app(require_git_branch=True)) as client:
+        assert client.get("/health").status_code == 503
+        assert client.get("/timers").status_code == 404
+
+
+@pytest.mark.parametrize("git_connected", [False, True])
+def test_preview_schema_checked_before_first_request_without_lifespan_and_after_transient_error(
+    monkeypatch, git_connected
+):
+    if git_connected:
+        monkeypatch.setenv("VERCEL_GIT_PROVIDER", "github")
+        monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "dev")
     check = Mock(side_effect=[RuntimeError("private synthetic detail"), None])
     monkeypatch.setattr("timetrace.hosted.require_hosted_schema", check)
-    with TestClient(entrypoint.create_preview_app()) as client:
+    with TestClient(entrypoint.create_preview_app(require_git_branch=git_connected)) as client:
         check.assert_not_called()
         for headers in (
             {"origin": "https://different.example"},

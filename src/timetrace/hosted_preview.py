@@ -10,11 +10,17 @@ from timetrace.db.hosted import postgres_url, with_verified_tls
 from timetrace.hosted import create_hosted_app
 
 
-def create_preview_app() -> FastAPI:
+def create_preview_app(*, require_git_branch: bool = False) -> FastAPI:
     # Never activate data routes in production, on an arbitrary platform, or by default.
     hostname = os.getenv("VERCEL_URL", "")
+    git_ref = os.getenv("VERCEL_GIT_COMMIT_REF")
+    # Manual staged deployments have no Git ref. The connected entrypoint also rejects missing Git metadata.
+    trusted_git_ref = git_ref == "dev" or (
+        not require_git_branch and git_ref is None and not os.getenv("VERCEL_GIT_PROVIDER")
+    )
     if (
-        os.getenv("VERCEL") == "1"
+        trusted_git_ref
+        and os.getenv("VERCEL") == "1"
         and os.getenv("VERCEL_ENV") == "preview"
         and os.getenv("VERCEL_TARGET_ENV") == "preview"
         and os.getenv("TIMETRACE_PREVIEW_ENABLED") == "1"
