@@ -480,7 +480,8 @@ class SessionService:
             raise ConflictError("Occurrence changed; preview again.", code="stale_plan_manifest")
         from timetrace.services.correction_guards import check_correction_guard
 
-        check_correction_guard(self.db, task_ids=[occurrence.task_id])
+        if self.db.get_bind().dialect.name != "postgresql":
+            check_correction_guard(self.db, task_ids=[occurrence.task_id])
         self.recurrence.skip(occurrence.task_id, occurrence.start_utc, commit=False)
         self.db.flush()
 
@@ -629,7 +630,7 @@ class SessionService:
             raise ValidationError("Plan metadata changes require only_this scope.")
         if scope == "all_future":
             try:
-                lock_sqlite_writer(self.db)
+                lock_planning_writer(self.db)
                 plan = self.db.get(ScheduledSession, plan_id)
                 if plan is None:
                     raise EntityNotFoundError("Scheduled session", plan_id)
@@ -768,7 +769,7 @@ class SessionService:
     ) -> ScheduledSessionRead:
         start, end = self._scheduled_interval(req.start_time, req.end_time)
         try:
-            lock_sqlite_writer(self.db)
+            lock_planning_writer(self.db)
             try:
                 occurrence = self.recurrence.projected_occurrence(occurrence_id, planning=True)
             except EntityNotFoundError, ValidationError:
