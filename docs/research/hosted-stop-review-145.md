@@ -64,3 +64,39 @@ warnings. The new browser workflow passed; shared Stop recovery Node tests passe
 Contract check, TypeScript, build, scoped Ruff and whitespace checks passed. Browser evidence is
 Chromium/UTC only; no physical accessibility, mobile, cloud or owner acceptance is claimed.
 Full suites were deliberately not run for this ticket. Independent review remains required.
+
+## Independent-review repair: overnight Agenda readback
+
+The reviewer found that hosted Agenda reused Calendar's start-window cohort, hiding work that
+began before the selected day. Hosted **Agenda** now reuses the ordinary overlap-based `readDay`
+reader, including its browser-local day boundaries and refresh revision. **Calendar** retains
+`readCalendar`, its range and `legacy_cohort=start`. No backend, receipt, consent, endpoint,
+association, report or read-only inspector behavior was changed. The display remains composable
+with #146 rather than adding another work editor.
+
+The existing two-client browser scenario now runs same-day and overnight variants. The overnight
+variant controls only the timer service's clock at the process boundary: Start at
+`2025-01-01T23:50:00Z`, reviewed Stop at `2025-01-02T00:10:00Z`. Real PostgreSQL, HTTP, approval,
+lost acknowledgment, process replacement and receipt recovery remain in use. After recovery and
+reload, the January 2 Agenda shows the carry-in and its exact full endpoints (1200 seconds), with
+one Stop approval request and one recorded interval. Calendar's January 2 request still has its
+original day bounds/start cohort and excludes that carry-in. The report credits the whole 1200
+seconds to January 1 and zero records to January 2; no clipping or Stop-day rebucketing is added.
+
+Red: the new overnight case failed on the missing recorded-work ledger button after the exact
+receipt and interval had already been recovered. After the reader fix, that display passed; an
+additional report assertion exposed the harness's undeclared server timezone (host default
+Europe/Warsaw versus Chromium UTC). The harness now explicitly sets server `TZ=UTC`, matching its
+existing browser context, without changing production reporting semantics.
+
+Final focused run, using the owned disposable PostgreSQL container and restricted runtime roles:
+
+```sh
+TIMETRACE_STOP_BROWSER=1 TIMETRACE_PLAN_BROWSER=1 .venv/bin/python -P -m pytest -q tests/test_hosted_stop_browser_145.py tests/test_hosted_stop_review_145.py tests/test_hosted_native_plans.py tests/test_hosted_native_plans_browser.py
+```
+
+**25 passed, 3 skipped** (the PostgreSQL-only concurrency/fault scenarios' SQLite variants).
+This includes both Stop browser variants and both existing Agenda/Calendar native-plan browser
+workflows. Shared Stop-recovery Node checks passed **4**; TypeScript, built React, scoped Ruff and
+whitespace checks passed. No full suite, cloud operation, issue write or integration-worktree edit
+was performed. Independent re-review remains required.

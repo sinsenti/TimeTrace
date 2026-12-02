@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 from datetime import UTC, datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
@@ -14,7 +15,8 @@ from test_hosted_native_plans import plan_runtime_url as plan_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
 
 
-def test_agenda_reviewed_stop_disconnect_and_process_replacement(plan_runtime_url, pg_engine, tmp_path):
+@pytest.mark.parametrize("overnight", [False, True], ids=["same-day", "overnight"])
+def test_agenda_reviewed_stop_disconnect_and_process_replacement(plan_runtime_url, pg_engine, tmp_path, overnight):
     if os.getenv("TIMETRACE_STOP_BROWSER") != "1":
         pytest.skip("set TIMETRACE_STOP_BROWSER=1 after building React")
     pw = pytest.importorskip("playwright.sync_api")
@@ -33,11 +35,27 @@ def test_agenda_reviewed_stop_disconnect_and_process_replacement(plan_runtime_ur
         "TIMETRACE_IDLE_DETECTION_ENABLED": "false",
         "TIMETRACE_NATIVE_NOTIFICATIONS_ENABLED": "false",
         "LANGSMITH_TRACING": "false",
+        "TZ": "UTC",
     }
-    script = (
-        "import uvicorn; from timetrace.hosted import create_hosted_app; "
-        f"uvicorn.run(create_hosted_app(workspace_ui=True), host='127.0.0.1', port={port})"
-    )
+    # The only simulated boundary is the server timer clock. Both initial and
+    # replacement processes read it; all HTTP, persistence and receipts stay real.
+    clock_file = tmp_path / "timer-clock.txt"
+    if overnight:
+        clock_file.write_text("2025-01-01T23:50:00+00:00")
+    script = f"""
+import uvicorn
+from datetime import datetime
+from pathlib import Path
+import timetrace.services.multiple_timer_service as timers
+from timetrace.hosted import create_hosted_app
+class Clock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        clock = Path({str(clock_file)!r})
+        return datetime.fromisoformat(clock.read_text()).astimezone(tz) if clock.exists() else datetime.now(tz)
+timers.datetime = Clock
+uvicorn.run(create_hosted_app(workspace_ui=True), host='127.0.0.1', port={port})
+"""
     processes = []
     log = (tmp_path / "server.log").open("w")
 
@@ -76,12 +94,15 @@ def test_agenda_reviewed_stop_disconnect_and_process_replacement(plan_runtime_ur
                     "**/*",
                     lambda route: route.continue_() if route.request.url.startswith(origin + "/") else route.abort(),
                 )
-            page.goto(origin + "/agenda-preview")
+            agenda_url = origin + "/agenda-preview" + ("?date=2025-01-02" if overnight else "")
+            page.goto(agenda_url)
             page.get_by_role("button", name="Start unassigned", exact=True).click()
             pw.expect(page.get_by_role("button", name="Stop & record", exact=True)).to_be_enabled()
-            other.goto(origin + "/agenda-preview")
+            other.goto(agenda_url)
             pw.expect(other.get_by_role("button", name="Stop & record", exact=True)).to_be_enabled()
             # Preparation pauses at the cutoff; the second client sees that exact review.
+            if overnight:
+                clock_file.write_text("2025-01-02T00:10:00+00:00")
             page.get_by_role("button", name="Stop & record", exact=True).click()
             dialog = page.get_by_role("dialog", name="Review Stop", exact=True)
             pw.expect(dialog.get_by_role("button", name="Save actual time", exact=True)).to_be_enabled()
@@ -122,7 +143,14 @@ def test_agenda_reviewed_stop_disconnect_and_process_replacement(plan_runtime_ur
             result = captured["result"]
             work = b.request.get(origin + "/recorded-work/" + result["recorded_work_ids"][0]).json()
             assert work["task_id"] is None and work["scheduled_session_id"] is None
-            page.get_by_role("button", name=re.compile("Recorded work.*Unassigned")).click()
+            if overnight:
+                assert work["start_time"] == "2025-01-01T23:50:00Z"
+                assert work["end_time"] == "2025-01-02T00:10:00Z"
+                assert work["duration_seconds"] == 1200
+            recorded = page.get_by_role("button", name=re.compile("Recorded work.*Unassigned"))
+            if overnight:
+                pw.expect(recorded).to_contain_text("Carry-in")
+            recorded.click()
             saved = page.get_by_role("region", name="Recorded work details", exact=True)
             pw.expect(saved).to_contain_text(work["id"])
             assert saved.locator("time").nth(0).get_attribute("datetime") == work["start_time"]
@@ -135,12 +163,43 @@ def test_agenda_reviewed_stop_disconnect_and_process_replacement(plan_runtime_ur
                     "query": {
                         "source": "recorded_work",
                         "measure": "elapsed_recorded_time",
-                        "date_range": {"preset": "today"},
+                        "date_range": {"preset": "custom", "start_date": "2025-01-01", "end_date": "2025-01-01"}
+                        if overnight
+                        else {"preset": "today"},
                     }
                 },
             )
             assert report.status == 200, report.text()
             assert report.json()["meta"]["cohort_count"] == 1
+            if overnight:
+                # Calendar deliberately keeps its start-window cohort, unlike Agenda.
+                with other.expect_response(lambda response: "/agenda?" in response.url) as calendar_read:
+                    other.goto(origin + "/calendar-preview?date=2025-01-02&view=timeGridDay")
+                assert parse_qs(urlsplit(calendar_read.value.url).query) == {
+                    "start": ["2025-01-02T00:00:00.000Z"],
+                    "end": ["2025-01-03T00:00:00.000Z"],
+                    "legacy_cohort": ["start"],
+                    "include_task_titles": ["true"],
+                }
+                assert calendar_read.value.status == 200
+                assert report.json()["meta"]["physical_cohort_seconds"] == 1200
+                assert work["id"] not in [row["id"] for row in calendar_read.value.json()["items"]]
+                # Reports retain whole-interval, local-start-day ownership; Agenda
+                # showing a carry-in does not credit it to its Stop day as well.
+                stop_day_report = b.request.post(
+                    origin + "/analytics/query",
+                    data={
+                        "query": {
+                            "source": "recorded_work",
+                            "measure": "elapsed_recorded_time",
+                            "date_range": {"preset": "custom", "start_date": "2025-01-02", "end_date": "2025-01-02"},
+                        }
+                    },
+                )
+                assert stop_day_report.status == 200, stop_day_report.text()
+                assert stop_day_report.json()["meta"]["cohort_count"] == 0
+                clock_file.unlink()
+                page.goto(origin + "/agenda-preview")
             # A second timer reviews an explicit same-task plan. Another online client
             # changes that plan after approval; the stale review must not save work.
             page.unroute("**/stop-commit")

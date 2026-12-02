@@ -8,7 +8,7 @@ import { calendarReadKey, readCalendar } from "./calendar/data";
 import { calendarContext, calendarRange, viewLabels, type CalendarView } from "./calendar/context";
 import { localDay, parseLocalDay } from "./local-day";
 import { LedgerEntries, rowTitle } from "./ledger";
-import { client } from "./reads";
+import { client, readDay } from "./reads";
 import { isSavedPlan, type Plan } from "./plan-api";
 import { PlanCreate } from "./plan-create";
 import { PlanEdit } from "./plan-edit";
@@ -45,7 +45,8 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const selectedButton = useRef<HTMLButtonElement>(null);
   const range = calendarRange(context.date, mode === "agenda" ? "timeGridDay" : context.view, 1);
   const local = useLocalEvents(range.start, range.end);
-  const windowRead = useRead(readCalendar, calendarReadKey(range, version));
+  const windowRead = useRead(mode === "agenda" ? readDay : readCalendar,
+    mode === "agenda" ? context.date : calendarReadKey(range, version), 0, version);
   const data = windowRead.read.status === "ready" ? windowRead.read.data : null;
   const selectedWork = data?.items.find(row => row.id === context.entry && row.kind === "recorded_work");
   const exact = useRead(readExactPlan, JSON.stringify([data && !selectedWork ? context.entry : null, version]));
