@@ -5,6 +5,7 @@ from test_hosted_manual_recording import draft_for, past_plan, reviewed
 from test_hosted_manual_recording import recording_client as recording_client
 from test_hosted_native_plans import plan_runtime_url as plan_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
+from test_stop_review_67 import clock as clock
 
 
 @pytest.fixture
@@ -278,3 +279,60 @@ def test_concurrent_correction_and_association_accept_one_exact_revision(recordi
             assert receipt.status_code == (200 if response.status_code == 200 else 404)
             if response.status_code == 200:
                 assert receipt.json()["result"] == response.json()
+
+
+def test_corrected_work_invalidates_prepared_manual_recording_consent(recording_client):
+    client = recording_client
+    plan = past_plan(client)
+    draft = draft_for(plan, linked=False)
+    first = client.post("/recorded-work", json=reviewed(client, draft)).json()
+    stale_manual = {**reviewed(client, draft), "acknowledge_existing_work": True}
+    assert client.post("/timers/correction-initialize", json={"operation_id": "enable"}).status_code == 200
+    path = "/recorded-work/" + first["id"]
+    approval = client.post(
+        path + "/correction-preview",
+        json={
+            "target": {"kind": "saved", "work_id": first["id"], "expected_revision": 1},
+            "change": {"kind": "step_start", "credited_delta_seconds": -300},
+        },
+    ).json()
+    corrected = client.post(path + "/correction", json={"operation_id": "correct", "preview": approval})
+    assert corrected.status_code == 200, corrected.text
+    refused = client.post("/recorded-work", json=stale_manual)
+    assert refused.status_code == 409 and refused.json()["code"] == "recording_preview_stale"
+    assert client.get("/operations/recorded-work:" + stale_manual["operation_id"]).status_code == 404
+    assert client.get("/operations/correct").json()["result"] == corrected.json()
+    assert client.get(path).json()["revision"] == 2
+    assert client.get("/scheduled-sessions/" + plan["id"]).json() == plan
+
+
+def test_corrected_matching_work_invalidates_reviewed_stop_consent(recording_client, clock):
+    from test_stop_review_67 import post, prepare, preview, rejected_commit, select_plan, task_plan
+
+    client = recording_client
+    assert client.post("/timers/correction-initialize", json={"operation_id": "enable"}).status_code == 200
+    task, plan = task_plan(client)
+    timer = post(client, "/timers", task_id=task["id"])["timer"]
+    draft = {"task_id": task["id"], "start_time": "2025-01-01T10:02:00Z", "end_time": "2025-01-01T10:05:00Z"}
+    manual_request = reviewed(client, draft)
+    work = client.post("/recorded-work", json=manual_request).json()
+    clock.instant = clock(2025, 1, 1, 10, 10, tzinfo=clock.instant.tzinfo)
+    timer = prepare(client, timer)["timer"]
+    selection = select_plan(client, plan)
+    stop = preview(client, timer, **selection)
+    path = "/recorded-work/" + work["id"]
+    correction = client.post(
+        path + "/correction-preview",
+        json={
+            "target": {"kind": "saved", "work_id": work["id"], "expected_revision": 1},
+            "change": {"kind": "step_start", "credited_delta_seconds": 300},
+        },
+    )
+    assert correction.status_code == 200, correction.text
+    response = client.post(path + "/correction", json={"operation_id": "correct", "preview": correction.json()})
+    assert response.status_code == 200, response.text
+    assert rejected_commit(client, timer, stop, "actual", **selection) == "stop_preview_stale"
+    assert client.get("/timers/" + timer["id"]).json()["state"] == "paused"
+    assert client.post("/recorded-work", json=manual_request).json() == work
+    assert client.get(path).json()["start_time"] == "2025-01-01T09:57:00Z"
+    assert client.get("/scheduled-sessions/" + plan["id"]).json() == plan

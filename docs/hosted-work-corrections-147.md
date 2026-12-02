@@ -60,3 +60,23 @@ The original missing-button RED and the first recovery-test expectation failure 
 invocations: the latter expected a manual check, but existing bootstrap had already read the
 receipt. No success response was fabricated. Checks are local synthetic qualification, not
 owner acceptance, cross-device/offline recovery, other browsers or Production readiness.
+
+Executed bounded checks on the implementation revision:
+
+- 17 new public API cases pass on SQLite/restricted disposable PostgreSQL, including
+  manual-recording and reviewed-Stop consent invalidation after a saved correction.
+- 99 shared correction/recovery/manual/Stop regression cases passed (3 intentional
+  PostgreSQL-only SQLite variants skipped; 1 existing serialization warning) before
+  the subsequent test-only concurrency/context additions.
+- 50 hosted workspace/default-factory/migration/read/API cases passed (2 existing
+  serialization warnings), including the then-current 15 correction cases. The final
+  17-case correction invocation passes separately.
+- 5 real Chromium workflows pass together: new correction/association process replacement
+  and lost-ACK recovery, both #146 manual flows and both #145 reviewed-Stop flows.
+- 14 focused generated-client/work/hosted/timer-display Node cases and 8 shared correction
+  controller/presentation cases pass. Generated-client freshness, TypeScript, Vite build,
+  changed Python Ruff/format, changed JS syntax and whitespace checks pass.
+
+No full suite was invoked for this handoff. Independent review, broader #138 final-candidate
+checks and owner release acceptance remain required. The branch includes integration base
+`7395918e`; checking/merging `integration/hosted-release-73` reported already up to date.
