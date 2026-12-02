@@ -177,7 +177,9 @@ def test_invalid_rules_roll_back_task_and_projections_and_preserve_custom_rule_o
     saved = client.put(path, json={"recurrence_rrule": "FREQ=DAILY;INTERVAL=2"}, headers=precondition(client))
     assert saved.status_code == 200, saved.text
     assert saved.json()["recurrence_rule"] == "custom"
-    edited = client.put(path, json={"description": "Ordinary edit"}, headers=precondition(client))
+    edited = client.put(
+        path, json={"description": "Ordinary edit", "assigned_date": "2091-01-01"}, headers=precondition(client)
+    )
     assert edited.status_code == 200, edited.text
     assert edited.json()["recurrence_rrule"] == "FREQ=DAILY;INTERVAL=2"
     assert edited.json()["recurrence_dtstart"] == task["recurrence_dtstart"]
@@ -189,8 +191,18 @@ def test_stale_hosted_rule_revision_changes_nothing(recurrence_runtime_url):
         task = create_series(client)
         path = "/api/tasks/" + task["id"]
         stale = precondition(client)
+        old_projection = projections(client)[0]
         changed = client.put(path, json={"recurrence_rule": "weekly"}, headers=stale)
         assert changed.status_code == 200, changed.text
+        capture = client.put(
+            "/scheduled-sessions/" + old_projection["id"],
+            json={
+                "start_time": old_projection["start_time"],
+                "end_time": old_projection["end_time"],
+                "expected_projection_revision": old_projection["projection_revision"],
+            },
+        )
+        assert capture.status_code == 409 and capture.json()["code"] == "projection_stale"
         rows = projections(client)
         before = client.get(path).json()
         for token in (stale, {}):

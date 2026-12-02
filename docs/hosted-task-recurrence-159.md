@@ -64,3 +64,20 @@ subsequent focused invocations are reported separately in the implementation han
 
 Full-suite/final integrated review and owner/release acceptance remain parent gates, not established
 by these bounded workflows. No personal database, provider, Google, cloud, issue write or push is used.
+
+### Composed candidate checks
+
+Integrated completed parent tip `bf0f2dea` (#145) into this branch normally, retaining its timer/Stop
+and occurrence workflows. The merged browser shell added timer-launcher buttons, exposing two
+ambiguous title selectors in the new probes (2 failed, 8 passed). Scoped them to the Calendar grid
+or Day timeline, and corrected the now-obsolete “Recurrence setup unavailable” banner. No timer or
+recurrence behavior was changed to satisfy those assertions.
+
+Final focused API/core/service command (six files: task recurrence, task management, task create,
+recurring plans, recurrence core and recurrence service): **159 passed, 1 opt-in browser skipped,
+4 inherited SQLite serialization warnings**. Final built-browser composition (new recurrence,
+existing task management and existing recurring occurrence probes, all browser flags enabled):
+**10 passed**, including all four new recurrence cases. TypeScript, generated-client freshness,
+Vite build, all **89 frontend tests**, changed-Python Ruff/format and whitespace checks passed.
+No full Python/legacy-JS suite was run in this bounded worker handoff. Fresh independent review
+and the parent's final integrated full-suite/release gates remain required.

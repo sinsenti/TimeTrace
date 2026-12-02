@@ -12,6 +12,12 @@ from test_hosted_task_recurrence import task_runtime_url as task_runtime_url
 expect = pytest.importorskip("playwright.sync_api").expect
 
 
+def plan_entries(page, view, title):
+    if view == "calendar":
+        return page.get_by_role("region", name="Calendar grid", exact=True).get_by_role("link", name=re.compile(title))
+    return page.get_by_role("list", name="Day timeline", exact=True).get_by_role("button", name=re.compile(title))
+
+
 @pytest.mark.parametrize("width", [1440, 390])
 def test_create_revise_and_reopen_native_task_recurrence(recurrence_runtime_url, tmp_path, width):
     with hosted_task_browser(recurrence_runtime_url, tmp_path, width=width) as (page, origin, restart):
@@ -64,9 +70,7 @@ def test_create_revise_and_reopen_native_task_recurrence(recurrence_runtime_url,
         editor.get_by_role("button", name="Cancel", exact=True).click()
         for view in ("calendar", "agenda"):
             page.goto(origin + f"/{view}-preview?date=2090-05-04&view=timeGridDay")
-            expect(
-                page.get_by_role("link" if view == "calendar" else "button", name=re.compile("Survey159"))
-            ).to_be_visible()
+            expect(plan_entries(page, view, "Survey159")).to_be_visible()
         assert page.request.get(path).json() == saved
         rows = page.request.get(origin + "/agenda?start=2090-05-04T00:00:00Z&end=2090-05-08T00:00:00Z").json()["items"]
         assert len(rows) == 1 and rows[0]["is_virtual"]
@@ -216,6 +220,7 @@ def test_rule_revision_and_restore_preserve_moved_skip_and_linked_history_after_
                 assert current[field] == moved[field]
             page.goto(origin + f"/{view}-preview?date=2090-05-05&view=timeGridDay")
             expect(
-                page.get_by_role("link" if view == "calendar" else "button", name=re.compile("Anchors159"))
-            ).to_have_count(0)
+                page.get_by_text("Select a native plan or recorded interval to inspect it.", exact=True)
+            ).to_be_visible()
+            expect(plan_entries(page, view, "Anchors159")).to_have_count(0)
         assert page.request.get(work_path).json() == before_work
