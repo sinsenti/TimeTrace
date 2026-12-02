@@ -22,7 +22,7 @@ function initialFields(task?: TaskFields): typeof defaultFields {
   return { title: task.title, description: task.description ?? "", tags: task.tags ?? "", status: task.status ?? "",
     priority: task.priority ?? "-", category: task.category ?? "", estimate: duration(task.estimated_minutes),
     assigned: task.assigned_date ?? "", due: displayTaskDue(task.due_date), attachments: task.attachments ?? "",
-    recurring: task.is_recurring, preset: task.is_recurring ? editablePreset ? preset! : "custom" : "daily",
+    recurring: task.is_recurring, preset: task.is_recurring || (hostedTaskManagement && task.recurrence_rrule) ? editablePreset ? preset! : "custom" : "daily",
     review: task.requires_session_review, color: task.color ?? "auto", parent: task.parent_id ?? "" };
 }
 
@@ -88,6 +88,7 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [futureScopeConfirmed, setFutureScopeConfirmed] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
   const form = useRef<HTMLFormElement>(null);
@@ -96,12 +97,18 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
   const unsavedTask = !savedParent && (Object.keys(initial) as (keyof typeof fields)[]).some(key => fields[key] !== initial[key]);
   usePlanDepartureGuard(Boolean((forAttachment || guardDraft) && (busy || unsavedTask || unsavedChild)));
 
-  const change = <K extends keyof typeof fields>(key: K, value: (typeof fields)[K]) => setFields(prev => ({ ...prev, [key]: value }));
+  const recurrenceChanged = Boolean(hostedTaskManagement && task?.recurrence_rrule &&
+    (fields.recurring !== initial.recurring || (fields.recurring && fields.preset !== initial.preset)));
+  const needsFutureScope = recurrenceChanged && !futureScopeConfirmed;
+  const change = <K extends keyof typeof fields>(key: K, value: (typeof fields)[K]) => {
+    if (key === "recurring" || key === "preset") setFutureScopeConfirmed(false);
+    setFields(prev => ({ ...prev, [key]: value }));
+  };
   const input = (key: "estimate" | "attachments", label: string) =>
     <label>{label}<input value={fields[key]} onChange={event => change(key, event.target.value)} /></label>;
   const choices = (key: "status" | "category" | "priority" | "preset", label: string, values: string[]) =>
     <label>{label}<select value={fields[key]} onChange={event => change(key, event.target.value)}>
-      <Options values={named(values)} current={fields[key]} />
+      <Options values={named(values).map(([value, name]) => [value, key === "preset" && value === "custom" ? "Custom rule (keep as saved)" : name])} current={fields[key]} />
     </select></label>;
   function addChild() {
     if (!child.trim()) return;
@@ -127,7 +134,7 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (lock.current || blocked || deleting || readOnly) return;
+    if (lock.current || blocked || deleting || readOnly || needsFutureScope) return;
     if (!fields.title.trim()) { setError("Task title is required."); return; }
     const body: Partial<NewTask> = {};
     const title = fields.title.trim();
@@ -229,16 +236,23 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
               </>}
             </fieldset>
           </details>
-          {!hostedTaskWorkspace && <details className="task-editor-section">
-            <summary>Recurrence, review &amp; color</summary>
+          {taskManagementAvailable && <details className="task-editor-section">
+            <summary>{hostedTaskWorkspace ? "Recurrence" : "Recurrence, review & color"}</summary>
             <fieldset className="tasks-fields" disabled={readOnly || busy || blocked || Boolean(savedParent)}>
               <div className="task-editor-settings">
                 <label className="tasks-check"><input type="checkbox" checked={fields.recurring} onChange={event => change("recurring", event.target.checked)} /> Recurring</label>
-                <label className="tasks-check"><input type="checkbox" checked={fields.review} onChange={event => change("review", event.target.checked)} /> Require review</label>
-                <label className="tasks-check"><input type="checkbox" checked={fields.color !== "auto"} onChange={event => change("color", event.target.checked ? "#7c3aed" : "auto")} /> Custom color</label>
+                {!hostedTaskWorkspace && <>
+                  <label className="tasks-check"><input type="checkbox" checked={fields.review} onChange={event => change("review", event.target.checked)} /> Require review</label>
+                  <label className="tasks-check"><input type="checkbox" checked={fields.color !== "auto"} onChange={event => change("color", event.target.checked ? "#7c3aed" : "auto")} /> Custom color</label>
+                </>}
               </div>
               {fields.recurring && choices("preset", "Recurrence frequency", initial.preset === "custom" ? [...presets, "custom"] : presets)}
-              {fields.color !== "auto" && <label>Task color<input type="color" value={/^#[\da-f]{6}$/i.test(fields.color) ? fields.color : "#7c3aed"} onChange={event => change("color", event.target.value)} /></label>}
+              {hostedTaskManagement && task?.recurrence_rrule && <p>Saved rule: {task.recurrence_rrule} · {task.recurrence_timezone} · {task.recurrence_duration_minutes} min per occurrence. The saved anchor is retained; Target day does not re-anchor this series.</p>}
+              {recurrenceChanged && <>
+                <p>Only future projections change. Moved and skipped anchors, Original plans, explicit work links and recorded history are kept.</p>
+                <label className="tasks-check"><input type="checkbox" checked={futureScopeConfirmed} onChange={event => setFutureScopeConfirmed(event.target.checked)} /> Apply to future projections only</label>
+              </>}
+              {!hostedTaskWorkspace && fields.color !== "auto" && <label>Task color<input type="color" value={/^#[\da-f]{6}$/i.test(fields.color) ? fields.color : "#7c3aed"} onChange={event => change("color", event.target.value)} /></label>}
             </fieldset>
           </details>}
           {taskManagementAvailable && !readOnly && <details className="task-editor-section" open={task ? true : undefined}>
@@ -259,7 +273,7 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
           <div className="tasks-actions">
             {deleteAction && <span className="task-editor-delete-desktop">{deleteAction}</span>}
             <button type="button" disabled={busy} onClick={close}>{readOnly || blocked ? "Close" : "Cancel"}</button>
-            {!readOnly && <button type="submit" className="tasks-primary" disabled={busy || blocked}>{busy ? "Saving…" : savedParent ? "Retry unsaved subtasks" : "Save task"}</button>}
+            {!readOnly && <button type="submit" className="tasks-primary" disabled={busy || blocked || needsFutureScope}>{busy ? "Saving…" : savedParent ? "Retry unsaved subtasks" : "Save task"}</button>}
           </div>
         </div>
       </form>}

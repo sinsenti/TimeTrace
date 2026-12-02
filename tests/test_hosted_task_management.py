@@ -213,7 +213,7 @@ def test_new_subtree_plan_invalidates_consent_and_protected_clear_is_atomic(runt
             assert db.get(Work, sub) and db.get(ScheduledSession, plan_id)
 
 
-def test_renamed_scheduled_status_still_prompts_and_recurrence_edits_fail_closed(runtime_url, pg_engine):
+def test_renamed_scheduled_status_still_prompts_and_invalid_edits_fail_closed(runtime_url, pg_engine):
     with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
         task = create(app, "Scheduled task", status="Scheduled")
         child = create(app, "Child", parent_id=task["id"])
@@ -229,7 +229,7 @@ def test_renamed_scheduled_status_still_prompts_and_recurrence_edits_fail_closed
         moved = app.put(f"/api/tasks/{task['id']}", json={"status": "Ongoing"}, headers=headers(app))
         assert moved.status_code == 200 and moved.json()["completion_policy"]["reason"] == "left_scheduled"
         before = app.get(f"/api/tasks/{task['id']}").json()
-        for body in ({"recurrence_rrule": None}, {"is_recurring": False}, {"title": "Schedule t:2h"}):
+        for body in ({"recurrence_rrule": None}, {"recurrence_rrule": "FREQ=HOURLY"}, {"title": "Schedule t:2h"}):
             rejected = app.put(f"/api/tasks/{task['id']}", json=body, headers=headers(app))
             assert rejected.status_code == 400
             assert app.get(f"/api/tasks/{task['id']}").json() == before

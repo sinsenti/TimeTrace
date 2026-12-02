@@ -31,7 +31,8 @@ capabilities and wire semantics are unchanged. Obsolete built bundles are not re
   returns 409. Plans, recorded intervals, their task/plan links and timer buffers are **not detached**.
   Bulk Clear Completed is hidden/unmounted. This deliberate conservative restriction is not parity
   with the daemon's history-preserving detachment workflow.
-- Recurrence edits/creation, title-based hourly scheduling and Outline remain unavailable. The
+- [#159 native task recurrence](hosted-task-recurrence-159.md) now extends this boundary with
+  creation and guarded future-series edits. Title-based hourly scheduling and Outline remain unavailable. The
   standalone #140 checkpoint excluded plan/work/review writers, dedicated Detail routes and timers.
   The integrated candidate retains the incoming #141 native-plan, #143 all-day, #144 timer,
   #148 task/day review/Detail and #149 Habits capabilities; this task does not remove or requalify
