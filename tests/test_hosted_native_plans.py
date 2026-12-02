@@ -215,7 +215,7 @@ def test_postgres_plan_competing_edit_and_consent_are_serialized(plan_runtime_ur
         assert client.post(path + "/removal", json=body).status_code == 409
 
 
-def test_hosted_plan_writes_are_opt_in_and_refuse_recurrence(plan_runtime_url, pg_engine):
+def test_hosted_plan_writes_are_opt_in_and_refuse_recurrence_setup(plan_runtime_url, pg_engine):
     with TestClient(create_hosted_app(plan_runtime_url)) as default:
         assert default.post("/scheduled-sessions", json={}).status_code == 404
     with TestClient(create_hosted_app(plan_runtime_url, workspace_ui=True)) as app:
@@ -246,7 +246,8 @@ def test_hosted_plan_writes_are_opt_in_and_refuse_recurrence(plan_runtime_url, p
             json={"task_id": plan["task_id"], "start_time": plan["start_time"], "end_time": plan["end_time"]},
         )
         assert rejected.status_code == 400
-        assert app.put(path, json=edit_body(plan)).status_code == 400
+        # Existing native schedules remain editable even when their task has recurrence.
+        assert app.put(path, json=edit_body(plan)).status_code == 200
         assert (
             app.post(
                 path + "/removal", json={"action": "squeeze", "consent_token": "0" * 64, "operation_id": str(uuid4())}

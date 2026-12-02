@@ -22,10 +22,15 @@ type Mode = "agenda" | "calendar";
 async function readExactPlan(key: string, signal: AbortSignal) {
   const [id] = JSON.parse(key) as [string | null];
   if (!id) return null;
-  const { data, response } = await client.GET("/scheduled-sessions/{plan_id}", {
-    signal, cache: "no-store", params: { path: { plan_id: id } },
-  });
-  if (!response.ok || !isSavedPlan(data) || data.series_task_id) throw Error("Native plan unavailable.");
+  const { data, response } = id.startsWith("virt:")
+    ? await client.GET("/agenda/occurrences/{occurrence_id}", {
+      signal, cache: "no-store", params: { path: { occurrence_id: id } },
+    })
+    : await client.GET("/scheduled-sessions/{plan_id}", {
+      signal, cache: "no-store", params: { path: { plan_id: id } },
+    });
+  if (!response.ok || !data || data.kind !== "scheduled_session" || "provider_backed" in data ||
+      (!data.is_virtual && !isSavedPlan(data))) throw Error("Native plan unavailable.");
   return data;
 }
 
@@ -47,8 +52,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const blocked = Boolean(hold.operation || hold.error);
   const plan = exact.read.status === "ready" ? exact.read.data : null;
   const data = windowRead.read.status === "ready" ? windowRead.read.data : null;
-  const rows = data?.items.filter(row => row.kind === "scheduled_session" && !row.is_virtual &&
-    !("provider_backed" in row) && !row.series_task_id) ?? [];
+  const rows = data?.items.filter(row => row.kind === "scheduled_session" && !("provider_backed" in row)) ?? [];
   const title = plan ? rowTitle(plan, data?.task_titles) : "";
   function select(entry: string | null) {
     setContext(current => ({ ...current, entry }));
@@ -70,7 +74,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   return <main className="agenda-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
     <section className="panel" aria-label="Native planning">
-      <p>Local PostgreSQL qualification: native plans and date-only events. Plan recurrence, Google and recording are unavailable. Timer controls are available on Tasks.</p>
+      <p>Local PostgreSQL qualification: native plans, recurring occurrence edits and date-only events. Recurrence setup, Google and recording are unavailable. Timer controls are available on Tasks.</p>
       <label>Local date<input type="date" value={context.date} onChange={event => {
         const date = parseLocalDay(event.currentTarget.value);
         if (date) {
@@ -112,8 +116,8 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       {context.entry && exact.read.status === "failed" && <p role="alert">This native plan is unavailable. It may have been removed or require an unsupported capability.
         <button type="button" onClick={exact.retry}>Retry exact plan</button></p>}
       {plan && <>
-        <h3>{title}</h3><p>{plan.id} · Revision {plan.revision}</p>
-        <dl><dt>Original plan</dt><dd>{planInterval(plan.original_start, plan.original_end)}</dd>
+        <h3>{title}</h3><p>{plan.id} · {plan.is_virtual ? "Projected occurrence" : `Revision ${plan.revision}`}</p>
+        <dl><dt>{plan.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt><dd>{planInterval(plan.original_start, plan.original_end)}</dd>
           <dt>Current schedule</dt><dd>{planInterval(plan.start_time, plan.end_time)}</dd></dl>
         {plan.notes && <p className="notes">{plan.notes}</p>}
         <p><a href={href(mode === "calendar" ? "agenda" : "calendar")}>Open this plan in {mode === "calendar" ? "Agenda" : "Calendar"}</a></p>

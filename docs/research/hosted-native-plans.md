@@ -6,6 +6,10 @@ Local engineering proof only, not owner/Preview/Production acceptance.
 
 ## Capability boundary
 
+The recurrence exclusions below describe the #141 checkpoint. [#142](hosted-recurring-plans.md)
+subsequently enables existing native occurrence edits/skips and All future duration in this same
+shell, with additional recurrence runtime grants; task recurrence setup remains unavailable.
+
 `create_hosted_app(..., workspace_ui=True)` serves the existing built `/calendar-preview` and
 `/agenda-preview` pages alongside Tasks, with `/dashboard` and `/agenda-view` redirects. It adds
 `POST /scheduled-sessions`, numeric-revision `PUT /scheduled-sessions/{id}`, exact removal preview

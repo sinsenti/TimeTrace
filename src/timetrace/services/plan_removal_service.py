@@ -47,11 +47,15 @@ class PlanRemovalService:
             ratings = self.db.exec(
                 select(RatingEntry).where(RatingEntry.target_id == plan_id).order_by(RatingEntry.id)
             ).all()
-            drafts = self.db.exec(
-                select(AIDraftItem)
-                .where(or_(AIDraftItem.target_id == plan_id, AIDraftItem.applied_entity_id == plan_id))
-                .order_by(AIDraftItem.id)
-            ).all()
+            drafts = (
+                []
+                if self.db.get_bind().dialect.name == "postgresql"
+                else self.db.exec(
+                    select(AIDraftItem)
+                    .where(or_(AIDraftItem.target_id == plan_id, AIDraftItem.applied_entity_id == plan_id))
+                    .order_by(AIDraftItem.id)
+                ).all()
+            )
             return {
                 "plan": plan.model_dump(mode="json"),
                 "work": [],
