@@ -41,7 +41,7 @@ function Summary({ task, parent, status, context, actions, disabled }: {
   return <article aria-label={task.title} className={`tasks-card${expanded ? " tasks-card--expanded" : ""}`}>
     <div className="tasks-card-copy">
       <div className="tasks-card-title">
-        <h3>{hostedTaskWorkspace ? task.title : <a href={href} target="_blank" rel="noopener" draggable={false}>{task.title}</a>}</h3>
+        <h3><a href={href} target={hostedTaskWorkspace ? undefined : "_blank"} rel="noopener" draggable={false}>{task.title}</a></h3>
         {grouped && <span className="tasks-chip tasks-row-status"><span className="tasks-sr">Status: </span>{status?.name ?? task.status}</span>}
         {(context.view !== "kanban" || task.status.toLowerCase() !== "ongoing") && <span className="tasks-chip tasks-estimate">
           <span className="tasks-sr">Estimate: </span>{duration(task.estimated_minutes)}

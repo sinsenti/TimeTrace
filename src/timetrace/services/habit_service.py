@@ -301,16 +301,48 @@ class HabitService:
             ),
         }
 
+    def _habit_for_write(self, habit_id: str) -> Habit:
+        query = select(Habit).where(Habit.id == habit_id)
+        if self.db.get_bind().dialect.name == "postgresql":
+            # Lock the parent even when the daily child row does not exist yet.
+            # All hosted log/goal/delete writers take this lock until commit.
+            query = query.with_for_update()
+        habit = self.db.exec(query).first()
+        if not habit:
+            raise EntityNotFoundError("Habit", habit_id)
+        return habit
+
+    def _effective_day(self, value: str | None) -> str:
+        return self._parse_local_date(value).isoformat() if value is not None else datetime.now().date().isoformat()
+
+    def _target_for_day(self, habit: Habit, day: str) -> float:
+        goals = self.db.exec(
+            select(HabitGoalHistory)
+            .where(HabitGoalHistory.habit_id == habit.id)
+            .order_by(HabitGoalHistory.effective_from)
+        ).all()
+        # Imported logs may predate all known history. Match the chart's earliest
+        # target fallback; only history-less imports use the current definition.
+        target = goals[0].target_value if goals else habit.target_value
+        for goal in goals:
+            if goal.effective_from > day:
+                break
+            target = goal.target_value
+        return target
+
     def create_habit(self, req: HabitCreate) -> Habit:
         # UUIDv7 ids are assigned client-side at construction (default_factory), not
         # by the DB on insert, so db_habit.id is already usable here for the FK below.
-        db_habit = Habit.model_validate(req.model_dump())
+        effective_day = self._effective_day(req.effective_from)
+        db_habit = Habit.model_validate(req.model_dump(exclude={"effective_from"}))
         self.db.add(db_habit)
-        self.db.add(HabitGoalHistory(
-            habit_id=db_habit.id,
-            target_value=db_habit.target_value,
-            effective_from=datetime.now().strftime("%Y-%m-%d"),
-        ))
+        self.db.add(
+            HabitGoalHistory(
+                habit_id=db_habit.id,
+                target_value=db_habit.target_value,
+                effective_from=effective_day,
+            )
+        )
         # One commit, matching every other create-path in this file: a second
         # commit expires db_habit's already-loaded attributes (SQLAlchemy's
         # default expire_on_commit), which silently serialized as `{}` over the
@@ -342,11 +374,9 @@ class HabitService:
         return result
 
     def update_habit(self, habit_id: str, req: HabitUpdate) -> Habit:
-        db_habit = self.db.get(Habit, habit_id)
-        if not db_habit:
-            raise EntityNotFoundError("Habit", habit_id)
-
-        update_dict = req.model_dump(exclude_unset=True)
+        effective_day = self._effective_day(req.effective_from)
+        db_habit = self._habit_for_write(habit_id)
+        update_dict = req.model_dump(exclude_unset=True, exclude={"effective_from"})
         goal_changed = (
             "target_value" in update_dict
             and update_dict["target_value"] is not None
@@ -357,7 +387,7 @@ class HabitService:
             setattr(db_habit, k, v)
 
         if goal_changed:
-            today_str = datetime.now().strftime("%Y-%m-%d")
+            today_str = effective_day
             # Upsert on the day: raising the target twice in one sitting
             # replaces that day's entry instead of leaving a same-day trail.
             # Reads db_habit.target_value from the pending in-memory change
@@ -373,11 +403,13 @@ class HabitService:
                 todays_entry.target_value = db_habit.target_value
                 self.db.add(todays_entry)
             else:
-                self.db.add(HabitGoalHistory(
-                    habit_id=habit_id,
-                    target_value=db_habit.target_value,
-                    effective_from=today_str,
-                ))
+                self.db.add(
+                    HabitGoalHistory(
+                        habit_id=habit_id,
+                        target_value=db_habit.target_value,
+                        effective_from=today_str,
+                    )
+                )
 
         # One commit: a second commit here would expire db_habit's attributes
         # (SQLAlchemy's default expire_on_commit) before the API layer
@@ -388,18 +420,13 @@ class HabitService:
         return db_habit
 
     def delete_habit(self, habit_id: str) -> None:
-        db_habit = self.db.get(Habit, habit_id)
-        if not db_habit:
-            raise EntityNotFoundError("Habit", habit_id)
-
+        db_habit = self._habit_for_write(habit_id)
         self.db.delete(db_habit)
         self.db.commit()
 
     def log_progress(self, habit_id: str, req: HabitLogRequest) -> dict[str, Any] | HabitLog:
-        db_habit = self.db.get(Habit, habit_id)
-        if not db_habit:
-            raise EntityNotFoundError("Habit", habit_id)
-
+        self._parse_local_date(req.date_str)
+        db_habit = self._habit_for_write(habit_id)
         log = self.db.exec(
             select(HabitLog).where(HabitLog.habit_id == habit_id, HabitLog.date_str == req.date_str)
         ).first()
@@ -424,7 +451,7 @@ class HabitService:
         if db_habit.habit_type == "numeric":
             if log.value == 0:
                 log.status = "pending"
-            elif log.value >= db_habit.target_value:
+            elif log.value >= self._target_for_day(db_habit, req.date_str):
                 log.status = "completed"
             elif log.value > 0:
                 log.status = "in_progress"

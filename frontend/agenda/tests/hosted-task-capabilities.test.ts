@@ -22,6 +22,9 @@ test("hosted task management is an additive capability, not a local fallback", a
   assert.equal(managed.hostedTaskWorkspace, true);
   assert.equal(managed.hostedTaskManagement, true);
   assert.equal(managed.taskManagementAvailable, true);
+  const integrated = await capabilities("hosted-native-plans", "enabled");
+  assert.equal(integrated.hostedNativePlanning, true);
+  assert.equal(integrated.taskManagementAvailable, true);
   const unknown = await capabilities("unknown", "enabled");
   assert.equal(unknown.hostedTaskWorkspace, true);
   assert.equal(unknown.taskManagementAvailable, false);

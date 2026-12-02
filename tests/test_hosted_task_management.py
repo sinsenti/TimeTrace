@@ -61,8 +61,8 @@ def test_task_properties_hierarchy_inheritance_and_conflicts(runtime_url):
         assert app.get(f"/api/tasks/{parent['id']}/tree").json()["subtasks"][0]["parent_id"] == parent["id"]
         missing = app.put(f"/api/tasks/{child['id']}", json={"status_id": "missing"}, headers=headers(app))
         assert missing.status_code == 404
-        assert app.post("/scheduled-sessions", json={}).status_code == 404
-        assert app.post("/api/task-reviews", json={}).status_code == 404
+        assert app.post("/scheduled-sessions", json={}).status_code == 422
+        assert app.post("/api/task-reviews", json={}).status_code == 422
 
 
 def test_status_management_preserves_shared_references_and_rejects_stale(runtime_url):
@@ -354,3 +354,135 @@ def test_shared_generated_client_declares_the_actual_hosted_precondition_header(
             for key in ("name", "in", "required"):
                 assert actual[key] == client[key]
             assert actual["schema"]["anyOf"] == client["schema"]["anyOf"]
+
+
+@pytest.mark.parametrize("kind", ["review", "rating"])
+@pytest.mark.parametrize("first", ["evidence", "delete"])
+def test_task_evidence_and_delete_serialize_both_orderings(runtime_url, pg_engine, monkeypatch, kind, first):
+    from threading import Event
+
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    from timetrace.db.models import RatingDefinition, RatingEntry, TaskReview
+    from timetrace.services.hosted_task_service import HostedTaskService
+    from timetrace.services.rating_service import RatingService
+    from timetrace.services.task_service import TaskService
+
+    schema = pg_engine.url.query["options"].split("search_path=")[1].split()[0]
+    with pg_engine.begin() as conn:
+        conn.exec_driver_sql(
+            f"GRANT INSERT, UPDATE ON {schema}.taskreview, {schema}.ratingentry, "
+            f"{schema}.ratingdefinition TO {runtime_url.username}"
+        )
+    with Session(pg_engine) as db:
+        scale = RatingDefinition(name="Task evidence", target_type="task")
+        db.add(scale)
+        db.commit()
+        scale_id = scale.id
+    ready, second_reserved, release = Event(), Event(), Event()
+    owner, method = (
+        (TaskService, "create_or_update_task_review") if kind == "review" else (RatingService, "create_entry")
+    )
+    if first == "delete":
+        owner, method = HostedTaskService, "delete_task"
+    original = getattr(owner, method)
+
+    def pause(self, *args, **kwargs):
+        ready.set()
+        assert release.wait(5), "First request was not released"
+        return original(self, *args, **kwargs)
+
+    def observe(connection, cursor, statement, params, context, many):
+        if ready.is_set() and "SELECT state FROM hosted_timer_state" in statement and "FOR UPDATE" in statement:
+            second_reserved.set()
+
+    monkeypatch.setattr(owner, method, pause)
+    event.listen(Engine, "before_cursor_execute", observe)
+    try:
+        with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+            task = create(app, "Race evidence")
+            token = headers(app)
+
+            def evidence():
+                path = "/api/task-reviews" if kind == "review" else "/rating-entries"
+                body = (
+                    {"task_id": task["id"], "difficulty": 3}
+                    if kind == "review"
+                    else {
+                        "rating_definition_id": scale_id,
+                        "target_type": "task",
+                        "target_id": task["id"],
+                        "score": 3,
+                    }
+                )
+                return app.post(path, json=body).status_code
+
+            def delete():
+                return app.delete(f"/api/tasks/{task['id']}", headers=token).status_code
+
+            operations = [evidence, delete] if first == "evidence" else [delete, evidence]
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                initial = pool.submit(operations[0])
+                assert ready.wait(5)
+                later = pool.submit(operations[1])
+                try:
+                    assert second_reserved.wait(2), "Competing evidence writer did not reserve the shared state lock"
+                    import time
+
+                    deadline = time.monotonic() + 2
+                    blocked = False
+                    while time.monotonic() < deadline:
+                        with pg_engine.connect() as observer:
+                            blocked = observer.scalar(
+                                text(
+                                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE usename=:role "
+                                    "AND wait_event_type='Lock' "
+                                    "AND query LIKE 'SELECT state FROM hosted_timer_state%FOR UPDATE')"
+                                ),
+                                {"role": runtime_url.username},
+                            )
+                        if blocked:
+                            break
+                        time.sleep(0.01)
+                    assert blocked, "Competing writer was not held behind the first request's state reservation"
+                finally:
+                    release.set()
+                results = [initial.result(timeout=10), later.result(timeout=10)]
+            assert results == ([201, 409] if first == "evidence" else [204, 404])
+            with Session(pg_engine) as db:
+                exists = db.get(Task, task["id"]) is not None
+                reviews = db.exec(select(TaskReview).where(TaskReview.task_id == task["id"])).all()
+                ratings = db.exec(select(RatingEntry).where(RatingEntry.target_id == task["id"])).all()
+                assert exists == (first == "evidence")
+                assert len(reviews if kind == "review" else ratings) == int(exists)
+    finally:
+        release.set()
+        event.remove(Engine, "before_cursor_execute", observe)
+
+
+def test_plan_create_and_task_delete_share_the_integrated_graph_lock(runtime_url, pg_engine):
+    with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
+        task = create(app, "Plan/delete race")
+        expected = headers(app)
+        barrier = Barrier(2)
+
+        def plan():
+            barrier.wait()
+            return app.post(
+                "/scheduled-sessions",
+                json={"task_id": task["id"], "start_time": "2090-05-04T10:00:00Z", "end_time": "2090-05-04T11:00:00Z"},
+            ).status_code
+
+        def delete():
+            barrier.wait()
+            return app.delete(f"/api/tasks/{task['id']}", headers=expected).status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            created = pool.submit(plan)
+            deleted = pool.submit(delete)
+            results = (created.result(timeout=10), deleted.result(timeout=10))
+        assert results in {(201, 409), (404, 204)}
+        with Session(pg_engine) as db:
+            plans = db.exec(select(ScheduledSession).where(ScheduledSession.task_id == task["id"])).all()
+            assert bool(db.get(Task, task["id"])) == bool(plans)

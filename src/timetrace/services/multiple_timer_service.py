@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import json
 import os
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -517,10 +517,10 @@ class MultipleTimerService:
         Pending intent's after-state is included conservatively; this method never reconciles
         or writes while a caller holds SQLite, avoiding lock inversion.
         """
-        if not self.store.path.exists():
+        if not self.postgres and not self.store.path.exists():
             return []
         try:
-            state = json.loads(self.store.path.read_text(encoding="utf-8"))
+            state = self.store.inspect() if self.postgres else json.loads(self.store.path.read_text(encoding="utf-8"))
             if state.get("version") != 2:
                 return []  # V1 has no scheduled-plan associations.
             states = [state]
@@ -573,7 +573,9 @@ class MultipleTimerService:
             raise ConflictError("Timer state cannot be verified.", code="reconciliation_required") from exc
 
     def list_timers(self):
-        with self._locked():
+        # PostgreSQL returns the entire committed JSONB generation in one SELECT.
+        # Unlike SQLite file readers, it needs neither a writer lock nor UPDATE privileges.
+        with nullcontext() if self.postgres else self._locked():
             state = self.store.read()
             timers = []
             now = datetime.now(UTC)
@@ -693,8 +695,11 @@ class MultipleTimerService:
         return self.mutate("activity", None, {"operation_id": str(uuid7()), "idle_seconds": idle_seconds})
 
     def mutate(self, action, timer_id, payload, *, _evaluation=None):
-        if self.postgres and (action not in ("start", "stop") or payload.get("scheduled_session_id") is not None):
-            raise TimerError("The PostgreSQL spike supports only unlinked Start and Stop.")
+        if self.postgres:
+            if action not in ("start", "stop", "pause", "resume") or payload.get("scheduled_session_id") is not None:
+                raise TimerError("Hosted timers support Start, Pause, Resume and direct Stop without a plan link.")
+            if action in ("pause", "resume") and (not timer_id or type(payload.get("expected_revision")) is not int):
+                raise TimerError("An explicit timer ID and current revision are required to pause or resume it.")
         if action == "focus_evaluate" and _evaluation is None:
             raise TimerError("Focus evaluation is a daemon service operation.")
         if action == "discard" and (not timer_id or type(payload.get("expected_revision")) is not int):

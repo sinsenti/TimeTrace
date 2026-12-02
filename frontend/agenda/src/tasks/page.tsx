@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { hostedTaskWorkspace, taskManagementAvailable } from "../hosted-workspace";
+import { hostedTaskWorkspace, hostedTimerWorkspace, taskManagementAvailable } from "../hosted-workspace";
+import { TaskToTime } from "../task-to-time";
+import { ActiveTimers } from "../active-timers";
 import { aiAppliedChanged } from "../assistant/review-events";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks, previewRoutes } from "../preview-routes";
@@ -77,6 +79,7 @@ function MoveDialog({ task, statuses, busy, move, close }: {
 
 export default function TasksPage() {
   const { board, state, refresh } = useBoard();
+  const timerIdle = useRef(false);
   const [context, setContext] = useState(() => {
     const context = viewContext();
     return hostedTaskWorkspace ? { ...context, view: context.view === "outline" ? "grouped" as const : context.view, selected: null } : context;
@@ -266,7 +269,7 @@ export default function TasksPage() {
     <PreviewNavigation page="tasks" links={previewLinks("tasks", localDay())} />
     <section className="tasks-toolbar" aria-label="Task controls">
       <div className="tasks-toolbar-row">
-        <p className="tasks-toolbar-hint">{hostedTaskWorkspace ? taskManagementAvailable ? "Local PostgreSQL qualification: manage tasks, subtasks, tags and statuses. Deletion of tasks with saved history or unfinished work is unavailable. Recurrence, scheduling and other pages remain unavailable." : "Local PostgreSQL qualification: create tasks and reopen saved values. Task management is unavailable." : "Plan work, then open a task for details."}</p>
+        <p className="tasks-toolbar-hint">{hostedTaskWorkspace ? taskManagementAvailable ? "Local PostgreSQL qualification: manage tasks, subtasks, tags and statuses. Deletion of tasks with saved history or unfinished work is unavailable. Native plans and reviews are available in Calendar, Agenda and Revision; recurrence edits remain unavailable." : "Local PostgreSQL qualification: create tasks and reopen saved values. Task management is unavailable." : "Plan work, then open a task for details."}</p>
         {compact ? [management, filters] : [filters, management]}
       </div>
       {(warning || prefWarning) && <p role="status">{[warning, prefWarning].filter(Boolean).join(" ")}</p>}
@@ -275,6 +278,10 @@ export default function TasksPage() {
       {state === "failed" && <div className="read-error"><p role="alert">Task refresh failed.{board && " Showing the last saved snapshot; editing is paused."}</p>
         <button onClick={() => void readBoardAndDetails()}>Retry task read</button></div>}
     </section>
+    {hostedTimerWorkspace && <>
+      <TaskToTime shortcuts={null} idleValue={timerIdle} />
+      <ActiveTimers shortcuts={null} holdPlanActions={false} onTimerPlanChanged={() => {}} />
+    </>}
     <div className={`tasks-workspace${context.view === "outline" ? " tasks-outline-workspace" : ""}`}>
       {board && <TaskBoard board={board} context={context} filter={filter} disabled={disabled} selectOutline={selectOutline} actions={{
         edit: (task, launcher) => open({ kind: "edit", id: task.id }, launcher),

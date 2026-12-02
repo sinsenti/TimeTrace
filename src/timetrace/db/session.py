@@ -78,6 +78,18 @@ def lock_sqlite_writer(db: Session) -> None:
     db.expire_all()
 
 
+def lock_planning_writer(db: Session) -> None:
+    """Serialize native plan writes with hosted timer mutations, or the local writer."""
+    if db.get_bind().dialect.name == "postgresql":
+        from timetrace.db.postgres_timer_store import PostgresTimerStore
+
+        PostgresTimerStore(db).reserve()
+        db.flush()
+        db.expire_all()
+    else:
+        lock_sqlite_writer(db)
+
+
 @contextmanager
 def sqlite_read_snapshot(db: Session) -> Iterator[Session]:
     """Read one SQLite snapshot without flushing or taking ownership of the caller's transaction."""

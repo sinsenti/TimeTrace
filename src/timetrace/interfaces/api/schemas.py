@@ -479,6 +479,9 @@ class IdleResolveRequest(BaseModel):
 
 
 class HabitCreate(BaseModel):
+    effective_from: str | None = Field(
+        default=None, description="Local YYYY-MM-DD for target history; omitted uses server day."
+    )
     name: str
     habit_type: str = "boolean"
     target_value: float = 1.0
@@ -489,6 +492,9 @@ class HabitCreate(BaseModel):
 
 
 class HabitUpdate(BaseModel):
+    effective_from: str | None = Field(
+        default=None, description="Local YYYY-MM-DD for target history; omitted uses server day."
+    )
     name: str | None = None
     habit_type: str | None = None
     target_value: float | None = None

@@ -7,11 +7,12 @@ This is not a cloud deployment, authentication test or hosted release acceptance
 
 ## Included boundary
 
-`create_hosted_app(..., workspace_ui=True)` still serves the existing built React Tasks page on
-loopback only. The original `hosted-task-create-read` workspace marker is retained so an older
-built client remains restricted; the additive `timetrace-task-management=enabled` marker enables
-management in the current client. An absent/unknown management capability leaves hosted controls
-read-only. Local daemon capabilities and wire semantics are unchanged.
+`create_hosted_app(..., workspace_ui=True)` serves the existing built React Tasks page on loopback
+only. The additive `timetrace-task-management=enabled` marker enables management in the current
+client. It recognizes both the original `hosted-task-create-read` and integrated `hosted-native-plans`
+workspace marker. An absent/unknown management capability leaves hosted management controls read-only.
+The original create-only marker remains understood, not a local full-feature fallback. Local daemon
+capabilities and wire semantics are unchanged. Obsolete built bundles are not release-qualified.
 
 - Kanban/Grouped retain search, filters, tags and native status ordering. Existing task editors now
   edit properties/default tags/color, choose or clear a parent, and queue children under the exact
@@ -30,9 +31,11 @@ read-only. Local daemon capabilities and wire semantics are unchanged.
   returns 409. Plans, recorded intervals, their task/plan links and timer buffers are **not detached**.
   Bulk Clear Completed is hidden/unmounted. This deliberate conservative restriction is not parity
   with the daemon's history-preserving detachment workflow.
-- Recurrence edits/creation, title-based hourly scheduling, native plan/work writes, task reviews,
-  dedicated Detail/Outline routes, unrelated pages/providers and timers remain unavailable in this
-  shell. The default hosted/API-only factory and Vercel entrypoint do not enable these task writers.
+- Recurrence edits/creation, title-based hourly scheduling and Outline remain unavailable. The
+  standalone #140 checkpoint excluded plan/work/review writers, dedicated Detail routes and timers.
+  The integrated candidate retains the incoming #141 native-plan, #143 all-day, #144 timer,
+  #148 task/day review/Detail and #149 Habits capabilities; this task does not remove or requalify
+  them wholesale. The default hosted/API-only factory and Vercel entrypoint do not enable task writers.
 
 ## Concurrency, recovery and integration seam
 
@@ -59,8 +62,12 @@ cleanup commits before sending the response. GET uses a repeatable, read-only sn
 `WHERE 0`; SQLite retains its original reservation/flush/expire behavior. PostgreSQL correction guards
 inspect DB-backed state, never a daemon timer file.
 
-**Coordination requirement:** later native writers (including #141 plan writes) must use that same
-reservation before checking/writing task/plan/work graph state, and retain it across their transaction.
+**Coordination requirement:** native task-dependent writers must use that same reservation before
+checking/writing graph state and retain it through commit. Incoming #141 plan writers already use
+`lock_planning_writer`, backed by that same row. The approved #140/#148 merge repair now reserves it
+for hosted task-review saves and task-rating saves, before existence/scale validation. Task ratings
+acquire state before scale rows; scale-only/day operations never acquire state after a scale lock,
+avoiding an inverse lock order. Local review handlers and unrelated day contexts are unchanged.
 This only serializes cooperating writers. The tests also seed/update synthetic fixtures with an admin
 connection between requests to prove stale tokens; this is not protection against arbitrary uncoordinated
 SQL racing *inside* a transaction. No schema/migration is introduced, no frozen revision is changed,
@@ -78,7 +85,9 @@ Migration credentials stay outside the runtime. In addition to SELECT on the exi
 the management fixture grants INSERT/UPDATE/DELETE on `task`, `taskstatus`, `recurrenceexception`,
 DELETE on `session` (only explicit legacy clear is exposed), and UPDATE on `hosted_timer_state` for
 its reservation. It grants no schema/role administration, plan UPDATE/DELETE, task-review/rating writes,
-or session UPDATE. The #139 root-create fixture still has no task UPDATE/DELETE. Revoking task UPDATE
+or session UPDATE. Composed pages require the union of incoming slice grants (including their
+review/rating/Habits permissions), not merely this task-management fixture. The #139 root-create
+fixture still has no task UPDATE/DELETE. Revoking task UPDATE
 produces a visible safe 503 with unchanged saved values, not fake success or SQLite fallback.
 
 These are local synthetic fixture grants, **not** permission to change the deployed Preview role/schema.
@@ -123,6 +132,31 @@ clear, empty-child deletion and unchanged plan/work readbacks. API tests additio
 same-token writers (one success/one stale), cyclic parents, renamed scheduled status policy, later added
 subtree plan invalidation, atomic refusal/own-only clear, each independent descendant history/active-buffer
 deletion guard, role-denied mutation, and the original SQLite task contract.
+
+## Integration receipt
+
+Committed safe standalone checkpoint `e918492a`, then merged `integration/hosted-release-73` at
+`8cca2028` into this feature branch only. Six shared-file conflicts were resolved by composing incoming
+capabilities/routes and retaining #140's explicit task-management boundary. No incoming migration was
+modified or added by #140; the existing merged schema head remains authoritative.
+
+Composition inspection found incoming task-review/task-rating writes did not share the deletion lock.
+The supervisor approved a narrow repair. TDD concurrency cases initially reported three failures/one
+pass; all four controlled orderings now pass, checking the competing request's actual PostgreSQL lock
+wait. Evidence-first preserves the task and refuses deletion; delete-first returns 404 for review/rating
+creation with no orphan. An additional native plan-create/task-delete race accepts only one safe ordering.
+Inspection found no other currently mounted task-dependent writer lacking the common reservation:
+child/task writes, native plans and supported timer transitions already participate; all-day/Habits/day
+reviews have no task reference. Future writers must preserve this constraint.
+
+Merged focused run: **120 Python tests passed, six existing datetime serializer warnings**, including
+built #140 phone/desktop management, lost edit ACK recovery, #139 task reload/restart, #148 phone/desktop
+reviews and both #141 native-plan browser workflows. Incoming plan-probe readiness now expects the
+managed **Edit** label instead of predecessor **View**. The first merged invocation hit its outer
+120-second command deadline while still progressing, with no reported assertion failure; the complete
+rerun with a 240-second deadline passed in 136.26 seconds. This is not a full-suite result. Generated
+client freshness, TypeScript, Vite build, **17 focused Node tests**, scoped Ruff and whitespace checks
+pass. Parent's final integration full-suite gate remains independent/pending, not claimed here.
 
 Physical touch/Safari/other engines, accessibility audits, representative data sizes, authentication,
 cloud cold starts, all-workflow concurrency, full suites, private Preview/Production, personal import,

@@ -1,0 +1,134 @@
+import { useRef, useState } from "react";
+import { LocalEventList, useLocalEvents } from "./all-day-events";
+import { CalendarGrid } from "./calendar/schedule";
+import { calendarReadKey, readCalendar } from "./calendar/data";
+import { calendarContext, calendarRange, viewLabels, type CalendarView } from "./calendar/context";
+import { localDay, parseLocalDay } from "./local-day";
+import { LedgerEntries, rowTitle } from "./ledger";
+import { client } from "./reads";
+import { isSavedPlan, type Plan } from "./plan-api";
+import { PlanCreate } from "./plan-create";
+import { PlanEdit } from "./plan-edit";
+import { PlanRemoval } from "./plan-removal";
+import { PlanRecovery, usePlanSafetyHold } from "./plan-confirmation";
+import { planInterval } from "./plan-times";
+import { PreviewNavigation } from "./preview-navigation";
+import { pageHref, previewLinks, previewRoutes } from "./preview-routes";
+import { useRead } from "./use-read";
+import "./agenda-page.css";
+import "./calendar/calendar.css";
+
+type Mode = "agenda" | "calendar";
+async function readExactPlan(key: string, signal: AbortSignal) {
+  const [id] = JSON.parse(key) as [string | null];
+  if (!id) return null;
+  const { data, response } = await client.GET("/scheduled-sessions/{plan_id}", {
+    signal, cache: "no-store", params: { path: { plan_id: id } },
+  });
+  if (!response.ok || !isSavedPlan(data) || data.series_task_id) throw Error("Native plan unavailable.");
+  return data;
+}
+
+// A capability-limited composition of the ordinary editors/grid/ledger, not another domain UI.
+// As hosted capabilities land, converge this composition with the full page containers.
+export function HostedPlanning({ mode }: { mode: Mode }) {
+  const [context, setContext] = useState(() => calendarContext(location.search, {
+    firstDayOfWeek: 1, defaultView: "timeGridDay", lastSelectedView: "timeGridDay",
+  }));
+  const [version, setVersion] = useState(0);
+  const [intent, setIntent] = useState<{ action: "create" | "edit" | "remove"; launcher: HTMLButtonElement; plan?: Plan }>();
+  const launcher = useRef<HTMLButtonElement>(null);
+  const selectedButton = useRef<HTMLButtonElement>(null);
+  const range = calendarRange(context.date, mode === "agenda" ? "timeGridDay" : context.view, 1);
+  const local = useLocalEvents(range.start, range.end);
+  const windowRead = useRead(readCalendar, calendarReadKey(range, version));
+  const exact = useRead(readExactPlan, JSON.stringify([context.entry, version]));
+  const hold = usePlanSafetyHold();
+  const blocked = Boolean(hold.operation || hold.error);
+  const plan = exact.read.status === "ready" ? exact.read.data : null;
+  const data = windowRead.read.status === "ready" ? windowRead.read.data : null;
+  const rows = data?.items.filter(row => row.kind === "scheduled_session" && !row.is_virtual &&
+    !("provider_backed" in row) && !row.series_task_id) ?? [];
+  const title = plan ? rowTitle(plan, data?.task_titles) : "";
+  function select(entry: string | null) {
+    setContext(current => ({ ...current, entry }));
+    const url = new URL(location.href);
+    if (entry) url.searchParams.set("entry", entry);
+    else url.searchParams.delete("entry");
+    history.replaceState(null, "", url);
+  }
+  function refresh(saved?: Plan) {
+    if (saved) select(saved.id);
+    setVersion(value => value + 1);
+  }
+  function href(mode: Mode) {
+    return pageHref(previewRoutes[mode].preview, {
+      date: plan ? localDay(new Date(plan.start_time)) : context.date,
+      view: "timeGridDay", ...(context.entry ? { entry: context.entry } : {}),
+    });
+  }
+  return <main className="agenda-page">
+    <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
+    <section className="panel" aria-label="Native planning">
+      <p>Local PostgreSQL qualification: native plans and date-only events. Plan recurrence, Google and recording are unavailable. Timer controls are available on Tasks.</p>
+      <label>Local date<input type="date" value={context.date} onChange={event => {
+        const date = parseLocalDay(event.currentTarget.value);
+        if (date) {
+          setContext(current => ({ ...current, date, entry: null }));
+          history.replaceState(null, "", pageHref(previewRoutes[mode].preview, { date, view: context.view }));
+        }
+      }} /></label>
+      {mode === "calendar" && <label>Calendar view<select value={context.view} onChange={event => {
+        const view = event.currentTarget.value as CalendarView;
+        setContext(current => ({ ...current, view }));
+        const url = new URL(location.href); url.searchParams.set("view", view); history.replaceState(null, "", url);
+      }}>{Object.entries(viewLabels).map(([view, label]) => <option key={view} value={view}>{label}</option>)}</select></label>}
+      <button ref={launcher} type="button" disabled={blocked} onClick={event => {
+        setIntent({ action: "create", launcher: event.currentTarget });
+      }}>Plan session</button>
+      <button type="button" onClick={() => refresh()}>Refresh plans</button>
+      <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>
+      <PlanRecovery {...hold} acknowledge={result => {
+        if (result.removedId === context.entry) select(null);
+        refresh(result.saved);
+      }} />
+    </section>
+    {local.error}
+    {mode === "agenda" && <section aria-label="All day"><h2>All day</h2>
+      <LocalEventList events={local.events} inspect={local.inspect} /></section>}
+    {windowRead.read.status === "loading" && <p role="status">Loading native plans…</p>}
+    {windowRead.read.status === "failed" && <p role="alert">Could not load plans. <button onClick={windowRead.retry}>Retry plans</button></p>}
+    {data && (mode === "calendar" ? <CalendarGrid context={context} range={range} firstDay={1} slotMinutes={15}
+      autoScroll={false} rows={rows} titles={data.task_titles} live={[]} ghosts={[]} taskPaints={new Map()}
+      googleEvents={[]} inspectGoogle={() => {}} localEvents={local.events} inspectLocal={local.inspect}
+      scrollNow={0} keyboard={false} mobile={matchMedia("(max-width: 44rem)").matches}
+      inspect={id => select(id)} /> : <LedgerEntries items={rows} titles={data.task_titles} day={context.date}
+        selection={context.entry} selectedButton={selectedButton} onSelect={select} chronological
+        filters={{ title: "", tag: "", note: "" }} />)}
+    <section id="entry-details" className="panel" role="region" aria-label="Native plan details">
+      <h2 id="details-title" tabIndex={-1}>Native plan details</h2>
+      {context.entry && exact.read.status === "loading" && <p role="status">Reading exact plan…</p>}
+      {context.entry && exact.read.status === "failed" && <p role="alert">This native plan is unavailable. It may have been removed or require an unsupported capability.
+        <button type="button" onClick={exact.retry}>Retry exact plan</button></p>}
+      {plan && <>
+        <h3>{title}</h3><p>{plan.id} · Revision {plan.revision}</p>
+        <dl><dt>Original plan</dt><dd>{planInterval(plan.original_start, plan.original_end)}</dd>
+          <dt>Current schedule</dt><dd>{planInterval(plan.start_time, plan.end_time)}</dd></dl>
+        {plan.notes && <p className="notes">{plan.notes}</p>}
+        <p><a href={href(mode === "calendar" ? "agenda" : "calendar")}>Open this plan in {mode === "calendar" ? "Agenda" : "Calendar"}</a></p>
+        <button disabled={blocked} onClick={event => setIntent({ action: "edit", launcher: event.currentTarget, plan })}>Edit current schedule</button>
+        <button disabled={blocked} onClick={event => setIntent({ action: "remove", launcher: event.currentTarget, plan })}>Remove schedule</button>
+      </>}
+      {!context.entry && <p>Select a native plan to inspect it.</p>}
+    </section>
+    {local.dialog}
+    {intent?.action === "create" && <PlanCreate day={context.date} launcher={intent.launcher} close={() => setIntent(undefined)} acknowledge={refresh} />}
+    {intent?.action === "edit" && intent.plan && <PlanEdit plan={intent.plan} title={title} launcher={intent.launcher}
+      close={() => setIntent(undefined)} acknowledge={refresh} />}
+    {intent?.action === "remove" && intent.plan && <PlanRemoval plan={intent.plan} title={title} launcher={intent.launcher}
+      onlySchedule close={() => setIntent(undefined)} refresh={refresh} acknowledge={result => {
+        if (result.removedId === context.entry) select(null);
+        refresh(result.saved);
+      }} />}
+  </main>;
+}

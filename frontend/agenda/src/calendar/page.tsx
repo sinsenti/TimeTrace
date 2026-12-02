@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { hostedNativePlanning } from "../hosted-workspace";
+import { HostedPlanning } from "../hosted-planning";
 import { PlanDialog } from "../plan-shared";
 import { dayWindow, localDay, parseLocalDay, shiftDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
@@ -477,4 +479,6 @@ function CalendarWorkspace() {
   </main>;
 }
 
-export default CalendarWorkspace;
+export default function CalendarPage() {
+  return hostedNativePlanning ? <HostedPlanning mode="calendar" /> : <CalendarWorkspace />;
+}
