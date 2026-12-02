@@ -70,7 +70,7 @@ class SessionService:
 
     def recorded_work_preview(self, req: RecordedWorkCreate):
         """Inspect linked and same-task overlapping work without creating a plan or recording."""
-        with sqlite_read_snapshot(self.db) as reader:
+        with planning_read_snapshot(self.db) as reader:
             return SessionService(reader)._recording_context(req)
 
     def _recording_context(self, req):
@@ -132,7 +132,7 @@ class SessionService:
 
     def create_recorded_work(self, req: RecordedWorkCreate) -> RecordedWorkCreated:
         try:
-            lock_sqlite_writer(self.db)
+            lock_planning_writer(self.db)
             operation_id = "recorded-work:" + req.operation_id if req.operation_id else None
             payload_hash = hashlib.sha256(json.dumps(req.model_dump(mode="json"), sort_keys=True).encode()).hexdigest()
             if operation_id:
@@ -199,12 +199,7 @@ class SessionService:
         if end > measurement_at:
             raise ValidationError("Recorded work cannot end in the future.", code="future_recorded_end")
         postgres = self.db.get_bind().dialect.name == "postgresql"
-        if postgres:
-            if provenance != "timer" or not timer_identity or req.scheduled_session_id is not None:
-                raise ValidationError("The PostgreSQL spike only stages unlinked timer work.")
-            PostgresTimerStore(self.db).reserve()
-        else:
-            lock_sqlite_writer(self.db)
+        lock_planning_writer(self.db)
         if req.task_id is not None and self.db.get(Task, req.task_id) is None:
             raise EntityNotFoundError("Task", req.task_id)
 
@@ -263,9 +258,10 @@ class SessionService:
                     )
                 if plan.revision != req.expected_plan_revision:
                     raise self._stale_plan()
-            from timetrace.services.correction_guards import check_correction_guard
+            if not postgres:
+                from timetrace.services.correction_guards import check_correction_guard
 
-            check_correction_guard(self.db, plan_ids=[plan.id], accepted_operation_id=accepted_operation_id)
+                check_correction_guard(self.db, plan_ids=[plan.id], accepted_operation_id=accepted_operation_id)
             plan.revision += 1
             self.db.add(plan)
         elif req.expected_plan_revision is not None or req.expected_projection_revision is not None:
