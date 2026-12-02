@@ -100,7 +100,12 @@ class GoalService:
             epoch = eligible[-1] if eligible else epochs[0]
         else:
             _, timezone = self._timezone()
-            return {"revision": 0, "timezone": timezone, "first_day_of_week": 1}
+            first_day = 1
+            if self.db.get_bind().dialect.name == "postgresql":
+                from timetrace.services.workspace_preferences_service import WorkspacePreferencesService
+
+                first_day = WorkspacePreferencesService(self.db).read().preferences.firstDayOfWeek
+            return {"revision": 0, "timezone": timezone, "first_day_of_week": first_day}
         result = epoch.model_dump(mode="json")
         following = next((e for e in epochs if e.revision > epoch.revision), None)
         result["closed_at"] = following.effective_at if following else None

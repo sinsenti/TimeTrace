@@ -60,7 +60,8 @@ def upgrade():
     op.create_check_constraint(
         "ck_goal_target",
         "goal_settings_version",
-        "target_seconds >= 0 AND target_seconds <= 1.7976931348623157e308 AND (direction = 'at_most' OR target_seconds > 0)",
+        "target_seconds >= 0 AND target_seconds <= 1.7976931348623157e308 "
+        "AND (direction = 'at_most' OR target_seconds > 0)",
     )
     op.create_check_constraint("ck_goal_direction", "goal_settings_version", "direction IN ('at_least', 'at_most')")
     op.execute("""CREATE FUNCTION reject_goal_history_change() RETURNS trigger LANGUAGE plpgsql AS $$

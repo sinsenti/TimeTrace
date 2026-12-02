@@ -79,7 +79,8 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
   const values = (global ? focus.defaultsDraft() : id ? focus.draft(id) : undefined) ?? saved;
   const dirty = global ? focus.hasDefaultsDraft() : Boolean(id && focus.hasTimerDraft(id));
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending;
-  const canEdit = !blocked && Boolean(saved) && (!global || defaultsStatus === "ready");
+  const retainedSound = hostedWorkspace && global && Boolean(defaults?.sound_enabled);
+  const canEdit = !retainedSound && !blocked && Boolean(saved) && (!global || defaultsStatus === "ready");
 
   function adopt(next: Defaults) {
     setDefaults(previous => !previous || next.revision >= previous.revision ? next : previous);
@@ -197,9 +198,10 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
         <div><strong>{saved.work_minutes} min</strong><small>Work</small></div>
         <div><strong>{saved.break_minutes} min</strong><small>Break</small></div>
       </div>
-      <p>{saved.behavior === "automatic_break" ? "When time is up: pause this timer for a break." : "When time is up: notify me and keep recording."}</p></>}
+      <p>{saved.behavior === "automatic_break" ? hostedWorkspace ? "Retained automatic-break routine: unavailable on hosted; recording continues." : "When time is up: pause this timer for a break." : "When time is up: notify me and keep recording."}</p></>}
       {timer?.focus && <p className="focus-desktop-summary">Current period: {timer.focus.phase.replaceAll("_", " ")}{state.fresh && timer.focus.remaining_seconds != null &&
         ` · ${Math.ceil(timer.focus.remaining_seconds / 60)} min remaining as of last read`}</p>}
+      {retainedSound && <p>Retained sound-enabled defaults are read-only on hosted. Their saved settings have not been changed.</p>}
       {dirty && <p>Unsaved changes kept.</p>}
       <p role="status">{state.pending ? "Timer operation pending…" : message}</p>
       {!open && <button type="button" ref={editButton} disabled={!canEdit} onClick={() => { focusNewView.current = true; setOpen(true); }}>Edit routine</button>}
@@ -214,7 +216,8 @@ export function FocusSettings({ target, changeTarget }: { target: Target; change
           onChange={event => update({ break_minutes: Number(event.target.value) })} /></label>
       </div>
       <label>When time is up<select value={values.behavior} onChange={event => update({ behavior: event.target.value as Routine["behavior"] })}>
-        <option value="notify_only">Notify me; keep recording</option>{!hostedWorkspace && <option value="automatic_break">Pause this timer for a break</option>}
+        <option value="notify_only">Notify me; keep recording</option>
+        {hostedWorkspace && values.behavior === "automatic_break" && <option value="automatic_break" disabled>Retained automatic break (unavailable on hosted)</option>}{!hostedWorkspace && <option value="automatic_break">Pause this timer for a break</option>}
       </select></label>
       {!hostedWorkspace && <label><input type="checkbox" disabled={!global} checked={(global ? focus.defaultsDraft()?.sound_enabled : undefined) ?? defaults?.sound_enabled ?? false}
         onChange={event => update({ sound_enabled: event.target.checked })} /> Play a sound (global preference)</label>}

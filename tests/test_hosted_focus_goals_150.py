@@ -222,3 +222,78 @@ def test_host_inactivity_catchup_preserves_imported_automatic_break_and_dismissa
     with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
         assert all(notice["acknowledged"] for notice in app.get("/timer-notifications").json()["notices"])
         assert app.get(root).json()["state"] == "running"
+
+
+def test_concurrent_goal_edits_have_one_winner_and_recover_exact_receipts(pg_engine):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    migrate_hosted(pg_engine.url)
+    with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
+        created = app.post(
+            "/goals",
+            json={"operation_id": str(uuid4()), "owner_kind": "global", "cadence": "day", "target_seconds": 3600},
+        ).json()
+        root = f"/goals/{created['id']}"
+        barrier = Barrier(2)
+        bodies = [
+            {"operation_id": str(uuid4()), "expected_revision": 1, "target_seconds": value} for value in (1800, 7200)
+        ]
+
+        def edit(body):
+            barrier.wait(timeout=10)
+            return app.put(root, json=body)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(edit, bodies))
+        assert sorted(response.status_code for response in responses) == [200, 409]
+        winner = next(i for i, response in enumerate(responses) if response.status_code == 200)
+        assert app.put(root, json=bodies[winner]).json() == responses[winner].json()
+        goal = app.get("/goals").json()["goals"][0]
+        assert goal["revision"] == 2
+        assert goal["target_seconds"] == bodies[winner]["target_seconds"]
+
+
+def test_forward_goal_migration_preserves_existing_task_and_frozen_reporting_context(pg_engine):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+
+    from timetrace.db import hosted as hosted_db
+    from timetrace.db.models import Task
+
+    config = Config()
+    config.set_main_option("script_location", str(Path(hosted_db.__file__).with_name("hosted_migrations")))
+    with pg_engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0003_preferences_151")
+    with Session(pg_engine) as db:
+        task = Task(title="Existing synthetic task")
+        db.add(task)
+        db.commit()
+        db.refresh(task)
+        identity = task.id
+    migrate_hosted(pg_engine.url)
+    migrate_hosted(pg_engine.url)
+    with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
+        assert app.get(f"/api/tasks/{identity}").json()["title"] == "Existing synthetic task"
+        assert app.get("/goals").json() == {"goals": []}
+        # Goal context is a distinct frozen epoch, not the process timezone or a moving Preference.
+        assert app.get("/goal-reporting-context").json()["timezone"] == "UTC"
+        prefs = app.get("/api/workspace/preferences").json()
+        prefs["preferences"].update(reportingTimezone="America/Los_Angeles", firstDayOfWeek=0)
+        assert app.put("/api/workspace/preferences", json=prefs).status_code == 200
+        context = app.get("/goal-reporting-context").json()
+        assert (context["timezone"], context["first_day_of_week"]) == ("America/Los_Angeles", 0)
+        goal = app.post(
+            "/goals",
+            json={"operation_id": str(uuid4()), "owner_kind": "global", "cadence": "day", "target_seconds": 3600},
+        )
+        assert goal.status_code == 201, goal.text
+        prefs = app.get("/api/workspace/preferences").json()
+        prefs["preferences"]["reportingTimezone"] = "Europe/Paris"
+        assert app.put("/api/workspace/preferences", json=prefs).status_code == 200
+        frozen = app.get("/goals").json()["goals"][0]
+        assert frozen["context"]["timezone"] == "America/Los_Angeles"
+        assert frozen["context"]["reliable"] is True

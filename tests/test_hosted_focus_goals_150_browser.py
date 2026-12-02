@@ -82,6 +82,10 @@ def test_built_goals_cap_focus_actions_reload_restart(focus_runtime_url, pg_engi
         # Cross a focus boundary through the public HTTP seam using the system clock boundary.
         # The browser stays open; no background evaluator or automatic pause is promised.
         page.get_by_role("button", name="Take break", exact=True).wait_for(timeout=75000)
+        page.get_by_role("button", name="Dismiss notice", exact=True).click()
+        assert all(
+            notice["acknowledged"] for notice in page.request.get(origin + "/timer-notifications").json()["notices"]
+        )
         page.get_by_role("button", name="Take break", exact=True).click()
         expect(page.get_by_role("button", name="Resume work", exact=True)).to_be_visible()
         timer = page.request.get(origin + f"/timers/{started['id']}").json()

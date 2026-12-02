@@ -185,7 +185,8 @@ def create_hosted_app(
                 "available": False,
                 "sound_supported": False,
                 "in_app_only": True,
-                "reason": "Hosted notices are in-app only while this page is open. No automatic pauses or closed-page delivery.",
+                "reason": "Hosted notices are in-app only while this page is open. "
+                "No automatic pauses or closed-page delivery.",
             }
 
         @app.get("/timer-notifications", response_model=focus_routes.TimerNotificationListRead)

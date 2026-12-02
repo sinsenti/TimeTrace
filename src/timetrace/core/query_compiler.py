@@ -1026,7 +1026,8 @@ def _compile_recorded_work(query: AnalyticsQuery, ctx: QueryContext) -> Compiled
                 {group_select} FROM session s LEFT JOIN task t ON t.id=s.task_id
                 WHERE s.kind='recorded_work' AND s.end_time<=:measurement
                   AND s.start_time>=:start AND s.start_time<:end {predicate}
-            ) SELECT {columns}COALESCE(SUM({nonnegative}(b-a,0)),0)/1000000.0/{1 if ctx.recorded_work_seconds else 3600} AS value,
+            ) SELECT {columns}COALESCE(SUM({nonnegative}(b-a,0)),0)
+                /1000000.0/{1 if ctx.recorded_work_seconds else 3600} AS value,
                 COUNT(*) FROM selected{group}""",
             params=params,
             source=query.source,
