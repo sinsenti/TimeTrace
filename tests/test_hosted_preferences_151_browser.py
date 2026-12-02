@@ -137,12 +137,14 @@ def test_built_preferences_save_reload_restart_and_other_client(browser, workspa
     page.get_by_role("heading", name="Tasks", exact=True).wait_for()
     assert page.locator("html").get_attribute("data-appearance") == "dark"
     assert page.locator("html").get_attribute("data-theme") == "nord"
-    page.goto(origin + "/calendar-preview?date=2090-05-04")
-    try:
-        page.locator(".fc-timeGridWeek-view").wait_for(timeout=5000)
-    except Exception:
-        pytest.fail(f"Calendar did not open: {page.locator('body').inner_text()}; errors={errors}; failures={failures}")
-    assert page.locator(".fc-col-header-cell[data-date]").first.get_attribute("data-date") == "2090-04-30"
+    calendar = page.get_by_role("link", name="Calendar", exact=True)
+    assert "view=" not in calendar.get_attribute("href")
+    calendar.click()
+    page.locator(".fc-timeGridWeek-view").wait_for(timeout=5000)
+    page.get_by_label("Local date", exact=True).fill("2090-05-04")
+    pytest.importorskip("playwright.sync_api").expect(
+        page.locator(".fc-col-header-cell[data-date]").first
+    ).to_have_attribute("data-date", "2090-04-30")
     lanes = page.locator(".fc-timegrid-slot-lane[data-time]")
     assert lanes.nth(1).get_attribute("data-time") == "00:30:00"
     assert page.locator("main").evaluate("element => element.style.getPropertyValue('--preview-slot-height')") == "28px"
@@ -279,3 +281,47 @@ def test_built_preferences_late_reload_and_save_keep_newer_edits(browser, worksp
     )
     page.unroute_all()
     context.close()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_built_calendar_auto_remembers_explicit_view_without_workspace_write(browser, workspace_process, width):
+    origin, _ = workspace_process
+    context = browser.new_context(viewport={"width": width, "height": 844}, timezone_id="UTC")
+    page = context.new_page()
+    requests, errors = [], []
+    page.on("request", lambda request: requests.append((request.method, request.url)))
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    expect = pytest.importorskip("playwright.sync_api").expect
+    try:
+        page.goto(origin + "/settings-preview")
+        page.get_by_role("heading", name="Workspace Preferences", exact=True).wait_for()
+        assert page.get_by_label("Starting Calendar view", exact=True).input_value() == "auto"
+        saved = page.request.get(origin + "/api/workspace/preferences").json()
+        calendar = page.get_by_role("link", name="Calendar", exact=True)
+        assert "view=" not in calendar.get_attribute("href")
+        calendar.click()
+        page.get_by_role("combobox", name=re.compile("^Calendar view")).select_option("dayGridMonth")
+        page.locator(".fc-dayGridMonth-view").wait_for()
+        page.get_by_role("link", name="Tasks", exact=True).click()
+        page.get_by_role("heading", name="Tasks", exact=True).wait_for()
+        page.get_by_role("link", name="Calendar", exact=True).click()
+        expect(page.get_by_role("combobox", name=re.compile("^Calendar view"))).to_have_value("dayGridMonth")
+        page.locator(".fc-dayGridMonth-view").wait_for()
+        page.reload()
+        page.locator(".fc-dayGridMonth-view").wait_for()
+        assert (
+            page.evaluate("JSON.parse(localStorage.getItem('timetrace_user_settings')).lastSelectedView")
+            == "dayGridMonth"
+        )
+        # Date-specific handoffs override the saved default without replacing the remembered choice.
+        page.goto(origin + "/calendar-preview?date=2090-05-04&view=timeGridDay")
+        page.locator(".fc-timeGridDay-view").wait_for()
+        page.get_by_role("link", name="Tasks", exact=True).click()
+        page.get_by_role("heading", name="Tasks", exact=True).wait_for()
+        page.get_by_role("link", name="Calendar", exact=True).click()
+        page.locator(".fc-dayGridMonth-view").wait_for()
+        assert page.request.get(origin + "/api/workspace/preferences").json() == saved
+        assert [(method, url) for method, url in requests if method not in {"GET", "HEAD"}] == []
+        assert errors == []
+    finally:
+        context.close()

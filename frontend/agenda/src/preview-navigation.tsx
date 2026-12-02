@@ -19,7 +19,15 @@ declare global {
 
 export function PreviewNavigation({ page, links }: { page: PreviewPage; links: PreviewLink[] }) {
   const { label } = previewRoutes[page];
-  const availableLinks = hostedNativePlanning ? links.filter(link => ["Tasks", "Agenda", "Calendar", "Revision", "Habits", "Preferences"].includes(link.label)) : links;
+  const availableLinks = hostedNativePlanning ? links
+    .filter(link => ["Tasks", "Agenda", "Calendar", "Revision", "Habits", "Preferences"].includes(link.label))
+    .map(link => {
+      if (link.label !== "Calendar") return link;
+      // Top-level navigation uses saved defaults; explicit plan/day handoffs keep their own view.
+      const destination = new URL(link.href, location.origin);
+      destination.searchParams.delete("view");
+      return { ...link, href: `${destination.pathname}${destination.search}${destination.hash}` };
+    }) : links;
   const desktopNav = useRef<HTMLElement>(null);
   const utilities = useRef<HTMLDivElement>(null);
   const appearance = useRef<HTMLDivElement>(null);

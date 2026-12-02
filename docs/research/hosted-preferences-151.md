@@ -152,3 +152,45 @@ owned disposable PostgreSQL container. An initial new Calendar assertion failed 
 hosted container described above; its focused corrected run passed **8 tests**. The final combined sibling/Preferences batch passed **28 tests** (including real browser workflows)
 after the Calendar consumer correction. These focused checks do
 not replace the parent's pending final-candidate full suite.
+
+## Independent review corrections
+
+Independent review of `14220838` found three blockers that the earlier probes had missed. All were
+reproduced before their fixes:
+
+- An ordinary DOM without the workspace marker yielded `undefined !== null`, incorrectly entering
+  hosted bootstrap. Both a document-stub test and a real disposable SQLite daemon/built-React smoke
+  failed: the latter observed an unwanted `/api/workspace/*` request. Bootstrap now checks actual
+  marker presence and normalizes its content separately. Unmarked SQLite Tasks and Browser
+  Preferences render normally, issue no hosted-bootstrap requests and produce no page errors;
+  unknown or content-less marked shells still fail closed.
+- Visible hosted top-level Calendar links forced `view=timeGridDay`, defeating the saved starting
+  view. The updated save/reload/restart probe failed against the actual link, rather than bypassing
+  it with a bare URL. Only hosted top-level navigation now omits that forced view, preserving the
+  date and leaving intentional plan/day handoffs unchanged. Clicking Calendar after saving Week
+  now opens the real Week grid, including its saved Sunday boundary, slots and density.
+- With saved `defaultView="auto"`, an explicit Month selection was lost after leaving and reopening
+  Calendar (both 1280px and 390px probes returned Week). Explicit view selection now stores the
+  browser-owned `lastSelectedView` using the existing local settings writer. Visible Tasks/Calendar
+  navigation and reload preserve Month, without a Preferences PUT or any other HTTP mutation.
+  An explicit date/Day URL still opens Day without replacing the remembered Month; the existing
+  native-plan probes also follow the visible intentional Calendar/Agenda handoff links.
+
+Final focused checks on these fixes: **38 Python tests** including the real SQLite React smoke,
+eight hosted Preferences cases, two native Calendar/Agenda browser workflows, and API/SQLite
+regressions; **21 Node tests** including four marker/document boundary cases. Generated-client,
+TypeScript, built React, scoped Ruff/format and whitespace checks passed. The existing datetime
+serializer warning remains. No full suite, cloud, issue mutation, push or personal-data operation
+was performed. Independent re-review and the remaining release gates above are still required.
+
+To reproduce with the same isolated setup and a newly built UI:
+
+```bash
+TIMETRACE_PREFERENCES_BROWSER=1 TIMETRACE_PLAN_BROWSER=1 uv run --with playwright python -P -m pytest -q \
+  tests/test_hosted_preferences_151.py tests/test_hosted_preferences_151_browser.py \
+  tests/test_preferences_sqlite_151.py tests/test_preferences_sqlite_151_browser.py \
+  tests/test_hosted_native_plans_browser.py
+(cd frontend/agenda && node --test tests/hosted-workspace.test.ts tests/hosted-preferences.test.ts \
+  tests/preferences-directory.test.ts tests/calendar-context.test.ts tests/statistics-format.test.ts \
+  tests/weekly-comparison.test.ts tests/weekly-times.test.ts)
+```

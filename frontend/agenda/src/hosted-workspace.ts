@@ -1,7 +1,7 @@
 // Only the opt-in PostgreSQL qualification shell emits this capability marker.
 // The daemon keeps its existing full workflow; browser preferences cannot enable hosting.
-const capability = typeof document === "undefined" ? null :
-  document.querySelector('meta[name="timetrace-workspace"]')?.getAttribute("content");
+const marker = typeof document === "undefined" ? null : document.querySelector('meta[name="timetrace-workspace"]');
+const capability = marker?.getAttribute("content") ?? null;
 export const hostedNativePlanning = capability === "hosted-native-plans";
 export const hostedTaskWorkspace = hostedNativePlanning || capability === "hosted-task-create-read";
 
@@ -10,4 +10,4 @@ export const hostedTimerWorkspace = hostedTaskWorkspace &&
 
 export const hostedHabitsWorkspace = hostedNativePlanning;
 // Unknown marked shells also fail closed; storage cannot opt into hosted capabilities.
-export const hostedWorkspace = capability !== null;
+export const hostedWorkspace = marker !== null;

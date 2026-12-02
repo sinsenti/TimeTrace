@@ -80,6 +80,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       }} /></label>
       {mode === "calendar" && <label>Calendar view<select value={context.view} onChange={event => {
         const view = event.currentTarget.value as CalendarView;
+        try { saveUserSettings({ ...getUserSettings(), lastSelectedView: view }); } catch { /* The URL still owns the view. */ }
         setContext(current => ({ ...current, view }));
         const url = new URL(location.href); url.searchParams.set("view", view); history.replaceState(null, "", url);
       }}>{Object.entries(viewLabels).map(([view, label]) => <option key={view} value={view}>{label}</option>)}</select></label>}
