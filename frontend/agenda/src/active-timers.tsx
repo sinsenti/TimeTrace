@@ -191,7 +191,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       onClick={() => void toggleTimer(current, pauseOrResume)}>
       {pauseOrResume === "pause" ? "Pause" : "Resume"}
     </button>;
-  const stopAction = !hostedTaskWorkspace && current && <button type="button" ref={stopButton} className={docked ? "agenda-dock-stop" : undefined}
+  const stopAction = current && <button type="button" ref={stopButton} className={docked ? "agenda-dock-stop" : undefined}
       aria-keyshortcuts="Alt+Shift+S" aria-label={docked ? "Stop & record" : undefined}
       disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
       onClick={event => void reviewStop(current, event.currentTarget)}>{docked ? "Stop" : "Stop & record"}</button>;
@@ -277,7 +277,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
     </ul>}
     {state.observed_at && <p className="muted timer-observed">As of <time dateTime={state.observed_at}>{observedTime.format(new Date(state.observed_at))}</time></p>}
     {!hostedTaskWorkspace && <IdleReview blocked={blocked} />}
-    {hostedTaskWorkspace && <p className="muted">Start, selection, Pause and Resume only. Reviewed Stop, notes, corrections, plan links, idle and focus controls are not yet available here.</p>}
+    {hostedTaskWorkspace && <p className="muted">Start, selection, Pause, Resume and reviewed Stop. Notes, corrections, Start from plan, idle and focus controls are not yet available here.</p>}
     {!state.fresh && state.message.includes("status unavailable") && <div className="read-error">
       <button type="button" aria-label="Retry active timers" onClick={() => void control.refresh()}>Retry</button>
     </div>}

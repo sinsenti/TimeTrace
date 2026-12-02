@@ -19,6 +19,7 @@ _SHARED_ASSETS = frozenset(
         "css/app_dialogs.css",
         "images/favicon.png",
         "js/multiple_timers.js",
+        "js/stop_review.js",
         "js/task_launcher.js",
         "js/timer_corrections.js",
     }

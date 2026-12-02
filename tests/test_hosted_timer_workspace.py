@@ -253,7 +253,6 @@ def test_two_built_clients_select_pause_resume_and_restart(timer_runtime_url, tm
                     == "true"
                 )
                 for unavailable in (
-                    "Stop & record",
                     "Discard timer",
                     "Adjust time",
                     "Add 5 minutes",
@@ -334,9 +333,6 @@ def test_hosted_timer_unsupported_controls_stay_absent_and_plan_start_refuses(ti
         assert app.get("/operations/plan-start").status_code == 404
         assert app.post("/timers", json={"operation_id": "missing", "task_id": "missing"}).status_code == 404
         for path in (
-            "/timers/id/stop-review",
-            "/timers/id/stop-preview",
-            "/timers/id/stop-commit",
             "/timers/id/note",
             "/timers/id/discard",
             "/timers/id/idle_preference",

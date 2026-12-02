@@ -200,8 +200,8 @@ class SessionService:
             raise ValidationError("Recorded work cannot end in the future.", code="future_recorded_end")
         postgres = self.db.get_bind().dialect.name == "postgresql"
         if postgres:
-            if provenance != "timer" or not timer_identity or req.scheduled_session_id is not None:
-                raise ValidationError("The PostgreSQL spike only stages unlinked timer work.")
+            if provenance != "timer" or not timer_identity:
+                raise ValidationError("This PostgreSQL capability only stages explicit timer work.")
             PostgresTimerStore(self.db).reserve()
         else:
             lock_sqlite_writer(self.db)

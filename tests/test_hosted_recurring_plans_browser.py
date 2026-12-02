@@ -75,6 +75,15 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
             ]
             first, second, third, fourth = rows
 
+            def plan_entries(view):
+                if view == "calendar":
+                    return page.get_by_role("region", name="Calendar grid", exact=True).get_by_role(
+                        "link", name=re.compile("Coastal survey")
+                    )
+                return page.get_by_role("list", name="Day timeline", exact=True).get_by_role(
+                    "button", name=re.compile("Coastal survey")
+                )
+
             def open_plan(row, date, view=mode, expected_id=None):
                 page.goto(origin + f"/{view}-preview?date={date}&view=timeGridDay&entry=" + row["id"])
                 inspector = page.get_by_role("region", name="Native plan details", exact=True)
@@ -82,7 +91,7 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
                 return inspector
 
             inspector = open_plan(first, "2090-05-04")
-            page.get_by_role("link" if mode == "calendar" else "button", name=re.compile("Coastal survey")).click()
+            plan_entries(mode).click()
             page.get_by_role("button", name="Edit current schedule", exact=True).click()
             edit = page.get_by_role("dialog", name="Edit current schedule", exact=True)
             edit.get_by_label("Start", exact=True).fill("2090-05-04T11:00:00")
@@ -157,10 +166,10 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
                 pw.expect(inspector).to_contain_text(saved["id"])
                 assert page.request.get(origin + "/agenda/occurrences/" + first["id"]).json() == current
                 page.goto(origin + f"/{view}-preview?date=2090-05-06&view=timeGridDay")
-                pw.expect(page.get_by_text("Select a native plan to inspect it.", exact=True)).to_be_visible()
                 pw.expect(
-                    page.get_by_role("link" if view == "calendar" else "button", name=re.compile("Coastal survey"))
-                ).to_have_count(0)
+                    page.get_by_text("Select a native plan or recorded interval to inspect it.", exact=True)
+                ).to_be_visible()
+                pw.expect(plan_entries(view)).to_have_count(0)
                 assert third["id"] not in [
                     row["id"]
                     for row in page.request.get(
