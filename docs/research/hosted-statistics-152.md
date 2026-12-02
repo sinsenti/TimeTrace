@@ -101,7 +101,7 @@ slug/position allocation and migration/replacement persistence. Existing SQLite/
 run separately from PostgreSQL fixtures.
 
 Final focused combined run: **137 Python tests passed** (including 17 new public HTTP cases and
-three built Chromium cases), with 1233 existing SQLite datetime/Pydantic warnings. **14 focused Node
+three built Chromium cases), with 1232 SQLite datetime/Pydantic warnings on the committed implementation. **14 focused Node
 cases**, generated-client check, TypeScript, Vite build, scoped Ruff/format and whitespace checks pass.
 The parent must independently review the exact final commit; these checks are not whole-app acceptance.
 
