@@ -8,6 +8,7 @@ import { TimerEntryNote } from "./timer-entry-note";
 import { TimerPlanContext } from "./timer-plan-context";
 import { ActiveTimeCorrection } from "./active-time-correction";
 import "./timer-workspace.css";
+import { hostedTaskWorkspace } from "./hosted-workspace";
 
 // Reuse the legacy presenter so the exact preview evidence and policies stay aligned.
 declare function mountStopReview(options: {
@@ -60,6 +61,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending || openingStop;
   const loading = !state.fresh && !state.message && !state.receipt;
   const canRetry = state.receipt?.outcome === "uncertain" && state.receipt.url &&
+    (!hostedTaskWorkspace || /^\/timers(?:\/[^/]+\/(pause|resume))?$/.test(state.receipt.url)) &&
     /^(\/timers(?:\/correction-initialize)?|\/timer-focus\/(defaults|initialize)|\/timers\/[^/]+\/(pause|resume|resolve|note|idle_preference|correction|focus-action|focus-settings))$/.test(state.receipt.url);
   const hasGap = current?.idle_gaps.some(gap => !gap.decision);
   const hasInterval = current?.state === "running" ? Boolean(current.running_start) :
@@ -178,7 +180,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
     finishOpening();
   }
 
-  const adjustments = current && <>
+  const adjustments = !hostedTaskWorkspace && current && <>
     <button type="button" aria-label="Remove 5 minutes" disabled={blocked || !hasInterval || hasGap}
       onClick={() => void adjust(current, -300)}>−5 min</button>
     <button type="button" aria-label="Add 5 minutes" disabled={blocked || !hasInterval || hasGap}
@@ -189,7 +191,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       onClick={() => void toggleTimer(current, pauseOrResume)}>
       {pauseOrResume === "pause" ? "Pause" : "Resume"}
     </button>;
-  const stopAction = current && <button type="button" ref={stopButton} className={docked ? "agenda-dock-stop" : undefined}
+  const stopAction = !hostedTaskWorkspace && current && <button type="button" ref={stopButton} className={docked ? "agenda-dock-stop" : undefined}
       aria-keyshortcuts="Alt+Shift+S" aria-label={docked ? "Stop & record" : undefined}
       disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
       onClick={event => void reviewStop(current, event.currentTarget)}>{docked ? "Stop" : "Stop & record"}</button>;
@@ -245,11 +247,11 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
           {!docked && toggleAction}
           {(!adjustmentsByClock || docked) && adjustments}
           {!docked && stopAction}
-          <ActiveTimeCorrection current={current} blocked={blocked} />
-          {current && <button type="button" disabled={blocked}
+          {!hostedTaskWorkspace && <ActiveTimeCorrection current={current} blocked={blocked} />}
+          {!hostedTaskWorkspace && current && <button type="button" disabled={blocked}
             onClick={() => void control.discardSelected({ id: current.id, revision: current.revision })}>Discard timer</button>}
         </div>
-        {current && <label className="timer-idle-preference">Idle preference
+        {!hostedTaskWorkspace && current && <label className="timer-idle-preference">Idle preference
           <select aria-label="Idle preference for selected timer" disabled={blocked || Boolean(hasGap) || current.state === "frozen"}
             value={current.pause_when_idle ? "pause" : "keep"} onChange={event => void control.act(current.id, "idle_preference", {
               expected_revision: current.revision, pause_when_idle: event.currentTarget.value === "pause",
@@ -259,8 +261,10 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
           </select>
         </label>}
       </div>
-      <TimerPlanContext blocked={blocked || holdPlanActions} onChanged={onTimerPlanChanged} />
-      <TimerEntryNote details={noteDetails} view={noteView} blocked={quick.pending || openingStop} />
+      {!hostedTaskWorkspace && <>
+        <TimerPlanContext blocked={blocked || holdPlanActions} onChanged={onTimerPlanChanged} />
+        <TimerEntryNote details={noteDetails} view={noteView} blocked={quick.pending || openingStop} />
+      </>}
     </div>
     {!docked && state.timers.length > 0 && <ul className="timers timer-choices" aria-label="Choose active timer">
       {state.timers.map((timer, index) => <li key={timer.id}>
@@ -272,7 +276,8 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       </li>)}
     </ul>}
     {state.observed_at && <p className="muted timer-observed">As of <time dateTime={state.observed_at}>{observedTime.format(new Date(state.observed_at))}</time></p>}
-    <IdleReview blocked={blocked} />
+    {!hostedTaskWorkspace && <IdleReview blocked={blocked} />}
+    {hostedTaskWorkspace && <p className="muted">Start, selection, Pause and Resume only. Reviewed Stop, notes, corrections, plan links, idle and focus controls are not yet available here.</p>}
     {!state.fresh && state.message.includes("status unavailable") && <div className="read-error">
       <button type="button" aria-label="Retry active timers" onClick={() => void control.refresh()}>Retry</button>
     </div>}
@@ -283,7 +288,9 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
     </p>
     <p role="status" className="timer-notice">{quick.message}</p>
     {(openingStop || stopNotice) && <p role="status" className="timer-notice">{openingStop ? "Opening Stop review…" : stopNotice}</p>}
-    {state.receipt?.outcome === "legacy" && <LegacyTimerRecovery onCleared={() => refreshButton.current?.focus()} />}
+    {state.receipt?.outcome === "legacy" && (hostedTaskWorkspace
+      ? <p role="status">An older local timer hold is retained. Review it in the local app; hosted controls cannot clear it.</p>
+      : <LegacyTimerRecovery onCleared={() => refreshButton.current?.focus()} />)}
     {state.receipt && state.receipt.outcome !== "legacy" && <div className="timer-actions" aria-label="Operation recovery">
       {state.receipt.outcome === "uncertain" && state.receipt.payload && <button type="button"
         disabled={state.pending} onClick={() => void control.recover()}>Check saved operation</button>}

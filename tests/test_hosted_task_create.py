@@ -78,7 +78,7 @@ def test_ordinary_task_create_reopens_with_restricted_role_and_replacement_app(t
         runtime.dispose()
 
 
-def test_workspace_shell_advertises_only_local_task_create_read(task_runtime_url, tmp_path, monkeypatch):
+def test_workspace_shell_advertises_local_task_create_read_and_timer_controls(task_runtime_url, tmp_path, monkeypatch):
     from timetrace.interfaces.api.routers import web
 
     assets = tmp_path / "react-agenda"
@@ -92,11 +92,12 @@ def test_workspace_shell_advertises_only_local_task_create_read(task_runtime_url
         shell = app.get("/tasks-preview")
         assert shell.status_code == 200
         assert 'name="timetrace-workspace" content="hosted-task-create-read"' in shell.text
-        assert "multiple_timers.js" not in shell.text
+        assert 'name="timetrace-timer-controls" content="start-pause-resume"' in shell.text
+        assert "multiple_timers.js" in shell.text
         assert "/static/js/settings.js" in shell.text
         assert app.get("/tasks", follow_redirects=False).headers["location"] == "/tasks-preview"
         assert app.get("/calendar-preview").status_code == 404
-        assert app.get("/static/js/multiple_timers.js").status_code == 404
+        assert app.get("/static/js/multiple_timers.js").status_code == 404  # Absent in this synthetic asset root.
         assert app.get("/static/../hosted.py").status_code == 404
     with pytest.raises(RuntimeError, match="local qualification"):
         create_hosted_app(task_runtime_url, workspace_ui=True, preview_origin="https://example.test")

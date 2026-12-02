@@ -22,7 +22,8 @@ Migration credentials stay outside the runtime process.
 The shell emits an explicit `hosted-task-create-read` capability marker. React retains the board,
 search/filter, create editor and a read-only **View** of saved task fields. It hides editing,
 status management/movement/dragging, deletion, subtasks, recurrence, scheduling, Outline, unrelated
-navigation, Google, Assistant, Notifications and timer providers. Ordinary title estimates, tags,
+navigation, Google, Assistant and Notifications. Shared timer controls are added by #144 below.
+Ordinary title estimates, tags,
 priority and description syntax remain native. Subtask/recurrence requests and hourly target-title
 scheduling are refused before writes, not accepted as no-ops. Other workspace writers remain
 unmounted. No auxiliary fake-success endpoints are needed. Assets are restricted to the built
@@ -75,6 +76,80 @@ and values after reload and actual process replacement, observed exactly one POS
 no page errors or failed HTTP responses. The role was denied UPDATE, DELETE and CREATE TABLE;
 a role without INSERT got a visible 503 and no saved task. Existing datetime serialization and
 field-alias warnings remain; this is not a full-suite or whole-app/cloud qualification.
+
+## Shared timer controls (#144, local qualification only)
+
+The same `workspace_ui=True` Tasks shell now also emits
+`timetrace-timer-controls: start-pause-resume`. It mounts the existing `TimerWorkspaceProvider`,
+`TaskToTime` and `ActiveTimers`, not a separate timer screen or an unfinished Agenda page. Those
+same components remain the Agenda reuse seam when its hosted workflows are qualified. The local
+SQLite UI keeps its original controls and ranking.
+
+- Start an exact saved task or an independent unassigned timer. Starting a task with an unfinished
+  timer selects it without changing its state, buffered intervals, task or association. Selecting
+  another timer is browser-local navigation, not Pause or reassignment; timers may run in parallel.
+- Hosted `POST /timers/{id}/pause` and `/resume` require an explicit ID and current revision.
+  They reuse the existing transition/receipt funnel. PostgreSQL locks the singleton JSONB generation
+  for mutations and commits the new state and finalized receipt together. Stale competing controls
+  return `409 revision_stale`; same-operation retries return the exact receipt, while a changed
+  payload with that operation ID returns `409 operation_payload_mismatch`.
+- `GET /timers` reads one committed JSONB generation using plain PostgreSQL MVCC SELECT. It does
+  not reconcile or mutate state and needs no UPDATE grant. SQLite file readers retain their locks.
+  Timer writes need the existing timer runtime grants: SELECT, UPDATE on `hosted_timer_state`, and
+  INSERT/UPDATE on `mutation_operation`. Direct Stop additionally retains INSERT on `session`.
+  No schema change, migration, frozen-revision edit or broader task grant is needed.
+- Task search explicitly adapts the complete native `/api/tasks?status=all` registry and statuses
+  for the shared launcher. It orders exact/prefix/literal-contains matches, then priority, title and
+  full ID; only the displayed matches are limited to 20, and users can refine the search. No fake
+  `/launcher` endpoint, schedule hints or recorded-hours evidence is returned. Schedule/recent-work
+  ranking and fuzzy matching remain **outstanding integrated qualification**, not an accepted
+  Production omission. The local launcher is unchanged. Representative registry size/latency remains
+  a final-candidate gate.
+- Reviewed Stop is **not implemented here**: Stop/review, corrections, notes, plan links, idle,
+  discard and focus controls are absent with an explicit unavailable notice. Their unsupported
+  writers stay unmounted. The existing direct unlinked Stop API and receipts are unchanged and
+  regression-tested; it is not substituted for reviewed Stop (#145). No server/browser inactivity
+  observation or daemon runtime is introduced.
+
+Qualification uses a dedicated loopback PostgreSQL 17 container, synthetic schemas, a restricted
+runtime role, actual built React and two independent Chromium profiles. The browser creates two
+similarly named tasks, verifies full task IDs, observes Pause/Resume from the other online client,
+selects without writes, starts an independent unassigned timer, and reloads **both** profiles after
+terminating/reaping the first server and launching a different process. Exact state, segment IDs,
+endpoints and seven finalized operation receipts survive; no SQLite/timer file is created, no
+completed work is manufactured, and no page errors or failed HTTP responses occur.
+
+Public API coverage also races same-task Starts, independent unassigned Starts and stale Pauses;
+checks a SELECT-only reader against concurrent committed revisions; drops Pause/Resume responses
+at the ASGI boundary; and rejects each transition's receipt at commit before retrying. These are
+explicit synthetic faults, not fabricated successful API/browser results.
+
+Using the disposable setup above, reproduce the focused timer qualification with:
+
+```bash
+(cd frontend/agenda && node scripts/generate.mjs --check && npm run check && npm run build)
+TIMETRACE_TIMER_BROWSER=1 TIMETRACE_TASK_BROWSER=1 uv run --with playwright python -P -m pytest -q \
+  tests/test_hosted_timer_workspace.py tests/test_postgres_spike.py tests/test_hosted_workspace_reads.py \
+  tests/test_hosted_task_create.py tests/test_hosted_vercel_preview.py
+# These fixture-driven SQLite tests deliberately exercise synthetic idle observations, not OS idle.
+TIMETRACE_IDLE_DETECTION_ENABLED=true uv run python -P -m pytest -q \
+  tests/test_multiple_timers.py tests/test_timer_plan_context.py tests/test_stop_review_67.py \
+  tests/test_task_launcher.py tests/test_tasks_api.py
+node --test tests/test_multiple_timer_control.cjs tests/test_task_launcher.cjs \
+  tests/test_react_timer_recovery.cjs tests/test_react_stop_recovery.cjs
+(cd frontend/agenda && node --test tests/hosted-task-registry.test.ts tests/activity-transport.test.ts \
+  tests/timer-display.test.ts tests/agenda-keyboard.test.ts)
+```
+
+Checked locally: 42 hosted/API/browser tests; 78 focused SQLite tests; 39 shared-controller/launcher
+Node tests and 8 focused frontend tests; generated-client check, TypeScript, Vite build, scoped Ruff
+and whitespace checks passed. Existing datetime/alias warnings remain. The red checkpoints were
+Pause returning 404, the built shell missing Active timers, and a SELECT-only list returning 503.
+An initial combined run timed out; its task-only role failure exposed the read-lock defect fixed
+above, and its SQLite idle fixture failed under the globally disabled idle setting. The separate
+final focused commands pass with the documented environments. Full suites, cloud Preview, physical
+devices, broader/imported timer data, auth and whole-app acceptance were not run or qualified.
+No deployment, issue mutation, personal data or provider calls accompany this local slice.
 
 ## Full-app acceptance before release
 

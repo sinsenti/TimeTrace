@@ -10,7 +10,16 @@ from timetrace.interfaces.api.routers import web
 
 router = APIRouter()
 _SHARED_ASSETS = frozenset(
-    {"js/settings.js", "js/app_dialogs.js", "css/appearance.css", "css/app_dialogs.css", "images/favicon.png"}
+    {
+        "js/settings.js",
+        "js/app_dialogs.js",
+        "css/appearance.css",
+        "css/app_dialogs.css",
+        "images/favicon.png",
+        "js/multiple_timers.js",
+        "js/task_launcher.js",
+        "js/timer_corrections.js",
+    }
 )
 
 
@@ -25,14 +34,19 @@ def tasks_shell():
     if not index.is_file():
         raise HTTPException(503, "Build the React UI before running local qualification.")
     html = index.read_text()
-    # Keep the actual built entry and appearance/dialog helpers, not daemon timer scripts.
+    # Keep the built entry, appearance/dialog helpers and shared timer controller/launcher.
+    # Do not load daemon runtime scripts or unsupported feature presenters.
     html = re.sub(
         r'<script\b[^>]*src="/static/([^"?]+)(?:\?[^\"]*)?"[^>]*></script>',
         lambda match: match[0] if match[1] in _SHARED_ASSETS or match[1].startswith("react-agenda/") else "",
         html,
     )
     return HTMLResponse(
-        html.replace("</head>", '<meta name="timetrace-workspace" content="hosted-task-create-read"></head>')
+        html.replace(
+            "</head>",
+            '<meta name="timetrace-workspace" content="hosted-task-create-read">'
+            '<meta name="timetrace-timer-controls" content="start-pause-resume"></head>',
+        )
     )
 
 
