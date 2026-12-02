@@ -49,7 +49,7 @@ from timetrace.core.timezones import (
 )
 from timetrace.db.models import RatingEntry, RecurrenceException, ScheduledSession, Task, TaskStatus
 from timetrace.db.models import Session as SessionModel
-from timetrace.db.session import lock_sqlite_writer
+from timetrace.db.session import lock_planning_writer, lock_sqlite_writer
 from timetrace.interfaces.api.utils import ensure_utc
 
 # Fingerprint written only by the removed pre-generator (see migration `0006` and the
@@ -764,7 +764,7 @@ class RecurrenceService:
         """Stage a series resize in the caller's transaction, leaving existing overrides alone."""
         if duration_minutes <= 0:
             raise ValidationError("Recurrence duration must be a positive number of minutes.")
-        lock_sqlite_writer(self.db)
+        lock_planning_writer(self.db)
         task = self.db.get(Task, task_id)
         if not task:
             raise EntityNotFoundError("Task", task_id)
@@ -779,20 +779,22 @@ class RecurrenceService:
         """Under SQLite reservation, protect the full task snapshot needed by assignment replay."""
         from timetrace.services.correction_guards import check_correction_guard
 
-        check_correction_guard(self.db, task_ids=[task_id], assignment_only=True)
+        if self.db.get_bind().dialect.name != "postgresql":
+            check_correction_guard(self.db, task_ids=[task_id], assignment_only=True)
 
     def invalidate_plan_revisions(self, task_id: str, *, exclude_plan_id: str | None = None) -> None:
         """A linked plan's revision also protects its use as a series-resize target."""
         from timetrace.services.correction_guards import check_correction_guard
 
-        lock_sqlite_writer(self.db)
+        lock_planning_writer(self.db)
         targets = select(RecurrenceException.scheduled_session_id).where(RecurrenceException.task_id == task_id)
         statement = update(ScheduledSession).where(ScheduledSession.id.in_(targets))
         affected = select(ScheduledSession.id).where(ScheduledSession.id.in_(targets))
         if exclude_plan_id is not None:
             statement = statement.where(ScheduledSession.id != exclude_plan_id)
             affected = affected.where(ScheduledSession.id != exclude_plan_id)
-        check_correction_guard(self.db, plan_ids=self.db.exec(affected).all())
+        if self.db.get_bind().dialect.name != "postgresql":
+            check_correction_guard(self.db, plan_ids=self.db.exec(affected).all())
         self.db.execute(statement.values(revision=ScheduledSession.revision + 1))
 
     @staticmethod

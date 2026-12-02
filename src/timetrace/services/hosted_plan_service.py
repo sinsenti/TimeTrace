@@ -1,4 +1,4 @@
-"""Capability boundary for ordinary native plans; domain writes stay in shared services."""
+"""Capability boundary for native plans and occurrence edits; writes stay in shared services."""
 
 from sqlmodel import Session
 

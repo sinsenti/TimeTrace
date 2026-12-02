@@ -126,6 +126,15 @@ See [the capability boundary, migration order and focused evidence](hosted-nativ
 The #139 checkpoint above remains historical evidence; task edits and recurrence are not enabled
 by #141. The same local-only flag still cannot be combined with a cloud Preview origin.
 
+## Native recurring plan edits (#142, local qualification only)
+
+Existing native series now appear in the same Calendar/Agenda shell. The existing editor supports
+single-occurrence move/resize and All future duration, plus exact consented occurrence skips. Shared
+planning reservations, original UTC anchors, stale tokens, recorded intervals and removal receipts stay
+authoritative. See [the boundary and focused real-PostgreSQL evidence](hosted-recurring-plans.md).
+Native task recurrence setup remains unavailable and needs a follow-up ticket for #138 release
+qualification; existing-series fixtures/import are setup, not proof of that missing workflow.
+
 ## Shared timer controls (#144, local qualification only)
 
 The same `workspace_ui=True` Tasks shell now also emits
