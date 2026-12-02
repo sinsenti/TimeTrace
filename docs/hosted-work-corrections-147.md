@@ -80,3 +80,56 @@ Executed bounded checks on the implementation revision:
 No full suite was invoked for this handoff. Independent review, broader #138 final-candidate
 checks and owner release acceptance remain required. The branch includes integration base
 `7395918e`; checking/merging `integration/hosted-release-73` reported already up to date.
+
+## Independent-review repair checkpoint: unfinished imported receipts
+
+The P1 review found that a valid hosted timer-state row plus a separate unfinished
+file-era receipt could still accept a new association or correction mutation. This
+checkpoint **depends on #150 repair `14c4a0f50bed90c33feba87738596a27176ee7db`**, specifically
+its centralized unfinished-receipt refusal in `PostgresTimerStore.reserve`. That guard is
+not duplicated here and the sibling branch is not merged into this worktree.
+
+No extra association-preview guard call is needed: `association_preview` already enters
+`_locked()` and `lock_planning_writer`, both of which reserve the PostgreSQL timer row.
+Correction initialization/commit and association commit also enter `_locked()`. Once #150
+is composed, the shared reservation refuses these paths before context consumption or
+receipt replay. Existing correction preview already reserves and refuses unfinished receipts.
+
+One additional source change belongs to #147: PostgreSQL operation lookup must **not**
+reserve the writer row, because the new shared guard would otherwise hide the pending
+receipt needed for diagnosis. Its lookup now performs only receipt/state inspection,
+returning `pending_reconciliation` with no result for the unfinished receipt. Finalized
+receipts and missing-operation responses remain readable too. SQLite keeps its prior lock;
+this change neither reconciles nor finalizes a file-era receipt.
+
+`tests/test_hosted_work_receipt_safety_147.py` uses public HTTP with restricted disposable
+PostgreSQL. A storage-boundary fixture injects one unfinished receipt into otherwise valid
+state **after** preparing valid signed association/correction approvals. Four requests
+(association preview/commit and correction initialization/commit) must return
+`409 reconciliation_required`; exact state, work, plan, audit and all receipt snapshots
+must remain unchanged. A fifth case checks pending/finalized/missing operation readback
+with the same zero-mutation guarantee.
+
+Observed checks:
+
+- Before the shared dependency: **4 failed, 1 passed**. All four unsafe requests returned
+  200, reproducing the review blocker rather than a malformed-state rejection.
+- Temporarily applying only #150's exact `postgres_timer_store.py` reserve hunk made
+  pending operation lookup return 409 (**1 failed**), proving the need for the small
+  read-only lookup change above.
+- With that exact temporary guard composition plus this checkpoint: **65 passed,
+  3 intentional PostgreSQL-only SQLite variants skipped**, across the new safety file,
+  ordinary corrections, manual recording and reviewed Stop. The temporary hunk was then
+  reversed byte-for-byte; no #150 guard source is included in this checkpoint.
+- On this standalone branch after removing the dependency overlay: **27 passed,
+  4 dependency cases deselected** across ordinary corrections, PostgreSQL receipt tests
+  and the new readback case. The four guarded-route tests are intentionally still RED
+  until the planned #159 → #150 integration composes the actual shared guard.
+- Changed-file Ruff/format and whitespace checks pass. An initial harness invocation used
+  the stopped container's old ephemeral port and failed setup; its newly assigned own
+  loopback port was then used. No product response was changed to accommodate that error.
+
+Merger gate: compose #150's exact reviewed repair, then run all five new safety cases
+without deselection alongside the focused #147/#145/#146 regressions. This checkpoint is
+not a claim that the standalone branch has resolved the shared-guard dependency. No full
+suite, browser rerun, cloud, other worktree, issue write or Production change accompanies it.

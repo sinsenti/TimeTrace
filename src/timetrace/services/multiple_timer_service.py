@@ -690,7 +690,9 @@ class MultipleTimerService:
                 raise
 
     def operation(self, operation_id):
-        with self._locked():
+        # Hosted readback must expose pending imports even when writer reservations refuse them.
+        # Unlike SQLite, PostgreSQL receipt lookup never needs a file lock or reconciliation.
+        with nullcontext() if self.postgres else self._locked():
             receipt = self.db.get(MutationOperation, operation_id)
             pending = self.store.read().get("pending_operation")
             if receipt:
