@@ -44,11 +44,14 @@ def recording_client(request, db):
 def past_plan(client):
     task = client.post("/api/tasks", json={"title": "Synthetic past work"})
     assert task.status_code == 201, task.text
-    response = client.post("/scheduled-sessions", json={
-        "task_id": task.json()["id"],
-        "start_time": "2025-01-02T09:00:00.123456Z",
-        "end_time": "2025-01-02T10:00:00.654321Z",
-    })
+    response = client.post(
+        "/scheduled-sessions",
+        json={
+            "task_id": task.json()["id"],
+            "start_time": "2025-01-02T09:00:00.123456Z",
+            "end_time": "2025-01-02T10:00:00.654321Z",
+        },
+    )
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -92,3 +95,129 @@ def test_exact_manual_recording_receipt_preserves_original_and_current_plan(reco
     current = client.get("/scheduled-sessions/" + plan["id"]).json()
     assert current == {**plan, "revision": 2}
     assert [row["id"] for row in work_rows(client)] == [saved["id"]]
+
+
+def test_overlap_consent_and_no_inferred_association(recording_client):
+    client = recording_client
+    plan = past_plan(client)
+    draft = draft_for(plan, linked=False)
+    first = client.post("/recorded-work", json=reviewed(client, draft))
+    assert first.status_code == 201, first.text
+    assert first.json()["scheduled_session_id"] is None
+    assert client.get("/scheduled-sessions/" + plan["id"]).json() == plan
+    request = reviewed(client, draft)
+    refused = client.post("/recorded-work", json=request)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["code"] == "recording_overlap_unacknowledged"
+    request["acknowledge_existing_work"] = True
+    second = client.post("/recorded-work", json=request)
+    assert second.status_code == 201, second.text
+    assert second.json()["scheduled_session_id"] is None
+    assert second.json()["warnings"][0]["record_ids"] == [first.json()["id"]]
+    assert len(work_rows(client)) == 2
+    changed = client.post("/recorded-work", json={**request, "notes": "Not the approved payload"})
+    assert changed.status_code == 409
+    assert changed.json()["code"] == "operation_payload_mismatch"
+    assert len(work_rows(client)) == 2
+
+
+def test_future_and_wrong_task_association_are_zero_write_refusals(recording_client):
+    client = recording_client
+    plan = past_plan(client)
+    for draft, code in [
+        ({**draft_for(plan), "task_id": None}, "association_task_conflict"),
+        ({**draft_for(plan, linked=False), "end_time": "2090-01-02T10:00:00Z"}, "future_recorded_end"),
+    ]:
+        refused = client.post("/recorded-work/preview", json=draft)
+        assert refused.status_code in {400, 409}
+        assert refused.json()["code"] == code
+    assert work_rows(client) == []
+    assert client.get("/scheduled-sessions/" + plan["id"]).json() == plan
+
+
+def test_lost_manual_response_receipt_read_recovers_without_second_post(recording_client):
+    client = recording_client
+    plan = past_plan(client)
+    request = reviewed(client, draft_for(plan))
+
+    async def lost_response(scope, receive, send):
+        async def send_or_drop(message):
+            if scope["path"] == "/recorded-work" and message["type"] == "http.response.start":
+                assert message["status"] == 201
+                raise ConnectionError("Synthetic lost manual recording acknowledgment")
+            await send(message)
+
+        await client.app(scope, receive, send_or_drop)
+
+    interrupted = TestClient(lost_response)
+    try:
+        with pytest.raises(ConnectionError, match="Synthetic lost manual"):
+            interrupted.post("/recorded-work", json=request)
+    finally:
+        interrupted.close()
+    receipt = client.get("/operations/recorded-work:" + request["operation_id"])
+    assert receipt.status_code == 200
+    saved = receipt.json()["result"]
+    assert saved["start_time"] == "2025-01-02T08:59:37.123456Z"
+    assert saved["end_time"] == "2025-01-02T10:02:43.654321Z"
+    assert [row["id"] for row in work_rows(client)] == [saved["id"]]
+    assert client.get("/recorded-work/" + saved["id"]).json()["scheduled_session_id"] == plan["id"]
+
+
+def test_parallel_reviewed_manual_saves_serialize_context(recording_runtime_url):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    with TestClient(create_hosted_app(recording_runtime_url, workspace_ui=True)) as client:
+        plan = past_plan(client)
+        draft = draft_for(plan, linked=False)
+        requests = [reviewed(client, draft), reviewed(client, draft)]
+        barrier = Barrier(2)
+
+        def save(body):
+            barrier.wait(timeout=10)
+            return client.post("/recorded-work", json=body)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(save, requests))
+        assert sorted(response.status_code for response in responses) == [201, 409]
+        refused = next(response for response in responses if response.status_code == 409)
+        assert refused.json()["code"] == "recording_preview_stale"
+        assert len(work_rows(client)) == 1
+        assert client.get("/scheduled-sessions/" + plan["id"]).json() == plan
+
+
+def test_parallel_exact_manual_retry_returns_one_identity(recording_runtime_url):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    with TestClient(create_hosted_app(recording_runtime_url, workspace_ui=True)) as client:
+        plan = past_plan(client)
+        request = reviewed(client, draft_for(plan))
+        barrier = Barrier(2)
+
+        def save(_):
+            barrier.wait(timeout=10)
+            return client.post("/recorded-work", json=request)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first, second = pool.map(save, range(2))
+        assert first.status_code == second.status_code == 201
+        assert first.json() == second.json()
+        assert [row["id"] for row in work_rows(client)] == [first.json()["id"]]
+        assert client.get("/scheduled-sessions/" + plan["id"]).json() == {**plan, "revision": 2}
+
+
+def test_receipt_failure_rolls_back_work_and_plan_revision(recording_runtime_url, pg_engine):
+    schema = pg_engine.url.query["options"].split("search_path=")[1].split()[0]
+    with TestClient(create_hosted_app(recording_runtime_url, workspace_ui=True)) as client:
+        plan = past_plan(client)
+        request = reviewed(client, draft_for(plan))
+        with pg_engine.begin() as conn:
+            conn.exec_driver_sql(f"REVOKE INSERT ON {schema}.mutation_operation FROM {recording_runtime_url.username}")
+        failed = client.post("/recorded-work", json=request)
+        assert failed.status_code == 503
+        assert failed.json() == {"detail": "Hosted database unavailable."}
+        assert client.get("/scheduled-sessions/" + plan["id"]).json() == plan
+        assert work_rows(client) == []
+        assert client.get("/operations/recorded-work:" + request["operation_id"]).status_code == 404

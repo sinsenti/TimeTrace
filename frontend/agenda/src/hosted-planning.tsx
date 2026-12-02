@@ -15,6 +15,7 @@ import { planInterval } from "./plan-times";
 import { PreviewNavigation } from "./preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "./preview-routes";
 import { useRead } from "./use-read";
+import { ManualRecording, ManualRecordingRecovery, useAgendaWork } from "./work-recording";
 import "./agenda-page.css";
 import "./calendar/calendar.css";
 
@@ -36,6 +37,11 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const slotMinutes = calendarSlotMinutes(settings);
   const [context, setContext] = useState(() => calendarContext(location.search, settings));
   const [version, setVersion] = useState(0);
+  const work = useAgendaWork(context.date);
+  const recordingSaved: typeof work.recordingSaved = row => {
+    work.recordingSaved(row);
+    setVersion(value => value + 1);
+  };
   const [intent, setIntent] = useState<{ action: "create" | "edit" | "remove"; launcher: HTMLButtonElement; plan?: Plan }>();
   const launcher = useRef<HTMLButtonElement>(null);
   const selectedButton = useRef<HTMLButtonElement>(null);
@@ -70,7 +76,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   return <main className="agenda-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
     <section className="panel" aria-label="Native planning">
-      <p>Local PostgreSQL qualification: native plans and date-only events. Plan recurrence, Google and recording are unavailable. Timer controls are available on Tasks.</p>
+      <p>Local PostgreSQL qualification: native plans, date-only events and reviewed manual recording. Plan recurrence and Google are unavailable. Timer controls are available on Tasks.</p>
       <label>Local date<input type="date" value={context.date} onChange={event => {
         const date = parseLocalDay(event.currentTarget.value);
         if (date) {
@@ -87,7 +93,10 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       <button ref={launcher} type="button" disabled={blocked} onClick={event => {
         setIntent({ action: "create", launcher: event.currentTarget });
       }}>Plan session</button>
+      <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
       <button type="button" onClick={() => refresh()}>Refresh plans</button>
+      <ManualRecordingRecovery changed={work.journalChanged} onSaved={recordingSaved} />
+      {work.update && <p role="status">{work.update.message} {work.update.id && <code>{work.update.id}</code>}</p>}
       <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>
       <PlanRecovery {...hold} acknowledge={result => {
         if (result.removedId === context.entry) select(null);
@@ -119,10 +128,13 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
         <p><a href={href(mode === "calendar" ? "agenda" : "calendar")}>Open this plan in {mode === "calendar" ? "Agenda" : "Calendar"}</a></p>
         <button disabled={blocked} onClick={event => setIntent({ action: "edit", launcher: event.currentTarget, plan })}>Edit current schedule</button>
         <button disabled={blocked} onClick={event => setIntent({ action: "remove", launcher: event.currentTarget, plan })}>Remove schedule</button>
+        <button disabled={work.recordingBlocked} onClick={() => work.recordFromPlan?.(plan, title)}>Record work from this plan</button>
       </>}
       {!context.entry && <p>Select a native plan to inspect it.</p>}
     </section>
     {local.dialog}
+    {work.recording && <ManualRecording {...work.recording} onClose={work.closeRecording} onSaved={recordingSaved}
+      journalChanged={work.journalChanged} />}
     {intent?.action === "create" && <PlanCreate defaultMinutes={slotMinutes} day={context.date} launcher={intent.launcher} close={() => setIntent(undefined)} acknowledge={refresh} />}
     {intent?.action === "edit" && intent.plan && <PlanEdit plan={intent.plan} title={title} launcher={intent.launcher}
       close={() => setIntent(undefined)} acknowledge={refresh} />}

@@ -177,7 +177,11 @@ def create_hosted_app(
             "/recorded-work/preview", preview_recorded_work, methods=["POST"], response_model=RecordedWorkPreview
         )
         app.add_api_route(
-            "/recorded-work", create_recorded_work, methods=["POST"], response_model=RecordedWorkCreated, status_code=201
+            "/recorded-work",
+            create_recorded_work,
+            methods=["POST"],
+            response_model=RecordedWorkCreated,
+            status_code=201,
         )
 
         install_hosted_tasks(app, engine)
