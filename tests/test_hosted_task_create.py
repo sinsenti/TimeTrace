@@ -78,7 +78,7 @@ def test_ordinary_task_create_reopens_with_restricted_role_and_replacement_app(t
         runtime.dispose()
 
 
-def test_workspace_shell_advertises_only_local_tasks_and_native_plans(task_runtime_url, tmp_path, monkeypatch):
+def test_workspace_shell_advertises_local_tasks_plans_and_timer_controls(task_runtime_url, tmp_path, monkeypatch):
     from timetrace.interfaces.api.routers import web
 
     assets = tmp_path / "react-agenda"
@@ -92,7 +92,8 @@ def test_workspace_shell_advertises_only_local_tasks_and_native_plans(task_runti
         shell = app.get("/tasks-preview")
         assert shell.status_code == 200
         assert 'name="timetrace-workspace" content="hosted-native-plans"' in shell.text
-        assert "multiple_timers.js" not in shell.text
+        assert "multiple_timers.js" in shell.text
+        assert 'name="timetrace-timer-controls" content="start-pause-resume"' in shell.text
         assert "/static/js/settings.js" in shell.text
         assert app.get("/tasks", follow_redirects=False).headers["location"] == "/tasks-preview"
         assert app.get("/calendar-preview").status_code == 200

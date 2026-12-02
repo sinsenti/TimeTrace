@@ -101,7 +101,7 @@ def test_fresh_database_requires_explicit_migration_before_hosted_start(pg_engin
         assert app.get("/openapi.json").status_code == 404
         assert app.get("/api/tasks").json() == []
         assert app.post("/api/tasks", json={"title": "not written"}).status_code == 405
-        assert app.post("/timers/example/pause", json={"operation_id": "pause"}).status_code == 404
+        assert app.post("/timers/example/pause", json={"operation_id": "pause"}).status_code == 400
 
 
 def test_hosted_migration_rejects_nonempty_unversioned_schema(pg_engine):

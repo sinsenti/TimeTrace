@@ -4,3 +4,6 @@ const capability = typeof document === "undefined" ? null :
   document.querySelector('meta[name="timetrace-workspace"]')?.getAttribute("content");
 export const hostedNativePlanning = capability === "hosted-native-plans";
 export const hostedTaskWorkspace = hostedNativePlanning || capability === "hosted-task-create-read";
+
+export const hostedTimerWorkspace = hostedTaskWorkspace &&
+  document.querySelector('meta[name="timetrace-timer-controls"]')?.getAttribute("content") === "start-pause-resume";

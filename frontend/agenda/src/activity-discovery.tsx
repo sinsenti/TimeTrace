@@ -15,7 +15,7 @@ function ActivityMetadata({ task }: { task: LauncherTask }) {
     {task.scheduled_state === "now" && <span>Scheduled now</span>}
     {task.scheduled_state === "soon" && task.scheduled_start && <span>Scheduled {new Date(task.scheduled_start)
       .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
-    {task.recorded_hours > 0 && <span>{Number(task.recorded_hours.toFixed(1))} h recorded · last 30 days</span>}
+    {task.recorded_hours != null && task.recorded_hours > 0 && <span>{Number(task.recorded_hours.toFixed(1))} h recorded · last 30 days</span>}
   </small>;
 }
 
