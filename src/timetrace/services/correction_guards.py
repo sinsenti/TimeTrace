@@ -15,6 +15,13 @@ from timetrace.db.models import MutationOperation
 def check_correction_guard(
     db, *, work_ids=(), task_ids=(), plan_ids=(), status_ids=(), assignment_only=False, accepted_operation_id=None
 ):
+    if db.get_bind().dialect.name == "postgresql":
+        # Hosted mutations hold the joint timer/planning row reservation and
+        # commit their state and receipt atomically; local pending files are unrelated.
+        from timetrace.db.postgres_timer_store import PostgresTimerStore
+
+        PostgresTimerStore(db).inspect()
+        return
     store = TimerStore(
         Path(os.environ.get("TIMETRACE_TIMER_STATE_FILE", settings.db_file.parent / "active_timer.json"))
     )

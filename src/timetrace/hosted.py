@@ -39,6 +39,9 @@ from timetrace.interfaces.api.routers.timers import (
     list_timers,
     mutate_timer,
     start_timer,
+    stop_commit,
+    stop_preview,
+    stop_review,
 )
 from timetrace.interfaces.api.schemas import (
     AgendaLegacyRead,
@@ -163,6 +166,9 @@ def create_hosted_app(
         from timetrace.interfaces.api.routers.hosted_reviews import router as reviews_router
         from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
 
+        app.add_api_route("/timers/{timer_id}/stop-review", stop_review, methods=["POST"])
+        app.add_api_route("/timers/{timer_id}/stop-preview", stop_preview, methods=["POST"])
+        app.add_api_route("/timers/{timer_id}/stop-commit", stop_commit, methods=["POST"])
         app.include_router(workspace_router)
         app.include_router(all_day_events_router)
         app.include_router(reviews_router)
