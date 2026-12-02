@@ -19,6 +19,9 @@ Current entry points and implementations include:
 - [React web UI](react-web-preview.md) at `/agenda-preview` and `/calendar-preview` is the default.
   Build it with Node/npm before using the web UI; the API and CLI still need only Python.
   [Cutover and explicit legacy rollback](react-ui-cutover.md) describes compatibility aliases and limits.
+  Hosted qualification has a separate [parity checklist](research/hosted-workspace-parity.md) and
+  [release-disposition contract](research/hosted-release-dispositions.md) for deferred features;
+  local delivery does not establish hosted route support or UI gating.
 - [React Tasks](react-tasks-preview.md) includes Kanban, Grouped and Outline with scoped scheduling
   and the retained task inspector.
 - [Browser Preferences](react-preferences-preview.md) is available through `/settings`. The old
