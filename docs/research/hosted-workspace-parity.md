@@ -4,18 +4,24 @@ The hosted Preview will reuse the existing React pages. Do not mount the SQLite 
 
 ## Workspace reads (v2, local qualification only)
 
-- Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local Tasks slice below adds only ordinary task create/read and its bounded browser shell.
+- Hosted reads use the existing task, rating and Agenda response contracts. Board statuses, task list, task properties/tree/stats, task ratings, Agenda range and native plan/occurrence inspection are included. The default hosted API still excludes task/workspace writes, `/api/tasks/launcher`, local all-day events and browser assets. The opt-in local Tasks slice below adds ordinary task create/read and [bounded management (#140)](../hosted-task-management-140.md) in its browser shell.
 - Calendar keeps the distinction between recorded work, uncertain legacy entries, persisted native plans and live projected occurrences. A moved occurrence retains its original anchor, skipped occurrences stay absent, and the same projection identity can be opened directly. PostgreSQL uses a repeatable, read-only snapshot for the Agenda range and task totals/detail; native reads do not query or expose Google state.
 - The additive PostgreSQL migration preserves existing v1 records and custom statuses, and seeds normal board statuses only when the status table is empty. The hosted app enforces its exact schema revision. The old v1 app will reject a v2 database: **do not run this migration against the deployed Preview in place**. Use an isolated synthetic database or branch to qualify the complete workspace, then use an explicit deployment switch; keep a matched v1 app/database pair for rollback. The optional `deploy/vercel/preview-workspace-read-grants.sql` grants only SELECT on the added tables to the existing restricted role.
 - The parity fixture compares JSON from the existing SQLite ASGI app and hosted PostgreSQL app on the same IDs and synthetic values. It includes a parent and subtask, a fractional-duration saved plan, recorded work, a task review with rating, a skipped occurrence, a moved occurrence and an unmaterialized occurrence. It checks read-back via exact links, absence of workspace writes and no read-side materialization. A separate test checks fresh schema startup, and v1 → v2 upgrade, preservation of a custom status and rerunning the migration.
 
 ## Ordinary task create/read (#139, local qualification only)
 
+This records the predecessor checkpoint. [Task management #140](../hosted-task-management-140.md)
+now additionally qualifies properties/tags/hierarchy/statuses, guarded completion and empty-tree deletion
+on the same opt-in local shell. Its additive capability, concurrency contract and grants supersede the
+create-only restrictions below; broader hosted release qualification is still pending.
+
 `create_hosted_app(..., workspace_ui=True)` serves the existing built React Tasks page at
 `/tasks-preview` (`/tasks` redirects there) and enables `POST /api/tasks`. It reuses `TaskCreate`,
 `Task`, the existing task service and generated client. PostgreSQL remains the only hosted store;
 there is no SQLite fallback, startup migration or schema change in this slice. Creation needs
-SELECT on the existing hosted tables and INSERT on `task`, not UPDATE/DELETE or DDL rights.
+SELECT on the existing hosted tables and INSERT on `task`, not task UPDATE/DELETE or DDL rights. The current #140 transaction boundary additionally reserves
+`hosted_timer_state` under its existing PostgreSQL row lock; that reservation needs UPDATE privilege.
 The ordinary PostgreSQL create path does not issue the daemon's SQLite writer-lock UPDATE.
 Migration credentials stay outside the runtime process.
 

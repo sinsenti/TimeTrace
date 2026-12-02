@@ -32,7 +32,11 @@ def tasks_shell():
         html,
     )
     return HTMLResponse(
-        html.replace("</head>", '<meta name="timetrace-workspace" content="hosted-task-create-read"></head>')
+        html.replace(
+            "</head>",
+            '<meta name="timetrace-workspace" content="hosted-task-create-read">'
+            '<meta name="timetrace-task-management" content="enabled"></head>',
+        )
     )
 
 

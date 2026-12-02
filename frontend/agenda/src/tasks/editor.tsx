@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { hostedTaskWorkspace } from "../hosted-workspace";
+import { hostedTaskWorkspace, taskManagementAvailable } from "../hosted-workspace";
 import { displayTaskDue, parseTaskDue } from "../task-due";
 import { useRead } from "../use-read";
 import { usePlanDepartureGuard } from "../plan-shared";
@@ -7,12 +7,12 @@ import { createTask, deleteTask, obtainTask, uncertain, updateTask, writeError,
   type NewTask, type Policy, type TaskFields } from "./api";
 import { named, Options, SaveShortcut, TaskDialog } from "./dialog";
 import { TaskDateInput, TaskTagInput } from "./editor-fields";
-import { categories, duration, priorities, type Status } from "./model";
+import { categories, duration, priorities, type Status, type Task } from "./model";
 
 const presets = ["daily", "weekdays", "weekly", "monthly"];
 const defaultFields = {
   title: "", description: "", tags: "", status: "To Do", priority: "-", category: "work", estimate: "15m",
-  assigned: "", due: "", attachments: "", recurring: false, preset: "daily", review: true, color: "auto",
+  assigned: "", due: "", attachments: "", recurring: false, preset: "daily", review: true, color: "auto", parent: "",
 };
 
 function initialFields(task?: TaskFields): typeof defaultFields {
@@ -23,7 +23,7 @@ function initialFields(task?: TaskFields): typeof defaultFields {
     priority: task.priority ?? "-", category: task.category ?? "", estimate: duration(task.estimated_minutes),
     assigned: task.assigned_date ?? "", due: displayTaskDue(task.due_date), attachments: task.attachments ?? "",
     recurring: task.is_recurring, preset: task.is_recurring ? editablePreset ? preset! : "custom" : "daily",
-    review: task.requires_session_review, color: task.color ?? "auto" };
+    review: task.requires_session_review, color: task.color ?? "auto", parent: task.parent_id ?? "" };
 }
 
 function parseEstimate(text: string) {
@@ -51,10 +51,10 @@ type CreatedTask = { id: string; title: string };
 type Finish = (notice?: string, policy?: Policy | null, created?: CreatedTask) => void;
 
 type EditorStatuses = Pick<Status, "name">[];
-type CreateForEditor = (body: NewTask) => Promise<CreatedTask & { category: string; tags: string }>;
+type CreateForEditor = (body: NewTask, revision?: string) => Promise<CreatedTask & { category: string; tags: string; workspaceRevision?: string }>;
 type TaskFormProps = {
   statuses: EditorStatuses; finish: Finish; forAttachment?: boolean; guardDraft?: boolean; readOnly?: boolean;
-  create: CreateForEditor; knownTags?: readonly string[];
+  create: CreateForEditor; knownTags?: readonly string[]; tasks?: readonly Task[]; revision?: string;
 };
 export function TaskEditor({ id, create = createTask, ...props }: Omit<TaskFormProps, "create"> & {
   id?: string; create?: CreateForEditor;
@@ -74,12 +74,12 @@ function ExistingTaskEditor({ id, ...props }: TaskFormProps & { id: string }) {
   </TaskDialog>;
 }
 
-function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly = false, create, knownTags = [] }: TaskFormProps & { task?: TaskFields }) {
+function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly = false, create, knownTags = [], tasks = [], revision }: TaskFormProps & { task?: TaskFields }) {
   const [initial] = useState(() => initialFields(task));
   const [fields, setFields] = useState(initial);
   const [child, setChild] = useState("");
   const [queue, setQueue] = useState<{ title: string; id?: string }[]>([]);
-  const [savedParent, setSavedParent] = useState<CreatedTask & { tags: string; category: string; policy?: Policy | null }>();
+  const [savedParent, setSavedParent] = useState<CreatedTask & { tags: string; category: string; policy?: Policy | null; workspaceRevision?: string }>();
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -138,6 +138,7 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
         if (changed("recurring")) body.is_recurring = fields.recurring;
         if (fields.recurring && fields.preset !== "custom" && (changed("recurring") || changed("preset"))) body.recurrence_rule = fields.preset;
         if (changed("review")) body.requires_session_review = fields.review;
+        if (hostedTaskWorkspace && changed("parent")) body.parent_id = fields.parent || null;
       } catch (e) {
         if (details.current) details.current.open = true;
         setError((e as Error).message);
@@ -150,14 +151,16 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
     let parent = savedParent;
     try {
       if (!parent) {
-        const updated = task ? await updateTask(task.id, { ...body, ...(fields.title !== initial.title ? { title } : {}) }) : null;
-        const receipt = updated ?? await create({ ...body, title });
-        parent = { id: receipt.id, title: receipt.title, category: receipt.category, tags: receipt.tags, policy: updated?.completion_policy };
+        const updated = task ? await updateTask(task.id, { ...body, ...(fields.title !== initial.title ? { title } : {}) }, task.workspaceRevision) : null;
+        const receipt = updated ?? await create({ ...body, title }, revision);
+        parent = { id: receipt.id, title: receipt.title, category: receipt.category, tags: receipt.tags, policy: updated?.completion_policy, workspaceRevision: receipt.workspaceRevision };
         setSavedParent(parent);
       }
       for (const [i, row] of children.entries()) {
         if (row.id) continue;
-        const receipt = await create({ title: row.title, parent_id: parent.id, category: parent.category, tags: parent.tags });
+        const receipt = await create({ title: row.title, parent_id: parent.id, category: parent.category, tags: parent.tags }, parent.workspaceRevision);
+        parent = { ...parent, workspaceRevision: receipt.workspaceRevision, policy: parent.policy ? { ...parent.policy, workspaceRevision: receipt.workspaceRevision } : null };
+        setSavedParent(parent);
         children[i] = { ...row, id: receipt.id };
         setQueue([...children]);
       }
@@ -172,7 +175,7 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
   async function remove() {
     if (!task || lock.current || blocked || savedParent) return;
     lock.current = true; setBusy(true); setError("");
-    try { await deleteTask(task.id); finish("Task deleted."); }
+    try { await deleteTask(task.id, task.workspaceRevision); finish("Task deleted."); }
     catch (e) { setBlocked(uncertain(e)); setError(writeError(e)); }
     finally { lock.current = false; setBusy(false); }
   }
@@ -184,13 +187,16 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
     className={deleting ? undefined : "task-editor-dialog"}>
     <SaveShortcut className={deleting ? undefined : "task-editor-content"} submit={() => form.current?.requestSubmit()}>
       {deleting ? <>
-        <p>Delete {task?.title} and its subtasks? Attached sessions remain, but lose their task links.</p>
+        <p>{hostedTaskWorkspace ? `Delete ${task?.title} and its empty subtasks? Any saved plans, sessions, reviews, recurrence or unfinished timer work block deletion; history and links are never detached.` : `Delete ${task?.title} and its subtasks? Attached sessions remain, but lose their task links.`}</p>
         <div className="tasks-actions"><button onClick={close} disabled={busy}>{blocked ? "Close" : "Cancel"}</button>
           <button onClick={() => void remove()} disabled={busy || blocked}>Confirm delete</button></div>
       </> : <form ref={form} className="task-editor-form" onSubmit={save}>
         <div className="task-editor-scroll tasks-fields">
           <fieldset className="task-editor-basics tasks-fields" disabled={readOnly || busy || blocked || Boolean(savedParent)}>
             <TaskTagInput label="Task title" value={fields.title} change={value => change("title", value)} tags={knownTags} inTitle />
+            {hostedTaskWorkspace && taskManagementAvailable && <label>Parent task<select value={fields.parent} onChange={event => change("parent", event.target.value)}>
+              <Options current={fields.parent} values={[["", "No parent"], ...tasks.filter(row => row.id !== task?.id).map(row => [row.id, row.title] as [string, string])]} />
+            </select></label>}
             {!task && <p className="muted task-editor-example">Quick add: <code>Prepare notes [45m] #writing !high</code></p>}
             <TaskTagInput label="Default tags" value={fields.tags} change={value => change("tags", value)} tags={knownTags} />
             <div className="task-editor-pair">
@@ -212,6 +218,10 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
                 <TaskDateInput label="Due day (local time)" value={fields.due} change={value => change("due", value)} />
               </div>
               {input("attachments", "Attachments / links")}
+              {hostedTaskWorkspace && taskManagementAvailable && <>
+                <label className="tasks-check"><input type="checkbox" checked={fields.color !== "auto"} onChange={event => change("color", event.target.checked ? "#7c3aed" : "auto")} /> Custom color</label>
+                {fields.color !== "auto" && <label>Task color<input type="color" value={/^#[\da-f]{6}$/i.test(fields.color) ? fields.color : "#7c3aed"} onChange={event => change("color", event.target.value)} /></label>}
+              </>}
             </fieldset>
           </details>
           {!hostedTaskWorkspace && <details className="task-editor-section">
@@ -226,7 +236,7 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
               {fields.color !== "auto" && <label>Task color<input type="color" value={/^#[\da-f]{6}$/i.test(fields.color) ? fields.color : "#7c3aed"} onChange={event => change("color", event.target.value)} /></label>}
             </fieldset>
           </details>}
-          {!hostedTaskWorkspace && <details className="task-editor-section" open={task ? true : undefined}>
+          {taskManagementAvailable && !readOnly && <details className="task-editor-section" open={task ? true : undefined}>
             <summary>Subtasks{queue.length > 0 && ` (${queue.length})`}</summary>
             <fieldset className="tasks-fields" disabled={busy || blocked}>
               <label>Subtask title<input value={child} onChange={event => setChild(event.target.value)} onKeyDown={event => {

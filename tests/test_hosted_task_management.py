@@ -1,0 +1,356 @@
+"""#140 native task graph writes, consent and stale-state guards on PostgreSQL."""
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from threading import Barrier
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session, select, text
+from test_hosted_task_create import task_runtime_url as task_runtime_url
+from test_postgres_spike import pg_engine as pg_engine
+
+from timetrace.db.models import ScheduledSession, Task
+from timetrace.db.models import Session as Work
+from timetrace.hosted import create_hosted_app
+
+
+@pytest.fixture
+def runtime_url(pg_engine, task_runtime_url):
+    schema = pg_engine.url.query["options"].split("search_path=")[1].split()[0]
+    with pg_engine.begin() as conn:
+        conn.exec_driver_sql(
+            f"GRANT INSERT, UPDATE, DELETE ON {schema}.task, {schema}.taskstatus, "
+            f"{schema}.recurrenceexception TO {task_runtime_url.username}"
+        )
+        conn.exec_driver_sql(f"GRANT UPDATE ON {schema}.hosted_timer_state TO {task_runtime_url.username}")
+        conn.exec_driver_sql(f"GRANT DELETE ON {schema}.session TO {task_runtime_url.username}")
+    return task_runtime_url
+
+
+def headers(app):
+    read = app.get("/api/tasks?status=all")
+    assert read.status_code == 200
+    return {"If-Match": read.headers["etag"]}
+
+
+def create(app, title, **fields):
+    response = app.post("/api/tasks", json={"title": title, **fields}, headers=headers(app))
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_task_properties_hierarchy_inheritance_and_conflicts(runtime_url):
+    with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+        parent = create(app, "Parent #inherited", category="study")
+        child = create(app, "Child", parent_id=parent["id"])
+        assert child["parent_id"] == parent["id"]
+        assert child["tags"] == "#inherited"
+        sibling = create(app, "Sibling #explicit", parent_id=parent["id"])
+        assert sibling["tags"] == "#explicit"
+        stale = headers(app)
+        patch = {"description": "Literal <script> notes", "tags": "#edited", "estimated_minutes": 75}
+        saved = app.put(f"/api/tasks/{child['id']}", json=patch, headers=stale)
+        assert saved.status_code == 200, saved.text
+        assert app.put(f"/api/tasks/{child['id']}", json={"tags": "#lost"}, headers=stale).status_code == 409
+        assert app.put(f"/api/tasks/{child['id']}", json={"title": "No precondition"}).status_code == 409
+        cycle = app.put(f"/api/tasks/{parent['id']}", json={"parent_id": child["id"]}, headers=headers(app))
+        assert cycle.status_code == 400
+        for key, value in patch.items():
+            assert app.get(f"/api/tasks/{child['id']}").json()[key] == value
+        assert app.get(f"/api/tasks/{parent['id']}/tree").json()["subtasks"][0]["parent_id"] == parent["id"]
+        missing = app.put(f"/api/tasks/{child['id']}", json={"status_id": "missing"}, headers=headers(app))
+        assert missing.status_code == 404
+        assert app.post("/scheduled-sessions", json={}).status_code == 404
+        assert app.post("/api/task-reviews", json={}).status_code == 404
+
+
+def test_status_management_preserves_shared_references_and_rejects_stale(runtime_url):
+    with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+        created = app.post("/api/tasks/statuses", json={"name": "Investigate", "position": 8}, headers=headers(app))
+        assert created.status_code == 201, created.text
+        status_id = created.json()["id"]
+        task = create(app, "Shared", status="Investigate")
+        stale = headers(app)
+        saved = app.put(f"/api/tasks/statuses/{status_id}", json={"name": "Research", "position": 0}, headers=stale)
+        assert saved.status_code == 200
+        assert app.delete(f"/api/tasks/statuses/{status_id}", headers=stale).status_code == 409
+        # Status identity remains authoritative; historical status text is not rewritten.
+        read = app.get(f"/api/tasks/{task['id']}").json()
+        assert read["status_id"] == status_id and read["status"] == "Investigate"
+        deleted = app.delete(f"/api/tasks/statuses/{status_id}", headers=headers(app))
+        assert deleted.status_code == 204, deleted.text
+        read = app.get(f"/api/tasks/{task['id']}").json()
+        assert read["status_id"] is None and read["status"] == "Investigate"
+
+
+def seed_schedule(pg_engine, parent, child):
+    with Session(pg_engine) as db:
+        start = datetime(2090, 5, 1, 10)
+        own = Work(task_id=parent, start_time=start, end_time=start + timedelta(minutes=30), duration_seconds=1800)
+        sub = Work(task_id=child, start_time=start, end_time=start + timedelta(minutes=30), duration_seconds=1800)
+        plan = ScheduledSession(
+            task_id=parent,
+            original_start=start,
+            original_end=start + timedelta(hours=1),
+            start_time=start,
+            end_time=start + timedelta(hours=1),
+        )
+        past = datetime(2020, 5, 1, 10)
+        work = Work(
+            task_id=parent,
+            start_time=past,
+            end_time=past + timedelta(minutes=20),
+            duration_seconds=1200,
+            kind="recorded_work",
+            provenance="manual",
+        )
+        db.add_all([own, sub, plan, work])
+        db.commit()
+        return own.id, sub.id, plan.id, work.id
+
+
+def test_completion_exact_own_and_subtree_scope_protects_plans_and_work(runtime_url, pg_engine):
+    with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+        parent = create(app, "Parent")
+        child = create(app, "Child", parent_id=parent["id"])
+        own, sub, plan, work = seed_schedule(pg_engine, parent["id"], child["id"])
+        before_plan = app.get(f"/scheduled-sessions/{plan}").json()
+        before_work = app.get(f"/recorded-work/{work}").json()
+        saved = app.put(f"/api/tasks/{parent['id']}", json={"status": "Done"}, headers=headers(app))
+        assert saved.status_code == 200, saved.text
+        policy = saved.json()["completion_policy"]
+        assert {s["id"] for s in policy["scheduled_sessions"]} == {own, plan}
+        assert policy["subtask_scheduled_count"] == 1
+        stale = {"If-Match": saved.headers["etag"]}
+        endpoint = f"/api/tasks/{parent['id']}/clear-scheduled-sessions"
+        refused = app.post(endpoint, json={"session_ids": [plan], "include_subtasks": True}, headers=stale)
+        assert refused.status_code == 409
+        assert app.post(endpoint, json={"session_ids": [work]}, headers=stale).status_code == 409
+        clear = app.post(endpoint, json={"session_ids": [], "include_subtasks": True}, headers=stale)
+        assert clear.status_code == 200, clear.text
+        assert clear.json()["deleted_session_ids"] == [sub]
+        assert app.post(endpoint, json={"session_ids": [own]}, headers=stale).status_code == 409
+        assert app.get(f"/scheduled-sessions/{plan}").json() == before_plan
+        assert app.get(f"/recorded-work/{work}").json() == before_work
+        with Session(pg_engine) as db:
+            assert db.get(Work, own) is not None
+            assert db.get(Work, sub) is None
+
+
+def test_deletion_refuses_planned_recorded_and_active_work_in_subtree(runtime_url, pg_engine):
+    with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+        parent = create(app, "Parent")
+        child = create(app, "Child", parent_id=parent["id"])
+        own, sub, plan, work = seed_schedule(pg_engine, parent["id"], child["id"])
+        response = app.delete(f"/api/tasks/{parent['id']}", headers=headers(app))
+        assert response.status_code == 409
+        assert response.json()["code"] == "task_history_protected"
+        with Session(pg_engine) as db:
+            assert db.get(Task, parent["id"]) and db.get(Task, child["id"])
+            assert db.get(Work, work).task_id == parent["id"]
+        free = create(app, "Free")
+        with pg_engine.begin() as conn:
+            conn.execute(
+                text("UPDATE hosted_timer_state SET state = jsonb_set(state, '{timers}', CAST(:timers AS jsonb))"),
+                {
+                    "timers": '{"synthetic": {"state": "running", "task_id": "'
+                    + free["id"]
+                    + '", "segments": [], "idle_gaps": []}}'
+                },
+            )
+        active = app.delete(f"/api/tasks/{free['id']}", headers=headers(app))
+        assert active.status_code == 409 and active.json()["code"] == "task_timer_protected"
+        empty = create(app, "Empty")
+        create(app, "Empty child", parent_id=empty["id"])
+        assert app.delete(f"/api/tasks/{empty['id']}", headers=headers(app)).status_code == 204
+        assert app.get(f"/api/tasks/{empty['id']}").status_code == 404
+
+
+def test_competing_writes_accept_only_one_snapshot(runtime_url):
+    with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+        task = create(app, "Original")
+        expected = headers(app)
+        barrier = Barrier(2)
+
+        def write(title):
+            barrier.wait()
+            return app.put(f"/api/tasks/{task['id']}", json={"title": title}, headers=expected).status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            assert sorted(pool.map(write, ["First", "Second"])) == [200, 409]
+        assert len(app.get("/api/tasks?status=all").json()) == 1
+
+
+def test_new_subtree_plan_invalidates_consent_and_protected_clear_is_atomic(runtime_url, pg_engine):
+    with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+        parent = create(app, "Consent parent")
+        child = create(app, "Consent child", parent_id=parent["id"])
+        own, sub, _, _ = seed_schedule(pg_engine, parent["id"], child["id"])
+        token = headers(app)
+        start = datetime(2090, 6, 1, 10)
+        with Session(pg_engine) as db:
+            added = ScheduledSession(
+                task_id=child["id"],
+                original_start=start,
+                original_end=start + timedelta(hours=1),
+                start_time=start,
+                end_time=start + timedelta(hours=1),
+            )
+            db.add(added)
+            db.commit()
+            plan_id = added.id
+        endpoint = f"/api/tasks/{parent['id']}/clear-scheduled-sessions"
+        body = {"session_ids": [own], "include_subtasks": True}
+        assert app.post(endpoint, json=body, headers=token).json()["code"] == "task_workspace_stale"
+        assert app.post(endpoint, json=body, headers=headers(app)).json()["code"] == "plan_delete_unsupported"
+        with Session(pg_engine) as db:
+            assert db.get(Work, own) and db.get(Work, sub) and db.get(ScheduledSession, plan_id)
+        # An own subset remains independent from the protected subtree.
+        clear = app.post(endpoint, json={"session_ids": [own], "include_subtasks": False}, headers=headers(app))
+        assert clear.status_code == 200 and clear.json()["deleted_session_ids"] == [own]
+        with Session(pg_engine) as db:
+            assert db.get(Work, sub) and db.get(ScheduledSession, plan_id)
+
+
+def test_renamed_scheduled_status_still_prompts_and_recurrence_edits_fail_closed(runtime_url, pg_engine):
+    with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+        task = create(app, "Scheduled task", status="Scheduled")
+        child = create(app, "Child", parent_id=task["id"])
+        seed_schedule(pg_engine, task["id"], child["id"])
+        statuses = app.get("/api/tasks/statuses").json()
+        scheduled = next(row for row in statuses if row["name"] == "Scheduled")
+        assert (
+            app.put(
+                f"/api/tasks/statuses/{scheduled['id']}", json={"name": "Committed"}, headers=headers(app)
+            ).status_code
+            == 200
+        )
+        moved = app.put(f"/api/tasks/{task['id']}", json={"status": "Ongoing"}, headers=headers(app))
+        assert moved.status_code == 200 and moved.json()["completion_policy"]["reason"] == "left_scheduled"
+        before = app.get(f"/api/tasks/{task['id']}").json()
+        for body in ({"recurrence_rrule": None}, {"is_recurring": False}, {"title": "Schedule t:2h"}):
+            rejected = app.put(f"/api/tasks/{task['id']}", json=body, headers=headers(app))
+            assert rejected.status_code == 400
+            assert app.get(f"/api/tasks/{task['id']}").json() == before
+
+
+def test_hosted_writes_do_not_inspect_daemon_files_and_missing_privilege_is_not_success(
+    runtime_url, pg_engine, monkeypatch
+):
+    from timetrace.core.timer_store import TimerStore
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Hosted task management inspected a daemon timer file")
+
+    monkeypatch.setattr(TimerStore, "inspect", forbidden)
+    with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+        task = create(app, "No files")
+        assert app.put(f"/api/tasks/{task['id']}", json={"tags": "#safe"}, headers=headers(app)).status_code == 200
+        schema = pg_engine.url.query["options"].split("search_path=")[1].split()[0]
+        with pg_engine.begin() as conn:
+            conn.exec_driver_sql(f"REVOKE UPDATE ON {schema}.task FROM {runtime_url.username}")
+        rejected = app.put(f"/api/tasks/{task['id']}", json={"tags": "#lost"}, headers=headers(app))
+        assert rejected.status_code == 503
+        assert app.get(f"/api/tasks/{task['id']}").json()["tags"] == "#safe"
+
+
+def test_local_daemon_task_hierarchy_and_delete_keeps_its_existing_contract(client):
+    parent = client.post("/api/tasks", json={"title": "Local #inherited"}).json()
+    child = client.post("/api/tasks", json={"title": "Child", "parent_id": parent["id"]}).json()
+    assert child["tags"] == "#inherited"
+    # The hosted header must not become a daemon requirement or alter its native writer lock.
+    saved = client.put(f"/api/tasks/{child['id']}", json={"tags": "#local"})
+    assert saved.status_code == 200
+    assert client.put(f"/api/tasks/{parent['id']}", json={"parent_id": child["id"]}).status_code == 400
+    assert client.delete(f"/api/tasks/{parent['id']}").status_code == 204
+    assert client.get(f"/api/tasks/{child['id']}").status_code == 404
+
+
+@pytest.mark.parametrize("kind", ["plan", "work", "linked_work", "legacy", "timer_segment", "paused_recurrence"])
+def test_each_history_guard_retains_exact_links_in_descendants(runtime_url, pg_engine, kind):
+    import json
+
+    with TestClient(create_hosted_app(runtime_url, workspace_ui=True)) as app:
+        parent = create(app, "Protected parent")
+        child = create(app, "Protected child", parent_id=parent["id"])
+        start = datetime(2020, 5, 1, 10)
+        with Session(pg_engine) as db:
+            if kind in {"plan", "linked_work"}:
+                plan = ScheduledSession(
+                    task_id=child["id"],
+                    original_start=start,
+                    original_end=start + timedelta(hours=1),
+                    start_time=start,
+                    end_time=start + timedelta(hours=1),
+                )
+                db.add(plan)
+                db.flush()
+            if kind in {"work", "linked_work", "legacy"}:
+                row = Work(
+                    task_id=child["id"],
+                    start_time=start,
+                    end_time=start + timedelta(minutes=20),
+                    duration_seconds=1200,
+                    kind="legacy_uncertain" if kind == "legacy" else "recorded_work",
+                    provenance=None if kind == "legacy" else "manual",
+                    scheduled_session_id=plan.id if kind == "linked_work" else None,
+                )
+                db.add(row)
+            if kind == "paused_recurrence":
+                recurring_child = db.get(Task, child["id"])
+                recurring_child.recurrence_rrule = "FREQ=DAILY"
+                db.add(recurring_child)
+            if kind == "timer_segment":
+                timer = {
+                    "synthetic": {
+                        "state": "paused",
+                        "task_id": None,
+                        "segments": [{"task_id": child["id"]}],
+                        "idle_gaps": [],
+                    }
+                }
+                db.execute(
+                    text("UPDATE hosted_timer_state SET state = jsonb_set(state, '{timers}', CAST(:timers AS jsonb))"),
+                    {"timers": json.dumps(timer)},
+                )
+            db.commit()
+            before = {
+                model.__tablename__: [r.model_dump(mode="json") for r in db.exec(select(model).order_by(model.id))]
+                for model in (Task, ScheduledSession, Work)
+            }
+        rejected = app.delete(f"/api/tasks/{parent['id']}", headers=headers(app))
+        assert rejected.status_code == 409
+        with Session(pg_engine) as db:
+            after = {
+                model.__tablename__: [r.model_dump(mode="json") for r in db.exec(select(model).order_by(model.id))]
+                for model in (Task, ScheduledSession, Work)
+            }
+        assert after == before
+
+
+def test_shared_generated_client_declares_the_actual_hosted_precondition_header():
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    exported = json.loads(
+        subprocess.check_output(
+            [sys.executable, "-P", str(Path("frontend/agenda/scripts/export-openapi.py"))], text=True
+        )
+    )
+    hosted = create_hosted_app("postgresql+psycopg://contract@127.0.0.1:65432/contract", workspace_ui=True).openapi()
+    for path, methods in {
+        "/api/tasks": ("post",),
+        "/api/tasks/{task_id}": ("put", "delete"),
+        "/api/tasks/{task_id}/clear-scheduled-sessions": ("post",),
+        "/api/tasks/statuses": ("post",),
+        "/api/tasks/statuses/{status_id}": ("put", "delete"),
+    }.items():
+        for method in methods:
+            actual = next(p for p in hosted["paths"][path][method]["parameters"] if p["in"] == "header")
+            client = next(p for p in exported["paths"][path][method]["parameters"] if p["in"] == "header")
+            for key in ("name", "in", "required"):
+                assert actual[key] == client[key]
+            assert actual["schema"]["anyOf"] == client["schema"]["anyOf"]

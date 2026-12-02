@@ -6692,7 +6692,10 @@ export interface operations {
     create_task_api_tasks_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6802,7 +6805,10 @@ export interface operations {
     create_task_status_api_tasks_statuses_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6835,7 +6841,10 @@ export interface operations {
     update_task_status_api_tasks_statuses__status_id__put: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path: {
                 status_id: string;
             };
@@ -6870,7 +6879,10 @@ export interface operations {
     delete_task_status_api_tasks_statuses__status_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path: {
                 status_id: string;
             };
@@ -6930,7 +6942,10 @@ export interface operations {
     update_task_api_tasks__task_id__put: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path: {
                 task_id: string;
             };
@@ -6965,7 +6980,10 @@ export interface operations {
     delete_task_api_tasks__task_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path: {
                 task_id: string;
             };
@@ -6994,7 +7012,10 @@ export interface operations {
     clear_scheduled_sessions_api_tasks__task_id__clear_scheduled_sessions_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Hosted task workspace snapshot precondition; unused by the local daemon. */
+                "if-match"?: string | null;
+            };
             path: {
                 task_id: string;
             };

@@ -26,6 +26,7 @@ def task_runtime_url(pg_engine):
         conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA {schema} TO {role}")
         conn.exec_driver_sql(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO {role}")
         conn.exec_driver_sql(f"GRANT INSERT ON {schema}.task TO {role}")
+        conn.exec_driver_sql(f"GRANT UPDATE ON {schema}.hosted_timer_state TO {role}")
     url = pg_engine.url.set(username=role, password="synthetic-only")
     try:
         yield url
@@ -78,7 +79,7 @@ def test_ordinary_task_create_reopens_with_restricted_role_and_replacement_app(t
         runtime.dispose()
 
 
-def test_workspace_shell_advertises_only_local_task_create_read(task_runtime_url, tmp_path, monkeypatch):
+def test_workspace_shell_advertises_local_task_management(task_runtime_url, tmp_path, monkeypatch):
     from timetrace.interfaces.api.routers import web
 
     assets = tmp_path / "react-agenda"
@@ -92,6 +93,7 @@ def test_workspace_shell_advertises_only_local_task_create_read(task_runtime_url
         shell = app.get("/tasks-preview")
         assert shell.status_code == 200
         assert 'name="timetrace-workspace" content="hosted-task-create-read"' in shell.text
+        assert 'name="timetrace-task-management" content="enabled"' in shell.text
         assert "multiple_timers.js" not in shell.text
         assert "/static/js/settings.js" in shell.text
         assert app.get("/tasks", follow_redirects=False).headers["location"] == "/tasks-preview"
@@ -196,11 +198,10 @@ def test_built_tasks_browser_survives_reload_and_process_replacement(task_runtim
                     replacement = launch()
                     assert replacement.pid != first.pid
                 page.reload()
-                page.get_by_role("button", name="View Observe coast", exact=True).click()
-                dialog = page.get_by_role("dialog", name="Saved task")
+                page.get_by_role("button", name="Edit Observe coast", exact=True).click()
+                dialog = page.get_by_role("dialog", name="Edit task")
                 assert dialog.get_by_label("Task title", exact=True).input_value() == "Observe coast"
-                assert dialog.get_by_label("Task title", exact=True).is_disabled()
-                dialog.press("Control+Enter")
+                assert dialog.get_by_label("Task title", exact=True).is_enabled()
                 assert dialog.get_by_label("Default tags", exact=True).input_value() == "#fieldwork"
                 assert dialog.get_by_label("Estimated duration", exact=True).input_value() == "45m"
                 assert (
@@ -209,13 +210,13 @@ def test_built_tasks_browser_survives_reload_and_process_replacement(task_runtim
                 )
                 assert dialog.get_by_role("combobox", name=re.compile("^Category")).input_value() == "study"
                 assert dialog.get_by_role("combobox", name=re.compile("^Priority")).input_value() == "high"
-                assert dialog.get_by_role("button", name="Save task", exact=True).count() == 0
-                dialog.get_by_role("button", name="Close", exact=True).click()
+                assert dialog.get_by_role("button", name="Save task", exact=True).count() == 1
+                dialog.get_by_role("button", name="Cancel", exact=True).click()
                 read = page.request.get(origin + f"/api/tasks/{saved['id']}")
                 assert read.status == 200
                 assert read.json()["id"] == saved["id"]
                 assert read.json()["description"] == "Synthetic shoreline notes"
-            for name in ("Statuses Config", "Clear Completed", "Move Observe coast", "Edit Observe coast", "Assistant"):
+            for name in ("Clear Completed", "Assistant"):
                 assert page.get_by_role("button", name=name, exact=True).count() == 0
             assert page.get_by_role("navigation", name="TimeTrace destinations").get_by_role("link").count() == 0
             assert page.get_by_label("Recurring", exact=True).count() == 0
@@ -246,14 +247,14 @@ def test_workspace_rejects_unsupported_creates_and_writes_without_partial_tasks(
             {"title": "   "},
         ):
             rejected = app.post("/api/tasks", json=body)
-            assert rejected.status_code == 400, rejected.text
+            assert rejected.status_code == (409 if body.get("parent_id") else 400), rejected.text
             if body["title"] == "Scheduled t:2h":
-                assert "Hosted task creation does not yet support scheduling" in rejected.json()["detail"]
+                assert "Hosted task management does not yet support title scheduling" in rejected.json()["detail"]
             assert app.get("/api/tasks?status=all").json() == []
         assert app.post("/api/tasks", json={}).status_code == 422
-        assert app.put("/api/tasks/missing", json={"title": "not saved"}).status_code == 405
-        assert app.delete("/api/tasks/missing").status_code == 405
-        assert app.post("/api/tasks/statuses", json={"name": "not saved"}).status_code == 405
+        assert app.put("/api/tasks/missing", json={"title": "not saved"}).status_code == 409
+        assert app.delete("/api/tasks/missing").status_code == 409
+        assert app.post("/api/tasks/statuses", json={"name": "not saved"}).status_code == 409
         assert app.post("/scheduled-sessions", json={}).status_code == 404
         assert app.post("/api/task-reviews", json={}).status_code == 404
     with TestClient(create_hosted_app(task_runtime_url)) as default:

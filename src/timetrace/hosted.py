@@ -47,10 +47,8 @@ from timetrace.interfaces.api.schemas import (
     AgendaRecordedWorkRead,
     AnalyticsQueryResponse,
     ScheduledSessionRead,
-    TaskCreate,
     TaskReadResponse,
 )
-from timetrace.services import HostedTaskService
 
 
 def create_hosted_app(
@@ -147,18 +145,17 @@ def create_hosted_app(
     app.add_api_route("/analytics/query", run_analytics_query, methods=["POST"], response_model=AnalyticsQueryResponse)
 
     if workspace_ui:
+        from timetrace.interfaces.api.routers.hosted_tasks import install_hosted_tasks
         from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
 
         app.include_router(workspace_router)
-
-        @app.post("/api/tasks", response_model=Task, status_code=201)
-        def create_workspace_task(task: TaskCreate, db: Session = Depends(get_session)):
-            return HostedTaskService(db).create_task(task)
+        install_hosted_tasks(app, engine)
+    else:
+        app.add_api_route("/api/tasks/statuses", list_task_statuses, methods=["GET"], response_model=list[TaskStatus])
+        app.add_api_route("/api/tasks", list_tasks, methods=["GET"], response_model=list[TaskReadResponse])
+        app.add_api_route("/api/tasks/{task_id}", get_task_by_id, methods=["GET"], response_model=Task)
 
     # Reuse the local response contracts without mounting other workspace writers or provider routes.
-    app.add_api_route("/api/tasks/statuses", list_task_statuses, methods=["GET"], response_model=list[TaskStatus])
-    app.add_api_route("/api/tasks", list_tasks, methods=["GET"], response_model=list[TaskReadResponse])
-    app.add_api_route("/api/tasks/{task_id}", get_task_by_id, methods=["GET"], response_model=Task)
     app.add_api_route("/api/tasks/{task_id}/stats", get_task_statistics, methods=["GET"])
     app.add_api_route("/api/tasks/{task_id}/tree", get_task_tree, methods=["GET"])
     app.add_api_route(

@@ -16,7 +16,7 @@ export function CompletionDialog({ policy, finish }: { policy: Policy; finish: (
     lock.current = true;
     setBusy(true); setError("");
     try {
-      const result = await clearSchedule(policy.task_id, { include_subtasks: subtasks, session_ids: [...selected] });
+      const result = await clearSchedule(policy.task_id, { include_subtasks: subtasks, session_ids: [...selected] }, policy.workspaceRevision);
       finish(`Task status saved. Cleared ${result.deleted_count} scheduled sessions.`);
     } catch (e) { setBlocked(uncertain(e)); setError(writeError(e)); }
     finally { lock.current = false; setBusy(false); }

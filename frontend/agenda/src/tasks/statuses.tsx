@@ -16,35 +16,40 @@ const flags = [["is_hide_by_default", "Hide column"], ["is_completed", "Complete
 
 type Run = (write: () => Promise<unknown>, message: string, onAck: () => void) => Promise<void>;
 
-function StatusRow({ row, index, last, position, disabled, run, move }: {
+function StatusRow({ row, index, last, position, disabled, run, move, revision }: {
   row?: Status; index: number; last: boolean; position: number; disabled: boolean; run: Run;
-  move: (direction: number) => void;
+  move: (direction: number) => void; revision?: string;
 }) {
   const current = snapshot(row);
   const [draft, setDraft] = useState<typeof current>();
   const [deleting, setDeleting] = useState(false);
+  const [expected, setExpected] = useState(row?.workspaceRevision ?? revision);
+  function edit(next: typeof current) {
+    if (!draft) setExpected(row?.workspaceRevision ?? revision);
+    setDraft(next);
+  }
   const fields = draft ?? current;
   function save(event: FormEvent) {
     event.preventDefault();
     const name = fields.name.trim();
     if (!name || disabled) return;
     const body = { ...fields, name };
-    void run(() => row ? updateStatus(row.id, body) : createStatus({ ...body, position }),
+    void run(() => row ? updateStatus(row.id, body, expected) : createStatus({ ...body, position }, expected),
       row ? "Status saved." : "Status added.", () => setDraft(undefined));
   }
   return <form className="tasks-fields tasks-status-row" aria-label={row?.name ?? "Add status"} onSubmit={save}>
     {row && <h3>{row.name}</h3>}
     <fieldset disabled={disabled} className="tasks-fields">
-      <label>Status name<input required value={fields.name} onChange={event => setDraft({ ...fields, name: event.target.value })} /></label>
-      <label>Color<input type="color" value={/^#[\da-f]{6}$/i.test(fields.color) ? fields.color : "#7c3aed"} onChange={event => setDraft({ ...fields, color: event.target.value })} /> <span>{fields.color}</span></label>
+      <label>Status name<input required value={fields.name} onChange={event => edit({ ...fields, name: event.target.value })} /></label>
+      <label>Color<input type="color" value={/^#[\da-f]{6}$/i.test(fields.color) ? fields.color : "#7c3aed"} onChange={event => edit({ ...fields, color: event.target.value })} /> <span>{fields.color}</span></label>
       {flags.map(([key, label]) => <label className="tasks-check" key={key}>
-        <input type="checkbox" checked={fields[key]} onChange={event => setDraft({ ...fields, [key]: event.target.checked })} />{label}
+        <input type="checkbox" checked={fields[key]} onChange={event => edit({ ...fields, [key]: event.target.checked })} />{label}
       </label>)}
       {deleting ? <div className="tasks-fields">
         <p>Delete this status? Existing tasks are not reassigned. Saved task status text is retained; server deletion rules apply.</p>
         <div className="tasks-actions">
           <button type="button" onClick={() => setDeleting(false)}>Cancel delete</button>
-          <button type="button" onClick={() => row && void run(() => deleteStatus(row.id), "Status deleted.", () => setDeleting(false))}>Confirm delete</button>
+          <button type="button" onClick={() => row && void run(() => deleteStatus(row.id, row.workspaceRevision), "Status deleted.", () => setDeleting(false))}>Confirm delete</button>
         </div>
       </div> : <div className="tasks-actions">
         <button disabled={row ? !draft : !fields.name.trim()}>{row ? "Save status" : "Add status"}</button>
@@ -59,8 +64,8 @@ function StatusRow({ row, index, last, position, disabled, run, move }: {
   </form>;
 }
 
-export function StatusManager({ statuses, close, order, refresh, stale }: {
-  statuses: Status[]; close: () => void; order: Order; refresh: Refresh; stale: boolean;
+export function StatusManager({ statuses, close, order, refresh, stale, revision }: {
+  statuses: Status[]; close: () => void; order: Order; refresh: Refresh; stale: boolean; revision?: string;
 }) {
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -110,6 +115,6 @@ export function StatusManager({ statuses, close, order, refresh, stale }: {
     {statuses.map((row, index) => <StatusRow key={row.id} row={row} index={index} last={index === statuses.length - 1}
       disabled={disabled} position={index} run={run} move={direction => void move(index, direction)} />)}
     <h3>Add status</h3>
-    <StatusRow index={statuses.length} last position={statuses.length} disabled={disabled} run={run} move={() => {}} />
+    <StatusRow index={statuses.length} last position={statuses.length} disabled={disabled} run={run} move={() => {}} revision={revision} />
   </TaskDialog>;
 }
