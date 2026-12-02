@@ -78,7 +78,7 @@ def test_ordinary_task_create_reopens_with_restricted_role_and_replacement_app(t
         runtime.dispose()
 
 
-def test_workspace_shell_advertises_only_local_task_create_read(task_runtime_url, tmp_path, monkeypatch):
+def test_workspace_shell_advertises_only_local_tasks_and_native_plans(task_runtime_url, tmp_path, monkeypatch):
     from timetrace.interfaces.api.routers import web
 
     assets = tmp_path / "react-agenda"
@@ -91,11 +91,15 @@ def test_workspace_shell_advertises_only_local_task_create_read(task_runtime_url
     with TestClient(create_hosted_app(task_runtime_url, workspace_ui=True)) as app:
         shell = app.get("/tasks-preview")
         assert shell.status_code == 200
-        assert 'name="timetrace-workspace" content="hosted-task-create-read"' in shell.text
+        assert 'name="timetrace-workspace" content="hosted-native-plans"' in shell.text
         assert "multiple_timers.js" not in shell.text
         assert "/static/js/settings.js" in shell.text
         assert app.get("/tasks", follow_redirects=False).headers["location"] == "/tasks-preview"
-        assert app.get("/calendar-preview").status_code == 404
+        assert app.get("/calendar-preview").status_code == 200
+        assert app.get("/agenda-preview").status_code == 200
+        for alias, destination in (("/dashboard", "/calendar-preview"), ("/agenda-view", "/agenda-preview")):
+            query = "?date=2090-05-04&entry=exact-native-id"
+            assert app.get(alias + query, follow_redirects=False).headers["location"] == destination + query
         assert app.get("/static/js/multiple_timers.js").status_code == 404
         assert app.get("/static/../hosted.py").status_code == 404
     with pytest.raises(RuntimeError, match="local qualification"):
@@ -217,7 +221,7 @@ def test_built_tasks_browser_survives_reload_and_process_replacement(task_runtim
                 assert read.json()["description"] == "Synthetic shoreline notes"
             for name in ("Statuses Config", "Clear Completed", "Move Observe coast", "Edit Observe coast", "Assistant"):
                 assert page.get_by_role("button", name=name, exact=True).count() == 0
-            assert page.get_by_role("navigation", name="TimeTrace destinations").get_by_role("link").count() == 0
+            assert page.get_by_role("navigation", name="TimeTrace destinations").get_by_role("link").count() == 2
             assert page.get_by_label("Recurring", exact=True).count() == 0
             assert page.get_by_label("Subtask title", exact=True).count() == 0
             assert errors == []
@@ -254,7 +258,7 @@ def test_workspace_rejects_unsupported_creates_and_writes_without_partial_tasks(
         assert app.put("/api/tasks/missing", json={"title": "not saved"}).status_code == 405
         assert app.delete("/api/tasks/missing").status_code == 405
         assert app.post("/api/tasks/statuses", json={"name": "not saved"}).status_code == 405
-        assert app.post("/scheduled-sessions", json={}).status_code == 404
+        assert app.post("/scheduled-sessions", json={}).status_code == 422
         assert app.post("/api/task-reviews", json={}).status_code == 404
     with TestClient(create_hosted_app(task_runtime_url)) as default:
         assert default.post("/api/tasks", json={"title": "not enabled"}).status_code == 405

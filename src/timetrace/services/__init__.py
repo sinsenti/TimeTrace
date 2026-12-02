@@ -24,6 +24,7 @@ from timetrace.services.google_publication_service import GooglePublicationServi
 from timetrace.services.google_work_lifecycle_service import GoogleWorkLifecycleService
 from timetrace.services.google_work_review_service import GoogleWorkReviewService
 from timetrace.services.habit_service import HabitService
+from timetrace.services.hosted_plan_service import HostedPlanService
 from timetrace.services.hosted_task_service import HostedTaskService
 from timetrace.services.multiple_timer_service import MultipleTimerService
 from timetrace.services.notification_delivery import LinuxNotifications
@@ -47,6 +48,7 @@ __all__ = [
     "StopReviewService",
     "TaskService",
     "HostedTaskService",
+    "HostedPlanService",
     "TaskLauncherService",
     "SessionService",
     "PlanRemovalService",

@@ -46,11 +46,14 @@ from timetrace.interfaces.api.schemas import (
     AgendaRead,
     AgendaRecordedWorkRead,
     AnalyticsQueryResponse,
+    PlanRemovalRequest,
+    ScheduledSessionCreate,
     ScheduledSessionRead,
+    ScheduledSessionUpdate,
     TaskCreate,
     TaskReadResponse,
 )
-from timetrace.services import HostedTaskService
+from timetrace.services import HostedPlanService, HostedTaskService
 
 
 def create_hosted_app(
@@ -154,6 +157,24 @@ def create_hosted_app(
         @app.post("/api/tasks", response_model=Task, status_code=201)
         def create_workspace_task(task: TaskCreate, db: Session = Depends(get_session)):
             return HostedTaskService(db).create_task(task)
+
+        @app.post("/scheduled-sessions", response_model=ScheduledSessionRead, status_code=201)
+        def create_workspace_plan(req: ScheduledSessionCreate, db: Session = Depends(get_session)):
+            return HostedPlanService(db).create(req)
+
+        @app.put("/scheduled-sessions/{plan_id}", response_model=ScheduledSessionRead)
+        def update_workspace_plan(
+            plan_id: str, req: ScheduledSessionUpdate, scope: str = "only_this", db: Session = Depends(get_session)
+        ):
+            return HostedPlanService(db).update(plan_id, req, scope)
+
+        @app.get("/scheduled-sessions/{plan_id}/removal-preview")
+        def preview_workspace_plan_removal(plan_id: str, db: Session = Depends(get_session)):
+            return HostedPlanService(db).preview_removal(plan_id)
+
+        @app.post("/scheduled-sessions/{plan_id}/removal")
+        def remove_workspace_plan(plan_id: str, req: PlanRemovalRequest, db: Session = Depends(get_session)):
+            return HostedPlanService(db).remove(plan_id, req)
 
     # Reuse the local response contracts without mounting other workspace writers or provider routes.
     app.add_api_route("/api/tasks/statuses", list_task_statuses, methods=["GET"], response_model=list[TaskStatus])

@@ -3,24 +3,48 @@
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from timetrace.interfaces.api.routers import web
 
 router = APIRouter()
 _SHARED_ASSETS = frozenset(
-    {"js/settings.js", "js/app_dialogs.js", "css/appearance.css", "css/app_dialogs.css", "images/favicon.png"}
+    {
+        "js/settings.js",
+        "js/app_dialogs.js",
+        "js/workspace_history.js",
+        "js/plan_create_safety.js",
+        "css/appearance.css",
+        "css/app_dialogs.css",
+        "images/favicon.png",
+    }
 )
 
 
+def _workspace_redirect(request: Request, destination: str):
+    return RedirectResponse(destination + (f"?{request.url.query}" if request.url.query else ""))
+
+
 @router.get("/tasks")
-def tasks_redirect():
-    return RedirectResponse("/tasks-preview")
+def tasks_redirect(request: Request):
+    return _workspace_redirect(request, "/tasks-preview")
+
+
+@router.get("/agenda-view")
+def agenda_redirect(request: Request):
+    return _workspace_redirect(request, "/agenda-preview")
+
+
+@router.get("/dashboard")
+def calendar_redirect(request: Request):
+    return _workspace_redirect(request, "/calendar-preview")
 
 
 @router.get("/tasks-preview")
-def tasks_shell():
+@router.get("/agenda-preview")
+@router.get("/calendar-preview")
+def workspace_shell():
     index = Path(web.STATIC_DIR) / "react-agenda" / "index.html"
     if not index.is_file():
         raise HTTPException(503, "Build the React UI before running local qualification.")
@@ -32,7 +56,7 @@ def tasks_shell():
         html,
     )
     return HTMLResponse(
-        html.replace("</head>", '<meta name="timetrace-workspace" content="hosted-task-create-read"></head>')
+        html.replace("</head>", '<meta name="timetrace-workspace" content="hosted-native-plans"></head>')
     )
 
 
