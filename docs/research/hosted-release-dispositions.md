@@ -212,3 +212,10 @@ PostgreSQL/browser evidence. It does not expose Calendar/report pages, activate 
 claim E1–E8 completion. The earlier observed-source inventory remains historical; the final
 whole-candidate UI/API/runtime/device matrix is still required. Google/Assistant/SQL/daemon settings
 are not Preferences fields and cannot be enabled through storage or the hosted Preferences API.
+
+### Later local exclusion guard checkpoint (#154)
+
+The [test-only exclusion checkpoint](hosted-exclusion-guards-154.md) records bounded E1–E3/E6
+HTTP and built React evidence on `11d636ba`, plus the exact remaining #152–158 gates. Its healthy
+local PostgreSQL app now has supported native/Preferences/interactive-focus routes; the original
+source inventory above is historical. This is not a full matrix, deployed Preview or release pass.
