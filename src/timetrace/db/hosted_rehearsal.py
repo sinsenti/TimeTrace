@@ -10,7 +10,6 @@ import os
 import sqlite3
 from pathlib import Path
 
-
 SOURCE_REVISION = "0034_local_all_day_events"
 
 
@@ -23,7 +22,7 @@ def _digest(data):
 
 
 def _private_write(path, data):
-    with Path(path).open("xb", opener=lambda p, f: os.open(p, f, 0o600)) as stream:
+    with open(path, "xb", opener=lambda p, f: os.open(p, f, 0o600)) as stream:
         stream.write(data)
 
 
@@ -48,3 +47,318 @@ def snapshot_sqlite(source, timer, destination, *, stopped_synthetic=False):
         manifest["files"][name] = _digest((destination / name).read_bytes())
     _private_write(destination / "manifest.json", _json(manifest).encode())
     return destination
+
+
+def _target(url):
+    import re
+
+    from timetrace.db.hosted import hosted_engine, postgres_url
+
+    target = postgres_url("explicit synthetic target", url)
+    if (
+        target.host != "127.0.0.1"
+        or target.database != "tt_spike"
+        or not target.port
+        or not re.fullmatch(
+            r"-c search_path=spike_[a-f0-9]{32} -c statement_timeout=5000", target.query.get("options", "")
+        )
+        or set(target.query) != {"options"}
+    ):
+        raise RuntimeError("Rehearsal requires a dedicated loopback tt_spike schema; no cloud or fallback.")
+    return hosted_engine(target)
+
+
+def _tables(connection):
+    from sqlalchemy import MetaData
+
+    from timetrace.db.hosted import HOSTED_TABLES, HOSTED_VERSION_TABLE
+
+    metadata = MetaData()
+    metadata.reflect(connection, only=sorted(HOSTED_TABLES - {HOSTED_VERSION_TABLE}))
+    return metadata
+
+
+def _encode(value):
+    from datetime import date, datetime
+
+    if isinstance(value, datetime):
+        return {"datetime": value.isoformat(timespec="microseconds")}
+    if isinstance(value, date):
+        return {"date": value.isoformat()}
+    if isinstance(value, bytes):
+        return {"bytes": value.hex()}
+    raise TypeError("Unsupported rehearsal value")
+
+
+def _rows(connection, table):
+    return [dict(row) for row in connection.execute(table.select()).mappings()]
+
+
+def _canonical(rows):
+    return json.dumps(
+        sorted(rows, key=lambda row: json.dumps(row, sort_keys=True, default=_encode)),
+        sort_keys=True,
+        separators=(",", ":"),
+        default=_encode,
+    )
+
+
+def _inventory(rows):
+    return {"count": len(rows), "sha256": _digest(_canonical(rows).encode())}
+
+
+def _gate(state, receipts):
+    if (
+        not isinstance(state, dict)
+        or state.get("version") != 2
+        or type(state.get("revision")) is not int
+        or state["revision"] < 0
+        or not isinstance(state.get("timers"), dict)
+        or "pending_operation" not in state
+        or state["pending_operation"] is not None
+        or state.get("idle_detection_enabled") is not False
+        or any(row["file_finalized"] is not True for row in receipts)
+    ):
+        raise RuntimeError(
+            "Unresolved timer/receipt or unsupported idle state: recover source explicitly; never replay."
+        )
+    # Validate v2 identities without creating a store, reading defaults or reconciling.
+    for identity, timer in state["timers"].items():
+        if (
+            not isinstance(timer, dict)
+            or timer.get("id") != identity
+            or timer.get("state") not in {"running", "paused", "frozen", "stopped"}
+            or not isinstance(timer.get("segments"), list)
+            or not isinstance(timer.get("idle_gaps"), list)
+        ):
+            raise RuntimeError("Unresolved timer identity; preserve source for recovery.")
+
+
+def _empty_target(connection, metadata):
+    from sqlalchemy import text
+
+    # Lock all installed native tables, including the timer row, before checking emptiness.
+    connection.execute(
+        text(
+            "LOCK TABLE " + ", ".join('"' + t.name + '"' for t in metadata.sorted_tables) + " IN ACCESS EXCLUSIVE MODE"
+        )
+    )
+    for table in metadata.sorted_tables:
+        if table.name in {"taskstatus", "workspace_preferences", "hosted_timer_state"}:
+            continue
+        if connection.execute(table.select().limit(1)).first() is not None:
+            raise RuntimeError("Import/restore requires an empty freshly migrated target.")
+    state = connection.execute(metadata.tables["hosted_timer_state"].select()).mappings().one()["state"]
+    if state != {"version": 2, "revision": 0, "timers": {}, "pending_operation": None, "idle_detection_enabled": False}:
+        raise RuntimeError("Import/restore requires empty timer state.")
+    pref = connection.execute(metadata.tables["workspace_preferences"].select()).mappings().one()
+    if pref["revision"] != 1:
+        raise RuntimeError("Import/restore requires empty Preferences history.")
+    for name in ("taskstatus", "workspace_preferences", "hosted_timer_state"):
+        connection.execute(metadata.tables[name].delete())
+
+
+def _install(connection, metadata, rows):
+    _empty_target(connection, metadata)
+    for table in metadata.sorted_tables:
+        batch = rows[table.name]
+        if table.name == "task":
+            # Parent FKs are immediate; source physical row order need not be topological.
+            pending = {row["id"]: row for row in batch}
+            inserted = set()
+            while pending:
+                ready = [row for row in pending.values() if row["parent_id"] is None or row["parent_id"] in inserted]
+                if not ready:
+                    raise RuntimeError("Task hierarchy is cyclic or has a missing parent.")
+                connection.execute(table.insert(), ready)
+                for row in ready:
+                    inserted.add(row["id"])
+                    del pending[row["id"]]
+        elif batch:
+            connection.execute(table.insert(), batch)
+    for table in metadata.sorted_tables:
+        if _canonical(_rows(connection, table)) != _canonical(rows[table.name]):
+            raise RuntimeError("Exact import/restore verification failed; transaction rolled back.")
+
+
+def import_snapshot(snapshot, url, *, preferences, stopped_synthetic=False):
+    """Install the supported native cohort atomically; retain every excluded table in archive.
+
+    Preferences are an explicit supported browser export, never inferred from host defaults.
+    Signing/encryption keys are NOT read or imported by this operation.
+    """
+    from sqlalchemy import MetaData, create_engine
+
+    from timetrace.core.workspace_preferences import WorkspacePreferences
+    from timetrace.db.hosted import require_hosted_schema
+
+    if stopped_synthetic is not True:
+        raise RuntimeError("An explicitly stopped synthetic source and target are required.")
+    snapshot = Path(snapshot)
+    manifest = json.loads((snapshot / "manifest.json").read_text())
+    if manifest.get("synthetic") is not True or manifest.get("source_revision") != SOURCE_REVISION:
+        raise RuntimeError("Invalid synthetic snapshot manifest.")
+    for name in ("source.db", "active_timer.json"):
+        if _digest((snapshot / name).read_bytes()) != manifest["files"][name]:
+            raise RuntimeError("Snapshot integrity failure.")
+    preferences = WorkspacePreferences.model_validate(preferences).model_dump()
+    state = json.loads((snapshot / "active_timer.json").read_text())
+    source = create_engine("sqlite:///file:" + str((snapshot / "source.db").resolve()) + "?mode=ro&uri=true")
+    target = _target(url)
+    try:
+        require_hosted_schema(target)
+        with source.connect() as local, target.begin() as remote:
+            local_metadata = MetaData()
+            local_metadata.reflect(local)
+            metadata = _tables(remote)
+            rows = {}
+            for table in metadata.sorted_tables:
+                if table.name == "workspace_preferences":
+                    rows[table.name] = [{"singleton": True, "revision": 1, "preferences": preferences}]
+                elif table.name == "hosted_timer_state":
+                    rows[table.name] = [{"id": 1, "state": state}]
+                else:
+                    source_table = local_metadata.tables[table.name]
+                    if set(source_table.c.keys()) != set(table.c.keys()):
+                        raise RuntimeError("Native schema mismatch; no columns may be discarded.")
+                    rows[table.name] = _rows(local, source_table)
+            _gate(state, rows["mutation_operation"])
+            archived = {
+                name: _inventory(_rows(local, table))
+                for name, table in local_metadata.tables.items()
+                if name not in rows
+            }
+            _install(remote, metadata, rows)
+            return {"imported": {name: _inventory(batch) for name, batch in rows.items()}, "archived": archived}
+    finally:
+        source.dispose()
+        target.dispose()
+
+
+def _cipher(key_file):
+    import stat
+
+    from cryptography.fernet import Fernet
+
+    path = Path(key_file)
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+        raise RuntimeError("Supply a separate owner-only 0600 encryption key file, not a symlink.")
+    return Fernet(path.read_bytes())
+
+
+def backup_postgres(url, destination, key_file, *, stopped_synthetic=False):
+    """Authenticated encrypted native-data backup; schema comes from pinned forward migrations.
+
+    This is not a cluster/roles dump. Secrets and the complete excluded SQLite archive
+    stay separately protected; neither runtime credentials nor signing keys enter this file.
+    """
+    from sqlalchemy import text
+
+    from timetrace.db.hosted import HOSTED_REVISION, require_hosted_schema
+
+    if stopped_synthetic is not True:
+        raise RuntimeError("An explicitly stopped synthetic target is required.")
+    cipher = _cipher(key_file)
+    engine = _target(url)
+    try:
+        require_hosted_schema(engine)
+        with engine.begin() as conn:
+            conn.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+            metadata = _tables(conn)
+            rows = {table.name: _rows(conn, table) for table in metadata.sorted_tables}
+        payload = {"format": 1, "synthetic": True, "revision": HOSTED_REVISION, "rows": rows}
+        data = json.dumps(payload, sort_keys=True, default=_encode).encode()
+        _private_write(destination, cipher.encrypt(data))
+        # Verify the actual written bytes, not just the pre-write plaintext.
+        if cipher.decrypt(Path(destination).read_bytes()) != data:
+            raise RuntimeError("Encrypted backup verification failed.")
+        return {name: _inventory(batch) for name, batch in rows.items()}
+    finally:
+        engine.dispose()
+
+
+def _open_backup(backup, key_file):
+    from timetrace.db.hosted import HOSTED_REVISION
+
+    payload = json.loads(_cipher(key_file).decrypt(Path(backup).read_bytes()))
+    if payload.get("format") != 1 or payload.get("synthetic") is not True or payload.get("revision") != HOSTED_REVISION:
+        raise RuntimeError("Backup format/release mismatch; use the exact qualified artifact.")
+    return payload["rows"]
+
+
+def restore_postgres(backup, url, key_file, *, stopped_synthetic=False):
+    """Restore to a fresh migrated isolated PG target, never overwrite a live authority."""
+    from datetime import date, datetime
+
+    from sqlalchemy import Date, DateTime
+
+    from timetrace.db.hosted import require_hosted_schema
+
+    if stopped_synthetic is not True:
+        raise RuntimeError("An explicitly stopped synthetic replacement is required.")
+    rows = _open_backup(backup, key_file)
+    _gate(rows["hosted_timer_state"][0]["state"], rows["mutation_operation"])
+    engine = _target(url)
+    try:
+        require_hosted_schema(engine)
+        with engine.begin() as conn:
+            metadata = _tables(conn)
+            if set(rows) != set(metadata.tables):
+                raise RuntimeError("Backup table inventory mismatch.")
+            for table in metadata.sorted_tables:
+                for row in rows[table.name]:
+                    if set(row) != set(table.c.keys()):
+                        raise RuntimeError("Backup column inventory mismatch.")
+                    for column in table.c:
+                        value = row[column.name]
+                        if value is not None and isinstance(column.type, DateTime):
+                            row[column.name] = datetime.fromisoformat(value["datetime"])
+                        elif value is not None and isinstance(column.type, Date):
+                            row[column.name] = date.fromisoformat(value["date"])
+            _install(conn, metadata, rows)
+        return {name: _inventory(batch) for name, batch in rows.items()}
+    finally:
+        engine.dispose()
+
+
+def rollback_accounting(baseline, latest, key_file):
+    """Account for ALL table changes since cutover, not just new work or a receipt suffix.
+
+    Restore latest to a replacement PG authority and verify public readbacks before
+    reopening writes. Baseline is for comparison only, not permission to lose changes.
+    """
+    before, after = _open_backup(baseline, key_file), _open_backup(latest, key_file)
+    result = {}
+    for name in sorted(set(before) | set(after)):
+
+        def keyed(rows):
+            return {str(row.get("id", row.get("operation_id", row.get("singleton")))): row for row in rows}
+
+        old, new = keyed(before.get(name, [])), keyed(after.get(name, []))
+        result[name] = {
+            "added": sorted(new.keys() - old.keys()),
+            "removed": sorted(old.keys() - new.keys()),
+            "changed": sorted(key for key in old.keys() & new.keys() if old[key] != new[key]),
+        }
+    return result
+
+
+def protect_file(source, destination, key_file):
+    """Protect an explicitly named archive/key separately; never discover sibling secrets."""
+    import stat
+
+    path = Path(source)
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+        raise RuntimeError("Archive/key input must be an owner-only 0600 regular file.")
+    data = path.read_bytes()
+    cipher = _cipher(key_file)
+    _private_write(destination, cipher.encrypt(data))
+    if cipher.decrypt(Path(destination).read_bytes()) != data:
+        raise RuntimeError("Protected file verification failed.")
+
+
+def recover_file(source, destination, key_file):
+    """Explicit exclusive 0600 recovery, separate from database restore and runtime env."""
+    _private_write(destination, _cipher(key_file).decrypt(Path(source).read_bytes()))
