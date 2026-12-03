@@ -9,6 +9,7 @@ import time
 from datetime import datetime, timedelta
 
 import pytest
+from hosted_task_browser_support import assert_hosted_navigation
 from test_hosted_habits import habits_runtime_url as habits_runtime_url
 from test_hosted_task_create import task_runtime_url as task_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
@@ -163,7 +164,7 @@ def test_built_habits_edit_log_progress_reload_restart(habits_runtime_url, tmp_p
             assert all("/habits" in url for _, url, _ in writes)
             assert page.get_by_role("button", name="Assistant", exact=True).count() == 0
             assert page.get_by_role("button", name="Notifications", exact=True).count() == 0
-            assert page.get_by_role("navigation", name="TimeTrace destinations").get_by_role("link").count() == 6
+            assert_hosted_navigation(page, "Habits")
             context.close()
             browser.close()
             assert not (tmp_path / "unused.sqlite").exists()

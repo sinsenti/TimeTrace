@@ -6,9 +6,33 @@ import subprocess
 import sys
 import time
 from contextlib import contextmanager
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
+
+
+def assert_hosted_navigation(page, current):
+    permitted = {
+        "Calendar": "/calendar-preview",
+        "Agenda": "/agenda-preview",
+        "Tasks": "/tasks-preview",
+        "Statistics": "/stats-preview",
+        "Habits": "/habits-preview",
+        "Revision": "/revision-preview",
+        "Focus & goals": "/timer-settings-preview",
+        "Preferences": "/settings-preview",
+        "Weekly review": "/weekly-review-preview",
+    }
+    navigation = page.get_by_role("navigation", name="TimeTrace destinations", exact=True)
+    assert navigation.locator('[aria-current="page"]').inner_text() == current
+    links = navigation.get_by_role("link").evaluate_all(
+        "links => links.map(link => [link.textContent.trim(), link.getAttribute('href')])"
+    )
+    assert all(href.startswith("/") and not urlsplit(href).netloc for _, href in links)
+    assert sorted((label, urlsplit(href).path) for label, href in links) == sorted(
+        (label, path) for label, path in permitted.items() if label != current
+    )
 
 
 @contextmanager

@@ -154,11 +154,23 @@ def test_event_invalid_writes_and_local_only_capability(event_runtime_url):
         assert events(app) == []
         assert app.post("/all-day-events/invalid/change", json={"revision": 1}).status_code == 404
         assert app.get("/google-calendar/status").status_code == 404
-        assert app.post("/recorded-work", json={}).status_code == 404
+        window = {"start": "2026-03-01T00:00:00Z", "end": "2026-04-01T00:00:00Z"}
+        before = app.get("/agenda", params=window).json()["items"]
+        assert before == []
+        before_report = report(app)
+        assert before_report["meta"]["cohort_count"] == 0
+        assert before_report["total"] == 0
+        # #146 mounts reviewed recording on this enabled composition; malformed input must not write.
+        assert app.post("/recorded-work", json={}).status_code == 422
+        assert app.get("/agenda", params=window).json()["items"] == before
+        after_report = report(app)
+        assert after_report["meta"]["cohort_count"] == 0
+        assert after_report["total"] == 0
     with TestClient(create_hosted_app(event_runtime_url)) as default:
         assert default.get("/all-day-events?start=2026-03-01&end=2026-04-01").status_code == 404
         assert default.post("/all-day-events", json={}).status_code == 404
         assert default.get("/all-day-events-preview").status_code == 404
+        assert default.post("/recorded-work", json={}).status_code == 404
 
 
 def test_event_migration_upgrades_frozen_workspace_without_changing_history(pg_engine):

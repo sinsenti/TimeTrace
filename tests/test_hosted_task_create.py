@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from hosted_task_browser_support import assert_hosted_navigation
 from sqlalchemy.exc import DBAPIError
 from sqlmodel import create_engine, text
 from test_postgres_spike import pg_engine as pg_engine
@@ -225,9 +226,7 @@ def test_built_tasks_browser_survives_reload_and_process_replacement(task_runtim
                 assert read.json()["description"] == "Synthetic shoreline notes"
             for name in ("Clear Completed", "Assistant"):
                 assert page.get_by_role("button", name=name, exact=True).count() == 0
-            navigation = page.get_by_role("navigation", name="TimeTrace destinations")
-            assert navigation.get_by_role("link").count() == 6
-            assert navigation.get_by_role("link", name="Preferences").get_attribute("href") == "/settings-preview"
+            assert_hosted_navigation(page, "Tasks")
             assert page.get_by_label("Recurring", exact=True).count() == 0
             assert page.get_by_label("Subtask title", exact=True).count() == 0
             assert errors == []
