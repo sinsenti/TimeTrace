@@ -98,6 +98,14 @@ numeric coercion; a bounded planning read returns a discriminated union (`schedu
 Old GET/PUT/DELETE retain row-shaped adapters; typed plan deletes require consent.
 Legacy edits stay uncertain; no migration moves legacy IDs. Audit/rating/JSON references retain type/ID.
 
+The hosted workspace retains imported uncertain history in Calendar/Agenda as **Uncertain legacy**,
+with read-only details and exact cross-view links, never plan/work editing or performed-work credit.
+`GET /agenda/legacy/{session_id}` reads only that physical legacy identity, including any recurrence
+anchor metadata; non-legacy or missing rows return 404. The daemon shares this typed read, without
+changing `/sessions`. Hosted API-only mode does not mount it. Existing `/agenda/occurrences/{id}`
+resolves a legacy override by its original virtual anchor even when moved outside the visible window.
+Exact-entry fallback continues only on 404, never an authorization, database or malformed-success error.
+
 Extend `RecurrenceException` with nullable scheduled-plan FK, retaining old `session_id` links;
 require exactly one target for an override, neither for a skip. Existing links stay unchanged.
 Explicit occurrence edit/start/record/attach captures projected start **and end before mutation**

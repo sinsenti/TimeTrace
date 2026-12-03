@@ -170,3 +170,51 @@ phone Safari/Chrome, AT, real touch, other engines, zoom/motion/forced colors an
 are UNRUN. #157 and #158 remain separate. Finish the new terminal matrix and independent local review
 before any next release disposition; no integration write, issue operation, push, cloud/provider call,
 personal-data use or owner waiver is performed here.
+
+## Independent review repairs — separate local branch (#156)
+
+Review of `e47d9559` established a **P1**, not an accepted omission: imported ordinary and
+recurrence-override `legacy_uncertain` rows were filtered out of hosted Calendar/Agenda and exact
+selection rejected them. The separate `fix/hosted-release-review-156` repair starts with checkpoint
+`85bce7f7947ac9f69e49011ddf56b3b03ec4108e`; it does not change the intentionally frozen running
+qualification worktree or qualify that older candidate as containing this repair.
+
+The hosted composition now uses the shared uncertain-history labels/grid/ledger, with read-only
+details, exact intervals/notes/identity and cross-view links. No legacy mutation, plan conversion or
+performed-work credit is enabled. The narrow typed read is documented in
+[the Agenda contract](../agenda-contract.md); it is not mounted in hosted API-only mode. Virtual
+anchors still use the existing exact occurrence resolver. Lookup fallback only follows real 404s.
+The task detail lookup/missing handling/UTC response preparation now belongs to `HostedTaskService`;
+the router still owns its transaction and ETag. Both existing writer-lock wrappers share one
+internal dialect reservation implementation without changing their flush/expiry/locking order.
+No migration or capability bootstrap changes are involved.
+
+Focused evidence on this branch (not a full release qualification):
+
+- TDD first reproduced the absent typed route and zero visible legacy rows in built Chromium;
+  the new service test also failed before extraction. Initial harness/fixture failures are retained
+  separately, not counted as successful product regressions.
+- **83 passed, 3 skipped, 9 warnings** in the focused task-detail/history/task-management/native-plan/
+  recurrence/consent/receipt/session set. The three existing SQLite skips explicitly cover
+  PostgreSQL-only receipt, deferred-commit and independent-connection scenarios; their PostgreSQL
+  counterparts passed. **4 more exclusion/default-route tests passed** (four browser cases were
+  deliberately deselected from that supplemental invocation).
+- The new browser case uses an actual migrated synthetic SQLite snapshot imported into disposable
+  PostgreSQL and a SELECT-only runtime role. Both Calendar/Agenda render and select both legacy rows;
+  cross-view links work. Ordinary IDs, moved override IDs and original virtual anchors resolve
+  outside the display window, after reload and across **six real server-process replacements**.
+  The inspector has no mutation buttons; there are zero page errors and zero browser writes.
+  Expected plan-lookup 404s are part of exact legacy fallback, not an HTTP-error-free claim.
+- SQLite/PostgreSQL route regressions preserve microsecond UTC endpoints, recurrence metadata,
+  classifications and row counts; work-only reads reject legacy rows. The performed-work report
+  credits only the explicit ten-minute recording, not the eighty uncertain minutes.
+- Locked frontend install, generated-client freshness, TypeScript, actual Vite build,
+  **96 frontend tests** (seven new exact-read cases), **179 canonical Node tests**, scoped Ruff,
+  scoped format and whitespace checks passed.
+
+Private synthetic fixtures and raw attempt logs are retained at `/tmp/tt156-review.0Kz34M/`;
+final invocation logs are under its `evidence/` directory. Only the owned PostgreSQL container and
+test servers are stopped after checks. No cloud, issue write, push, personal data or migration edits.
+The full suite is intentionally **not rerun here** while the original frozen qualification runs.
+Fresh two-axis review and subsequent final-candidate full qualification remain required; Preview,
+physical-device, function-replacement/cloud privacy and owner/Production gates remain unproven.

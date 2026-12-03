@@ -104,9 +104,15 @@ def test_legacy_exact_reads_keep_identity_metadata_and_report_exclusion(backend,
     if backend == "postgres":
         url, values = request.getfixturevalue("imported_legacy")
         app = create_hosted_app(url, workspace_ui=True)
+        engine = request.getfixturevalue("pg_engine")
     else:
         app = create_daemon_app()
-        app.dependency_overrides[get_session] = lambda: Session(engine)
+
+        def session():
+            with Session(engine) as db:
+                yield db
+
+        app.dependency_overrides[get_session] = session
     client = TestClient(app)
     try:
         for name in ("ordinary", "override"):
@@ -164,10 +170,11 @@ def test_legacy_read_not_added_to_default_api_only(imported_legacy):
 
 def test_built_imported_uncertain_history_exact_links_survive_process_replacement(imported_legacy, tmp_path):
     from hosted_task_browser_support import hosted_task_browser
-    from playwright.sync_api import expect
 
     url, values = imported_legacy
     with hosted_task_browser(url, tmp_path) as (page, origin, restart):
+        from playwright.sync_api import expect
+
         errors, writes = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda req: writes.append(req.url) if req.method not in {"GET", "HEAD"} else None)
@@ -193,6 +200,10 @@ def test_built_imported_uncertain_history_exact_links_survive_process_replacemen
                 other = "Agenda" if mode == "calendar" else "Calendar"
                 link = details.get_by_role("link", name=f"Open this entry in {other}", exact=True)
                 assert "entry=" + values[name] in link.get_attribute("href")
+                link.click()
+                expect(details).to_contain_text(values[name])
+                page.goto(origin + f"/{mode}-preview?date=2025-05-04&view=timeGridDay&entry={values[name]}")
+                expect(details).to_contain_text(values[name])
             for entry in (values["ordinary"], values["override"], values["occurrence"]):
                 page.goto(origin + f"/{mode}-preview?date=2025-06-01&view=timeGridDay&entry={entry}")
                 details = page.get_by_role("region", name="Uncertain legacy details", exact=True)
