@@ -223,6 +223,7 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             assert failed == [
                 (409, origin + f"/scheduled-sessions/{plan['id']}?scope=only_this"),
                 (404, origin + f"/scheduled-sessions/{plan['id']}"),
+                (404, origin + f"/agenda/legacy/{plan['id']}"),
                 (404, origin + f"/recorded-work/{plan['id']}"),
             ]
             assert writes == [

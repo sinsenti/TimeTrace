@@ -166,9 +166,10 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
                 pw.expect(inspector).to_contain_text(saved["id"])
                 assert page.request.get(origin + "/agenda/occurrences/" + first["id"]).json() == current
                 page.goto(origin + f"/{view}-preview?date=2090-05-06&view=timeGridDay")
-                pw.expect(
-                    page.get_by_text("Select a native plan or recorded interval to inspect it.", exact=True)
-                ).to_be_visible()
+                assert "entry=" not in page.url
+                pw.expect(inspector).to_be_visible()
+                pw.expect(inspector.get_by_role("heading")).to_have_text(["Native plan details"])
+                pw.expect(inspector.get_by_role("button")).to_have_count(0)
                 pw.expect(plan_entries(view)).to_have_count(0)
                 assert third["id"] not in [
                     row["id"]
