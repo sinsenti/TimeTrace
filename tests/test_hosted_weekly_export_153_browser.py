@@ -48,6 +48,12 @@ def test_weekly_exact_context_review_reload_restart_and_markdown(
     page.get_by_label("First day of week", exact=True).select_option("0")
     page.get_by_role("button", name="Save workspace Preferences", exact=True).click()
     page.get_by_text("Workspace Preferences saved.", exact=True).wait_for()
+    if width == 390:
+        page.get_by_role("button", name="More", exact=True).click()
+    page.get_by_role("link", name="Weekly review", exact=True).click()
+    page.get_by_role("heading", name="Your week, in perspective.", exact=True).wait_for()
+    saved_evidence_url = origin + "/agenda?start=2000-04-02T05:00:00Z&end=2000-04-09T04:00:00Z"
+    before = page.request.get(saved_evidence_url).json()["items"]
     page.goto(origin + "/weekly-review-preview?week_start=2000-04-03&view=C&context_revision=1")
     page.get_by_text("2000-04-02 – 2000-04-08", exact=True).wait_for(timeout=10000)
     totals = page.get_by_role("definition")
@@ -94,6 +100,7 @@ def test_weekly_exact_context_review_reload_restart_and_markdown(
     path = tmp_path / "actual.md"
     downloaded.value.save_as(path)
     assert path.read_text() == original
+    assert page.request.get(saved_evidence_url).json()["items"] == before
     assert not errors, errors
     assert not failures, failures
     assert not any("/google-calendar/" in url or "/api/ai/" in url or "/analytics/sql" in url for _, url in requests)

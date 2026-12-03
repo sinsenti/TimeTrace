@@ -1,5 +1,10 @@
 # Weekly Review preview (#118)
 
+The opt-in [local hosted qualification (#153)](research/hosted-weekly-export-153.md) reuses this
+reader on PostgreSQL. Hosted uses saved workspace reporting Preferences, existing Day/task review
+editors, and Calendar's existing Markdown export; saved-work batch assignment and Agenda history
+export are not enabled there. The default API-only/cloud surface is unchanged.
+
 Open `/weekly-review-preview` on the same daemon as the other [web previews](react-web-preview.md).
 Current `/weekly-review-view` remains the default. The preview's same-tab fallback carries
 `week_start`, overview (`view=A`) or focused review (`view=C`), and an explicit

@@ -34,6 +34,9 @@ Current entry points and implementations include:
   automatic-break, browser/native delivery or closed-page behavior is enabled.
 - [Local hosted Statistics](research/hosted-statistics-152.md) qualifies saved structured dashboards,
   comparisons and complete bounded JSON exports on disposable PostgreSQL; raw SQL remains unavailable.
+- [Local hosted Weekly Review and Calendar Markdown](research/hosted-weekly-export-153.md) qualifies
+  exact-week evidence, existing Day/task review destinations and actual Markdown downloads on disposable
+  PostgreSQL. API-only/cloud routing and deferred capabilities remain unchanged.
 - [React Tasks](react-tasks-preview.md) includes Kanban, Grouped and Outline with scoped scheduling
   and the retained task inspector.
 - [Browser Preferences](react-preferences-preview.md) is available through `/settings`. The old
