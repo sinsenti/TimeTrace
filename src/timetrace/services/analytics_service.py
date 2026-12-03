@@ -416,8 +416,18 @@ class AnalyticsService:
             # Preserve the legacy briefing horizon as well as the bounded plan window. Both
             # reads must agree on whether an occurrence is projected or already a real row.
             with sqlite_read_snapshot(self.db) as reader:
-                sessions = reader.exec(select(SessionModel)).all()
-                tasks_map = {task.id: task for task in reader.exec(select(Task))}
+                # Scalar rows stay valid after PostgreSQL commits/expires its ORM identity map.
+                sessions = reader.exec(
+                    select(
+                        SessionModel.task_id,
+                        SessionModel.start_time,
+                        SessionModel.end_time,
+                        SessionModel.tags,
+                        SessionModel.notes,
+                        SessionModel.kind,
+                    )
+                ).all()
+                tasks_map = dict(reader.exec(select(Task.id, Task.title)).all())
                 plans = SessionService(reader).list_planning_plans(now, now + timedelta(days=30))
             today_date = now.date()
             tomorrow_date = today_date + timedelta(days=1)
@@ -452,8 +462,7 @@ class AnalyticsService:
                 et_local = et_utc.astimezone()
                 sess_date = st_local.date()
 
-                task_obj = tasks_map.get(rec_task_id)
-                title = task_obj.title if task_obj else (rec_notes or rec_tags or "Session Log")
+                title = tasks_map.get(rec_task_id, rec_notes or rec_tags or "Session Log")
                 if kind == "scheduled_session":
                     title = f"{title} ({'PROJECTED OCCURRENCE' if is_virtual else 'SCHEDULED SESSION'})"
                 elif kind == "recorded_work":

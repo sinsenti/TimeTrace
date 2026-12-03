@@ -176,3 +176,101 @@ def test_projected_agenda_is_read_only_and_discloses_display_limit(review_runtim
         assert response.text.count("PROJECTED OCCURRENCE") == 15
         assert "Showing 15 of 20 upcoming entries" in response.text
         assert app.get("/agenda", params=params).json()["items"] == before
+
+
+def test_sessions_markdown_freezes_evidence_before_concurrent_rename_and_correction(
+    review_runtime_url, pg_engine, monkeypatch
+):
+    """Instrument only the DB boundary: a real writer commits before rendering resumes."""
+    import os
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import UTC
+
+    from sqlalchemy import event, update
+    from sqlalchemy.engine import Engine
+    from sqlalchemy.orm import Session as OrmSession
+
+    from timetrace.services import analytics_service
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2000, 4, 2, 12, 30, tzinfo=UTC)
+
+    monkeypatch.setattr(analytics_service, "datetime", Clock)
+    old_zone = os.environ.get("TZ")
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    with Session(pg_engine) as db:
+        task = Task(title="Captured field title")
+        db.add(task)
+        db.flush()
+        work = Work(
+            task_id=task.id,
+            kind="recorded_work",
+            provenance="manual",
+            start_time=datetime(2000, 4, 2, 12),
+            end_time=datetime(2000, 4, 2, 13),
+            duration_seconds=3600,
+            notes="Captured interval",
+        )
+        db.add(work)
+        db.commit()
+        task_id, work_id = task.id, work.id
+    after_capture = False
+    post_capture_selects = []
+
+    def rename_and_correct():
+        with Session(pg_engine) as writer:
+            writer.exec(update(Task).where(Task.id == task_id).values(title="Later field title"))
+            writer.exec(
+                update(Work)
+                .where(Work.id == work_id)
+                .values(
+                    start_time=datetime(2000, 4, 2, 14),
+                    end_time=datetime(2000, 4, 2, 15),
+                    notes="Later interval",
+                    revision=2,
+                )
+            )
+            writer.commit()
+
+    def runtime(bind):
+        return bind.engine.url.username == review_runtime_url.username
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+
+        def evidence_captured(session):
+            nonlocal after_capture
+            if runtime(session.get_bind()) and not after_capture:
+                after_capture = True
+                pool.submit(rename_and_correct).result(timeout=10)
+
+        def query_after_capture(conn, cursor, statement, parameters, context, executemany):
+            if after_capture and runtime(conn) and statement.lstrip().upper().startswith("SELECT"):
+                post_capture_selects.append(statement)
+
+        event.listen(OrmSession, "after_commit", evidence_captured)
+        event.listen(Engine, "before_cursor_execute", query_after_capture)
+        try:
+            with TestClient(create_hosted_app(review_runtime_url, workspace_ui=True)) as app:
+                response = app.get("/api/agenda/export?mode=sessions")
+        finally:
+            event.remove(OrmSession, "after_commit", evidence_captured)
+            event.remove(Engine, "before_cursor_execute", query_after_capture)
+            if old_zone is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old_zone
+            time.tzset()
+    assert after_capture, "The writer must really commit between capture and rendering"
+    assert response.status_code == 200, response.text
+    assert "[12:00 - 13:00] Captured field title (RECORDED WORK)" in response.text
+    assert "Later field title" not in response.text
+    assert post_capture_selects == [], "Rendering must not reload expired ORM evidence"
+    with TestClient(create_hosted_app(review_runtime_url, workspace_ui=True)) as app:
+        assert app.get(f"/api/tasks/{task_id}").json()["title"] == "Later field title"
+        changed = app.get(f"/recorded-work/{work_id}").json()
+        assert changed["notes"] == "Later interval"
+        assert changed["start_time"] == "2000-04-02T14:00:00Z"
