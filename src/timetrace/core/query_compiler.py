@@ -1286,7 +1286,10 @@ def compile_query(query: AnalyticsQuery, ctx: QueryContext) -> CompiledQuery:
         compiled.params.update(__timezone=ctx.timezone, __first_day=ctx.first_day_of_week)
         compiled.sql = compiled.sql.replace("re.dismissed = 0", "re.dismissed = false")
         compiled.sql = compiled.sql.replace("COALESCE(ts.is_completed, 0) = 1", "COALESCE(ts.is_completed, false)")
-        compiled.sql = compiled.sql.replace(" / COUNT(*)", " / NULLIF(COUNT(*), 0)")
+        # Only aggregate denominators can be empty. COUNT(*) OVER (...) is a
+        # window expression and must retain OVER immediately after COUNT(*).
+        compiled.sql = compiled.sql.replace(" / COUNT(*) AS value", " / NULLIF(COUNT(*), 0) AS value")
+        compiled.sql = compiled.sql.replace(" / COUNT(*) / 60.0", " / NULLIF(COUNT(*), 0) / 60.0")
         compiled.sql = compiled.sql.replace("/ est_secs", "/ NULLIF(est_secs, 0)")
     compiled.params["__limit"] = query.limit + 1
     return compiled
