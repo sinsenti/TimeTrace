@@ -71,13 +71,29 @@ def _target(url):
 
 
 def _tables(connection):
-    from sqlalchemy import MetaData
+    from sqlalchemy import MetaData, Table
 
     from timetrace.db.hosted import HOSTED_TABLES, HOSTED_VERSION_TABLE, schema_tables
 
     if schema_tables(connection) != HOSTED_TABLES:
         raise RuntimeError("Hosted table inventory mismatch; no unaccounted tables may be omitted.")
+    # These three hosted caches are generated from the native title. Never import
+    # their bytes or relax native-column equality; PostgreSQL rebuilds them on write.
+    inspected = MetaData()
+    task = Table("task", inspected, autoload_with=connection)
+    derived = {
+        "launcher_title": "launcher_fold((title)::text)",
+        "launcher_literal_grams": "launcher_grams(launcher_fold((title)::text))",
+        "launcher_fuzzy_signatures": "launcher_signatures(launcher_fold((title)::text), 2)",
+    }
+    for name, expression in derived.items():
+        column = task.c.get(name)
+        if column is None or column.computed is None or not column.computed.persisted:
+            raise RuntimeError("Hosted launcher cache is not a stored generated column.")
+        if str(column.computed.sqltext) != expression:
+            raise RuntimeError("Hosted launcher cache expression mismatch.")
     metadata = MetaData()
+    Table("task", metadata, autoload_with=connection, include_columns=[c.name for c in task.c if c.name not in derived])
     metadata.reflect(connection, only=sorted(HOSTED_TABLES - {HOSTED_VERSION_TABLE}))
     return metadata
 

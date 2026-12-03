@@ -3,12 +3,11 @@ import { handleTaskSearchKey, preventRepeatedButtonActivation, type LauncherShor
 import type { components } from "./api.generated";
 import { timerTransport } from "./timer-transport";
 import { hostedTaskWorkspace } from "./hosted-workspace";
-import { hostedTaskRegistryTransport } from "./hosted-task-registry";
 import { useTimerWorkspace, type TimerController, type TimerResult, type TimerState } from "./timer-workspace";
 
 type LauncherSuggestion = components["schemas"]["TaskLauncherSuggestionRead"];
 type LauncherEvidence = "parent_title" | "recorded_hours" | "scheduled_state" | "scheduled_start";
-// The hosted registry supplies choices without claiming schedule/history ranking evidence.
+// Both backends return the same bounded ranking and context contract.
 export type LauncherTask = Omit<LauncherSuggestion, LauncherEvidence> & Partial<Pick<LauncherSuggestion, LauncherEvidence>>;
 export type ActivityPriority = "all" | "high" | "medium" | "low" | "none";
 export type LauncherState = {
@@ -50,7 +49,7 @@ export function TaskToTime({ shortcuts, idleValue, compact = false }: {
   const clearedSearch = (next: LauncherState) => !next.query && !next.loading && !next.message &&
     Boolean(next.actionMessage) && next.rows.length === 0;
   const [launcher] = useState(() => createTimerTaskLauncher({
-    api: hostedTaskWorkspace ? hostedTaskRegistryTransport : timerTransport, control, view: "suggested", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    api: timerTransport, control, view: "suggested", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     available: () => !quickPending.current,
     pauseWhenIdle: () => idleValue.current,
     onState: (next) => {
@@ -126,9 +125,7 @@ export function TaskToTime({ shortcuts, idleValue, compact = false }: {
     </div>}
   </>;
   const taskSuggestions = <>
-    <p className="muted">{hostedTaskWorkspace
-      ? "Up to 20 matches from all saved tasks. Refine the title search for more. Ordered by title match, priority, title and ID. Schedule and recent-work ranking are not yet qualified on hosted."
-      : "Up to 20 suggestions: scheduled tasks first when search is empty. Search ranks title matches, then priority and recent recorded work. A schedule hint does not link the timer."}</p>
+    <p className="muted">Up to 20 suggestions: scheduled tasks first when search is empty. Search ranks title matches, then priority and recent recorded work. A schedule hint does not link the timer.</p>
     {!compact ? resultStatus : loading && <p role="status">Loading tasks…</p>}
     {!error && !loading && model.rows.length === 0 && !model.actionMessage && <p role="status">
       {model.query.trim() ? "No matching tasks." : "No available tasks."}

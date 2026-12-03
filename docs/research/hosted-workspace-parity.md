@@ -200,13 +200,13 @@ SQLite UI keeps its original controls and ranking.
   Timer writes need the existing timer runtime grants: SELECT, UPDATE on `hosted_timer_state`, and
   INSERT/UPDATE on `mutation_operation`. Direct Stop additionally retains INSERT on `session`.
   No schema change, migration, frozen-revision edit or broader task grant is needed.
-- Task search explicitly adapts the complete native `/api/tasks?status=all` registry and statuses
-  for the shared launcher. It orders exact/prefix/literal-contains matches, then priority, title and
-  full ID; only the displayed matches are limited to 20, and users can refine the search. No fake
-  `/launcher` endpoint, schedule hints or recorded-hours evidence is returned. Schedule/recent-work
-  ranking and fuzzy matching remain **outstanding integrated qualification**, not an accepted
-  Production omission. The local launcher is unchanged. Representative registry size/latency remains
-  a final-candidate gate.
+- The original #144 task search adapted the complete native task registry without claiming
+  schedule/recent-work or fuzzy parity. [#161's follow-on](../hosted-task-launcher-161.md) replaces
+  that adapter with the real bounded `/api/tasks/launcher` contract on PostgreSQL: exact/prefix/
+  literal/fuzzy tiers, real schedule and recent recorded-work context, and explicit selection.
+  SQLite remains unchanged. Its synthetic API/built-browser, generated-cache migration/import,
+  representative latency and substantial storage/write amplification evidence are recorded
+  separately; remote/cold latency, Neon quotas and final-candidate release qualification remain gates.
 - Reviewed Stop is **not implemented here**: Stop/review, corrections, notes, plan links, idle,
   discard and focus controls are absent with an explicit unavailable notice. Their unsupported
   writers stay unmounted. The existing direct unlinked Stop API and receipts are unchanged and

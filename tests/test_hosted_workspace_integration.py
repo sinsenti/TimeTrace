@@ -40,6 +40,7 @@ def test_forward_merge_preserves_each_qualified_sibling(pg_engine, old_revision)
     config = migration_config()
     assert ScriptDirectory.from_config(config).get_heads() == [HOSTED_REVISION]
     before = {}
+    native_columns = {}
     if old_revision:
         with pg_engine.begin() as conn:
             config.attributes["connection"] = conn
@@ -60,7 +61,9 @@ def test_forward_merge_preserves_each_qualified_sibling(pg_engine, old_revision)
         with pg_engine.connect() as conn:
             for table in inspect(conn).get_table_names():
                 if table != HOSTED_VERSION_TABLE:
-                    before[table] = conn.execute(text(f'SELECT * FROM "{table}" ORDER BY id')).all()
+                    result = conn.execute(text(f'SELECT * FROM "{table}" ORDER BY id'))
+                    native_columns[table] = list(result.keys())
+                    before[table] = result.all()
     migrate_hosted(pg_engine.url)
     migrate_hosted(pg_engine.url)
     with pg_engine.connect() as conn:
@@ -70,7 +73,10 @@ def test_forward_merge_preserves_each_qualified_sibling(pg_engine, old_revision)
             # An empty v1 status board is intentionally seeded by the frozen workspace migration.
             if table == "taskstatus" and not rows:
                 continue
-            assert conn.execute(text(f'SELECT * FROM "{table}" ORDER BY id')).all() == rows
+            # New stored launcher caches are derived additions; preserve every
+            # ancestor column byte-for-byte, not the old SELECT * tuple width.
+            columns = ", ".join(f'"{name}"' for name in native_columns[table])
+            assert conn.execute(text(f'SELECT {columns} FROM "{table}" ORDER BY id')).all() == rows
     with TestClient(create_hosted_app(pg_engine.url)) as app:
         assert app.get("/health").status_code == 200
         assert app.get("/timers").json()["timers"] == []

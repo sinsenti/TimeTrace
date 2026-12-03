@@ -20,9 +20,17 @@ from timetrace.services.task_service import TaskService, apply_quick_task_syntax
 class HostedTaskService(TaskService):
     def revision(self) -> str:
         """Conservative workspace token, not a per-field merge or durable operation receipt."""
+        # Generated launcher arrays are derived from title, not native workspace
+        # state. Project every native Task column before JSON conversion so ETag
+        # reads never detoast/hash the potentially much larger search caches.
+        native_task_columns = ", ".join(f'"{column.name}"' for column in Task.__table__.columns)
         graph = {
             model.__tablename__: self.db.execute(
-                text(f"SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id), '[]'::jsonb) FROM {model.__tablename__} r")
+                text(
+                    "SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id), '[]'::jsonb) FROM "
+                    + (f"(SELECT {native_task_columns} FROM task)" if model is Task else model.__tablename__)
+                    + " r"
+                )
             ).scalar_one()
             for model in (Task, TaskStatus, ScheduledSession, Work, RecurrenceException, TaskReview, RatingEntry)
         }

@@ -32,6 +32,7 @@ from timetrace.interfaces.api.routers.tasks import (
     get_task_tree,
     list_task_statuses,
     list_tasks,
+    task_launcher,
 )
 from timetrace.interfaces.api.routers.timers import (
     ActiveTimerListRead,
@@ -251,6 +252,10 @@ def create_hosted_app(
                 )
             return create_recorded_work(req, db)
 
+        # Register before the task-id route so "launcher" is never treated as an ID.
+        from timetrace.interfaces.api.schemas import TaskLauncherRead
+
+        app.add_api_route("/api/tasks/launcher", task_launcher, methods=["GET"], response_model=TaskLauncherRead)
         install_hosted_tasks(app, engine)
 
         @app.post("/scheduled-sessions", response_model=ScheduledSessionRead, status_code=201)

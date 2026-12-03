@@ -48,6 +48,12 @@ class TaskLauncherService:
             )
 
     def _suggestions(self, query, limit, include_completed, timezone, now, tag_contains, view, priority):
+        if self.db.get_bind().dialect.name == "postgresql":
+            from timetrace.services.hosted_task_launcher_service import hosted_task_suggestions
+
+            return hosted_task_suggestions(
+                self.db, query, limit, include_completed, timezone, now, tag_contains, view, priority
+            )
         connection = self.db.connection().connection.driver_connection
         # Pure, parameterized UDF: no request-specific state leaks to a pooled connection.
         connection.create_function("launcher_title_rank", 2, title_match_rank, deterministic=True)
