@@ -26,11 +26,17 @@ def export():
     hosted_contract.include_router(statistics_router)
     hosted_contract.include_router(preferences_router)
     hosted_schema = hosted_contract.openapi()
-    for path in ("/api/workspace/capabilities", "/api/workspace/preferences", "/analytics/query/export"):
+    for path in (
+        "/api/workspace/capabilities",
+        "/api/workspace/preferences",
+        "/analytics/query/export",
+        "/analytics/inspection",
+    ):
         schema["paths"][path] = hosted_schema["paths"][path]
     schema["components"]["schemas"].update(hosted_schema["components"]["schemas"])
 
     operations = {
+        "/analytics/inspection": ("post",),
         "/api/workspace/capabilities": ("get",),
         "/api/workspace/preferences": ("get", "put"),
         "/agenda": ("get",),

@@ -93,7 +93,8 @@ function WidgetCard({ widget, context, onSibling, subtitle, controls, target, da
     {error && <div><p role="alert">{error}</p><button aria-label={`Retry ${title}`} onClick={() => { article.current?.focus(); retry(); }}>Retry</button></div>}
     {result?.mode === "structured" && <StructuredReport widget={widget} result={result.data} subtitle={subtitle} title={title} day={day} />}
     {result?.mode === "sql" && <SqlReport widget={widget} result={result.data} title={title} />}
-    {target && read.status !== "loading" && <ReportInspection widget={widget} rows={result?.mode === "structured" ? result.data.rows : undefined} {...{ target, day }} />}
+    {target && read.status !== "loading" && <ReportInspection widget={widget} rows={result?.mode === "structured" ? result.data.rows : undefined}
+      timezone={result?.mode === "structured" ? result.data.meta.timezone : context.timezone ?? "UTC"} {...{ target, day }} />}
   </article>;
 }
 

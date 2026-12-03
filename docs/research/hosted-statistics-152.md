@@ -109,3 +109,52 @@ Final-candidate full Python/JS suites, whole-release parity, private cloud authe
 cold functions, import/restore/rollback, real devices/accessibility and owner acceptance remain unrun.
 The parent owns independent review and final integration/release gates. No push, issue mutation,
 provider call or cloud operation is part of this slice.
+
+## Review repairs and restart recovery (#152)
+
+The review's three blockers are repaired without enabling legacy session writes:
+
+- PostgreSQL split-evenly stored-session attribution retains `COUNT(*) OVER (...)` as a window
+  expression. Empty aggregate denominators remain protected. Populated public HTTP regressions
+  exercise saving, current/baseline export, filtered shares and unchanged SQLite comparisons.
+- Opt-in hosted Overview inspection uses `POST /analytics/inspection`, not the unmounted `/sessions`.
+  This endpoint only reads, inside a repeatable-read, read-only transaction with a five-second timeout.
+  Tag evidence preserves the existing all-time literal substring match; estimation evidence preserves
+  all-time stored durations and the existing zero/missing-estimate 15-minute default. These are
+  explicitly labeled compatibility evidence, not the chart's attribution/filter cohort. Each read
+  refuses more than 2000 matching items rather than returning a partial list. Default hosted/cloud
+  entrypoints still do not mount this route, and raw SQL/session writer routes remain absent.
+- Hosted day inspection receives the **rendered chart result's effective reporting timezone**.
+  Whole stored durations are selected by local start day, including intervals crossing midnight,
+  spring gaps and both fall-fold instants. Evidence times display in that zone. The local SQLite
+  inspector keeps its original daemon routes and behavior.
+
+Restart recovery preserved the supplied tracked/untracked edits. The first recovered tests passed
+session-split and tag evidence, with three expected day-inspection 422 failures. Estimation tests
+then failed before its handler was added; the maximum-date validation also failed before repair.
+The built-browser tag click initially failed against the old `/sessions` path. Subsequent probe-only
+corrections used the existing lowercase `accurate` and `Mar 9`/`Mar 10` accessible labels, and scoped
+its no-write assertion after the explicit Preferences/setup writes. A first typecheck failure stopped
+that build; it was corrected before the final build and browser run. No failures are relabeled passes.
+
+Recovery validation on a newly started synthetic loopback PostgreSQL 16 container, restricted runtime
+roles and a separate private SQLite directory:
+
+- **143 focused Python regressions passed**, 1256 existing SQLite/Pydantic warnings: original hosted
+  Statistics, new inspection/session-split, dashboard/analytics/comparison/date/recorded-work/SQL,
+  SQLite Statistics preview, hosted Preferences and PostgreSQL workspace/parity cases.
+- **Five built Chromium tests passed**, including both original desktop/mobile save/reload/process
+  replacement/export cases, export-limit/retained-SQL refusal, and new 1280px/390px actual Overview
+  **View data → Inspect → Close** clicks for tag, estimation, midnight and spring-gap days. The new
+  checks use Tokyo device time, saved Los Angeles context and real HTTP evidence; they observe no
+  session/SQL requests, HTTP failures, page errors or writes during inspection. These are actual
+  accessible-link clicks, not physical chart-canvas gestures or accessibility certification.
+- Generated-client freshness, TypeScript, Vite build, three focused Statistics-format Node cases,
+  scoped Ruff/format and whitespace checks passed.
+
+Reproduce the additional public HTTP cases by adding `tests/test_hosted_statistics_inspection_152.py`,
+`tests/test_statistics_sessions_split_152.py` and `tests/test_statistics_preview.py` to the focused
+command above; the existing browser module now includes the inspection cases. Full suites were
+explicitly not run during this repair. Independent final-commit review and parent integration remain
+required; no integration-worktree edit, issue mutation, push, deployment, provider or personal data
+operation is included.

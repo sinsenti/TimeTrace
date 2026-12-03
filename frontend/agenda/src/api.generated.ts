@@ -87,6 +87,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/analytics/inspection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Statistics Inspection */
+        post: operations["read_statistics_inspection_analytics_inspection_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/analytics/query": {
         parameters: {
             query?: never;
@@ -4579,6 +4596,80 @@ export interface components {
             /** Task Id */
             task_id?: string | null;
         };
+        /** StatisticsEstimationEvidence */
+        StatisticsEstimationEvidence: {
+            /** Actual */
+            actual: number;
+            /** Estimate */
+            estimate: number;
+            task: components["schemas"]["StatisticsEvidenceTask"];
+        };
+        /** StatisticsEvidenceTask */
+        StatisticsEvidenceTask: {
+            /** Id */
+            id: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** StatisticsInspectionRequest */
+        StatisticsInspectionRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tag" | "day" | "estimation";
+            /** Timezone */
+            timezone: string;
+            /** Value */
+            value: string;
+        };
+        /** StatisticsInspectionResponse */
+        StatisticsInspectionResponse: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tag" | "day" | "estimation";
+            /** Range End Utc */
+            range_end_utc?: string | null;
+            /** Range Start Utc */
+            range_start_utc?: string | null;
+            /** Sessions */
+            sessions?: components["schemas"]["StatisticsSessionEvidence"][];
+            /** Tasks */
+            tasks?: components["schemas"]["StatisticsEstimationEvidence"][];
+            /** Timezone */
+            timezone: string;
+            /** Total Hours */
+            total_hours?: number | null;
+            /** Value */
+            value: string;
+        };
+        /** StatisticsSessionEvidence */
+        StatisticsSessionEvidence: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            task: components["schemas"]["StatisticsEvidenceTask"] | null;
+            /** Task Id */
+            task_id: string | null;
+        };
         /** StopCommitRequest */
         StopCommitRequest: {
             /** Consent Token */
@@ -5536,6 +5627,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueryCapabilitiesResponse"];
+                };
+            };
+        };
+    };
+    read_statistics_inspection_analytics_inspection_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatisticsInspectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatisticsInspectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

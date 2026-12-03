@@ -182,3 +182,95 @@ def test_oversized_export_and_retained_sql_do_not_download_or_execute(browser, w
     assert errors == []
     assert downloads == []
     context.close()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_overview_inspection_clicks_use_chart_zone_and_read_only_evidence(browser, workspace_process, pg_engine, width):
+    from datetime import datetime
+
+    from sqlmodel import Session
+
+    from timetrace.db.models import Session as StoredSession
+    from timetrace.db.models import Task
+
+    origin, _ = workspace_process
+    with Session(pg_engine) as db:
+        task = Task(title="Inspection fieldwork", estimated_minutes=60)
+        db.add(task)
+        db.flush()
+        for stamp, seconds, notes, tags, task_id in [
+            ("2024-03-10T07:30:00", 7200, "Whole interval before LA midnight", "#midnight", None),
+            ("2024-03-10T08:30:00", 3600, "Before spring gap", "#fieldwork", task.id),
+            ("2024-03-10T10:30:00", 7200, "After spring gap", "#gap", None),
+        ]:
+            db.add(
+                StoredSession(
+                    task_id=task_id,
+                    start_time=datetime.fromisoformat(stamp),
+                    duration_seconds=seconds,
+                    tags=tags,
+                    notes=notes,
+                )
+            )
+        db.commit()
+    context = browser.new_context(timezone_id="Asia/Tokyo", viewport={"width": width, "height": 900})
+    page = context.new_page()
+    errors, failures, requests = [], [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on(
+        "response",
+        lambda response: failures.append((response.url, response.status)) if response.status >= 400 else None,
+    )
+    page.on("request", lambda request: requests.append((request.method, request.url, request.post_data)))
+
+    def loopback_only(route):
+        assert route.request.url.startswith(origin + "/")
+        route.continue_()
+
+    context.route("**/*", loopback_only)
+    page.goto(origin + "/settings-preview")
+    page.get_by_label("Reporting timezone (IANA)", exact=True).fill("America/Los_Angeles")
+    page.get_by_role("button", name="Save workspace Preferences", exact=True).click()
+    page.get_by_text("Workspace Preferences saved.", exact=True).wait_for()
+    boards = page.request.get(origin + "/api/dashboards").json()
+    board = next(board for board in boards if board["slug"] == "overview")
+    saved = page.request.get(origin + f"/api/dashboards/{board['id']}").json()
+    widgets = {widget["seed_key"]: widget for widget in saved["widgets"]}
+    daily = widgets["daily_trend"]
+    daily["spec"]["query"]["date_range"] = {"preset": "custom", "start_date": "2024-03-09", "end_date": "2024-03-10"}
+    changed = page.request.put(
+        origin + f"/api/dashboards/{board['id']}/widgets/{daily['id']}", data={"spec": daily["spec"]}
+    )
+    assert changed.status == 200, changed.text()
+    inspection_start = len(requests)
+    page.goto(origin + f"/stats-preview?dashboard={board['id']}")
+    page.get_by_role("heading", name="Overview", exact=True).wait_for()
+    for seed, label, expected in [
+        ("tags_breakdown", "#fieldwork", "1 matching stored sessions"),
+        ("estimation_breakdown", "accurate", "1 matching tasks"),
+        ("daily_trend", "Mar 9", "1 matching stored sessions totaling 2 hours"),
+        ("daily_trend", "Mar 10", "2 matching stored sessions totaling 3 hours"),
+    ]:
+        card = page.locator(f"#widget_{widgets[seed]['id']}")
+        card.locator("summary").filter(has_text="View data").click()
+        # Label spelling is supplied by the existing chart, not a synthetic target URL.
+        link = card.get_by_role("link", name=re.compile("^Inspect " + re.escape(label)))
+        link.click()
+        page.get_by_role("heading", name="Report inspection", exact=True).wait_for()
+        page.get_by_text(expected, exact=True).wait_for(timeout=10000)
+        if seed == "estimation_breakdown":
+            page.get_by_role("link", name="Inspection fieldwork", exact=True).wait_for()
+        if label == "Mar 9":
+            page.get_by_text("Whole interval before LA midnight", exact=True).wait_for()
+        page.get_by_role("link", name="Close inspection", exact=True).click()
+    assert errors == []
+    assert failures == [], failures
+    assert not any("/sessions" in url or "/analytics/sql" in url for _, url, _ in requests)
+    inspections = [json.loads(body) for method, url, body in requests if url.endswith("/analytics/inspection")]
+    assert {body["kind"] for body in inspections} == {"tag", "estimation", "day"}
+    assert all(body["timezone"] == "America/Los_Angeles" for body in inspections)
+    assert all(
+        method == "GET" or method == "POST" and url in {origin + "/analytics/query", origin + "/analytics/inspection"}
+        for method, url, _ in requests[inspection_start:]
+    )
+    context.close()

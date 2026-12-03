@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { hostedWorkspace } from "../hosted-workspace";
 import { readSessionRows, type SessionRow } from "../legacy-session-rows";
 import { parseLocalDay } from "../local-day";
 import { pageHref, previewRoutes } from "../preview-routes";
@@ -35,7 +36,21 @@ export function inspectionHref(path: string, widget: Widget, row: ReportGroup, d
 }
 
 async function readInspection(key: string, signal: AbortSignal) {
-  const [kind, value] = JSON.parse(key) as [Kind, string];
+  const [kind, value, timezone] = JSON.parse(key) as [Kind, string, string];
+  if (hostedWorkspace) {
+    const { data, response } = await client.POST("/analytics/inspection", { signal, cache: "no-store",
+      body: { kind, value, timezone } });
+    if (!response.ok || !data || data.kind !== kind || data.value !== value || data.timezone !== timezone)
+      throw Error("Report evidence unavailable.");
+    if (kind === "estimation") {
+      if (!Array.isArray(data.tasks)) throw Error("Task evidence unavailable.");
+      return { type: kind, tasks: data.tasks } as const;
+    }
+    if (!Array.isArray(data.sessions)) throw Error("Session evidence unavailable.");
+    const sessions = data.sessions as (SessionRow & { task?: { title: string } | null })[];
+    if (kind === "day") return { type: kind, sessions, hours: data.total_hours } as const;
+    return { type: kind, sessions } as const;
+  }
   if (kind === "day") {
     const { data, response } = await client.GET("/revision/day-summary", { signal, cache: "no-store",
       params: { query: { date_str: value } } });
@@ -65,8 +80,8 @@ async function readInspection(key: string, signal: AbortSignal) {
   return { type: kind, tasks: rows } as const;
 }
 
-export function ReportInspection({ widget, rows, target, day }: {
-  widget: Widget; rows?: ReportGroup[]; target: string; day: string | null;
+export function ReportInspection({ widget, rows, target, day, timezone }: {
+  widget: Widget; rows?: ReportGroup[]; target: string; day: string | null; timezone: string;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const kind = inspectionKind(widget);
@@ -77,7 +92,7 @@ export function ReportInspection({ widget, rows, target, day }: {
     <h4 id="statistics-inspector" ref={heading} tabIndex={-1}>Report inspection</h4>
     <a href={`${close}#widget_${widget.id}`}>Close inspection</a>
     {kind && row && usable(kind, row) ? <>
-      <InspectionEvidence kind={kind} value={kind === "tag" ? row.labels[0] : row.keys[0]} />
+      <InspectionEvidence kind={kind} value={kind === "tag" ? row.labels[0] : row.keys[0]} timezone={timezone} />
     </> : <p role="status">That report group is no longer available for inspection.</p>}
   </section>;
 }
@@ -87,14 +102,15 @@ export function canInspectGroup(widget: Widget, row: ReportGroup) {
   return Boolean(kind && usable(kind, row));
 }
 
-function InspectionEvidence({ kind, value }: { kind: Kind; value: string }) {
-  const { read, retry } = useRead(readInspection, JSON.stringify([kind, value]));
+function InspectionEvidence({ kind, value, timezone }: { kind: Kind; value: string; timezone: string }) {
+  const { read, retry } = useRead(readInspection, JSON.stringify([kind, value, timezone]));
   const title = kind === "day" ? `Daily Inspection: ${value}` : kind === "tag" ? `Tag Inspection: ${value}` : buckets[value as keyof typeof buckets];
   return <>
     <h5>{title}</h5>
-    <p className="statistics-note">{kind === "day" ? "Current Statistics’ local day summary; saved session durations, not performed-work-only."
+    <p className="statistics-note">{kind === "day" ? hostedWorkspace ? `Chart reporting day in ${timezone}; whole saved session durations selected by start, not performed-work-only.` : "Current Statistics’ local day summary; saved session durations, not performed-work-only."
       : kind === "tag" ? "Current Statistics’ all-time text match on stored session tags; chart range, attribution and additional chart filters are not applied to this evidence."
       : "Current Statistics’ all-time stored session duration versus each task estimate. Chart filters do not change this inspection cohort."}</p>
+    {hostedWorkspace && <p className="statistics-note">Read-only evidence, limited to 2000 matching items. Oversized reads return no partial list. Times are shown in {timezone}.</p>}
     {read.status === "loading" && <p role="status">Reading inspection evidence…</p>}
     {read.status === "failed" && <p role="alert">Inspection evidence unavailable. <button type="button" onClick={retry}>Retry inspection</button></p>}
     {read.status === "ready" && (read.data.type === "estimation" ? <>
@@ -106,7 +122,7 @@ function InspectionEvidence({ kind, value }: { kind: Kind; value: string }) {
       <p>{read.data.sessions.length} matching stored sessions{read.data.type === "day" && ` totaling ${read.data.hours} hours`}</p>
       {read.data.sessions.length === 0 && <p>No matching items found.</p>}
       <ul>{read.data.sessions.map((row: SessionRow & { task?: { title: string } | null }) => <li key={row.id}>
-        <strong>{row.task?.title || row.notes || "Direct Session Log"}</strong> · {new Date(row.start_time).toLocaleString()} · {Math.round((row.duration_seconds || 0) / 6) / 10} min
+        <strong>{row.task?.title || row.notes || "Direct Session Log"}</strong> · {new Date(row.start_time).toLocaleString(undefined, hostedWorkspace ? { timeZone: timezone } : undefined)} · {Math.round((row.duration_seconds || 0) / 6) / 10} min
         {row.kind === "recorded_work" ? " · Recorded interval" : row.kind === "legacy_uncertain" ? " · Uncertain legacy" : " · Session type unavailable"}{row.task && row.notes && <p>{row.notes}</p>}
       </li>)}</ul>
     </>)}
