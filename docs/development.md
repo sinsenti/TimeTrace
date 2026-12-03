@@ -37,6 +37,10 @@ Current entry points and implementations include:
 - [Local hosted Weekly Review and Calendar Markdown](research/hosted-weekly-export-153.md) qualifies
   exact-week evidence, existing Day/task review destinations and actual Markdown downloads on disposable
   PostgreSQL. API-only/cloud routing and deferred capabilities remain unchanged.
+- [Synthetic hosted import and recovery rehearsal](research/hosted-import-rehearsal-155.md) provides
+  explicit read-only SQLite snapshots, gated native import, separately protected archives/signing material,
+  encrypted PostgreSQL replacement restore and post-switch rollback accounting. No personal-data cutover,
+  cloud provisioning or stale SQLite writer rollback is authorized.
 - [React Tasks](react-tasks-preview.md) includes Kanban, Grouped and Outline with scoped scheduling
   and the retained task inspector.
 - [Browser Preferences](react-preferences-preview.md) is available through `/settings`. The old

@@ -54,6 +54,8 @@ def _target(url):
 
     from timetrace.db.hosted import hosted_engine, postgres_url
 
+    if url is None:
+        raise RuntimeError("An explicit synthetic PostgreSQL URL is required; no ambient fallback.")
     target = postgres_url("explicit synthetic target", url)
     if (
         target.host != "127.0.0.1"
@@ -71,8 +73,10 @@ def _target(url):
 def _tables(connection):
     from sqlalchemy import MetaData
 
-    from timetrace.db.hosted import HOSTED_TABLES, HOSTED_VERSION_TABLE
+    from timetrace.db.hosted import HOSTED_TABLES, HOSTED_VERSION_TABLE, schema_tables
 
+    if schema_tables(connection) != HOSTED_TABLES:
+        raise RuntimeError("Hosted table inventory mismatch; no unaccounted tables may be omitted.")
     metadata = MetaData()
     metadata.reflect(connection, only=sorted(HOSTED_TABLES - {HOSTED_VERSION_TABLE}))
     return metadata
@@ -154,6 +158,22 @@ def _empty_target(connection, metadata):
     pref = connection.execute(metadata.tables["workspace_preferences"].select()).mappings().one()
     if pref["revision"] != 1:
         raise RuntimeError("Import/restore requires empty Preferences history.")
+    statuses = _rows(connection, metadata.tables["taskstatus"])
+    expected_statuses = [
+        ("To Do", False, False, "#2563eb"),
+        ("Ongoing", False, False, "#d97706"),
+        ("Scheduled", False, True, "#7c3aed"),
+        ("Done", True, False, "#059669"),
+        ("Backlog", False, False, "#64748b"),
+    ]
+    actual_statuses = [
+        (row["name"], row["is_completed"], row["is_scheduled_trigger"], row["color"])
+        for row in sorted(statuses, key=lambda row: row["position"])
+    ]
+    if actual_statuses != expected_statuses or any(
+        row["is_hide_by_default"] != row["is_completed"] for row in statuses
+    ):
+        raise RuntimeError("Refusing modified bootstrap statuses; use a fresh target.")
     for name in ("taskstatus", "workspace_preferences", "hosted_timer_state"):
         connection.execute(metadata.tables[name].delete())
 

@@ -1,12 +1,34 @@
 """Synthetic operator workflow and public readback on disposable PostgreSQL."""
 
 import json
+from contextlib import contextmanager
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from test_postgres_spike import pg_engine as pg_engine
 from test_stop_review_67 import clock as clock
+
+
+@contextmanager
+def read_only_runtime(engine):
+    from uuid import uuid4
+
+    schema = engine.url.query["options"].split("search_path=")[1].split()[0]
+    role = "rehearsal_reader_" + uuid4().hex
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            f"CREATE ROLE {role} LOGIN PASSWORD 'synthetic-only' "
+            "NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+        )
+        conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA {schema} TO {role}")
+        conn.exec_driver_sql(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO {role}")
+    try:
+        yield engine.url.set(username=role, password="synthetic-only")
+    finally:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f"DROP OWNED BY {role}")
+            conn.exec_driver_sql(f"DROP ROLE {role}")
 
 
 def sqlite_source(tmp_path):
@@ -85,30 +107,55 @@ def test_import_preserves_workspace_timer_and_receipt_readback(pg_engine, tmp_pa
 
 @pytest.fixture
 def replacement(pg_engine):
+    import os
     from uuid import uuid4
 
+    from sqlalchemy.engine import make_url
     from sqlmodel import create_engine
 
+    raw = os.getenv("TIMETRACE_REHEARSAL_RESTORE_URL")
+    if not raw:
+        pytest.skip("set TIMETRACE_REHEARSAL_RESTORE_URL to the second disposable loopback PostgreSQL")
+    url = make_url(raw)
+    if (
+        (url.drivername, url.host, url.database, url.username)
+        != ("postgresql+psycopg", "127.0.0.1", "tt_spike", "tt_test")
+        or not url.port
+        or url.port == pg_engine.url.port
+        or url.query
+    ):
+        pytest.fail("restore requires a second dedicated loopback PostgreSQL server")
+    admin = create_engine(url)
     schema = "spike_" + uuid4().hex
-    with pg_engine.begin() as conn:
+    with admin.begin() as conn:
         conn.exec_driver_sql(f"CREATE SCHEMA {schema}")
-    engine = create_engine(
-        pg_engine.url.update_query_dict({"options": f"-c search_path={schema} -c statement_timeout=5000"})
-    )
+    engine = create_engine(url.update_query_dict({"options": f"-c search_path={schema} -c statement_timeout=5000"}))
     try:
         yield engine
     finally:
         engine.dispose()
-        with pg_engine.begin() as conn:
+        with admin.begin() as conn:
             conn.exec_driver_sql(f"DROP SCHEMA {schema} CASCADE")
+        admin.dispose()
 
 
-def test_encrypted_restore_accounts_for_new_accepted_work_without_sqlite_fork(pg_engine, replacement, tmp_path, clock):
+def test_encrypted_restore_accounts_for_new_accepted_work_without_sqlite_fork(
+    pg_engine, replacement, tmp_path, clock, monkeypatch
+):
+    from datetime import timedelta
+
     from cryptography.fernet import Fernet, InvalidToken
     from fastapi.testclient import TestClient
+    from test_hosted_manual_recording import reviewed
 
     from timetrace.db.hosted_migrate import migrate_hosted
-    from timetrace.db.hosted_rehearsal import backup_postgres, restore_postgres, rollback_accounting
+    from timetrace.db.hosted_rehearsal import (
+        backup_postgres,
+        protect_file,
+        recover_file,
+        restore_postgres,
+        rollback_accounting,
+    )
     from timetrace.hosted import create_hosted_app
 
     key = tmp_path / "backup.key"
@@ -117,27 +164,70 @@ def test_encrypted_restore_accounts_for_new_accepted_work_without_sqlite_fork(pg
     migrate_hosted(pg_engine.url)
     migrate_hosted(replacement.url)
     baseline, latest = tmp_path / "baseline.enc", tmp_path / "latest.enc"
+    secret = tmp_path / "hosted-signing.key"
+    secret.write_bytes(b"synthetic-only-stable-hosted-signing-secret-155")
+    secret.chmod(0o600)
+    protected_secret = tmp_path / "hosted-signing.enc"
+    protect_file(secret, protected_secret, key)
+    monkeypatch.setenv("TIMETRACE_HOSTED_CORRECTION_SECRET", secret.read_text())
+    clock.instant += timedelta(days=3)
     backup_postgres(pg_engine.url, baseline, key, stopped_synthetic=True)
     with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
         task = app.post("/api/tasks", json={"title": "Accepted since switch"}).json()
         started = app.post("/timers", json={"operation_id": "post-switch-start", "task_id": task["id"]})
         assert started.status_code == 200, started.text
+        draft = {
+            "task_id": task["id"],
+            "start_time": "2025-01-02T09:00:00.123456Z",
+            "end_time": "2025-01-02T10:00:00.654321Z",
+        }
+        accepted = reviewed(app, draft)
+        saved = app.post("/recorded-work", json=accepted)
+        assert saved.status_code == 201, saved.text
+        work = app.get("/recorded-work/" + saved.json()["id"]).json()
+        work_receipt_path = "/operations/recorded-work:" + accepted["operation_id"]
+        work_receipt = app.get(work_receipt_path).json()
+        enabled = app.post("/timers/correction-initialize", json={"operation_id": "enable-corrections"})
+        assert enabled.status_code == 200, enabled.text
+        preview = app.post(
+            "/recorded-work/" + work["id"] + "/correction-preview",
+            json={
+                "target": {"kind": "saved", "work_id": work["id"], "expected_revision": work["revision"]},
+                "change": {"kind": "step_start", "credited_delta_seconds": -300},
+            },
+        )
+        assert preview.status_code == 200, preview.text
         timer_before = app.get("/timers").json()
         receipt_before = app.get("/operations/post-switch-start").json()
     backup_postgres(pg_engine.url, latest, key, stopped_synthetic=True)
     assert b"Accepted since switch" not in latest.read_bytes()
     accounting = rollback_accounting(baseline, latest, key)
     assert accounting["task"]["added"] == [task["id"]]
-    assert accounting["mutation_operation"]["added"] == ["post-switch-start"]
+    assert accounting["session"]["added"] == [work["id"]]
+    assert accounting["mutation_operation"]["added"] == sorted(
+        ["post-switch-start", "enable-corrections", "recorded-work:" + accepted["operation_id"]]
+    )
     broken = tmp_path / "broken.enc"
     broken.write_bytes(latest.read_bytes()[:-10] + b"corruption")
     with pytest.raises(InvalidToken):
         restore_postgres(broken, replacement.url, key, stopped_synthetic=True)
     restore_postgres(latest, replacement.url, key, stopped_synthetic=True)
+    recovered_secret = tmp_path / "recovered-hosted-signing.key"
+    recover_file(protected_secret, recovered_secret, key)
+    monkeypatch.setenv("TIMETRACE_HOSTED_CORRECTION_SECRET", recovered_secret.read_text())
     with TestClient(create_hosted_app(replacement.url, workspace_ui=True)) as restored:
         assert restored.get("/api/tasks/" + task["id"]).json()["title"] == "Accepted since switch"
         assert restored.get("/timers").json() == timer_before
         assert restored.get("/operations/post-switch-start").json() == receipt_before
+        assert restored.get("/recorded-work/" + work["id"]).json() == work
+        assert restored.get(work_receipt_path).json() == work_receipt
+        corrected = restored.post(
+            "/recorded-work/" + work["id"] + "/correction",
+            json={"operation_id": "after-restore-correction", "preview": preview.json()},
+        )
+        assert corrected.status_code == 200, corrected.text
+        monkeypatch.setenv("TIMETRACE_HOSTED_CORRECTION_SECRET", "different-synthetic-signing-key-155-only")
+        assert restored.get(work_receipt_path).json() == work_receipt
 
 
 @pytest.mark.parametrize("fault", ["pending", "unfinished", "idle"])
@@ -197,3 +287,282 @@ def test_signing_material_is_protected_separately_and_restores_exactly(tmp_path)
     key.chmod(0o644)
     with pytest.raises(RuntimeError, match="0600"):
         recover_file(protected, tmp_path / "refused", key)
+
+
+@pytest.fixture
+def reporting_context(monkeypatch):
+    import time
+
+    from timetrace.core.timezones import _reset_caches
+
+    with monkeypatch.context() as context:
+        context.setenv("TZ", "America/New_York")
+        time.tzset()
+        _reset_caches()
+        yield
+    time.tzset()
+    _reset_caches()
+
+
+def test_exact_history_reports_live_timer_and_finalized_receipts_survive_import_restore(
+    pg_engine, replacement, tmp_path, clock, reporting_context
+):
+    from datetime import datetime, timedelta
+
+    from cryptography.fernet import Fernet
+    from fastapi.testclient import TestClient
+    from sqlmodel import Session, create_engine
+    from test_hosted_workspace_reads import add_workspace_fixture
+    from test_postgres_spike import app_client
+    from uuid_utils import uuid7
+
+    from timetrace.core.recurrence import format_occurrence_id
+    from timetrace.db.hosted_migrate import migrate_hosted
+    from timetrace.db.hosted_rehearsal import (
+        backup_postgres,
+        import_snapshot,
+        protect_file,
+        recover_file,
+        restore_postgres,
+        snapshot_sqlite,
+    )
+    from timetrace.db.models import Dashboard, DashboardWidget, DayReview, Task, WorkCorrection
+    from timetrace.db.models import Session as Work
+    from timetrace.hosted import create_hosted_app
+
+    source, timer = sqlite_source(tmp_path)
+    values = {name: str(uuid7()) for name in ("task", "child", "plan", "work", "review", "definition", "rating")}
+    values.update(start=datetime(2090, 5, 4, 9), past=datetime(2025, 1, 2, 9, 0, 0, 654321))
+    engine = create_engine(f"sqlite:///{source}")
+    query = {
+        "source": "recorded_work",
+        "measure": "recorded_task_time",
+        "group_by": ["tag"],
+        "date_range": {"preset": "custom", "start_date": "2025-01-02", "end_date": "2025-01-02"},
+    }
+    with Session(engine) as db:
+        add_workspace_fixture(db, values)
+        # Bounded history-size rehearsal; older rows must not leak into the January report.
+        for index in range(128):
+            task = Task(title=f"Synthetic archive task {index}", created_at=datetime(2024, 1, 1))
+            db.add(task)
+            db.flush()
+            for hour in (8, 10):
+                db.add(
+                    Work(
+                        task_id=task.id,
+                        kind="recorded_work",
+                        provenance="manual",
+                        start_time=datetime(2024, 1, 2, hour, 0, 0, 123456),
+                        end_time=datetime(2024, 1, 2, hour + 1, 0, 0, 654321),
+                        duration_seconds=3600,
+                    )
+                )
+        work = db.get(Work, values["work"])
+        work.scheduled_session_id = values["plan"]
+        db.add(work)
+        day = DayReview(date_str="2025-01-02", notes="Exact day evidence", created_at=values["past"])
+        board = Dashboard(
+            name="Synthetic retained reports", slug="synthetic", created_at=values["past"], updated_at=values["past"]
+        )
+        db.add_all([day, board])
+        db.flush()
+        structured = DashboardWidget(
+            dashboard_id=board.id,
+            title="Saved work",
+            spec_json=json.dumps({"mode": "structured", "query": query}),
+            created_at=values["past"],
+            updated_at=values["past"],
+        )
+        sql = DashboardWidget(
+            dashboard_id=board.id,
+            title="Archived SQL definition",
+            spec_json=json.dumps({"mode": "sql", "sql": {"sql": "SELECT 'synthetic-only'"}}),
+            created_at=values["past"],
+            updated_at=values["past"],
+        )
+        db.add_all(
+            [
+                structured,
+                sql,
+                WorkCorrection(
+                    operation_id="historical-correction",
+                    source_identity=work.id,
+                    source_work_id=work.id,
+                    source_revision=1,
+                    before_json='{"history":"retained"}',
+                    results_json="[]",
+                    cutoff="2025-01-02T10:00:00.123456Z",
+                    action="set_start",
+                ),
+            ]
+        )
+        db.commit()
+        board_id, sql_id, structured_id = board.id, sql.id, structured.id
+    moved = format_occurrence_id(values["task"], values["start"])
+    skipped = format_occurrence_id(values["task"], values["start"] + timedelta(days=1))
+    projected = format_occurrence_id(values["task"], values["start"] + timedelta(days=2))
+    paths = [
+        "/api/tasks?status=all&sort=title",
+        f"/api/tasks/{values['task']}/tree",
+        f"/api/tasks/{values['task']}/stats",
+        f"/api/task-reviews/{values['task']}",
+        f"/recorded-work/{values['work']}",
+        f"/scheduled-sessions/{values['plan']}",
+        "/rating-definitions",
+        "/revision/day-summary?date_str=2025-01-02",
+        f"/agenda/occurrences/{moved}",
+        f"/agenda/occurrences/{projected}",
+    ]
+    with app_client(engine) as app:
+        started = app.post("/timers", json={"operation_id": "source-start"})
+        assert started.status_code == 200, started.text
+        live_timer = started.json()["timer"]["id"]
+        clock.instant += timedelta(minutes=5)
+        expected = {}
+        for path in paths:
+            response = app.get(path)
+            assert response.status_code == 200, (path, response.text)
+            expected[path] = response.json()
+        timer_readback = app.get("/timers").json()
+        receipt = app.get("/operations/source-start").json()
+        report = app.post("/analytics/query", json={"timezone": "America/New_York", "query": query})
+        assert report.status_code == 200, report.text
+        assert report.json()["total"] == pytest.approx(1 / 3)
+    engine.dispose()
+    snapshot = snapshot_sqlite(source, timer, tmp_path / "archive", stopped_synthetic=True)
+    source_bytes = source.read_bytes(), timer.read_bytes()
+    migrate_hosted(pg_engine.url)
+    migrate_hosted(replacement.url)
+    with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
+        preferences = app.get("/api/workspace/preferences").json()["preferences"]
+    inventory = import_snapshot(snapshot, pg_engine.url, preferences=preferences, stopped_synthetic=True)
+    assert inventory["imported"]["work_correction"]["count"] == 1
+    assert inventory["imported"]["recurrenceexception"]["count"] == 2
+    key, backup = tmp_path / "backup.key", tmp_path / "backup.enc"
+    key.write_bytes(Fernet.generate_key())
+    key.chmod(0o600)
+    protected_source, recovered_source = tmp_path / "source.enc", tmp_path / "recovered-source.db"
+    protect_file(snapshot / "source.db", protected_source, key)
+    recover_file(protected_source, recovered_source, key)
+    assert recovered_source.read_bytes() == (snapshot / "source.db").read_bytes()
+    captured = backup_postgres(pg_engine.url, backup, key, stopped_synthetic=True)
+    assert restore_postgres(backup, replacement.url, key, stopped_synthetic=True) == captured
+    for target in (pg_engine, replacement):
+        with read_only_runtime(target) as runtime, TestClient(create_hosted_app(runtime, workspace_ui=True)) as app:
+            for path, saved in expected.items():
+                assert app.get(path).json() == saved, path
+            assert app.get("/timers").json() == timer_readback
+            assert app.get("/operations/source-start").json() == receipt
+            assert app.get(f"/agenda/occurrences/{skipped}").status_code == 404
+            actual_report = app.post("/analytics/query", json={"timezone": "America/New_York", "query": query}).json()
+            expected_report = report.json()
+            # Execution diagnostics change on every request; all accounting/context fields must match.
+            for result in (actual_report, expected_report):
+                result["meta"].pop("measurement_at")
+                result["meta"].pop("elapsed_ms")
+            assert actual_report == expected_report
+            board = app.get(f"/api/dashboards/{board_id}").json()
+            widgets = {w["id"]: w for w in board["widgets"]}
+            assert widgets[sql_id]["spec"]["sql"]["sql"] == "SELECT 'synthetic-only'"
+            assert widgets[structured_id]["spec"]["query"]["measure"] == "recorded_task_time"
+            data = app.post(f"/api/dashboards/{board_id}/data", json={"timezone": "America/New_York"})
+            assert data.status_code == 200, data.text
+            assert sql_id in data.json()["errors"]
+            assert structured_id in data.json()["results"]
+            assert app.get("/timers").json()["timers"][0]["id"] == live_timer
+    assert (source.read_bytes(), timer.read_bytes()) == source_bytes
+
+
+def test_import_failure_is_atomic_and_readonly_backup_needs_no_runtime_writes(pg_engine, tmp_path):
+    from uuid import uuid4
+
+    from cryptography.fernet import Fernet
+    from fastapi.testclient import TestClient
+    from sqlalchemy.exc import DBAPIError
+    from sqlmodel import Session, create_engine
+
+    from timetrace.db.hosted_migrate import migrate_hosted
+    from timetrace.db.hosted_rehearsal import backup_postgres, import_snapshot, snapshot_sqlite
+    from timetrace.db.models import Task
+    from timetrace.hosted import create_hosted_app
+
+    source, timer = sqlite_source(tmp_path)
+    local = create_engine(f"sqlite:///{source}")
+    with Session(local) as db:
+        db.add(Task(title="Must roll back"))
+        db.commit()
+    local.dispose()
+    snapshot = snapshot_sqlite(source, timer, tmp_path / "archive", stopped_synthetic=True)
+    migrate_hosted(pg_engine.url)
+    schema = pg_engine.url.query["options"].split("search_path=")[1].split()[0]
+    role = "rehearsal_" + uuid4().hex
+    url = pg_engine.url.set(username=role, password="synthetic-only")
+    with pg_engine.begin() as conn:
+        conn.exec_driver_sql(
+            f"CREATE ROLE {role} LOGIN PASSWORD 'synthetic-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS"
+        )
+        conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA {schema} TO {role}")
+        conn.exec_driver_sql(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO {role}")
+    key = tmp_path / "backup.key"
+    key.write_bytes(Fernet.generate_key())
+    key.chmod(0o600)
+    try:
+        # A SELECT-only operator can capture but cannot install or change runtime data.
+        before = backup_postgres(url, tmp_path / "before.enc", key, stopped_synthetic=True)
+        with TestClient(create_hosted_app(url, workspace_ui=True)) as app:
+            preferences = app.get("/api/workspace/preferences").json()["preferences"]
+            assert app.post("/api/tasks", json={"title": "Denied"}).status_code >= 400
+        with pg_engine.begin() as conn:
+            conn.exec_driver_sql(f"GRANT UPDATE, DELETE, INSERT ON ALL TABLES IN SCHEMA {schema} TO {role}")
+            # Task rows have already been inserted when this last bootstrap table fails.
+            conn.exec_driver_sql(f"REVOKE INSERT ON {schema}.workspace_preferences FROM {role}")
+        with pytest.raises(DBAPIError):
+            import_snapshot(snapshot, url, preferences=preferences, stopped_synthetic=True)
+        after = backup_postgres(url, tmp_path / "after.enc", key, stopped_synthetic=True)
+        assert before == after
+        with TestClient(create_hosted_app(url, workspace_ui=True)) as app:
+            assert app.get("/api/tasks").json() == []
+            assert app.get("/api/workspace/preferences").json()["revision"] == 1
+    finally:
+        with pg_engine.begin() as conn:
+            conn.exec_driver_sql(f"DROP OWNED BY {role}")
+            conn.exec_driver_sql(f"DROP ROLE {role}")
+
+
+def test_import_refuses_a_target_with_modified_bootstrap_rows(pg_engine, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from timetrace.db.hosted_migrate import migrate_hosted
+    from timetrace.db.hosted_rehearsal import import_snapshot, snapshot_sqlite
+    from timetrace.hosted import create_hosted_app
+
+    source, timer = sqlite_source(tmp_path)
+    snapshot = snapshot_sqlite(source, timer, tmp_path / "archive", stopped_synthetic=True)
+    migrate_hosted(pg_engine.url)
+    with pg_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE taskstatus SET name = 'Accepted custom status' WHERE position = 0")
+    with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
+        preferences = app.get("/api/workspace/preferences").json()["preferences"]
+        statuses = app.get("/api/tasks/statuses").json()
+    with pytest.raises(RuntimeError, match="bootstrap"):
+        import_snapshot(snapshot, pg_engine.url, preferences=preferences, stopped_synthetic=True)
+    with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
+        assert app.get("/api/tasks/statuses").json() == statuses
+
+
+def test_backup_refuses_unaccounted_target_tables(pg_engine, tmp_path):
+    from cryptography.fernet import Fernet
+
+    from timetrace.db.hosted_migrate import migrate_hosted
+    from timetrace.db.hosted_rehearsal import backup_postgres
+
+    migrate_hosted(pg_engine.url)
+    with pg_engine.begin() as conn:
+        conn.exec_driver_sql("CREATE TABLE unaccounted (id varchar PRIMARY KEY)")
+    key = tmp_path / "backup.key"
+    key.write_bytes(Fernet.generate_key())
+    key.chmod(0o600)
+    with pytest.raises(RuntimeError, match="inventory"):
+        backup_postgres(pg_engine.url, tmp_path / "refused.enc", key, stopped_synthetic=True)
+    assert not (tmp_path / "refused.enc").exists()
