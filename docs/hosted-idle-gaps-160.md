@@ -77,12 +77,54 @@ timer browser opt-in and second-server restore cases were skipped; those are not
 The existing `test_closed_focus_page_and_replacement_process_never_replay_retained_pause` executed.
 Warnings include existing Alembic/SQLite deprecations and one Pydantic `if-match` metadata warning.
 Build, TypeScript, **90 frontend tests**, generated-client check, scoped Ruff/format and whitespace
-checks passed. Local logs are under `.scratch/ticket-160/` (untracked, no database content).
+checks passed. Original synthetic diagnostics were moved out of the checkout into a private temporary
+directory during the P1 repair below; no untracked ticket scratch remains in the worktree.
 
 No full-suite blocking run is part of this ticket; one early combined focused invocation was
 interrupted by the command's 120-second limit, and is not reported as passing. It was replaced by
 the completed invocation above. The integration branch tip was checked/merged in this feature
 branch only (already an ancestor at `3e8b71252fc0a3aa0e5eb0c1f377b20f7f01a5c7`).
+
+## Independent-review P1: explicit retry of an uncommitted gap decision
+
+The initial implementation stranded a browser journal when `/resolve` did not commit: receipt GET
+returned 404, correctly retaining the uncertain request, but the hosted presenter omitted **Retry
+same operation**. The browser could not explicitly finish recovery after reload/process replacement.
+
+The repair adds only `resolve` to the hosted retry URL allowlist in `ActiveTimers`. It reuses the
+existing button and controller's saved-request retry; operation ID, expected revision, timer URL,
+gap ID and decision remain exactly unchanged in the submitted JSON payload. No controller, backend, receipt
+schema, automatic retry or other hosted operation policy changes. An uncertain request remains
+blocked from new actions; a finalized receipt still settles by GET without repeating the POST.
+
+`test_built_gap_recovery_reuses_exact_saved_operation[request-claim-600]` first failed against
+`cdca7da6`: an actually aborted browser POST was never forwarded, the real recovery-button GET
+confirmed 404, and a real backend replacement/reload retained the journal but could not find **Retry
+same operation**. This is the P1 product red, not a simulated successful save or fake receipt.
+
+Four new built React/FastAPI/restricted-role PostgreSQL browser cases now cover claim/discard at
+both transport boundaries: request loss before commit, and response loss after `route.fetch()` lets
+the real server commit. Fixtures use the same actual migrated synthetic SQLite snapshot/import.
+Each checks no automatic POST across replacement/reload. Uncommitted cases explicitly click Retry
+and verify the whole original payload is reused; committed cases recover the finalized result by
+GET only. Both verify one revision increment, exact final receipt, no duplicate buffered segment,
+continued pause, unchanged other running timer, stale rejection and Stop/replay with exactly one
+600-second recorded interval for Claim or none for Discard. Only transport loss is injected; receipt
+lookups, retries, persisted state and completed-work readbacks are real.
+
+The first post-repair browser invocation completed **4 passed, 16 deselected, 8 warnings in 113.22s**;
+the surrounding build-plus-test shell hit its 120-second limit after that complete pytest summary.
+The final complete scoped invocation, with `TIMETRACE_TASK_BROWSER=1` and the own disposable
+PostgreSQL URL, passed **20/20, zero skipped, 37 warnings in 261.52s**, exit 0:
+`.venv/bin/python -P -m pytest -q tests/test_hosted_idle_gaps_160.py`.
+This includes all six browser workflows, SQLite parity, stale/concurrent/replay/rollback and
+file-era guard cases. Warnings were Alembic/SQLite deprecations and one Pydantic `tag_contains`
+metadata warning. Separate existing SQLite idle-gap and hosted unsupported-control regressions
+passed **2/2** (`test_idle_gaps_are_independent_and_end_at_return_not_review` and
+`test_hosted_timer_unsupported_controls_stay_absent_and_plan_start_refuses`).
+Frontend tests passed **90/90**, shared timer-controller Node regressions **7/7**, and build,
+TypeScript, scoped Ruff/format and whitespace checks passed. No full suite, cloud, issue, push or
+integration branch operation accompanies this repair.
 
 ## Remaining gates
 

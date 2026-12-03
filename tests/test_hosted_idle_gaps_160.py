@@ -426,3 +426,112 @@ def test_retained_uncertain_or_unreturned_gap_is_not_claimed(imported_gap, pg_en
         assert app.get(f"/timers/{TIMER_ID}").json() == before
         assert app.get("/operations/uncertain").status_code == 404
         assert work_count(app) == 0
+
+
+@pytest.mark.parametrize("decision,expected_seconds", [("claim", 600), ("discard", 0)])
+@pytest.mark.parametrize("loss", ["request", "response"])
+def test_built_gap_recovery_reuses_exact_saved_operation(imported_gap, tmp_path, decision, expected_seconds, loss):
+    import httpx
+    from hosted_task_browser_support import hosted_task_browser
+
+    with hosted_task_browser(imported_gap, tmp_path) as (page, origin, restart):
+        path = f"/timers/{TIMER_ID}/resolve"
+        target = origin + path
+        writes, errors, failures, lost = [], [], [], []
+        page.on(
+            "request",
+            lambda request: (
+                writes.append((request.url, request.post_data_json)) if request.method not in {"GET", "HEAD"} else None
+            ),
+        )
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on(
+            "response",
+            lambda response: failures.append((response.status, response.url)) if response.status >= 400 else None,
+        )
+
+        def lose_once(route):
+            assert route.request.method == "POST"
+            assert not lost
+            # Only the transport boundary is failed: either never forward the request,
+            # or let real PostgreSQL commit before dropping its HTTP acknowledgment.
+            lost.append(route.request.post_data_json)
+            if loss == "response":
+                committed = route.fetch()
+                assert committed.status == 200, committed.text()
+            route.abort("failed")
+
+        page.route(target, lose_once)
+        page.goto(origin + "/tasks-preview")
+        page.get_by_role("heading", name="Review idle gaps", exact=True).wait_for(timeout=5000)
+        page.get_by_label("Decision for gap " + GAP_ID[-8:], exact=True).select_option(decision)
+        page.get_by_role("button", name="Apply selected decisions", exact=True).click()
+        page.get_by_text("0 selected gap decision(s) acknowledged; 1 not applied.", exact=True).wait_for()
+        page.unroute(target, lose_once)
+        assert len(writes) == len(lost) == 1
+        original = lost[0]
+        assert writes == [(target, original)]
+        assert original["expected_revision"] == 3
+        assert original["gap_id"] == GAP_ID and original["decision"] == decision
+        journal = page.evaluate("JSON.parse(sessionStorage.getItem('timetrace_timer_v2_operation'))")
+        assert journal == {"url": path, "payload": original, "outcome": "uncertain"}
+        operation_url = origin + "/operations/" + original["operation_id"]
+        if loss == "request":
+            # Confirm not-found through the actual recovery button, not a fake receipt.
+            with page.expect_response(operation_url) as lookup:
+                page.get_by_role("button", name="Check saved operation", exact=True).click()
+            assert lookup.value.status == 404
+            current = page.request.get(origin + f"/timers/{TIMER_ID}").json()
+            assert current["revision"] == 3 and current["idle_gaps"][0]["decision"] is None
+            assert current["segments"] == []
+        else:
+            # Inspect without settling the browser journal; reload must perform GET recovery.
+            receipt = page.request.get(operation_url)
+            assert receipt.status == 200 and receipt.json()["status"] == "finalized"
+        assert page.evaluate("JSON.parse(sessionStorage.getItem('timetrace_timer_v2_operation'))") == journal
+        page.goto("about:blank")
+        restart()
+        with page.expect_response(operation_url) as recovery:
+            page.goto(origin + "/tasks-preview")
+        assert recovery.value.status == (404 if loss == "request" else 200)
+        page.get_by_role("heading", name="Active timers", exact=True).wait_for()
+        assert writes == [(target, original)]  # Replacement/reload never retries a POST.
+        if loss == "request":
+            assert page.evaluate("JSON.parse(sessionStorage.getItem('timetrace_timer_v2_operation'))") == journal
+            retry = page.get_by_role("button", name="Retry same operation", exact=True)
+            retry.wait_for(state="visible", timeout=5000)
+            with page.expect_response(
+                lambda response: response.request.method == "POST" and response.url == target
+            ) as saved:
+                retry.click()
+            assert saved.value.status == 200
+            assert writes == [(target, original), (target, original)]
+            expected_result = saved.value.json()
+        else:
+            expected_result = recovery.value.json()["result"]
+        page.wait_for_function("sessionStorage.getItem('timetrace_timer_v2_operation') === null")
+        assert page.get_by_role("button", name="Retry same operation", exact=True).count() == 0
+        with httpx.Client(base_url=origin) as api:
+            current = api.get(f"/timers/{TIMER_ID}").json()
+            assert current["state"] == "paused" and current["revision"] == 4
+            assert current["elapsed_seconds"] == expected_seconds
+            assert current["idle_gaps"][0]["decision"] == decision
+            assert len(current["segments"]) == (1 if decision == "claim" else 0)
+            receipt = api.get(operation_url).json()
+            assert receipt["status"] == "finalized" and receipt["result"] == expected_result
+            assert api.post(path, json=original).json() == expected_result
+            stale = api.post(path, json={**original, "operation_id": "new-stale-gap"})
+            assert stale.status_code == 409 and stale.json()["code"] == "revision_stale"
+            assert api.get("/operations/new-stale-gap").status_code == 404
+            assert work_count(api) == 0
+            other = api.get(f"/timers/{OTHER_ID}").json()
+            assert other["state"] == "running" and other["revision"] == 1 and other["idle_gaps"] == []
+            stop_payload = {"operation_id": "recovered-stop", "expected_revision": 4}
+            stopped = api.post(f"/timers/{TIMER_ID}/stop", json=stop_payload)
+            assert stopped.status_code == 200, stopped.text
+            assert api.post(f"/timers/{TIMER_ID}/stop", json=stop_payload).json() == stopped.json()
+            assert work_count(api) == (1 if decision == "claim" else 0)
+            rows = [api.get(f"/recorded-work/{identity}").json() for identity in stopped.json()["recorded_work_ids"]]
+            assert sum(row["duration_seconds"] for row in rows) == expected_seconds
+        assert all(status == 404 and url == operation_url for status, url in failures)
+        assert errors == []

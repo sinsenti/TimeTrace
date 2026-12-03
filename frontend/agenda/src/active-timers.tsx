@@ -61,7 +61,7 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
   const blocked = !state.fresh || state.pending || Boolean(state.receipt) || quick.pending || openingStop;
   const loading = !state.fresh && !state.message && !state.receipt;
   const canRetry = state.receipt?.outcome === "uncertain" && state.receipt.url &&
-    (!hostedTaskWorkspace || /^\/timers(?:\/[^/]+\/(pause|resume))?$/.test(state.receipt.url)) &&
+    (!hostedTaskWorkspace || /^\/timers(?:\/[^/]+\/(pause|resume|resolve))?$/.test(state.receipt.url)) &&
     /^(\/timers(?:\/correction-initialize)?|\/timer-focus\/(defaults|initialize)|\/timers\/[^/]+\/(pause|resume|resolve|note|idle_preference|correction|focus-action|focus-settings))$/.test(state.receipt.url);
   const hasGap = current?.idle_gaps.some(gap => !gap.decision);
   const hasInterval = current?.state === "running" ? Boolean(current.running_start) :
