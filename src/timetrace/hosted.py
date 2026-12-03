@@ -21,6 +21,7 @@ from timetrace.interfaces.api.routers.ratings import list_rating_definitions
 from timetrace.interfaces.api.routers.sessions import (
     create_recorded_work,
     get_agenda_occurrence,
+    get_legacy_agenda_entry,
     get_recorded_work,
     get_scheduled_session,
     list_agenda,
@@ -236,6 +237,9 @@ def create_hosted_app(
         app.add_api_route("/timers/{timer_id}/stop-preview", stop_preview, methods=["POST"])
         app.add_api_route("/timers/{timer_id}/stop-commit", stop_commit, methods=["POST"])
         app.include_router(workspace_router)
+        app.add_api_route(
+            "/agenda/legacy/{session_id}", get_legacy_agenda_entry, methods=["GET"], response_model=AgendaLegacyRead
+        )
         app.include_router(all_day_events_router)
         app.include_router(reviews_router)
         app.include_router(habits_router)

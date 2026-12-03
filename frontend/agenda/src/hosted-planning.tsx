@@ -52,6 +52,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const exact = useRead(readHostedEntry, JSON.stringify([context.entry, selected?.kind, version]));
   const entry = exact.read.status === "ready" ? exact.read.data : null;
   const selectedWork = entry?.kind === "recorded_work" ? entry : null;
+  const legacy = entry?.kind === "legacy_uncertain" ? entry : null;
   useEffect(() => {
     const refreshWork = () => setVersion(value => value + 1);
     window.addEventListener("timetrace:timer-mutated", refreshWork);
@@ -60,7 +61,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const hold = usePlanSafetyHold();
   const blocked = Boolean(hold.operation || hold.error);
   const plan = entry?.kind === "scheduled_session" ? entry : null;
-  const rows = data?.items.filter(row => row.kind === "recorded_work" ||
+  const rows = data?.items.filter(row => row.kind === "recorded_work" || row.kind === "legacy_uncertain" ||
     (row.kind === "scheduled_session" && !("provider_backed" in row))) ?? [];
   const title = plan ? rowTitle(plan, data?.task_titles) : "";
   function select(entry: string | null) {
@@ -76,7 +77,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   }
   function href(mode: Mode) {
     return pageHref(previewRoutes[mode].preview, {
-      date: plan ? localDay(new Date(plan.start_time)) : context.date,
+      date: entry ? localDay(new Date(entry.start_time)) : context.date,
       view: "timeGridDay", ...(context.entry ? { entry: context.entry } : {}),
     });
   }
@@ -126,7 +127,16 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       inspect={id => select(id)} /> : <LedgerEntries items={rows} titles={data.task_titles} day={context.date}
         selection={context.entry} selectedButton={selectedButton} onSelect={select} chronological
         filters={{ title: "", tag: "", note: "" }} />)}
-    {selectedWork?.kind === "recorded_work" ? <section id="entry-details" className="panel" role="region" aria-label="Recorded work details">
+    {legacy ? <section id="entry-details" className="panel" role="region" aria-label="Uncertain legacy details">
+      <h2>Uncertain legacy</h2>
+      <h3>{rowTitle(legacy, data?.task_titles)}</h3>
+      <p>{legacy.id}</p>
+      <p><WorkInterval start={legacy.start_time} end={legacy.end_time} /></p>
+      <p>Read-only imported history · Uncertain legacy is not performed work.</p>
+      {legacy.series_task_id && <p>Series task: {legacy.series_task_id} · Original occurrence: {legacy.occurrence_start}</p>}
+      {legacy.notes && <p className="notes">{legacy.notes}</p>}
+      <p><a href={href(mode === "calendar" ? "agenda" : "calendar")}>Open this entry in {mode === "calendar" ? "Agenda" : "Calendar"}</a></p>
+    </section> : selectedWork?.kind === "recorded_work" ? <section id="entry-details" className="panel" role="region" aria-label="Recorded work details">
       <h2>Recorded work</h2>
       <h3>{rowTitle(selectedWork, data?.task_titles)}</h3>
       <p>{selectedWork.id}</p>
@@ -150,7 +160,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
         <button disabled={blocked} onClick={event => setIntent({ action: "remove", launcher: event.currentTarget, plan })}>Remove schedule</button>
         <button disabled={work.recordingBlocked} onClick={() => work.recordFromPlan?.(plan, title)}>Record work from this plan</button>
       </>}
-      {!context.entry && <p>Select a native plan or recorded interval to inspect it.</p>}
+      {!context.entry && <p>Select a native plan, recorded interval or uncertain legacy entry to inspect it.</p>}
     </section>}
     {workIntent && <WorkInspectorEditor intent={workIntent} onClose={() => setWorkIntent(undefined)} onChanged={(_message, id) => {
       if (id) select(id); setVersion(value => value + 1);

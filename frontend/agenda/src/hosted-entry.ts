@@ -15,9 +15,18 @@ export async function readHostedEntry(key: string, signal: AbortSignal) {
     : await client.GET("/scheduled-sessions/{plan_id}", {
       signal, cache: "no-store", params: { path: { plan_id: id } },
     });
-  // Only an absent persisted plan can instead be an exact work identity. A failed
-  // read, malformed response or virtual anchor must not be relabeled as work.
-  if (!occurrence && response.status === 404) return workApi.readWork(id, signal);
+  // Only genuinely absent identities allow fallback; errors never relabel history as work.
+  if (!occurrence && response.status === 404) {
+    const legacy = await client.GET("/agenda/legacy/{session_id}", {
+      signal, cache: "no-store", params: { path: { session_id: id } },
+    });
+    if (legacy.response.status === 404) return workApi.readWork(id, signal);
+    if (!legacy.response.ok || !legacy.data || legacy.data.kind !== "legacy_uncertain" || legacy.data.id !== id) {
+      throw Error("Uncertain legacy entry unavailable.");
+    }
+    return legacy.data;
+  }
+  if (occurrence && response.ok && data?.kind === "legacy_uncertain") return data;
   if (!response.ok || !data || data.kind !== "scheduled_session" || "provider_backed" in data ||
       (!occurrence && data.id !== id) || (!data.is_virtual && !isSavedPlan(data))) {
     throw Error("Native entry unavailable.");

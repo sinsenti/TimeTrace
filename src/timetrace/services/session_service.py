@@ -469,6 +469,19 @@ class SessionService:
         # Immutable correction/operation/AI audit snapshots are deliberately retained.
         self.db.delete(row)
 
+    def get_legacy_agenda_entry(self, session_id: str) -> AgendaLegacyRead:
+        """Read exact uncertain history without treating it as a plan or performed work."""
+        with planning_read_snapshot(self.db) as reader:
+            row = reader.get(SessionModel, session_id)
+            if row is None or row.kind != "legacy_uncertain":
+                raise EntityNotFoundError("Uncertain legacy", session_id)
+            exception = reader.exec(
+                select(RecurrenceException)
+                .where(RecurrenceException.session_id == session_id)
+                .order_by(RecurrenceException.id)
+            ).first()
+            return SessionService(reader)._read_agenda_session(row, exception)
+
     def get_recorded_work(self, work_id: str) -> AgendaRecordedWorkRead:
         row = self.db.get(SessionModel, work_id)
         if row is None or row.kind != "recorded_work":

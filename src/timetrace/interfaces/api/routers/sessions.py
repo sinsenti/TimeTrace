@@ -155,6 +155,11 @@ def get_recorded_work(work_id: str, db: DBSession = Depends(get_session)):
     return SessionService(db).get_recorded_work(work_id)
 
 
+@router.get("/agenda/legacy/{session_id}", response_model=AgendaLegacyRead)
+def get_legacy_agenda_entry(session_id: str, db: DBSession = Depends(get_session)):
+    return SessionService(db).get_legacy_agenda_entry(session_id)
+
+
 @router.get("/agenda", response_model=AgendaRead)
 def list_agenda(
     start: datetime,

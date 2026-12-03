@@ -65,29 +65,27 @@ def init_db() -> None:
     run_migrations()
 
 
-def lock_sqlite_writer(db: Session) -> None:
-    # A zero-row UPDATE acquires the SQLite writer lock even in a session with prior reads.
-    # Re-read ORM state after locking so guards and writes see the same committed graph.
+def _reserve_workspace_writer(db: Session) -> None:
+    """Reserve the dialect's writer, then refresh guards against the committed graph."""
     if db.get_bind().dialect.name == "postgresql":
         from timetrace.db.postgres_timer_store import PostgresTimerStore
 
         PostgresTimerStore(db).reserve()
     else:
+        # A zero-row UPDATE acquires SQLite's writer lock even after prior reads.
         db.execute(text("UPDATE task SET id = id WHERE 0"))
     db.flush()
     db.expire_all()
 
 
+def lock_sqlite_writer(db: Session) -> None:
+    """Compatibility entrypoint for domain writers on SQLite and hosted PostgreSQL."""
+    _reserve_workspace_writer(db)
+
+
 def lock_planning_writer(db: Session) -> None:
     """Serialize native plan writes with hosted timer mutations, or the local writer."""
-    if db.get_bind().dialect.name == "postgresql":
-        from timetrace.db.postgres_timer_store import PostgresTimerStore
-
-        PostgresTimerStore(db).reserve()
-        db.flush()
-        db.expire_all()
-    else:
-        lock_sqlite_writer(db)
+    _reserve_workspace_writer(db)
 
 
 @contextmanager

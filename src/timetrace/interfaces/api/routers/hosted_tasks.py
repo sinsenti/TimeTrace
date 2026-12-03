@@ -6,7 +6,6 @@ from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, text
 
-from timetrace.core.exceptions import EntityNotFoundError
 from timetrace.db.models import Task, TaskStatus
 from timetrace.db.postgres_timer_store import PostgresTimerStore
 from timetrace.interfaces.api.schemas import (
@@ -19,7 +18,6 @@ from timetrace.interfaces.api.schemas import (
     TaskUpdate,
     TaskWithPolicyResponse,
 )
-from timetrace.interfaces.api.utils import ensure_utc
 from timetrace.services.hosted_task_service import HostedTaskService
 
 
@@ -112,11 +110,7 @@ def install_hosted_tasks(app: FastAPI, engine: Engine) -> None:
 
     @app.get("/api/tasks/{task_id}", response_model=Task)
     def task(task_id: str, response: Response, db: Session = dependency):
-        row = db.get(Task, task_id)
-        if row is None:
-            raise EntityNotFoundError("Task", task_id)
-        saved = row.model_copy(update={"created_at": ensure_utc(row.created_at), "due_date": ensure_utc(row.due_date)})
-        return receipt(db, response, saved)
+        return receipt(db, response, HostedTaskService(db).get_task_detail(task_id))
 
     @app.put("/api/tasks/{task_id}", response_model=TaskWithPolicyResponse)
     def update_task(

@@ -18,6 +18,12 @@ from timetrace.services.task_service import TaskService, apply_quick_task_syntax
 
 
 class HostedTaskService(TaskService):
+    def get_task_detail(self, task_id: str) -> Task:
+        row = self.db.get(Task, task_id)
+        if row is None:
+            raise EntityNotFoundError("Task", task_id)
+        return row.model_copy(update={"created_at": ensure_utc(row.created_at), "due_date": ensure_utc(row.due_date)})
+
     def revision(self) -> str:
         """Conservative workspace token, not a per-field merge or durable operation receipt."""
         # Generated launcher arrays are derived from title, not native workspace

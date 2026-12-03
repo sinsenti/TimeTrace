@@ -40,6 +40,7 @@ def export():
         "/api/workspace/capabilities": ("get",),
         "/api/workspace/preferences": ("get", "put"),
         "/agenda": ("get",),
+        "/agenda/legacy/{session_id}": ("get",),
         "/all-day-events": ("get", "post"),
         "/all-day-events/{occurrence_id}/change": ("post",),
         "/habits": ("get", "post"),
