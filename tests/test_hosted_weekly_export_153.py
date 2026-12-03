@@ -9,7 +9,7 @@ from test_hosted_reviews_148 import review_runtime_url as review_runtime_url
 from test_hosted_task_create import task_runtime_url as task_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
 
-from timetrace.db.models import ScheduledSession, Task
+from timetrace.db.models import GoalReportingContext, ScheduledSession, Task
 from timetrace.db.models import Session as Work
 from timetrace.hosted import create_hosted_app
 
@@ -17,6 +17,26 @@ from timetrace.hosted import create_hosted_app
 @pytest.fixture
 def weekly_fixture(pg_engine, review_runtime_url):
     with Session(pg_engine) as db:
+        db.add_all(
+            [
+                GoalReportingContext(
+                    revision=1,
+                    timezone="America/New_York",
+                    first_day_of_week=0,
+                    effective_at="1999-01-03T05:00:00+00:00",
+                    effective_day_start="1999-01-03",
+                    effective_week_start="1999-01-03",
+                ),
+                GoalReportingContext(
+                    revision=2,
+                    timezone="America/Los_Angeles",
+                    first_day_of_week=1,
+                    effective_at="2020-01-06T08:00:00+00:00",
+                    effective_day_start="2020-01-06",
+                    effective_week_start="2020-01-06",
+                ),
+            ]
+        )
         task = Task(title="Weekly field evidence", estimated_minutes=60)
         db.add(task)
         db.flush()
@@ -25,29 +45,53 @@ def weekly_fixture(pg_engine, review_runtime_url):
             ("2000-04-02T06:00", "2000-04-02T08:00", task.id),
             ("2000-04-09T04:00", "2000-04-09T05:00", None),
         ]:
-            db.add(Work(kind="recorded_work", provenance="manual", task_id=task_id,
-                        start_time=datetime.fromisoformat(start), end_time=datetime.fromisoformat(end),
-                        duration_seconds=(datetime.fromisoformat(end)-datetime.fromisoformat(start)).total_seconds(),
-                        notes="Exact saved evidence"))
-        db.add(ScheduledSession(task_id=task.id, original_start=datetime(2000, 4, 2, 9),
-                                original_end=datetime(2000, 4, 2, 10), start_time=datetime(2000, 4, 2, 10),
-                                end_time=datetime(2000, 4, 2, 11)))
+            db.add(
+                Work(
+                    kind="recorded_work",
+                    provenance="manual",
+                    task_id=task_id,
+                    start_time=datetime.fromisoformat(start),
+                    end_time=datetime.fromisoformat(end),
+                    duration_seconds=(datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds(),
+                    notes="Exact saved evidence",
+                )
+            )
+        db.add(
+            ScheduledSession(
+                task_id=task.id,
+                original_start=datetime(2000, 4, 2, 9),
+                original_end=datetime(2000, 4, 2, 10),
+                start_time=datetime(2000, 4, 2, 10),
+                end_time=datetime(2000, 4, 2, 11),
+            )
+        )
         db.commit()
         return review_runtime_url, task.id
 
 
 def test_exact_dst_week_and_saved_review_survive_replacement(weekly_fixture):
     url, task_id = weekly_fixture
-    params = {"week_start": "2000-04-03", "timezone": "America/New_York", "first_day_of_week": 0}
+    params = {"week_start": "2000-04-03", "timezone": "America/New_York", "first_day_of_week": 0, "context_revision": 1}
     for replacement in (False, True):
         with TestClient(create_hosted_app(url, workspace_ui=True)) as app:
             response = app.get("/weekly-review", params=params)
             assert response.status_code == 200, response.text
             week = response.json()
             assert (week["week_start"], week["week_end"]) == ("2000-04-02", "2000-04-08")
-            assert [week[key]["total"] for key in ("summed_recorded_work", "elapsed_recorded_time",
-                    "recorded_task_time", "taskless_summed_recorded_work")] == [4, 3, 2, 2]
+            assert [
+                week[key]["total"]
+                for key in (
+                    "summed_recorded_work",
+                    "elapsed_recorded_time",
+                    "recorded_task_time",
+                    "taskless_summed_recorded_work",
+                )
+            ] == [4, 3, 2, 2]
             assert week["daily"]["meta"]["range_end_utc"].startswith("2000-04-09T04:00:00")
+            assert week["context_revision"] == 1
+            unavailable = app.get("/weekly-review", params={**params, "context_revision": 2}).json()
+            assert unavailable["available"] is False
+            assert unavailable["summed_recorded_work"]["total"] is None
             assert week["daily"]["meta"]["truncated"] is False
             assert len(week["plans"]) == 1
             assert week["plans"][0]["original_start"].startswith("2000-04-02T09:00")
@@ -55,7 +99,10 @@ def test_exact_dst_week_and_saved_review_survive_replacement(weekly_fixture):
                 saved = app.post("/api/task-reviews", json={"task_id": task_id, "what_went_well": "Kept evidence"})
                 assert saved.status_code == 201, saved.text
             assert app.get(f"/api/task-reviews/{task_id}").json()["what_went_well"] == "Kept evidence"
-            exported = app.get("/api/agenda/export", params={"mode": "all_date_range", "start_date": "2000-04-02", "end_date": "2000-04-02"})
+            exported = app.get(
+                "/api/agenda/export",
+                params={"mode": "all_date_range", "start_date": "2000-04-02", "end_date": "2000-04-02"},
+            )
             assert exported.status_code == 200, exported.text
             assert "Sessions Log (2 entries)" in exported.text
             assert exported.text.count("Exact saved evidence") == 2
@@ -69,3 +116,63 @@ def test_weekly_and_export_remain_absent_from_api_only(review_runtime_url):
     with TestClient(create_hosted_app(review_runtime_url)) as app:
         for path in ("/weekly-review", "/weekly-review-preview", "/api/agenda/export"):
             assert app.get(path).status_code == 404
+
+
+def test_large_saved_cohort_is_not_false_truncation(weekly_fixture, pg_engine):
+    url, task_id = weekly_fixture
+    with Session(pg_engine) as db:
+        db.add_all(
+            [
+                Work(
+                    kind="recorded_work",
+                    provenance="manual",
+                    task_id=task_id,
+                    start_time=datetime(2000, 4, 3, 12),
+                    end_time=datetime(2000, 4, 3, 13),
+                    duration_seconds=3600,
+                )
+                for _ in range(201)
+            ]
+        )
+        db.commit()
+    with TestClient(create_hosted_app(url, workspace_ui=True)) as app:
+        response = app.get(
+            "/weekly-review",
+            params={"week_start": "2000-04-02", "timezone": "America/New_York", "first_day_of_week": 0},
+        )
+        assert response.status_code == 200, response.text
+        week = response.json()
+        assert week["summed_recorded_work"]["total"] == 205
+        assert week["elapsed_recorded_time"]["total"] == 4
+        assert week["recorded_task_time"]["total"] == 3
+        assert week["daily"]["row_count"] == 2
+        assert week["tasks"]["row_count"] == 1
+        assert all(week[key]["meta"]["truncated"] is False for key in ("daily", "tasks", "summed_recorded_work"))
+
+
+def test_projected_agenda_is_read_only_and_discloses_display_limit(review_runtime_url, pg_engine):
+    from datetime import UTC, timedelta
+
+    start = datetime.now(UTC).replace(tzinfo=None, microsecond=0) + timedelta(days=3)
+    with Session(pg_engine) as db:
+        task = Task(
+            title="Projected field round",
+            is_recurring=True,
+            recurrence_rule="daily",
+            recurrence_rrule="FREQ=DAILY;COUNT=20",
+            recurrence_dtstart=start,
+            recurrence_timezone="UTC",
+            recurrence_duration_minutes=30,
+        )
+        db.add(task)
+        db.commit()
+    with TestClient(create_hosted_app(review_runtime_url, workspace_ui=True)) as app:
+        params = {"start": start.isoformat() + "Z", "end": (start + timedelta(days=21)).isoformat() + "Z"}
+        before = app.get("/agenda", params=params).json()["items"]
+        assert len(before) == 20
+        assert all(row["is_virtual"] for row in before)
+        response = app.get("/api/agenda/export?mode=sessions")
+        assert response.status_code == 200, response.text
+        assert response.text.count("PROJECTED OCCURRENCE") == 15
+        assert "Showing 15 of 20 upcoming entries" in response.text
+        assert app.get("/agenda", params=params).json()["items"] == before

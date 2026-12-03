@@ -20,7 +20,7 @@ declare global {
 export function PreviewNavigation({ page, links }: { page: PreviewPage; links: PreviewLink[] }) {
   const { label } = previewRoutes[page];
   const availableLinks = hostedNativePlanning ? links
-    .filter(link => ["Tasks", "Agenda", "Calendar", "Revision", "Habits", "Focus & goals", "Statistics", "Preferences"].includes(link.label))
+    .filter(link => ["Tasks", "Agenda", "Calendar", "Revision", "Habits", "Focus & goals", "Statistics", "Weekly review", "Preferences"].includes(link.label))
     .map(link => {
       if (link.label !== "Calendar") return link;
       // Top-level navigation uses saved defaults; explicit plan/day handoffs keep their own view.

@@ -75,6 +75,12 @@ def habits_redirect(request: Request):
     return _workspace_redirect(request, "/habits-preview")
 
 
+@router.get("/weekly-review-view")
+def weekly_redirect(request: Request):
+    return _workspace_redirect(request, "/weekly-review-preview")
+
+
+@router.get("/weekly-review-preview")
 @router.get("/stats-preview")
 @router.get("/timer-settings-preview")
 @router.get("/habits-preview")

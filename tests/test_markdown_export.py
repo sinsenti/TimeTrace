@@ -180,3 +180,23 @@ def test_markdown_agenda_labels_typed_plans_and_cannot_import_them_as_work(clien
     response = client.post("/markdown/import", content=agenda, headers={"Content-Type": "text/plain"})
     assert response.status_code == 400, response.text
     assert client.get("/sessions").json() == []
+
+
+def test_calendar_agenda_discloses_existing_upcoming_display_limit(client):
+    start = datetime.now(UTC).replace(microsecond=0) + timedelta(days=3)
+    created = client.post(
+        "/api/tasks",
+        json={
+            "title": "Upcoming field rounds",
+            "is_recurring": True,
+            "recurrence_rrule": "FREQ=DAILY;COUNT=20",
+            "recurrence_dtstart": start.isoformat(),
+            "recurrence_duration_minutes": 30,
+            "recurrence_timezone": "UTC",
+        },
+    )
+    assert created.status_code == 201, created.text
+    response = client.get("/api/agenda/export?mode=sessions")
+    assert response.status_code == 200
+    assert response.text.count("PROJECTED OCCURRENCE") == 15
+    assert "Showing 15 of 20 upcoming entries" in response.text

@@ -93,6 +93,10 @@ def lock_planning_writer(db: Session) -> None:
 @contextmanager
 def sqlite_read_snapshot(db: Session) -> Iterator[Session]:
     """Read one SQLite snapshot without flushing or taking ownership of the caller's transaction."""
+    if db.get_bind().dialect.name == "postgresql":
+        with planning_read_snapshot(db) as reader:
+            yield reader
+        return
     connection = db.connection()
     # SQLAlchemy autobegin is logical: in sqlite3's legacy mode a SELECT does not
     # start a database transaction. Join an actual transaction if the caller has one.
@@ -115,6 +119,9 @@ def sqlite_read_snapshot(db: Session) -> Iterator[Session]:
 def planning_read_snapshot(db: Session) -> Iterator[Session]:
     """Take a bounded workspace read snapshot on the daemon or hosted database."""
     if db.get_bind().dialect.name == "postgresql":
+        if db.in_transaction():
+            yield db
+            return
         with db.begin():
             db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
             yield db

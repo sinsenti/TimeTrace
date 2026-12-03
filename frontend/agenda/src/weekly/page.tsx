@@ -1,3 +1,4 @@
+import { hostedWorkspace } from "../hosted-workspace";
 import { currentReportingContext } from "../reporting-context";
 import { useEffect, useRef, useState } from "react";
 import { ActiveTimers } from "../active-timers";
@@ -118,7 +119,7 @@ function WeeklyReview() {
         {read.status === "failed" && <p role="alert">Weekly evidence unavailable. Refresh retries the read only; no review or settings were submitted.</p>}
       </section>
       <AgendaFocus />
-      <AgendaAssignment />
+      {!hostedWorkspace && <AgendaAssignment />}
       {report && <Evidence report={report} focused={selection.focused} returnTo={pageHref(route.preview, parameters(scope))} onToggleView={() => {
         toggleView();
         topToggle.current?.focus();

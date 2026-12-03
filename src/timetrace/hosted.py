@@ -173,9 +173,13 @@ def create_hosted_app(
     if workspace_ui:
         from timetrace.interfaces.api.routers import timers as focus_routes
         from timetrace.interfaces.api.routers.all_day_events import router as all_day_events_router
-        from timetrace.interfaces.api.routers.analytics import get_analytics_capabilities, run_analytics_query_batch
+        from timetrace.interfaces.api.routers.analytics import (
+            export_agenda_briefing,
+            get_analytics_capabilities,
+            run_analytics_query_batch,
+        )
         from timetrace.interfaces.api.routers.dashboards import router as dashboards_router
-        from timetrace.interfaces.api.routers.goals import change_reporting_context, reporting_context
+        from timetrace.interfaces.api.routers.goals import change_reporting_context, reporting_context, weekly_review
         from timetrace.interfaces.api.routers.goals import router as goals_router
         from timetrace.interfaces.api.routers.habits import router as habits_router
         from timetrace.interfaces.api.routers.hosted_reviews import router as reviews_router
@@ -213,6 +217,8 @@ def create_hosted_app(
             return TimerNotificationService(db).list_notices()
 
         app.include_router(goals_router)
+        app.add_api_route("/weekly-review", weekly_review, methods=["GET"])
+        app.add_api_route("/api/agenda/export", export_agenda_briefing, methods=["GET"])
         app.add_api_route("/goal-reporting-context", reporting_context, methods=["GET"])
         app.add_api_route("/goal-reporting-context", change_reporting_context, methods=["PUT"])
         app.add_api_route("/recorded-work/{work_id}/association-preview", association_preview, methods=["POST"])

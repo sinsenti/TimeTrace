@@ -4,6 +4,7 @@ import { WorkInterval } from "./work-fields";
 import { ActiveTimers } from "./active-timers";
 import { TaskToTime } from "./task-to-time";
 import { LocalEventList, useLocalEvents } from "./all-day-events";
+import { CalendarMarkdownExport } from "./calendar/markdown-export";
 import { CalendarGrid } from "./calendar/schedule";
 import { calendarReadKey, readCalendar } from "./calendar/data";
 import { calendarContext, calendarRange, calendarSlotMinutes, viewLabels, type CalendarView } from "./calendar/context";
@@ -101,6 +102,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       }}>Plan session</button>
       <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
       <button type="button" onClick={() => refresh()}>Refresh plans</button>
+      {mode === "calendar" && <CalendarMarkdownExport />}
       <SavedWorkRecovery />
       <ManualRecordingRecovery changed={work.journalChanged} onSaved={recordingSaved} />
       {work.update && <p role="status">{work.update.message} {work.update.id && <code>{work.update.id}</code>}</p>}

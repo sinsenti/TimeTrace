@@ -516,6 +516,10 @@ class AnalyticsService:
 
             lines.extend(["", "## Upcoming"])
             if group_upcoming:
+                if len(group_upcoming) > 15:
+                    lines.append(
+                        f"Showing 15 of {len(group_upcoming)} upcoming entries; narrow the Calendar view for details."
+                    )
                 for item in sorted(group_upcoming, key=lambda x: (x["date_str"], x["start_str"]))[:15]:
                     lines.append(
                         f"- [{item['date_str']} {item['start_str']} - {item['end_str']}] {item['title']} | {item['tags']}"

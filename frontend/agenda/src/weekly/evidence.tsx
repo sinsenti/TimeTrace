@@ -1,3 +1,4 @@
+import { hostedWorkspace } from "../hosted-workspace";
 import { pageHref, previewDestination, type PreviewPage } from "../preview-routes";
 import { taskDetailHref } from "../task-detail/context";
 import type { WeeklyEvidence } from "./data";
@@ -136,10 +137,12 @@ export function Evidence({ report: d, focused, onToggleView, returnTo }: {
         <div className="weekly-links">
           <a href={destination("revision", { date: d.week_start })} target="_blank" rel="noopener">Revision notes / ratings</a>
           <a href={destination("statistics", { date: d.week_start })} target="_blank" rel="noopener">Statistics</a>
-          <a href={destination("calendar", { date: d.week_start })} target="_blank" rel="noopener">Calendar</a>
-          <a href={destination("agenda", { date: d.week_start })} target="_blank" rel="noopener">Agenda / corrections / export</a>
+          <a href={destination("calendar", { date: d.week_start })} target="_blank" rel="noopener">{hostedWorkspace ? "Calendar / Markdown export" : "Calendar"}</a>
+          <a href={destination("agenda", { date: d.week_start })} target="_blank" rel="noopener">{hostedWorkspace ? "Agenda / corrections" : "Agenda / corrections / export"}</a>
         </div>
-        <p className="muted">Agenda opens on the first day of the selected week. Use its saved-history export to choose the exact dates and entries.</p>
+        <p className="muted">{hostedWorkspace
+          ? "Calendar and Agenda open on the first day of the selected week. Use Calendar Markdown export for its existing UTC session-start range; it is not a weekly report export. Saved-work batch assignment is unavailable on hosted."
+          : "Agenda opens on the first day of the selected week. Use its saved-history export to choose the exact dates and entries."}</p>
       </section>
     </>}
     {focused && <button type="button" onClick={onToggleView}>Return to weekly overview</button>}
