@@ -1,108 +1,79 @@
-# Full-app local qualification (#156): frozen rerun handoff
+# Full-app local qualification (#156): post-#161 candidate
 
-Under [#138](https://github.com/sinsenti/TimeTrace/issues/138). **Release gate: BLOCKED.**
-The complete new-candidate suite is pending; launcher parity remains an unmet requirement.
-This receipt does not authorize Preview, Production, personal import or a new release omission.
+Under [#138](https://github.com/sinsenti/TimeTrace/issues/138).
+**Current local gate: PENDING the new immutable candidate's full results and independent review.**
+The earlier launcher gap is closed by integrated #161, not waived. No remaining required local
+product gap is established by the current smoke fixtures. This does not establish private Preview,
+Production, physical-device acceptance or permission to import personal data.
 
-## Candidate, history and evidence location
+## Revision and evidence precedence
 
-The original product candidate was `3e8b71252fc0a3aa0e5eb0c1f377b20f7f01a5c7`.
-Its complete short-TMPDIR run finished **exit 1: 1,993 passed, 4 failed, 3 skipped,
-2,904 warnings in 2,335.43s**. All old logs, XML, browser observations, fixtures and the original
-retained-gap probe remain under the private, ignored `.scratch/ticket-156/` directory.
-They are local evidence, **not publicly reachable repository attachments**.
-The earlier in-progress prose is retained verbatim at
-`resume-9b512aac/original-checkpoint.md`; its pending-run and gap-blocker statements are historical.
+| Revision / attempt | Actual result and disposition |
+| --- | --- |
+| `3e8b71252fc0a3aa0e5eb0c1f377b20f7f01a5c7` | Complete short-TMPDIR run: **1,993 passed, 4 failed, 3 skipped**, exit 1. Three stale six-link navigation assertions and one stale recording-route absence assertion; corrected in #156, not hidden. |
+| `43d6eb6ebf232160407840b57b0886be22dc5bee` | **2,017 passed, 3 skipped, 2,939 warnings in 2,497.01s**, exit 0. `final-v2` Node179/frontend90, contract/type/build/syntax/scoped checks and source/artifact hashes pass; global Ruff retains 18 matched findings. Its matrix's launcher FAIL describes that old candidate, not today's source. **This candidate is not rerun.** |
+| `c5b95624` integrated #161 | The formerly missing shared launcher now provides real schedule/recent-work/fuzzy ranking. Native/generated cache distinction, forward migration, second-server import/restore and size limits have their own [#161 receipt](../hosted-task-launcher-161.md). |
+| `6e67095530940e8292743fe3c2c48497bf3a2d0b` | Normal merge of exact `c5b95624` into this qualification branch only, preserving all #156 test repairs. No integration-branch write. |
+| New qualification commit | Exact SHA is recorded in **`.scratch/ticket-156/final-v3/candidate.sha`**. This receipt and one stale exclusion assertion are the only new tracked changes after that merge. Complete rerun pending. |
 
-This qualification worktree alone was fast-forwarded to the clean integrated
-**`9b512aacb6fae3075eac79dc2e88e1d445bfa1bf`**, incorporating
-[#160 retained-gap resolution and explicit retry](../hosted-idle-gaps-160.md).
-The #156 continuation changes tests and this receipt only, not product code, contracts, grants,
-migrations or deployment configuration. Uncommitted qualification tests/evidence were preserved.
-No integration branch, issue, cloud deployment, push, provider or personal-data operation occurs.
+All original logs, XML, browser observations, metrics and probe fixtures remain under private,
+ignored `.scratch/ticket-156/`. They are **local artifacts, not public repository attachments**.
+The earlier notes remain in Git history and `resume-c5b95624/pre-161-checkpoint.md`; earlier failed
+Chromium long-socket launches, unconfigured manual-Node invocation and phone-entry probe are not
+relabeled passing. Old `final-v2` logs/matrix/manifests are preserved unchanged.
 
-The resulting qualification commit is the frozen input to `.scratch/ticket-156/final-v2.sh`.
-Its exact SHA is recorded in **`final-v2/candidate.sha`**. That new directory is separate from all
-old runs. `product.sha256`, `tests.sha256` and `build.sha256` pin the actual product, verification
-sources and rebuilt artifact; terminal checks verify all three remain unchanged. Do not edit the
-frozen sources while this invocation runs. Final results are authoritative only when the corresponding
-exit files exist, not from an interim progress line.
+## Focused validation of the new composition
 
-## Contract corrections, not weakened feature checks
+Evidence prefix: `.scratch/ticket-156/resume-c5b95624/`.
 
-The four original failures were reconciled with the actual supported composition:
+- **39 passed, zero skipped, 25 warnings in 244.54s**, exit 0 (`smoke.log/.xml/.exit`), serial:
+  paired SQLite/PostgreSQL launcher parity (14), actual 1440/390 launcher browser workflows (2),
+  forward/cache import/encrypted second-server restore/tamper checks (5), combined fresh/sibling
+  schema integration (8), timer capability witness (1), hosted all-page exclusions/outages (6),
+  SQLite all-page/fresh-plan-tags regressions (2), and representative #155 exact-history/report/
+  active-timer/finalized-receipt import/restore (1).
+- Locked frontend install, generated-client freshness, TypeScript, actual Vite build,
+  **89 frontend tests** and **179 canonical automatic Node tests** pass. #161 removes its former
+  registry-adapter unit test with that adapter; API/browser parity now tests the shared endpoint.
+- Scoped Ruff/format and whitespace pass. Global Ruff still reports **18 inherited findings**
+  plus the existing models `noqa` warning; combined output byte-matches the original baseline.
+  This is not a globally lint-clean claim or permission for unrelated cleanup.
 
-- Two Habits cases and the Tasks create/restart browser case completed their save/readback actions
-  but failed the stale assertion that navigation contains exactly six links. The integrated shell
-  also supports Statistics and Weekly Review. A literal permitted label/destination map now checks
-  the exact link set, same-origin paths and the exact current-page marker. It does not derive its
-  expected set from frontend source or merely change six to eight. Excluded controls remain absent.
-- The all-day API test expected hosted `POST /recorded-work` to be absent. [#146](../hosted-manual-recording-146.md)
-  explicitly mounts reviewed recording on `workspace_ui=True`. The enabled composition now checks
-  malformed input returns 422 with unchanged public Agenda items and zero report cohort/time before
-  and after. The default API-only composition still asserts that POST is 404. Supported recording,
-  receipt and consent coverage is not replaced by this malformed-input check.
+One additional stale assertion was found after merging #161: the timer exclusion test still
+expected `GET /api/tasks/launcher` to return 404 on an enabled workspace. `stale-red.log/.exit`
+records the actual 200-versus-404 failure. The corrected test checks the real supported suggestion's
+exact task ID/title, unchanged empty timer state and zero performed work. The default API-only
+composition still returns 404. Unsupported timer writers remain denied. No product behavior,
+capability, schema or route is changed to satisfy this test.
 
-The obsolete automatic `tests/test_tags_engine.js` read a removed legacy module, causing the inherited
-Node failure. Its intent was **a fresh session must not reuse a previously typed tag**. Equivalent
-surviving behavior is the controlled `PlanCreate`/`CalendarTagsField` owner in the default React
-Calendar, creating native scheduled sessions. The regression is now exercised through actual built
-React and a disposable SQLite daemon, at 1440px and 390px:
+The original tag-reset regression remains ported, not skipped: at both widths the real SQLite React
+Calendar types/discards a tag draft, saves a tagged plan, opens a fresh empty Tags field and saves
+an untagged plan; public exact-ID reads retain each plan's own tags. This is the surviving controlled
+`PlanCreate`/`CalendarTagsField` behavior replacing the removed legacy `tags_engine.js` module. The
+obsolete Node test was retired only after those browser actions passed; its bytes and first failed
+phone-entry invocation remain preserved in the prior evidence directory. Canonical Node uses
+nullglob so the absence of remaining automatic `test_*.js` files cannot fabricate a missing-file error.
 
-1. Type `#discarded`, cancel and explicitly discard the draft.
-2. Open a new Plan session and verify its Tags input is empty; save `#previous`.
-3. Open another new Plan session and verify Tags is empty again; save without tags.
-4. Public exact-ID reads retain the first plan's `#previous` and the second plan's empty tags.
+## New freeze and detached full qualification
 
-Only after both browser cases passed was the missing-module test retired. Its original bytes are
-also retained locally as `resume-9b512aac/retired-tags_engine.js`. This is a port to the real surviving
-UI seam, not a blanket skip or an assertion about source text. The regression requires the documented
-browser opt-in and is included in the final full run. Canonical automatic Node commands use nullglob
-because no `test_*.js` automatic file remains; the 34 `test_*.cjs` files are still run.
+The new launcher is `.scratch/ticket-156/final-v3.sh`; results use **`final-v3/` only**. It refuses
+another SHA or a dirty tree, captures `product.sha256` and `tests.sha256`, installs locked dependencies,
+builds real React and captures `build.sha256`. Terminal checks verify all three manifests, unchanged
+HEAD and a clean tree. Do not edit frozen source/tests until this invocation finishes.
 
-TDD here is verification/characterization at the approved public seams, not a claim that stale tests
-or launcher limitations were newly implemented product red/green cycles. No product behavior was
-changed to make these checks pass.
+Two **fresh independent disposable PostgreSQL 17 servers** bind only to loopback random ports.
+`{primary,restore}.{name,container,address,version}` records their exact identities. Each test migrates
+its own schema and uses its declared restricted runtime grants; migration credentials are not web
+runtime credentials. Both `TIMETRACE_SPIKE_POSTGRES_URL` and `TIMETRACE_REHEARSAL_RESTORE_URL` select
+these owned servers. Existing servers, logs and fixtures are retained, not repointed or cleaned.
 
-## Completed continuation checks
+An environment allowlist supplies private HOME/SQLite state before imports and a short private
+Chromium `/tmp/tt156-final.*` TMPDIR. No repository `.env` or personal daemon/provider settings are
+loaded. Native delivery/tracing are disabled. Synthetic SQLite idle fixtures receive idle enabled;
+hosted/browser subprocesses explicitly disable real observation. Browser traffic stays on its own
+loopback origin. `versions.txt` and `launchers.sha256` identify runtime/tool inputs.
 
-Evidence prefix: `.scratch/ticket-156/resume-9b512aac/`.
-
-| Check | Result | Receipt |
-| --- | --- | --- |
-| Locked frontend install, real Vite build, generated-client freshness and TypeScript | PASS | `npm-ci`, `build`, `contracts`, `typecheck` logs/exit files |
-| Frontend unit/contracts | PASS: **90** | `frontend-tests.log/.exit` |
-| Focused Python/API/browser selection | **36 passed / 1 failed**, 37 warnings, 223.08s | `focused.log/.exit/.xml`; the sole failure was the new phone probe not opening Calendar options before Plan session |
-| Corrected local page/tag browser cases | PASS: **2**, 44.35s | `tag-repair.log/.exit/.xml`; the phone probe now uses the real Calendar options entry; tag/save assertions are unchanged |
-| Original four stale failures | PASS on integrated source | Both Habits browser cases, Tasks create/restart browser, enabled/default all-day API test all passed in `focused.xml` |
-| #160 retained gaps and recovery | PASS: **20/20**, no skips | Includes all six real browser import/replacement/request-loss/response-loss/explicit-retry workflows in `focused.xml` |
-| Actual route inventory and all-page hosted reads/outages | PASS: **6/6** | `focused.xml` and per-case observations |
-| Canonical automatic Node | PASS: **179**, no skips | `node-canonical.log/.exit`; after equivalent React regression passed and obsolete test was retired |
-| Scoped Ruff/format and whitespace | PASS | `final-scope-lint`, `final-scope-format` receipts and `git diff --check` |
-| Global Ruff | FAIL, inherited: **18** plus existing models `noqa` warning | `ruff.stdout/.stderr/.exit`; combined output byte-matches the original candidate run; no unrelated lint cleanup |
-| Launcher parity diagnostic | Required workflow FAIL; characterization completed | `launcher-gap-probe.log/.exit`, `launcher-probe/.../launcher-gap-observations.json`; details below |
-
-Do not relabel the first focused invocation as green: its phone entry harness failed before opening
-the plan dialog. The separate corrected two-case invocation provides the actual replacement evidence.
-The old long-TMPDIR run's Chromium `SingletonSocket` launch failures and overbroad Node invocation's
-14 unconfigured manual-harness module-load failures remain preserved separately. Neither is promoted
-to executed workflow acceptance.
-
-## Full frozen rerun: isolation and durable terminal receipts
-
-The final launcher refuses a different SHA or dirty tree, starts **two new independent disposable
-PostgreSQL servers** on loopback-only random ports, and rebuilds from locked dependencies. It never
-reuses a personal DB or either original server as the second restore target. Names, container IDs,
-versions and ports are retained in `final-v2/{primary,restore}.{name,container,version,address}`.
-Per-test migrated schemas and restricted runtime roles remain the application qualification seam;
-migration credentials are not web runtime credentials. The earlier owned servers/fixtures are retained.
-
-An environment allowlist supplies private HOME/SQLite state before imports, with tracing/native
-notifications disabled. Synthetic SQLite idle fixtures receive idle enabled; browser/hosted helpers
-explicitly disable real observation. A private **short** `/tmp/tt156-final.*` Chromium TMPDIR is recorded
-in `final-v2/short-tmp.path`. No repository `.env` or provider credentials are sourced.
-
-All browser flags were enumerated directly from test source (`resume-9b512aac/browser-flags.txt`):
+All eight source-discovered browser flags are enabled, including the shared flag used by #160/#161:
 
 ```sh
 TIMETRACE_TASK_BROWSER=1 TIMETRACE_EVENT_BROWSER=1 TIMETRACE_TIMER_BROWSER=1
@@ -110,109 +81,92 @@ TIMETRACE_PLAN_BROWSER=1 TIMETRACE_HABITS_BROWSER=1 TIMETRACE_REVIEW_BROWSER=1
 TIMETRACE_STOP_BROWSER=1 TIMETRACE_PREFERENCES_BROWSER=1
 ```
 
-Both `TIMETRACE_SPIKE_POSTGRES_URL` and `TIMETRACE_REHEARSAL_RESTORE_URL` are set for actual #155
-second-server execution. `TIMETRACE_TEST_CHROME` selects installed Chromium. `versions.txt` records
-Python/Node/Chrome and image identity. The detached full command is Python safe-path mode, two workers:
+**There is no extra 10k opt-in** in the installed tests. Both representative-size files are ordinary
+collected cases and will execute. Their documented database-wide migration advisory lock requires
+serialization; running the heavy backfill beside another migration can cause unrelated five-second
+lock timeouts. Accordingly the same frozen candidate runs three non-overlapping phases:
 
-```sh
-.venv/bin/python -u -P -m pytest -vv -n 2 --dist=worksteal \
-  --basetemp=<private final-v2/pytest> --junitxml=<private final-v2/python-full.xml> tests/
-```
+1. `python-upgrade-10k`: serial `test_hosted_task_launcher_161_upgrade_limits.py` — existing 10,000-task
+   forward backfill, Unicode/typo readback, native ETag detail/edit/rename/stale checks and metrics.
+2. `python-size-10k`: serial `test_hosted_task_launcher_161_limits.py` — 10,000 tasks, 1,001 recorded
+   intervals, one current plan, repeated public ranking queries, actual candidate EXPLAIN and storage.
+3. `python-rest`: full `tests/` with **two workers**, ignoring only those two already-executed files.
+   All remaining launcher/import/migration/browser regressions and SQLite/hosted workflows run here.
 
-It has a two-hour outer timeout with terminal exit capture, not a blocking tool call. It is expected
-to collect **2,020 cases**, including the previous eight #156 cases and twenty integrated #160 cases.
-The launcher additionally runs contract freshness, typecheck, clean build, frontend/automatic Node,
-static JS syntax, scoped formatting/lint, global baseline lint, whitespace and source/artifact hashes.
-Each command has its own durable `.log`/`.exit`; global Ruff has separate stdout/stderr and a baseline
-comparison receipt. `orchestration.exit` is not a substitute for inspecting individual results.
+Every invocation uses `python -P`; full/browser output is unbuffered. Heavy phases have 30-minute
+outer limits and the remainder two hours, with durable terminal exit capture. No suite blocks a
+foreground tool call. All three raw logs/XML/exits remain distinct. `python-all.exit` aggregates their
+exit statuses; it is not the final release decision.
 
-After Python terminates, `python-full.exit/.xml/.log`, `finished.utc`, hash-check exits and
-**`workflow-matrix.json` / `matrix.log`** contain actual terminal outcomes. The matrix lists individual
-test IDs, failures, skips and per-workflow PASS/FAIL/UNRUN; it keeps physical/deployed checks UNRUN and
-the known launcher gap FAIL even if automated suites are green. An absent exit or matrix is **pending**,
-not success. The final candidate requires independent review and reconciliation of those receipts.
+`collect-all.log` captures the complete collection (expected **2,043 cases**). The terminal
+**`collection-coverage.json/.exit`** compares every collected node ID against the union of the three
+JUnit files, refusing missing/unexpected/duplicate cases. Only the three already documented
+PostgreSQL-specific Stop cases' SQLite skips are accepted; missing browser/database dependencies or
+new skips cannot silently qualify the candidate. No check is deleted by phase partitioning.
 
-## Workflow matrix: historical full execution versus new frozen run
+After all phases terminate, `workflow-matrix.json` and `matrix.log` record actual per-workflow
+PASS/FAIL/UNRUN, individual test IDs, skip reasons, command exits and collection coverage. The summary
+now derives launcher status from **executed #161 tests**, not the preserved old failing probe. Raw
+Ruff failure remains visible; exact inherited-baseline matching is checked separately. Absent terminal
+exit/matrix files mean **pending**, not success. No old-candidate suite is rerun to fill new cells.
 
-The following historical results come from the completed **3e8b7125** XML, not inherited prose.
-A PASS describes the bounded actions/readbacks listed, never exhaustive parity. **All new full-run
-cells remain UNRUN to completion until `final-v2` terminal receipts reconcile them.** Focused current
-coverage is identified separately above; it is not substituted for the new complete suite.
+## #138 workflow mapping and result boundaries
 
-| Workflow | Prior full result | Actual exercised seam/actions and limits |
+The following prior-full PASS values come from the completed `43d6eb6e` XML/matrix. They are not
+promoted to the new SHA. **The new full-run cells remain UNRUN to completion until `final-v3` terminal
+receipts reconcile them.** A passing page read is not a workflow-save substitute.
+
+| #138 target / workflow | Prior full result | Current smoke / actual evidence seam |
 | --- | --- | --- |
-| Task create/reopen | FAIL, stale nav assertion | Real create, exact values, reload and process replacement completed; corrected case now focused PASS |
-| Task management | PASS | Four desktop/mobile browser cases: properties/tags/hierarchy/statuses, completion choices, protected plans/history, competing stale editor and lost-ACK read recovery; API lock/concurrency cases too |
-| Task recurrence | PASS | Six browser cases: create/revise, custom/paused rule, moved/skipped anchors, linked history, stale draft and negative-duration refusal |
-| Native plans | PASS | Calendar/Agenda creation, original/current distinction, exact cross-view links, process replacement, stale edit and consented removal preserving work; public concurrency checks |
-| Recurring occurrences | PASS | Two browser entry modes move/resize/scope/skip and reload; API capture/skip race and receipt rollback |
-| Date-only events | FAIL, stale recording-route expectation | Two real browser zone workflows were among seven passing cases; corrected API case now focused PASS; dates remain outside performed work |
-| Timers/multiple clients | PASS | Two independent online profiles select/pause/resume and reopen after new backend PID; API competing starts/stale controls/lost responses/exact receipts |
-| Reviewed Stop | PASS; three SQLite variants SKIP | Two same-day/overnight browser workflows recover lost ACK without replay; real PG concurrency/deferred-commit variants run. Skips explicitly require PG, not missing browser flags |
-| Manual recording | PASS | Two browser workflows: consented overlap/optional link with lost ACK/restart/read-only recovery; unassigned/completed-task recording without inferred links; exact saved readback |
-| Saved corrections/association | PASS | Actual inspector adjustment/explicit attachment survive process replacement; signed API stale/replay/rollback checks preserve originals/history |
-| Task/day reviews and ratings | PASS | Two desktop/mobile browser cases save/reopen across replacement; scoped scales/ratings persist; session edits/ratings remain unavailable on hosted |
-| Habits | FAIL, stale nav assertions | Two zone cases performed dated definition/log/target/progress/restart actions before late nav assertions; both corrected cases now focused PASS |
-| Goals/caps/focus/notices | PASS | Goals/caps and explicit focus actions; actual page closure plus controlled three-hour wall-clock advance/new PID never pauses timer; uncertain receipt stays refused |
-| Preferences | PASS | Eight browser cases plus SQLite bootstrap: saved reporting/view settings, multi-client stale save, late ACK/draft ownership, failure retry and Calendar consumption |
-| Structured Statistics/exports | PASS | Five browser cases: dashboard/widget create/edit, reload/new PID, real complete JSON download/comparison, chart-context inspection, overflow/retained-SQL refusal; API attribution/DST checks |
-| Weekly Review/Markdown | PASS | Three browser cases: exact week context, task/day review destinations, reload/new PID, real Markdown downloads, real projection overflow and read-only retry |
-| Import/backup/restore/rollback | PASS: 25 cases | Actual SQLite import, encrypted restoration to second server, exact records/receipts/signing material and accepted post-switch work accounting; stale/mismatched snapshots refused |
-| Retained-gap resolution | FAIL / unsupported then | Original exact probe returned 404 for both decisions; **superseded by integrated #160 and current 20/20 focused PASS**, including explicit browser retry. Old probe is retained as historical red, not current failure |
-| All-page exclusions/bootstrap | PASS, reads only | All ten pages, desktop/mobile, stale storage/shortcut/More, capability failure. No claim that rendering proves writes |
-| Local SQLite page navigation | PASS, reads only | All ten routes at both widths without hosted bootstrap. Current focused port additionally proves fresh-plan tag persistence/reset |
-| Launcher schedule/history/fuzzy parity | FAIL / unmet requirement | Current built hosted diagnostic below; not waived by task/timer save passes |
-| Physical devices/AT/other engines/deployed owner checks | UNRUN | Not substituted by Chromium layouts, Playwright accessible clicks, source inspection or a new tab |
+| Tasks: create, properties, tags, subtasks, statuses, completion/deletion guards (1–2) | PASS | Integrated schema/cache/identity checks pass; complete board edit/concurrency/lost-ACK flows are in the new full remainder. |
+| Task-to-time discovery | Historical FAIL / gap then | **PASS** paired API and both built browser widths: schedule/recent union-work ordering, labeled fuzzy results, no fuzzy Enter auto-start, explicit Start, exact receipt, independent paused selection and new backend PID. |
+| Agenda/Calendar plans, originals, recurrence and date-only events (3–6) | PASS | All page reads and projection ranking/exception context pass; create/edit/remove/cross-view persisted workflows remain separately in the full remainder. |
+| Shared timers and reviewed Stop/recovery (7–9) | PASS; three intentional SQLite variants skipped | Launcher-to-timer receipt/Pause/selection/replacement pass; retained-gap decisions/retries and same-day/overnight Stop/consent/race faults remain in the full remainder. |
+| Manual recording, corrections, explicit association (10–11) | PASS | Actual Calendar recording/overlap/optional-link/lost-ACK and saved-inspector adjustment/association workflows run in the full remainder, not inferred from page loads. |
+| Task/day reviews and ratings (12) | PASS | Page reads pass; explicit save/reload/new-PID/scoped-rating cases remain in full. Session editing/ratings are not this story's task/day requirement. |
+| Habits and dated progress (13) | PASS | Page reads pass; both zone-specific log/target/progress/restart workflows remain in full. |
+| Goals/caps, supported focus/in-app notices (14) | PASS | Page reads pass; explicit actions, real page closure/controlled three-hour elapsed time/new PID and receipt barriers remain in full. No unattended/OS behavior is inferred. |
+| Saved Preferences (15) | PASS | Bootstrap, all-page outages and local non-hosted shell pass; saves/stale-client/late-ACK/reload/Calendar consumption run separately in full. |
+| Structured dashboards/comparisons/exports (16) | PASS | Page reads pass; actual widget edits, complete JSON downloads, report inspection, attribution/DST and retained-SQL refusal remain in full. |
+| Weekly Review/Calendar Markdown (17) | PASS | Page reads pass; exact-week task/day review destinations, real downloads and real overflow/retry remain in full. |
+| Explicit unavailable features (18 / E1–E4/E6) | PASS, bounded | Current route-table and all-ten-page checks pass at 1440/390 with stale storage, shortcut, More and capability failure; retained-data/indirect SQL cases remain separately in full. |
+| Private desktop/phone hosting (19) | UNRUN | Loopback/browser layouts are not deployed authentication/denial or physical devices. #157 remains required. |
+| Synthetic migration/import/encrypted restore/rollback (20) | PASS: 25 #155 cases | Current native-history/receipt/report import/second-server restore and five #161 cache migration/tamper checks pass. Both 10k phases and the full #155 selection remain in final-v3. |
+| One final verified candidate (21) | Previous SHA checked, superseded | New SHA has focused validation only until detached terminal results/review; no partial owner decision or Preview claim. |
 
-## All ten pages and E1–E8 boundary
+## Exclusions, parity limits and next gates
 
-The hosted and SQLite page probes visit Calendar, Agenda, Tasks, exact task details, Statistics,
-Habits, Revision, Focus & goals, Preferences and Weekly Review. At 1440px and 390px, normal hosted
-visits record no page errors, failed HTTP responses or deferred requests. Stale storage,
-Ctrl+Shift+A and mobile More cannot expose Google/Assistant/SQL/OS controls. Each page also fails
-closed under an explicitly fake capability 503: exactly that response fails, no Preferences read
-or write occurs, and no page error is observed. Existing #154 tests separately cover missing and
-contradictory capabilities, aliases and Back/Forward/reload. These are not transient-frame/a11y proofs.
+All ten `preview-routes.ts` destinations are exercised: Calendar, Agenda, Tasks, exact task details,
+Statistics, Habits, Revision, Focus & goals, Preferences and Weekly Review. Normal hosted visits check
+hidden accessible controls and network traffic, with zero page errors/failed HTTP responses/deferred
+requests. Every page fails closed under an explicitly fake capability 503 without Preferences reads
+or writes; that expected response is the only HTTP failure. Existing #154 cases separately exercise
+missing/contradictory capabilities, aliases and Back/Forward/reload. SQLite visits reject hosted
+bootstrap and verify fresh-plan tag persistence, not all local saves.
 
-On current integrated source the actual route inventory, including schema-hidden registrations,
-contains **115 hosted method/path entries versus 248 daemon entries**. All **107** entries from the
-deferred Google/Assistant/SQL/legacy timer/idle/native claim-result families are absent/404/no-store,
-with SQL off and local SQL opt-in on; native task create/read still succeeds. The new #160 resolve
-route is supported, not misclassified as deferred. Representative valid bodies and retained/indirect
-SQL dispatch remain separate #154/#152 checks. Route absence alone is not instrumentation of every
-possible side effect or an authentication check.
+The current actual route inventory includes the supported #161 launcher and #160 resolver; all
+**107 deferred method/path entries** remain absent/404/no-store with local SQL off and opted in.
+Healthy native task creation/read establishes that this is not denial against a disabled app. E4
+retained SQL/indirect dispatch and E5 closed-page/timer recovery are separate real tests, not proved
+by a route count. E7 retains local SQLite/provider-fake/sandbox regressions. All-page checks are not
+transient-frame, exhaustive focusability or accessibility certification.
 
-E1–E3/E6 have bounded current API/page evidence; E4 retained SQL/indirect dispatch and E5 elapsed
-closed-page/recovery are separate actual slice tests in the full matrix. E7 includes real SQLite
-regressions with fake Google/AI/native transports, not provider execution. **E8 is not complete**:
-private Preview aliases/auth/denial, cold functions, quotas/latency (#157), physical iPhone Safari /
-Android Chrome, AT, touch, other engines, zoom/motion/forced colors and owner acceptance remain UNRUN.
-Production/personal import remain separate #158 decisions. No owner decision is requested here.
+Scope is the agreed **#138 supported hosted workflows**, not every duplicate local editing surface.
+Local Outline/retained inspector, task-details property/hierarchy editing, active-timer notes/correction/
+Split/whole-timer Discard and Start-from-plan differ from the qualified board edits, saved-work
+corrections/associations and explicit timer controls. Approved history/protected-plan deletion guards
+are not missing permission to erase history. These differences remain visible and are **not newly
+inferred release blockers or newly accepted deferrals**. The toolbar's old recurrence-unavailable copy
+is stale despite enabled #159 controls. Any actual required contract failure must still be recorded,
+not waived by this distinction.
 
-## Remaining concrete product gap: launcher parity
+Google, Assistant, raw SQL, OS observation/native delivery, unattended focus and remote CLI retain
+[#154's explicit dispositions](hosted-release-dispositions.md). #161's generated caches impose real
+storage/write amplification; local 10k timing and EXPLAIN do **not** establish Neon quota suitability,
+remote/cold latency or production scale. Those are #157 gates, not new local product failures.
 
-The [integrated launcher contract](hosted-workspace-parity.md#shared-timer-controls-144-local-qualification-only)
-says schedule/recent-work ranking and fuzzy matching are outstanding qualification, **not an accepted
-Production omission**. They remain absent in `hosted-task-registry.ts`:
-
-- Hosted only ranks exact/prefix/literal-contains title, then priority/title/ID. Empty-search suggestions
-  do not prioritize a currently scheduled low-priority task or break ties by recent recorded work.
-- Actual restricted-role PostgreSQL/built Chromium reproduction: create **Reading**; open Tasks;
-  search **Reading** and see its Start action; replace query with **raeding** and see **No matching
-  tasks**. The local `/api/tasks/launcher?q=raeding` contract and existing tested Reading fixture return
-  a labeled fuzzy match. The hosted probe records zero page errors and real registry/status reads;
-  it creates no timer or work. Its script/log/observations are retained under `resume-9b512aac`.
-
-The characterization command exits 0 because it successfully observes the gap; its workflow result
-is explicitly **FAIL**, not accepted behavior or fuzzy qualification. Practical impact: existing local
-launcher discovery/order is lost even though literal selection and exact timer receipts work. This
-requires parent engineering disposition/follow-up before release-green; #156 does not implement,
-waive or silently defer it. Representative registry latency remains unqualified as well.
-
-Other honest differences remain: hosted Tasks lacks Outline/retained inspector; task-details property/
-hierarchy edits are read-only while board editing works; deleting tasks with saved history/plans/live
-work is refused. Active timer notes, active corrections, Split/whole-timer Discard and Start from plan are not the
-supported saved-work correction/association workflow. Task/day review passes do not enable session
-editing/ratings. The toolbar's old recurrence-unavailable copy is stale despite enabled #159 controls.
-Google, Assistant, raw SQL, OS observation/native delivery, unattended focus and remote CLI retain the
-explicit #154 dispositions. None is made successful by a render, a 404, or this receipt.
+E8 remains incomplete: private Preview aliases/auth/denial/cold functions/latency/quotas, physical
+phone Safari/Chrome, AT, real touch, other engines, zoom/motion/forced colors and owner acceptance
+are UNRUN. #157 and #158 remain separate. Finish the new terminal matrix and independent local review
+before any next release disposition; no integration write, issue operation, push, cloud/provider call,
+personal-data use or owner waiver is performed here.

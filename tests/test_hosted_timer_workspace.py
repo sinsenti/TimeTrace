@@ -352,8 +352,14 @@ def test_hosted_timer_unsupported_controls_stay_absent_and_plan_start_refuses(ti
             ).status_code
             == 404
         )
-        assert app.get("/api/tasks/launcher").status_code == 404
+        launcher = app.get("/api/tasks/launcher")
+        assert launcher.status_code == 200, launcher.text
+        assert [(row["id"], row["title"]) for row in launcher.json()["suggestions"]] == [(task["id"], "Unlinked only")]
+        assert app.get("/timers").json()["timers"] == []
+        assert work_count(app) == 0
         assert app.get("/agenda-preview").status_code == 200
+    with TestClient(create_hosted_app(timer_runtime_url)) as default:
+        assert default.get("/api/tasks/launcher").status_code == 404
 
 
 @pytest.mark.parametrize("action", ["pause", "resume"])
