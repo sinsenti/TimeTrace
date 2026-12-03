@@ -72,3 +72,39 @@ Full Python/JS repository suites remain the final integration gate and were not 
 phones, accessibility, other engines, cold cloud processes, provider behavior and production performance
 are not established. Existing PostgreSQL Decimal-to-float serializer warnings remain visible. Review
 and owner acceptance remain separate gates; no cloud/issues/push operations accompany this slice.
+
+## Review repairs (follow-up to 0e14e84d)
+
+The first independent review blocked integration on snapshot expiration, hosted Task Details return
+filtering and omitted week-start Preferences. These findings were reproduced, not treated as covered
+by the original passing probe:
+
+| Finding | Red observation | Repair / final evidence |
+| --- | --- | --- |
+| Markdown ORM objects expired when the PostgreSQL snapshot committed | A real concurrent writer renamed a task and corrected its saved interval immediately after evidence capture; Markdown lost the captured title/time | Export now selects immutable scalar session fields and task title pairs **inside** the snapshot. The same test preserves `[12:00 - 13:00] Captured field title (RECORDED WORK)` and observes **zero SELECTs after capture**, while public reads verify the writer's later values really committed. |
+| Task Details discarded Weekly's return context | Chromium observed `/tasks` instead of `/weekly-review-preview?week_start=2000-04-02&view=C&context_revision=1` | Hosted return filtering now accepts the supported Weekly routes. Both widths follow the actual task link, save/reload its existing review, return to that exact canonical URL and reopen after server replacement. |
+| No-epoch HTTP ignored saved Preferences | Saved Sunday returned Monday April 3; after fixing that, omitted timezone still produced UTC query buckets | Omitted fields now use the saved hosted reporting context. Explicit fields and frozen epochs still win; SQLite's omitted Monday default is separately retained by a public HTTP regression. |
+
+The snapshot test instruments SQLAlchemy's transaction/query boundary, not the domain readers. Its
+separate real PostgreSQL thread performs a synthetic out-of-band rename and interval update; this is
+a read/render race probe, **not** a claim to qualify the correction receipt workflow. A fixed synthetic
+clock and UTC process zone make the captured historical interval visibly testable. It verifies both
+the HTTP Markdown response and the committed writer through public reads; it never substitutes mocks
+for PostgreSQL.
+
+Additional bounded evidence now includes an actual skipped occurrence, a separately moved captured
+occurrence with preserved original, two remaining projections and microsecond recorded evidence.
+The Sessions briefing includes each surviving plan exactly once; the UTC saved-log export includes
+only the recorded interval. Public readbacks establish unchanged identities/evidence after export.
+A separate 390px browser case induces a **real** projection overflow (>500 occurrences): HTTP returns
+400 JSON rather than partial Markdown, preview stays empty, Download is disabled and no file is
+created. After pausing that synthetic series at the fixture boundary, explicit read-only Retry
+succeeds and an actual downloaded file equals the recovered preview. No browser write is submitted
+by generation/retry/download. This case uses no intercepted/fake response.
+
+Final follow-up checks: **82 passed, 2 opt-in skips, 22 visible serializer warnings** in the scoped
+PostgreSQL/SQLite run; **3 Chromium cases passed** (both main-flow widths and real overflow recovery);
+**90 frontend tests**, contract freshness, TypeScript, Vite build, scoped Ruff/format and whitespace
+checks passed. The analytics file's seven inherited Ruff findings remain outside the changed block.
+No full-suite, cloud, physical-device, accessibility or Production claim is added. Re-review remains
+required before integration.

@@ -64,11 +64,24 @@ def test_weekly_exact_context_review_reload_restart_and_markdown(
     assert f"task={task_id}" in task.get_attribute("href")
     assert "return=" in task.get_attribute("href")
     weekly_url = page.url
+    day_href = day.get_attribute("href")
+    task_href = task.get_attribute("href")
+    page.goto(origin + task_href)
+    returned = page.get_by_role("link", name="Return to source", exact=True)
+    assert returned.get_attribute("href") == weekly_url.removeprefix(origin)
+    page.get_by_label("What went well", exact=True).fill("Reviewed from the exact week")
+    page.get_by_role("button", name="Save task review", exact=True).click()
+    page.get_by_text("Review saved. Later edits stay unsaved.", exact=True).wait_for()
+    page.reload()
+    assert page.get_by_label(re.compile("^What went well")).input_value() == "Reviewed from the exact week"
+    returned.click()
+    page.get_by_text("2000-04-02 – 2000-04-08", exact=True).wait_for()
+    assert page.url == weekly_url
     assert "context_revision=1" in weekly_url
     page.get_by_role("button", name="Back to overview", exact=True).click()
     page.get_by_role("button", name="Review this week", exact=True).click()
     assert page.url == weekly_url
-    page.goto(origin + day.get_attribute("href"))
+    page.goto(origin + day_href)
     page.get_by_label("Notes", exact=True).first.fill("Weekly reflection in existing day review")
     page.get_by_role("button", name="Save day review", exact=True).first.click()
     page.get_by_text("Saved submitted values.", exact=True).first.wait_for()
@@ -82,8 +95,12 @@ def test_weekly_exact_context_review_reload_restart_and_markdown(
         except Exception:
             pytest.fail(str((errors, failures, page.locator("body").inner_text())))
         assert page.get_by_label(re.compile("^Notes")).first.input_value() == "Weekly reflection in existing day review"
-        page.goto(weekly_url)
+        page.goto(origin + task_href)
+        assert page.get_by_label(re.compile("^What went well")).input_value() == "Reviewed from the exact week"
+        assert returned.get_attribute("href") == weekly_url.removeprefix(origin)
+        returned.click()
         page.get_by_text("2000-04-02 – 2000-04-08", exact=True).wait_for()
+        assert page.url == weekly_url
         assert totals.all_text_contents()[:4] == ["4.00h", "3.00h", "2.00h", "2.00h"]
     page.goto(origin + "/calendar-preview?date=2000-04-02&view=timeGridDay")
     page.get_by_role("button", name="Export Markdown", exact=True).click()
@@ -104,4 +121,75 @@ def test_weekly_exact_context_review_reload_restart_and_markdown(
     assert not errors, errors
     assert not failures, failures
     assert not any("/google-calendar/" in url or "/api/ai/" in url or "/analytics/sql" in url for _, url in requests)
+    context.close()
+
+
+def test_calendar_export_refuses_overflow_without_partial_download_then_retries(
+    browser, workspace_process, pg_engine, tmp_path
+):
+    from datetime import UTC, datetime, timedelta
+
+    from sqlmodel import Session
+
+    from timetrace.db.models import Task
+
+    origin, _ = workspace_process
+    with Session(pg_engine) as db:
+        series = Task(
+            title="Overflow export series",
+            is_recurring=True,
+            recurrence_rrule="FREQ=HOURLY;COUNT=1000",
+            recurrence_dtstart=(datetime.now(UTC) + timedelta(days=3)).replace(tzinfo=None),
+            recurrence_timezone="UTC",
+            recurrence_duration_minutes=15,
+        )
+        db.add(series)
+        db.commit()
+        series_id = series.id
+    context = browser.new_context(accept_downloads=True, viewport={"width": 390, "height": 950})
+    page = context.new_page()
+    downloads, errors, failures, requests = [], [], [], []
+    page.on("download", lambda download: downloads.append(download))
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on(
+        "response",
+        lambda response: failures.append((response.url, response.status)) if response.status >= 400 else None,
+    )
+    page.on("request", lambda request: requests.append((request.method, request.url)))
+
+    def loopback_only(route):
+        assert route.request.url.startswith(origin + "/")
+        route.continue_()
+
+    context.route("**/*", loopback_only)
+    page.goto(origin + "/calendar-preview?date=2000-04-02&view=timeGridDay")
+    with page.expect_response(lambda response: "/api/agenda/export" in response.url) as refused:
+        page.get_by_role("button", name="Export Markdown", exact=True).click()
+    assert refused.value.status == 400
+    assert "more than 500 occurrences" in refused.value.json()["detail"]
+    assert "text/markdown" not in refused.value.headers["content-type"]
+    page.get_by_text("Could not generate preview. Generate preview retries this read only.", exact=True).wait_for()
+    download = page.get_by_role("button", name="Download (.md) · Ctrl+Enter", exact=True)
+    assert download.is_disabled()
+    assert page.get_by_role("textbox", name=re.compile("^Generated Markdown preview")).input_value() == ""
+    assert downloads == []
+    with Session(pg_engine) as db:
+        series = db.get(Task, series_id)
+        series.is_recurring = False
+        db.add(series)
+        db.commit()
+    page.get_by_role("button", name="Generate preview / Retry", exact=True).click()
+    page.get_by_text(
+        "Preview ready. Copy or Download explicitly; generating does not export a file.", exact=True
+    ).wait_for()
+    original = page.get_by_role("textbox", name=re.compile("^Generated Markdown preview")).input_value()
+    with page.expect_download() as downloaded:
+        download.click()
+    target = tmp_path / "recovered.md"
+    downloaded.value.save_as(target)
+    assert target.read_text() == original
+    assert len(downloads) == 1
+    assert errors == []
+    assert len(failures) == 1 and failures[0][1] == 400 and "/api/agenda/export" in failures[0][0]
+    assert all(method == "GET" for method, _ in requests)
     context.close()

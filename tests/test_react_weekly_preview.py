@@ -90,3 +90,13 @@ def test_selected_week_and_assignment_receipt_preserve_associated_work_and_activ
     after_timer = get(f"/timers/{timer['id']}")
     for field in ("id", "task_id", "state", "revision", "running_start", "running_segment_id", "segments", "notes"):
         assert after_timer[field] == before_timer[field]
+
+
+def test_no_epoch_omitted_week_start_preserves_local_monday_default(client):
+    default = client.get("/weekly-review?week_start=2000-04-03")
+    assert default.status_code == 200, default.text
+    assert default.json()["context_revision"] == 0
+    assert (default.json()["week_start"], default.json()["week_end"]) == ("2000-04-03", "2000-04-09")
+    explicit = client.get("/weekly-review?week_start=2000-04-03&first_day_of_week=0")
+    assert explicit.status_code == 200, explicit.text
+    assert explicit.json()["week_start"] == "2000-04-02"

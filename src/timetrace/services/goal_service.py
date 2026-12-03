@@ -335,13 +335,17 @@ class GoalService:
 
         warnings = []
         epoch = self.reporting_context(context_revision, selected_date, "week")
-        requested = epoch["timezone"] if epoch["revision"] else context.timezone
+        hosted = self.db.get_bind().dialect.name == "postgresql"
+        requested = (
+            epoch["timezone"] if epoch["revision"] else context.timezone or (epoch["timezone"] if hosted else None)
+        )
         effective_tz, name = self._timezone(requested, warnings)
         tz = ZoneInfo(epoch["timezone"]) if epoch["revision"] else effective_tz
+        default_first = epoch["first_day_of_week"] if hosted else 1
         first = (
             epoch["first_day_of_week"]
             if epoch["revision"]
-            else (context.first_day_of_week if context.first_day_of_week is not None else 1)
+            else (context.first_day_of_week if context.first_day_of_week is not None else default_first)
         )
         if epoch["revision"] and context.first_day_of_week not in (None, first):
             warnings.append(

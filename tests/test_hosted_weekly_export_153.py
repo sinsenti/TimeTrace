@@ -5,6 +5,8 @@ from datetime import datetime
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
+from test_hosted_native_plans import plan_runtime_url as plan_runtime_url
+from test_hosted_recurring_plans import recurring_runtime_url as recurring_runtime_url
 from test_hosted_reviews_148 import review_runtime_url as review_runtime_url
 from test_hosted_task_create import task_runtime_url as task_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
@@ -274,3 +276,108 @@ def test_sessions_markdown_freezes_evidence_before_concurrent_rename_and_correct
         changed = app.get(f"/recorded-work/{work_id}").json()
         assert changed["notes"] == "Later interval"
         assert changed["start_time"] == "2000-04-02T14:00:00Z"
+
+
+def test_no_epoch_omitted_week_start_uses_saved_hosted_preferences(review_runtime_url, pg_engine):
+    schema = pg_engine.url.query["options"].split("search_path=")[1].split()[0]
+    with pg_engine.begin() as conn:
+        conn.exec_driver_sql(f"GRANT UPDATE ON {schema}.workspace_preferences TO {review_runtime_url.username}")
+    with TestClient(create_hosted_app(review_runtime_url, workspace_ui=True)) as app:
+        initial = app.get("/api/workspace/preferences").json()
+        saved = app.put(
+            "/api/workspace/preferences",
+            json={
+                **initial,
+                "preferences": {
+                    **initial["preferences"],
+                    "firstDayOfWeek": 0,
+                    "reportingTimezone": "America/New_York",
+                },
+            },
+        )
+        assert saved.status_code == 200, saved.text
+        default = app.get("/weekly-review?week_start=2000-04-03")
+        assert default.status_code == 200, default.text
+        week = default.json()
+        assert week["context_revision"] == 0
+        assert week["reporting_context"]["first_day_of_week"] == 0
+        assert (week["week_start"], week["week_end"]) == ("2000-04-02", "2000-04-08")
+        assert week["daily"]["meta"]["timezone"] == "America/New_York"
+        assert week["daily"]["meta"]["range_end_utc"].startswith("2000-04-09T04:00:00")
+        explicit = app.get("/weekly-review?week_start=2000-04-03&first_day_of_week=1").json()
+        assert explicit["week_start"] == "2000-04-03"
+
+
+def test_mixed_moved_skipped_projected_export_preserves_recorded_evidence(recurring_runtime_url, pg_engine):
+    from datetime import UTC, timedelta
+    from uuid import uuid4
+
+    start = (datetime.now(UTC) + timedelta(days=3)).replace(hour=9, minute=0, second=0, microsecond=0)
+    with Session(pg_engine) as db:
+        task = Task(
+            title="Mixed field series",
+            is_recurring=True,
+            recurrence_rrule="FREQ=DAILY;COUNT=4",
+            recurrence_dtstart=start.replace(tzinfo=None),
+            recurrence_timezone="UTC",
+            recurrence_duration_minutes=30,
+        )
+        db.add(task)
+        db.flush()
+        work = Work(
+            task_id=task.id,
+            kind="recorded_work",
+            provenance="manual",
+            start_time=datetime(2000, 4, 2, 12, 0, 0, 123456),
+            end_time=datetime(2000, 4, 2, 12, 30, 0, 654321),
+            duration_seconds=1800.530865,
+            notes="Retained mixed evidence",
+            tags="#exact",
+        )
+        db.add(work)
+        db.commit()
+        work_id = work.id
+    with TestClient(create_hosted_app(recurring_runtime_url, workspace_ui=True)) as app:
+        params = {"start": start.isoformat(), "end": (start + timedelta(days=5)).isoformat()}
+        projected = app.get("/agenda", params=params).json()["items"]
+        assert len(projected) == 4
+        skipped, moved, *_ = projected
+        path = "/scheduled-sessions/" + skipped["id"]
+        preview = app.get(path + "/removal-preview")
+        assert preview.status_code == 200, preview.text
+        removed = app.post(
+            path + "/removal",
+            json={
+                "action": "remove_schedule",
+                "consent_token": preview.json()["consent_token"],
+                "operation_id": str(uuid4()),
+            },
+        )
+        assert removed.status_code == 200, removed.text
+        moved_start = start + timedelta(days=1, hours=2)
+        saved = app.put(
+            "/scheduled-sessions/" + moved["id"],
+            json={
+                "start_time": moved_start.isoformat(),
+                "end_time": (moved_start + timedelta(minutes=45)).isoformat(),
+                "expected_projection_revision": moved["projection_revision"],
+            },
+        )
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["original_start"] == moved["start_time"]
+        before = app.get("/agenda", params=params).json()["items"]
+        before_work = app.get("/recorded-work/" + work_id).json()
+        exported = app.get("/api/agenda/export?mode=sessions")
+        assert exported.status_code == 200, exported.text
+        assert exported.text.count("PROJECTED OCCURRENCE") == 2
+        assert exported.text.count("SCHEDULED SESSION") == 1
+        assert "total_sessions: 4" in exported.text
+        assert moved_start.astimezone().strftime("%Y-%m-%d %H:%M") in exported.text
+        assert start.astimezone().strftime("%Y-%m-%d %H:%M") not in exported.text
+        history = app.get("/api/agenda/export?mode=all_date_range&start_date=2000-04-02&end_date=2000-04-02")
+        assert history.status_code == 200, history.text
+        assert "Sessions Log (1 entries)" in history.text
+        assert "Retained mixed evidence" in history.text
+        assert "PROJECTED OCCURRENCE" not in history.text
+        assert app.get("/agenda", params=params).json()["items"] == before
+        assert app.get("/recorded-work/" + work_id).json() == before_work
