@@ -3,6 +3,9 @@
 Under #138. Local synthetic engineering qualification only; no cloud, personal import,
 release parity or owner acceptance is established by this slice.
 
+Current product checkpoint: `138ecf97`. The final scoped receipts below supersede historical
+pending-run statements; independent review and parent integration remain required.
+
 The existing shared React Task to time now uses `/api/tasks/launcher` on both backends.
 The hosted-only full-registry adapter is removed. SQLite's implementation is unchanged.
 The endpoint is mounted only in the opt-in `workspace_ui=True` hosted shell, before the
@@ -49,13 +52,13 @@ expected stored generated expressions before omitting them. Native-column equali
 strict. PostgreSQL regenerates caches on ordinary writes and import/restore; no native task
 field or history is discarded. Existing frozen migrations are untouched.
 
-## TDD and current evidence
+## TDD checkpoint history
 
 - Checkpoint `f2238f0c`: paired public API title fixture, SQLite PASS and PostgreSQL RED (404).
 - Real built Chromium RED with the old registry adapter, then 1440/390 GREEN with the shared
   endpoint: schedule hint, labeled typo, no fuzzy Enter auto-start, explicit exact-task Start,
   receipt readback, independent paused-timer selection and process replacement.
-- Current paired API checks: 10 PASS, including Unicode expansions/NBSP words, tier/filter/
+- Initial paired API checks: 10 PASS, including Unicode expansions/NBSP words, tier/filter/
   completion context, real schedule and overlapping recent-work union, and long task titles.
 - Earlier expression-index and unrestricted generated-array plans failed at 10k tasks with a
   five-second 503. Those failures are not relabeled green. The bitmap candidate function fixes
@@ -105,3 +108,88 @@ remote/cold latency and production scale require separate qualification before r
 Existing-data migration and cache import/encrypted restore checks remain separately identified;
 the new operator tests previously passed 5/5, including rejection of unverified derived/native
 columns. The current final serial reruns and independent review remain pending at this checkpoint.
+
+## Final scoped engineering evidence
+
+On product checkpoint `138ecf97`, the final **serial** invocation passed **103 tests, zero skips**
+in **290.64s** (67 existing deprecation warnings). This includes both real built Chromium widths,
+paired SQLite/PostgreSQL API ranking, live/skipped/moved projection context, fresh and sibling
+migration paths, cache import/encrypted second-server restore and tamper refusal, native task
+management/stale guards, and exact timer receipt readback. The retained earlier mixed-run lock
+failures are superseded by this serial run, not erased. The new operator tests' earlier harness
+argument/Preferences mistakes are also retained; their corrected cases pass in this final run.
+
+The representative **existing 10,000-task forward upgrade** separately passed in 83.45s overall:
+
+| Operation | Measured latency |
+| --- | --- |
+| `0006` → `0007` backfill/index migration | 71,497.14ms |
+| Public exact task detail, including native ETag | 755.81ms |
+| Native description edit with current ETag | 1,530.60ms |
+| Title rename with current ETag, rebuilding caches | 1,493.98ms |
+
+Old ETags return `409 task_workspace_stale`; current ETags permit both edits. Exact Unicode search
+and typo search work after backfill; after rename the new exact title is found and the old typo
+has no match. Native description/tags/identity survive. The migration uses an explicit **operator
+120s per-statement budget**, not an increased web-request budget. Run migration tests serially:
+the existing migration advisory lock is database-wide, even when fixtures use distinct schemas.
+
+The **final 10k search/limits run** separately passed in 65.74s overall. It used 10,000 tasks,
+1,001 recorded intervals, one current plan, a restricted runtime and three requests per query:
+
+| Query | Three end-to-end TestClient samples (ms) | Returned rows |
+| --- | --- | --- |
+| Empty/default | 232.00, 157.31, 162.68 | 20 |
+| Reading | 142.36, 141.94, 140.92 | 20 |
+| read | 133.93, 133.59, 131.46 | 20 |
+| raeding | 582.41, 596.72, 639.04 | 20 |
+| zzqxx-no-match | 110.16, 106.08, 104.08 | 0 |
+| x | 71.64, 72.12, 79.11 | 0 |
+| ing | 267.62, 290.85, 287.88 | 20 |
+
+Actual candidate EXPLAIN ANALYZE used BitmapOr over both GIN indexes, then Bitmap Heap Scan:
+Reading/raeding each returned 2,001 candidates in **22.36/20.11ms**; no-match returned zero heap
+candidates in **31.94ms**. These candidate timings are not the complete ranking/request latency.
+Final bulk task/work setup took **57,652.79ms** and Task+TOAST+indexes occupied **173,375,488 bytes**.
+The complete server-side default relation/30-day cohort is acceptable for this local slice under
+the SQL deadline; it is **not** claimed to have indexed-only/default constant-time complexity.
+Larger/different data may hit the explicit 503 deadline. Storage/write amplification and actual
+hosted size/latency/provider limits remain **#157 gates**, not an approved production omission or
+proof that a Neon quota is sufficient.
+
+Final additional checks passed: generated client freshness, TypeScript, **89 frontend tests**,
+Vite build, **24 existing Node launcher/timer tests**, scoped Ruff, formatting and whitespace.
+No full suite was rerun for this handoff. No new cloud/provider/personal-data operation or change
+to the detached #156 predecessor suite occurred. Independent review, integration and later hosted
+qualification remain required; this is not whole-app parity, Preview or Production acceptance.
+
+### Reproduction
+
+Use the [disposable loopback PostgreSQL recipe](research/hosted-workspace-parity.md), with two
+**own** PG17 servers and separate private SQLite state. Install the hosted extra, opt-in Playwright
+and Chromium (or set `TIMETRACE_TEST_CHROME`); missing browser dependencies skip rather than
+qualify the workflow. Set `TIMETRACE_SPIKE_POSTGRES_URL` and
+`TIMETRACE_REHEARSAL_RESTORE_URL` to those servers. Build `frontend/agenda` first. Run the heavy
+upgrade independently, never concurrently with another migration on the same database:
+
+```sh
+uv run python -P -m pytest -q -s tests/test_hosted_task_launcher_161_upgrade_limits.py
+TIMETRACE_TASK_BROWSER=1 uv run python -P -m pytest -q \
+  tests/test_hosted_task_launcher_161.py tests/test_hosted_task_launcher_161_browser.py \
+  tests/test_hosted_task_launcher_161_migration.py tests/test_hosted_workspace_integration.py \
+  tests/test_task_launcher.py tests/test_tasks_api.py tests/test_hosted_task_management.py \
+  tests/test_hosted_task_create.py::test_ordinary_task_create_reopens_with_restricted_role_and_replacement_app \
+  tests/test_hosted_timer_workspace.py::test_task_timer_pause_resume_exact_readback_and_replacement \
+  tests/test_postgres_spike.py::test_fresh_database_requires_explicit_migration_before_hosted_start \
+  tests/test_hosted_rehearsal_155.py
+uv run python -P -m pytest -q -s tests/test_hosted_task_launcher_161_limits.py
+```
+
+`tests/test_hosted_task_launcher_161_limits.py` writes latency and candidate-plan JSON in its
+pytest temporary directory; the upgrade case writes upgrade/detail/edit/rename metrics there.
+Private final receipts are `.scratch/ticket-161/retry-{upgrade,focused,limits,frontend,node}.*`.
+They are local review artifacts, not public repository attachments.
+
+After all final exits were zero, both task-owned PostgreSQL containers were verified by recorded
+ID/name and zero other DB sessions, then stopped/removed. Logs/build/metrics were retained. No
+sibling #156 container was stopped or modified.
