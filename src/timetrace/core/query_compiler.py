@@ -55,6 +55,7 @@ class QueryContext:
     recorded_work_all_time_scalar: bool = False  # trusted internal scalar SUM only, never a public widget flag
     recorded_work_seconds: bool = False  # internal evidence only; public widgets stay hours
     postgres_spike: bool = False  # PostgreSQL dialect; SQLite fragments remain the default
+    recorded_work_rank_relation: bool = False  # internal complete grouped relation for server-side launcher ranking
 
 
 @dataclass
@@ -1279,7 +1280,7 @@ def compile_query(query: AnalyticsQuery, ctx: QueryContext) -> CompiledQuery:
     if compiler is None:
         raise ValidationError(f"Unsupported source: {query.source}")
     compiled = compiler(query, ctx)
-    if query.source == QuerySource.RECORDED_WORK and query.group_by:
+    if query.source == QuerySource.RECORDED_WORK and query.group_by and not ctx.recorded_work_rank_relation:
         compiled.sql += " " + _order_by_sql(query.sort, True) + ", 1 ASC LIMIT :__limit"
         compiled.has_rows_limit = True
     if ctx.postgres_spike:
