@@ -276,8 +276,8 @@ export function ActiveTimers({ shortcuts, holdPlanActions, onTimerPlanChanged, o
       </li>)}
     </ul>}
     {state.observed_at && <p className="muted timer-observed">As of <time dateTime={state.observed_at}>{observedTime.format(new Date(state.observed_at))}</time></p>}
-    {!hostedTaskWorkspace && <IdleReview blocked={blocked} />}
-    {hostedTaskWorkspace && <p className="muted">Start, selection, Pause, Resume and reviewed Stop. Focus routines and in-app notices are available in Focus & goals. Notes, corrections, Start from plan and idle controls are not yet available here.</p>}
+    <IdleReview blocked={blocked} />
+    {hostedTaskWorkspace && <p className="muted">Start, selection, Pause, Resume, reviewed Stop and retained inactivity gap review. Focus routines and in-app notices are available in Focus & goals. Activity sampling, notes, corrections and Start from plan are not yet available here.</p>}
     {!state.fresh && state.message.includes("status unavailable") && <div className="read-error">
       <button type="button" aria-label="Retry active timers" onClick={() => void control.refresh()}>Retry</button>
     </div>}

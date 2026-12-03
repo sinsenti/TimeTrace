@@ -130,6 +130,10 @@ anchors, skips/moves, immutable original plans and recorded history; no read-sid
 | [`LinuxNotifications`](../../src/timetrace/services/notification_delivery.py), [`focus-settings/focus.tsx`](../../frontend/agenda/src/focus-settings/focus.tsx), [`agenda-focus.tsx`](../../frontend/agenda/src/agenda-focus.tsx), [`notifications.tsx`](../../frontend/agenda/src/notifications.tsx) | Defer Linux session-bus/native submission and closed-page guarantees, not all in-app notices. Local adapter success already means submitted, not seen. No hosted native capability claim, permission affordance promising closed-page delivery, sound/delivery success or shell invocation without implementation. Any supported open-page/browser delivery must be separately explicit and qualified by #150; browser permission alone is not proof. |
 | [`interfaces/cli/commands.py`](../../src/timetrace/interfaces/cli/commands.py), local DB/migration/recurrence audit, timer JSON/signing/encryption files | Remote CLI and local-host maintenance are excluded. Do not expose filesystem/admin operations through hosted web routes, share the laptop daemon or use ephemeral files as durable hosted state. Preserve the local CLI, report-only recurrence audit and explicitly confirmed deletion contract. Hosted migration/import/backup/restore are controlled operator work (#155), not UI simulation. |
 
+Retained-gap recovery is implemented separately by [#160](../hosted-idle-gaps-160.md): the existing
+IdleReview permits an explicit claim/discard of an imported gap with exact revision and identity.
+This does not enable activity observation, idle switches, automatic pauses or native delivery.
+
 ## Fail-closed and UI-absence acceptance matrix
 
 These are **required future checks**, not results. Use the #138 agreed seams: built React browser

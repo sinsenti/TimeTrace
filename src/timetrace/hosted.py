@@ -161,6 +161,10 @@ def create_hosted_app(
     def resume(timer_id: str, req: TimerMutation, db: Session = Depends(get_session)):
         return mutate_timer(timer_id, "resume", req, db)
 
+    @app.post("/timers/{timer_id}/resolve")
+    def resolve(timer_id: str, req: TimerMutation, db: Session = Depends(get_session)):
+        return mutate_timer(timer_id, "resolve", req, db)
+
     app.add_api_route("/timers", list_timers, methods=["GET"], response_model=ActiveTimerListRead)
     app.add_api_route("/timers", start_timer, methods=["POST"])
     app.add_api_route("/timers/{timer_id}", get_timer, methods=["GET"])

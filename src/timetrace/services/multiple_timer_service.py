@@ -726,6 +726,7 @@ class MultipleTimerService:
                 "stop",
                 "pause",
                 "resume",
+                "resolve",
                 "stop_review",
                 "stop_commit",
                 "focus_defaults",
@@ -742,8 +743,18 @@ class MultipleTimerService:
                 payload.get("behavior") != "notify_only" or payload.get("sound_enabled", False)
             ):
                 raise TimerError("Hosted Focus supports notify-only routines and in-app notices, without sound.")
-            if action in ("pause", "resume") and (not timer_id or type(payload.get("expected_revision")) is not int):
-                raise TimerError("An explicit timer ID and current revision are required to pause or resume it.")
+            if action in ("pause", "resume", "resolve") and (
+                not timer_id or type(payload.get("expected_revision")) is not int
+            ):
+                raise TimerError(
+                    "An explicit timer ID and current revision are required to pause, resume or resolve it."
+                )
+            if action == "resolve" and (
+                not isinstance(payload.get("gap_id"), str)
+                or not payload["gap_id"]
+                or payload.get("decision") not in ("claim", "discard")
+            ):
+                raise TimerError("Choose claim or discard for an exact retained gap.")
         if action == "focus_evaluate" and _evaluation is None:
             raise TimerError("Focus evaluation is a daemon service operation.")
         if action == "discard" and (not timer_id or type(payload.get("expected_revision")) is not int):

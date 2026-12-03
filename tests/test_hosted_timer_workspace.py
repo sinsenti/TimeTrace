@@ -336,11 +336,22 @@ def test_hosted_timer_unsupported_controls_stay_absent_and_plan_start_refuses(ti
             "/timers/id/note",
             "/timers/id/discard",
             "/timers/id/idle_preference",
-            "/timers/id/resolve",
             "/timers/id/correction",
             "/idle/toggle",
         ):
             assert app.post(path, json={"operation_id": "unsupported", "expected_revision": 1}).status_code == 404
+        assert (
+            app.post(
+                "/timers/id/resolve",
+                json={
+                    "operation_id": "missing-gap",
+                    "expected_revision": 1,
+                    "gap_id": "missing",
+                    "decision": "discard",
+                },
+            ).status_code
+            == 404
+        )
         assert app.get("/api/tasks/launcher").status_code == 404
         assert app.get("/agenda-preview").status_code == 200
 
