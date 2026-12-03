@@ -196,3 +196,84 @@ def test_long_saved_title_remains_searchable_without_an_index_size_rejection(lau
     response = client.get("/api/tasks/launcher", params={"q": "notes", "limit": 50})
     assert response.status_code == 200, response.text
     assert saved["id"] in [row["id"] for row in response.json()["suggestions"]]
+
+
+def test_live_projection_context_excludes_skipped_and_moved_anchors_without_read_writes(launcher_client, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from timetrace.db.models import RecurrenceException, ScheduledSession
+
+    client, engine = launcher_client
+    now = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            value = now.replace(tzinfo=UTC)
+            return value.astimezone(tz) if tz else value.replace(tzinfo=None)
+
+    monkeypatch.setattr("timetrace.services.task_launcher_service.datetime", Clock)
+    anchor = now + timedelta(minutes=15)
+    with Session(engine) as seed:
+        owners = [
+            Task(
+                title=title,
+                priority="low",
+                is_recurring=True,
+                recurrence_rule="daily",
+                recurrence_rrule="FREQ=DAILY",
+                recurrence_dtstart=anchor,
+                recurrence_duration_minutes=30,
+                recurrence_timezone="UTC",
+            )
+            for title in ["Live", "Skipped", "Moved"]
+        ]
+        seed.add_all(owners)
+        high = Task(title="High", priority="high")
+        seed.add(high)
+        seed.flush()
+        moved = ScheduledSession(
+            task_id=owners[2].id,
+            start_time=anchor + timedelta(hours=3),
+            end_time=anchor + timedelta(hours=3, minutes=30),
+            original_start=anchor,
+            original_end=anchor + timedelta(minutes=30),
+        )
+        seed.add(moved)
+        seed.flush()
+        seed.add_all(
+            [
+                RecurrenceException(task_id=owners[1].id, occurrence_start=anchor, kind="skip"),
+                RecurrenceException(
+                    task_id=owners[2].id, occurrence_start=anchor, kind="override", scheduled_session_id=moved.id
+                ),
+            ]
+        )
+        seed.commit()
+    params = {"start": now.isoformat() + "Z", "end": (now + timedelta(hours=4)).isoformat() + "Z"}
+    before = client.get("/agenda", params=params)
+    assert before.status_code == 200, before.text
+    response = client.get("/api/tasks/launcher", params={"limit": 50})
+    assert response.status_code == 200, response.text
+    rows = response.json()["suggestions"]
+    assert [row["title"] for row in rows[:2]] == ["Live", "High"]
+    assert {row["title"]: row["scheduled_state"] for row in rows if row["title"] in {"Live", "Skipped", "Moved"}} == {
+        "Live": "soon",
+        "Skipped": None,
+        "Moved": None,
+    }
+    after = client.get("/agenda", params=params)
+    assert after.status_code == 200, after.text
+    assert after.json()["items"] == before.json()["items"]
+
+
+def test_literal_tag_search_retains_sqlite_ascii_case_rules_for_unicode(launcher_client):
+    client, engine = launcher_client
+    with Session(engine) as seed:
+        tagged = Task(title="Tagged Unicode", tags="İstudy%_work")
+        seed.add(tagged)
+        seed.commit()
+        task_id = tagged.id
+    response = client.get("/api/tasks/launcher", params={"q": "Tagged", "tag_contains": "İstudy%_"})
+    assert response.status_code == 200, response.text
+    assert [row["id"] for row in response.json()["suggestions"]] == [task_id]

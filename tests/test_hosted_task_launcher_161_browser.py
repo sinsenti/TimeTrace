@@ -11,6 +11,7 @@ from test_hosted_timer_workspace import timer_runtime_url as timer_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
 
 from timetrace.db.models import ScheduledSession, Task
+from timetrace.db.models import Session as Work
 
 
 @pytest.mark.parametrize("width", [1440, 390])
@@ -21,9 +22,20 @@ def test_fuzzy_requires_explicit_choice_and_exact_timer_receipts_survive_replace
     with Session(pg_engine) as seed:
         reading = Task(title="Reading", priority="low")
         other = Task(title="Reading notes", priority="high")
-        seed.add_all([reading, other])
+        worked = Task(title="Beta worked", priority="high")
+        seed.add_all([reading, other, worked, Task(title="Alpha no work", priority="high")])
         seed.flush()
         reading_id, other_id = reading.id, other.id
+        seed.add(
+            Work(
+                task_id=worked.id,
+                kind="recorded_work",
+                provenance="manual",
+                start_time=now - timedelta(days=1, hours=1),
+                end_time=now - timedelta(days=1),
+                duration_seconds=3600,
+            )
+        )
         seed.add(
             ScheduledSession(
                 task_id=reading_id,
@@ -54,6 +66,8 @@ def test_fuzzy_requires_explicit_choice_and_exact_timer_receipts_survive_replace
         expect(launcher.get_by_role("button", name="Start timer for Reading", exact=True)).to_be_visible()
         expect(launcher.locator("li").first).to_contain_text("Reading")
         expect(launcher.locator("li").first).to_contain_text("Scheduled now")
+        expect(launcher.locator("li").nth(1)).to_contain_text("Beta worked")
+        expect(launcher.locator("li").nth(2)).to_contain_text("Alpha no work")
         # Typing is only a read. No fuzzy choice is selected by default, even with one result.
         field.fill("raeding")
         expect(launcher.get_by_text("Close match", exact=True).first).to_be_visible()

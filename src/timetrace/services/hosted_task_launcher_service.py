@@ -65,7 +65,7 @@ def hosted_task_suggestions(
         "fuzzy": 3 <= len(query) <= 64,
         "include_completed": include_completed,
         "priority": priority,
-        "tag": tag_contains.lower(),
+        "tag": tag_contains.translate(str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")),
         "view": view,
         "limit": limit,
         "plans": json.dumps(
@@ -96,7 +96,8 @@ def hosted_task_suggestions(
         WHERE (:include_completed OR NOT coalesce(s.is_completed,lower(t.status) IN ('done','completed'),false))
           AND (:priority='all' OR CASE WHEN :priority='none' THEN
             coalesce(lower(t.priority),'') NOT IN ('high','medium','low') ELSE lower(t.priority)=:priority END)
-          AND (:tag='' OR strpos(lower(coalesce(t.tags,'')),:tag)>0) {candidate}
+          AND (:tag='' OR strpos(translate(coalesce(t.tags,''),
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),:tag)>0) {candidate}
     ) SELECT c.*,coalesce(e.value,0) AS recorded_hours,p.state,p.start
       FROM candidates c LEFT JOIN evidence e ON e.g0=c.id LEFT JOIN plans p ON p.task_id=c.id
       WHERE c.match<4

@@ -82,3 +82,26 @@ focused rerun are pending at this checkpoint. The private `.scratch/ticket-161/`
 failed and passing iterations; they are not public attachments. Full suites, final #156 candidate
 qualification, Neon capabilities and cold/remote/production-scale latency remain separate gates.
 The sibling #156 frozen qualification worktree and containers were not changed.
+
+### Resumed checkpoint (before serial final verification)
+
+Paired API coverage is now 14 PASS: projection/skip/move read context and SQLite-compatible
+ASCII-only literal tag case rules are included. Generated caches initially made the existing
+whole-row Task ETag aggregation exceed 5s at 10k tasks. ETags now project every native Task
+model column before JSON aggregation, excluding only the new derived fields, without narrowing
+native invalidation or other graph/timer inputs. Representative detail/edit/rename/stale checks
+are queued for serial qualification. The earlier mixed run (68 passed, six failures and one
+error) overlapped a 73s migration holding the existing database-wide migration advisory lock;
+its timeout failures are retained and are not accepted as a passing qualification run.
+
+The 10k search/EXPLAIN iteration passed again (61.23s including setup): default 143–217ms,
+Reading 135–140ms, typo 537–564ms, no-match 93–101ms. Actual candidate plans used both GIN
+indexes through BitmapOr/Bitmap Heap Scan, reading 2,001 candidates for Reading/raeding and
+zero heap candidates for no-match. Candidate execution was 20.23/18.47/27.61ms respectively,
+with no per-row re-normalization/signature generation. Task+indexes occupied **173,375,488
+bytes (~165.3 MiB)** for this synthetic fixture; bulk tasks/work setup took **53,974ms**.
+This is significant storage/write amplification, not free search indexing. Neon storage/quota,
+remote/cold latency and production scale require separate qualification before release suitability.
+Existing-data migration and cache import/encrypted restore checks remain separately identified;
+the new operator tests previously passed 5/5, including rejection of unverified derived/native
+columns. The current final serial reruns and independent review remain pending at this checkpoint.
