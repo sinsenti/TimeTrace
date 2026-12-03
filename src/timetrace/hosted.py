@@ -173,15 +173,22 @@ def create_hosted_app(
     if workspace_ui:
         from timetrace.interfaces.api.routers import timers as focus_routes
         from timetrace.interfaces.api.routers.all_day_events import router as all_day_events_router
+        from timetrace.interfaces.api.routers.analytics import get_analytics_capabilities, run_analytics_query_batch
+        from timetrace.interfaces.api.routers.dashboards import router as dashboards_router
         from timetrace.interfaces.api.routers.goals import change_reporting_context, reporting_context
         from timetrace.interfaces.api.routers.goals import router as goals_router
         from timetrace.interfaces.api.routers.habits import router as habits_router
         from timetrace.interfaces.api.routers.hosted_reviews import router as reviews_router
+        from timetrace.interfaces.api.routers.hosted_statistics import router as statistics_router
         from timetrace.interfaces.api.routers.hosted_tasks import install_hosted_tasks
         from timetrace.interfaces.api.routers.hosted_workspace import router as workspace_router
         from timetrace.interfaces.api.routers.workspace_preferences import router as preferences_router
         from timetrace.services.timer_focus_service import FocusEvaluator, TimerNotificationService
 
+        app.include_router(statistics_router)
+        app.include_router(dashboards_router)
+        app.add_api_route("/analytics/capabilities", get_analytics_capabilities, methods=["GET"])
+        app.add_api_route("/analytics/query/batch", run_analytics_query_batch, methods=["POST"])
         app.add_api_route("/timer-focus/defaults", focus_routes.focus_defaults, methods=["GET"])
         app.add_api_route("/timer-focus/defaults", focus_routes.set_focus_defaults, methods=["POST"])
         app.add_api_route("/timer-focus/initialize", focus_routes.focus_initialize, methods=["POST"])

@@ -55,6 +55,7 @@ from timetrace.interfaces.api.schemas import (
     QueryRow,
     ScheduledSessionRead,
     SourceCapabilities,
+    StructuredQueryExport,
 )
 
 _WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -130,8 +131,10 @@ def _add_month(d: date) -> date:
     return d.replace(month=d.month + 1)
 
 
-def _resolve_date_range(query: AnalyticsQuery, tz: ZoneInfo, first_day_of_week: int) -> _ResolvedRange:
-    today_local = datetime.now(tz).date()
+def _resolve_date_range(
+    query: AnalyticsQuery, tz: ZoneInfo, first_day_of_week: int, measurement_at: datetime | None = None
+) -> _ResolvedRange:
+    today_local = (measurement_at.replace(tzinfo=UTC).astimezone(tz) if measurement_at else datetime.now(tz)).date()
     dr = query.date_range
     preset = dr.preset
 
@@ -350,7 +353,10 @@ class QueryService:
                     ],
                 )
             )
-        return QueryCapabilitiesResponse(sources=sources, sql_enabled=settings.sql_widgets_enabled)
+        return QueryCapabilitiesResponse(
+            sources=sources,
+            sql_enabled=settings.sql_widgets_enabled and self.db.get_bind().dialect.name != "postgresql",
+        )
 
     def summarize_recorded_cohort(self, ids: tuple[str, ...], context: QueryContext) -> dict[str, float]:
         """Exact physical evidence within the caller's existing read snapshot, in seconds."""
@@ -437,14 +443,60 @@ class QueryService:
         self, query: AnalyticsQuery, context: QueryContextRequest, *, measurement_at: datetime | None = None
     ) -> AnalyticsQueryResponse:
         if self.db.get_bind().dialect.name == "postgresql":
+            if self.db.in_transaction():
+                with self.db.begin_nested():
+                    self.db.execute(text("SET LOCAL statement_timeout = '5000ms'"))
+                    return self._run(query, context, measurement_at)
             # Keep grouped rows, the independent scalar and evidence on the same snapshot.
             with self.db.begin():
                 self.db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+                self.db.execute(text("SET LOCAL statement_timeout = '5000ms'"))
                 return self._run(query, context, measurement_at)
         if query.source.value == "recorded_work":
             with sqlite_read_snapshot(self.db) as reader:
                 return QueryService(reader)._run(query, context, measurement_at)
         return self._run(query, context, measurement_at)
+
+    def export(self, query: AnalyticsQuery, context: QueryContextRequest) -> StructuredQueryExport:
+        """Complete bounded structured results, including baseline-only groups, in one snapshot."""
+        with self.db.begin():
+            self.db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+            self.db.execute(text("SET LOCAL statement_timeout = '5000ms'"))
+            cutoff = datetime.now(UTC).replace(tzinfo=None)
+            expanded = query.model_copy(update={"limit": 2000})
+            result = self._run(expanded, context, cutoff)
+            baseline = None
+            if result.comparison is not None:
+                zone = ZoneInfo(result.meta.timezone)
+                start = result.comparison.range_start_utc.replace(tzinfo=UTC).astimezone(zone).date()
+                end = result.comparison.range_end_utc.replace(tzinfo=UTC).astimezone(zone).date() - timedelta(days=1)
+                baseline = self._run(
+                    expanded.model_copy(
+                        update={
+                            "comparison": None,
+                            "date_range": DateRange(
+                                preset=RangePreset.CUSTOM, start_date=start.isoformat(), end_date=end.isoformat()
+                            ),
+                        }
+                    ),
+                    context,
+                    cutoff,
+                )
+            if result.meta.truncated or (baseline is not None and baseline.meta.truncated):
+                raise ValidationError(
+                    "Complete export exceeds 2000 rows in the selected or comparison period. "
+                    "Narrow the range or grouping.",
+                    code="report_export_too_large",
+                )
+            return StructuredQueryExport(
+                query=query,
+                context=QueryContextRequest(
+                    timezone=result.meta.timezone, first_day_of_week=result.meta.first_day_of_week
+                ),
+                row_limit=2000,
+                result=result,
+                baseline=baseline,
+            )
 
     def _run(
         self,
@@ -455,6 +507,8 @@ class QueryService:
         get_plan: _PlanLookup | None = None,
     ) -> AnalyticsQueryResponse:
         start = time_module.monotonic()
+        if self.db.get_bind().dialect.name == "postgresql" and measurement_at is None:
+            measurement_at = datetime.now(UTC).replace(tzinfo=None)
         warnings: list[str] = []
 
         if self.db.get_bind().dialect.name == "postgresql":
@@ -490,7 +544,7 @@ class QueryService:
         comparison_total: float | None = None
         if query.comparison is not None and query.comparison.mode != ComparisonMode.NONE:
             comparison_meta, comparison_total = self._run_comparison(
-                query, resolved_range, rows, tz, tz_name, first_day_of_week, warnings
+                query, resolved_range, rows, tz, tz_name, first_day_of_week, warnings, measurement_at
             )
 
         elapsed_ms = int((time_module.monotonic() - start) * 1000)
@@ -574,7 +628,12 @@ class QueryService:
         ):
             raise ValidationError("fill_gaps on hour_of_day/weekday doesn't support a second group_by dimension")
 
-        resolved_range = _resolve_date_range(query, tz, first_day_of_week)
+        postgres = self.db.get_bind().dialect.name == "postgresql"
+        resolved_range = _resolve_date_range(query, tz, first_day_of_week, measurement_at if postgres else None)
+
+        if self.db.get_bind().dialect.name == "postgresql" and resolved_range.start_date is not None:
+            if (resolved_range.end_date - resolved_range.start_date).days >= 400:
+                raise ValidationError("Hosted reports cannot exceed 400 local days.")
 
         ctx = QueryContext(
             timezone=tz_name,
@@ -616,6 +675,10 @@ class QueryService:
         elif query.group_by and query.group_by[0] == Dimension.WEEKDAY and query.sort.value.startswith("dimension"):
             rows = self._reorder_weekday(rows, first_day_of_week, query.sort.value.endswith("desc"))
 
+        if self.db.get_bind().dialect.name == "postgresql" and len(rows) > query.limit:
+            rows = rows[: query.limit]
+            truncated = True
+
         if query.source.value == "recorded_work":
             compiled.context = ctx
         return rows, resolved_range, compiled, truncated
@@ -629,6 +692,7 @@ class QueryService:
         tz_name: str,
         first_day_of_week: int,
         warnings: list[str],
+        measurement_at: datetime | None = None,
     ) -> tuple[ComparisonMeta, float | None]:
         """Run the baseline period and attach its values onto `rows` in place."""
         spec = query.comparison
@@ -663,7 +727,14 @@ class QueryService:
                 "comparison": None,
             }
         )
-        baseline_rows, baseline_range, _, _ = self._execute(baseline_query, tz, tz_name, first_day_of_week)
+        baseline_rows, baseline_range, _, baseline_truncated = self._execute(
+            baseline_query, tz, tz_name, first_day_of_week, measurement_at
+        )
+
+        if baseline_truncated and self.db.get_bind().dialect.name == "postgresql":
+            warnings.append(
+                "Comparison baseline truncated at the row limit; narrow the range or export complete results."
+            )
 
         alignment, dropped_keys, comparison_total = self._apply_comparison(
             query, rows, baseline_rows, is_calendar, warnings
@@ -741,7 +812,11 @@ class QueryService:
             except ValidationError as e:
                 errors[key] = str(e)
             except Exception as e:  # noqa: BLE001
-                errors[key] = f"Unexpected error: {e}"
+                errors[key] = (
+                    "This hosted report could not be loaded."
+                    if self.db.get_bind().dialect.name == "postgresql"
+                    else f"Unexpected error: {e}"
+                )
         return AnalyticsQueryBatchResponse(results=results, errors=errors)
 
     def _build_columns(self, query: AnalyticsQuery) -> list[ColumnSpec]:

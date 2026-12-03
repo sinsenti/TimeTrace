@@ -21,12 +21,14 @@ from datetime import UTC, datetime
 
 from pydantic import TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
 from timetrace.core.dashboard_seeds import OVERVIEW_NAME, OVERVIEW_SEED, OVERVIEW_SLUG
 from timetrace.core.exceptions import EntityNotFoundError, ValidationError
 from timetrace.db.models import Dashboard, DashboardWidget
+from timetrace.db.session import planning_read_snapshot
 from timetrace.interfaces.api.schemas import (
     AnalyticsQueryResponse,
     DashboardDataResponse,
@@ -59,6 +61,15 @@ class DashboardService:
     def __init__(self, db: Session):
         self.db = db
 
+    def _lock_writer(self) -> None:
+        if self.db.get_bind().dialect.name == "postgresql":
+            # Dashboard ordering/slug selection is one aggregate, separate from timer/plans.
+            self.db.execute(text("SELECT pg_advisory_xact_lock(607431449218813752)"))
+
+    def _require_sql(self) -> None:
+        if self.db.get_bind().dialect.name == "postgresql":
+            raise ValidationError("Raw SQL widgets are unavailable on hosted.")
+
     # -- seeding ----------------------------------------------------------------------
 
     def ensure_seeded(self) -> None:
@@ -70,6 +81,7 @@ class DashboardService:
         `ix_dashboard_slug` UNIQUE insert then fails, which is fine -- the winner already
         seeded it, so this just rolls back and moves on rather than surfacing a 500.
         """
+        self._lock_writer()
         count = self.db.exec(select(func.count()).select_from(Dashboard)).one()
         if count:
             return
@@ -119,6 +131,7 @@ class DashboardService:
         return self._to_detail(self.get_dashboard(dashboard_id))
 
     def create_dashboard(self, name: str) -> DashboardDetailRead:
+        self._lock_writer()
         clean = (name or "").strip()
         if not clean:
             raise ValidationError("Dashboard name is required.")
@@ -148,6 +161,7 @@ class DashboardService:
     def update_dashboard(
         self, dashboard_id: str, name: str | None = None, position: int | None = None
     ) -> DashboardDetailRead:
+        self._lock_writer()
         dashboard = self.get_dashboard(dashboard_id)
 
         if name is not None:
@@ -170,11 +184,13 @@ class DashboardService:
         Overview is not special-cased: it comes back only if this leaves the table empty
         (see `ensure_seeded`). Deleting it while other dashboards exist just deletes it.
         """
+        self._lock_writer()
         dashboard = self.get_dashboard(dashboard_id)
         self.db.delete(dashboard)
         self.db.commit()
 
     def reset_dashboard(self, dashboard_id: str) -> DashboardDetailRead:
+        self._lock_writer()
         dashboard = self.get_dashboard(dashboard_id)
         if not dashboard.is_seeded:
             raise ValidationError("Only the seeded dashboard can be reset to its default widgets.")
@@ -192,6 +208,7 @@ class DashboardService:
     # -- widgets ----------------------------------------------------------------------
 
     def create_widget(self, dashboard_id: str, title: str, width: str, spec: WidgetSpec) -> WidgetRead:
+        self._lock_writer()
         self.get_dashboard(dashboard_id)
         self._validate_spec(spec)
 
@@ -218,7 +235,10 @@ class DashboardService:
         width: str | None = None,
         spec: WidgetSpec | None = None,
     ) -> WidgetRead:
+        self._lock_writer()
         widget = self._get_widget(dashboard_id, widget_id)
+        if spec is None and isinstance(self._parse_spec(widget.spec_json), SqlWidgetSpec):
+            self._require_sql()
 
         if title is not None:
             clean = title.strip()
@@ -238,6 +258,7 @@ class DashboardService:
         return self._widget_to_read(widget)
 
     def delete_widget(self, dashboard_id: str, widget_id: str) -> None:
+        self._lock_writer()
         widget = self._get_widget(dashboard_id, widget_id)
         self.db.delete(widget)
         self.db.commit()
@@ -249,6 +270,7 @@ class DashboardService:
         a concurrent add or delete) is rejected outright instead of writing a half-order that
         leaves two widgets sharing a position.
         """
+        self._lock_writer()
         self.get_dashboard(dashboard_id)
         widgets = self._widgets_of(dashboard_id)
         actual = {w.id for w in widgets}
@@ -275,11 +297,16 @@ class DashboardService:
     # -- running ----------------------------------------------------------------------
 
     def run_dashboard(self, dashboard_id: str, context: QueryContextRequest) -> DashboardDataResponse:
+        if self.db.get_bind().dialect.name == "postgresql":
+            with planning_read_snapshot(self.db):
+                return self._run_dashboard(dashboard_id, context)
+        return self._run_dashboard(dashboard_id, context)
+
+    def _run_dashboard(self, dashboard_id: str, context: QueryContextRequest) -> DashboardDataResponse:
         dashboard = self.get_dashboard(dashboard_id)
         widgets = self._widgets_of(dashboard_id)
 
         query_service = QueryService(self.db)
-        sql_service = SqlQueryService(self.db)
 
         reads: list[WidgetRead] = []
         results: dict[str, AnalyticsQueryResponse] = {}
@@ -300,11 +327,16 @@ class DashboardService:
                 if isinstance(read.spec, StructuredWidgetSpec):
                     results[widget.id] = query_service.run(read.spec.query, context)
                 else:
-                    sql_results[widget.id] = sql_service.run(read.spec.sql)
+                    self._require_sql()
+                    sql_results[widget.id] = SqlQueryService(self.db).run(read.spec.sql)
             except ValidationError as e:
                 errors[widget.id] = str(e)
             except Exception as e:  # noqa: BLE001 - a widget must never 500 the dashboard
-                errors[widget.id] = f"Unexpected error: {e}"
+                errors[widget.id] = (
+                    "This hosted widget could not be loaded."
+                    if self.db.get_bind().dialect.name == "postgresql"
+                    else f"Unexpected error: {e}"
+                )
 
         return DashboardDataResponse(
             dashboard=self._to_read(dashboard),
@@ -328,6 +360,7 @@ class DashboardService:
         if isinstance(spec, StructuredWidgetSpec):
             QueryService(self.db).run(spec.query, context)
         elif isinstance(spec, SqlWidgetSpec):
+            self._require_sql()
             SqlQueryService(self.db).run(spec.sql)
         else:  # pragma: no cover - the discriminated union admits nothing else
             raise ValidationError("Unknown widget spec mode.")

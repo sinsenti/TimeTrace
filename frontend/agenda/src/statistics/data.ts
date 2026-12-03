@@ -1,6 +1,7 @@
 import type { components } from "../api.generated";
 import { currentReportingContext } from "../reporting-context";
 import { client } from "../reads";
+import { hostedWorkspace } from "../hosted-workspace";
 
 type Schemas = components["schemas"];
 export type Widget = Schemas["WidgetRead"];
@@ -31,6 +32,7 @@ export async function readDashboard(dashboard_id: string, signal: AbortSignal) {
 // Saved widgets and editor previews use the same independent query requests.
 export async function runReport(spec: NonNullable<Widget["spec"]>, context: ReturnType<typeof getContext>, signal: AbortSignal): Promise<WidgetResult> {
   if (spec.mode === "sql") {
+    if (hostedWorkspace) throw new Error("This saved SQL widget is retained, but raw SQL is unavailable on hosted.");
     const { data, error } = await client.POST("/analytics/sql", { signal, body: spec.sql });
     if (!data) throw new Error(widgetError(error));
     return { mode: "sql", data };

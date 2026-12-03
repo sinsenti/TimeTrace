@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useRead } from "../use-read";
+import { hostedWorkspace } from "../hosted-workspace";
 import { runReport, type WidgetResult, type Widget, type getContext } from "./data";
 import { readCapabilities, readSqlSchema, type Capabilities, type ReportInput, type Sql } from "./report-api";
 import { ReportDialog } from "./report-dialog";
@@ -48,7 +49,7 @@ function Editor({ widget, preset, context, caps, cancel, busy, blocked, status, 
   const titleInput = useRef<HTMLInputElement>(null);
   const sequence = useRef(0);
   const unreadable = !!widget && !widget.spec;
-  const sqlOff = form.mode === "sql" && !caps.sql_enabled;
+  const sqlOff = form.mode === "sql" && (!caps.sql_enabled || hostedWorkspace);
   const locked = unreadable || sqlOff;
   const identity = form.mode === "sql" ? JSON.stringify([form.sql.sql, form.sqlLimit, form.sql.chart]) : JSON.stringify([context, form.structured]);
   const preview = request?.identity === identity ? request : undefined;
@@ -102,14 +103,14 @@ function Editor({ widget, preset, context, caps, cancel, busy, blocked, status, 
   }}>
     <div className="statistics-editor-body">
       {unreadable && <p role="alert">This widget’s saved definition could not be read. It has not been changed.</p>}
-      {sqlOff && <p role="alert">This saved SQL widget is retained, but SQL widgets are disabled on this daemon.</p>}
+      {sqlOff && <p role="alert">This saved SQL widget is retained, but SQL widgets are unavailable in this workspace.</p>}
       <fieldset disabled={busy || locked}>
         <legend>Widget definition</legend>
         <div className="report-fields">
           <label>Title<input ref={titleInput} value={form.title} maxLength={200} onChange={event => patch({ title: event.target.value })} /></label>
           <Picker label="Card width" value={form.width} choices={options({ half: "Half", full: "Full" })} change={width => patch({ width })} />
         </div>
-        {!locked && caps.sql_enabled && <div className="report-actions" aria-label="Definition mode" role="group">
+        {!locked && caps.sql_enabled && !hostedWorkspace && <div className="report-actions" aria-label="Definition mode" role="group">
           <button type="button" aria-pressed={form.mode === "structured"} onClick={() => patch({ mode: "structured" })}>Builder</button>
           <button type="button" aria-pressed={form.mode === "sql"} onClick={() => patch({ mode: "sql" })}>SQL</button>
         </div>}

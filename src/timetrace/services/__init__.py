@@ -26,6 +26,7 @@ from timetrace.services.google_work_review_service import GoogleWorkReviewServic
 from timetrace.services.habit_service import HabitService
 from timetrace.services.hosted_plan_service import HostedPlanService
 from timetrace.services.hosted_rating_service import HostedRatingService
+from timetrace.services.hosted_statistics_inspection_service import HostedStatisticsInspectionService
 from timetrace.services.hosted_task_service import HostedTaskService
 from timetrace.services.multiple_timer_service import MultipleTimerService
 from timetrace.services.notification_delivery import LinuxNotifications
@@ -46,6 +47,7 @@ from timetrace.services.work_association_service import WorkAssociationService
 from timetrace.services.workspace_preferences_service import WorkspacePreferencesService
 
 __all__ = [
+    "HostedStatisticsInspectionService",
     "WorkspacePreferencesService",
     "AllDayEventService",
     "SavedCorrectionService",

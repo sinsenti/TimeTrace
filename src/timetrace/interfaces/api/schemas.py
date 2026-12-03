@@ -599,6 +599,56 @@ class AnalyticsQueryResponse(BaseModel):
     comparison: ComparisonMeta | None = None
 
 
+class StructuredQueryExport(BaseModel):
+    query: AnalyticsQuery
+    context: QueryContextRequest
+    row_limit: int
+    result: AnalyticsQueryResponse
+    baseline: AnalyticsQueryResponse | None = None
+
+
+class StatisticsInspectionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["tag", "day", "estimation"]
+    value: str = Field(min_length=1, max_length=200)
+    timezone: str
+
+
+class StatisticsEvidenceTask(BaseModel):
+    id: str
+    title: str
+    status: str
+
+
+class StatisticsSessionEvidence(BaseModel):
+    id: str
+    task_id: str | None
+    start_time: datetime
+    end_time: datetime | None
+    duration_seconds: int | None
+    tags: str
+    notes: str | None
+    kind: str
+    task: StatisticsEvidenceTask | None
+
+
+class StatisticsEstimationEvidence(BaseModel):
+    task: StatisticsEvidenceTask
+    estimate: int
+    actual: int
+
+
+class StatisticsInspectionResponse(BaseModel):
+    kind: Literal["tag", "day", "estimation"]
+    value: str
+    timezone: str
+    sessions: list[StatisticsSessionEvidence] = Field(default_factory=list)
+    tasks: list[StatisticsEstimationEvidence] = Field(default_factory=list)
+    total_hours: float | None = None
+    range_start_utc: datetime | None = None
+    range_end_utc: datetime | None = None
+
+
 class AnalyticsQueryBatchResponse(BaseModel):
     results: dict[str, AnalyticsQueryResponse]
     errors: dict[str, str]

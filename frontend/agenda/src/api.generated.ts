@@ -87,6 +87,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/analytics/inspection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Statistics Inspection */
+        post: operations["read_statistics_inspection_analytics_inspection_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/analytics/query": {
         parameters: {
             query?: never;
@@ -98,6 +115,23 @@ export interface paths {
         put?: never;
         /** Run Analytics Query */
         post: operations["run_analytics_query_analytics_query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/query/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export Structured Query */
+        post: operations["export_structured_query_analytics_query_export_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3790,6 +3824,16 @@ export interface components {
              */
             sql_enabled: boolean;
         };
+        /**
+         * QueryContextRequest
+         * @description Request-scoped context that isn't part of a saved widget definition.
+         */
+        QueryContextRequest: {
+            /** First Day Of Week */
+            first_day_of_week?: number | null;
+            /** Timezone */
+            timezone?: string | null;
+        };
         /** QueryFilter */
         QueryFilter: {
             field: components["schemas"]["FilterField"];
@@ -4552,6 +4596,80 @@ export interface components {
             /** Task Id */
             task_id?: string | null;
         };
+        /** StatisticsEstimationEvidence */
+        StatisticsEstimationEvidence: {
+            /** Actual */
+            actual: number;
+            /** Estimate */
+            estimate: number;
+            task: components["schemas"]["StatisticsEvidenceTask"];
+        };
+        /** StatisticsEvidenceTask */
+        StatisticsEvidenceTask: {
+            /** Id */
+            id: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** StatisticsInspectionRequest */
+        StatisticsInspectionRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tag" | "day" | "estimation";
+            /** Timezone */
+            timezone: string;
+            /** Value */
+            value: string;
+        };
+        /** StatisticsInspectionResponse */
+        StatisticsInspectionResponse: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tag" | "day" | "estimation";
+            /** Range End Utc */
+            range_end_utc?: string | null;
+            /** Range Start Utc */
+            range_start_utc?: string | null;
+            /** Sessions */
+            sessions?: components["schemas"]["StatisticsSessionEvidence"][];
+            /** Tasks */
+            tasks?: components["schemas"]["StatisticsEstimationEvidence"][];
+            /** Timezone */
+            timezone: string;
+            /** Total Hours */
+            total_hours?: number | null;
+            /** Value */
+            value: string;
+        };
+        /** StatisticsSessionEvidence */
+        StatisticsSessionEvidence: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** End Time */
+            end_time: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            task: components["schemas"]["StatisticsEvidenceTask"] | null;
+            /** Task Id */
+            task_id: string | null;
+        };
         /** StopCommitRequest */
         StopCommitRequest: {
             /** Consent Token */
@@ -4589,6 +4707,15 @@ export interface components {
             expected_revision: number;
             /** Operation Id */
             operation_id: string;
+        };
+        /** StructuredQueryExport */
+        StructuredQueryExport: {
+            baseline?: components["schemas"]["AnalyticsQueryResponse"] | null;
+            context: components["schemas"]["QueryContextRequest"];
+            query: components["schemas"]["AnalyticsQuery"];
+            result: components["schemas"]["AnalyticsQueryResponse"];
+            /** Row Limit */
+            row_limit: number;
         };
         /** StructuredWidgetSpec */
         StructuredWidgetSpec: {
@@ -5504,6 +5631,39 @@ export interface operations {
             };
         };
     };
+    read_statistics_inspection_analytics_inspection_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatisticsInspectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatisticsInspectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_analytics_query_analytics_query_post: {
         parameters: {
             query?: never;
@@ -5524,6 +5684,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalyticsQueryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_structured_query_analytics_query_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuredQueryExport"];
                 };
             };
             /** @description Validation Error */
