@@ -566,3 +566,227 @@ def test_backup_refuses_unaccounted_target_tables(pg_engine, tmp_path):
     with pytest.raises(RuntimeError, match="inventory"):
         backup_postgres(pg_engine.url, tmp_path / "refused.enc", key, stopped_synthetic=True)
     assert not (tmp_path / "refused.enc").exists()
+
+
+@pytest.mark.parametrize("fault", ["stale", "same_generation"])
+@pytest.mark.parametrize("target_name", ["primary", "replacement"])
+def test_finalized_stop_refuses_stale_or_contradictory_timer_file_without_target_writes(
+    pg_engine, replacement, tmp_path, clock, fault, target_name
+):
+    from datetime import timedelta
+
+    from cryptography.fernet import Fernet
+    from fastapi.testclient import TestClient
+    from sqlmodel import create_engine
+    from test_postgres_spike import app_client
+
+    from timetrace.db.hosted_migrate import migrate_hosted
+    from timetrace.db.hosted_rehearsal import backup_postgres, import_snapshot, snapshot_sqlite
+    from timetrace.hosted import create_hosted_app
+
+    source, timer = sqlite_source(tmp_path)
+    local = create_engine(f"sqlite:///{source}")
+    saved_timer = tmp_path / "saved-start-timer.json"
+    with app_client(local) as app:
+        started = app.post("/timers", json={"operation_id": "z-start"})
+        assert started.status_code == 200, started.text
+        saved_timer.write_bytes(timer.read_bytes())
+        clock.instant += timedelta(minutes=10)
+        stopped = app.post(f"/timers/{started.json()['timer']['id']}/stop", json={"operation_id": "a-stop"})
+        assert stopped.status_code == 200, stopped.text
+        assert len(stopped.json()["recorded_work_ids"]) == 1
+        assert app.get("/operations/a-stop").json()["status"] == "finalized"
+        if fault == "same_generation":
+            contradictory = json.loads(saved_timer.read_text())
+            contradictory["revision"] = stopped.json()["timer_store_revision"]
+            saved_timer.write_text(json.dumps(contradictory))
+    local.dispose()
+    original = source.read_bytes(), timer.read_bytes(), saved_timer.read_bytes()
+    archive = snapshot_sqlite(source, saved_timer, tmp_path / "archive", stopped_synthetic=True)
+    target = pg_engine if target_name == "primary" else replacement
+    migrate_hosted(target.url)
+    key = tmp_path / "backup.key"
+    key.write_bytes(Fernet.generate_key())
+    key.chmod(0o600)
+    before = backup_postgres(target.url, tmp_path / "before.enc", key, stopped_synthetic=True)
+    with TestClient(create_hosted_app(target.url, workspace_ui=True)) as app:
+        preferences = app.get("/api/workspace/preferences").json()["preferences"]
+    with pytest.raises(RuntimeError, match="Timer snapshot.*receipt"):
+        import_snapshot(archive, target.url, preferences=preferences, stopped_synthetic=True)
+    assert backup_postgres(target.url, tmp_path / "after.enc", key, stopped_synthetic=True) == before
+    assert (source.read_bytes(), timer.read_bytes(), saved_timer.read_bytes()) == original
+
+
+def test_timer_receipt_cannot_be_disguised_as_database_only_evidence(pg_engine, tmp_path, clock):
+    import sqlite3
+    from datetime import timedelta
+
+    from fastapi.testclient import TestClient
+    from sqlmodel import create_engine
+    from test_postgres_spike import app_client
+
+    from timetrace.db.hosted_migrate import migrate_hosted
+    from timetrace.db.hosted_rehearsal import import_snapshot, snapshot_sqlite
+    from timetrace.hosted import create_hosted_app
+
+    source, timer = sqlite_source(tmp_path)
+    local = create_engine(f"sqlite:///{source}")
+    saved_timer = tmp_path / "saved-start-timer.json"
+    with app_client(local) as app:
+        start = app.post("/timers", json={"operation_id": "start"})
+        assert start.status_code == 200, start.text
+        saved_timer.write_bytes(timer.read_bytes())
+        clock.instant += timedelta(minutes=10)
+        stop = app.post(f"/timers/{start.json()['timer']['id']}/stop", json={"operation_id": "stop"})
+        assert stop.status_code == 200, stop.text
+    local.dispose()
+    # Explicit malformed-storage fault: the result still identifies a timer-bearing receipt.
+    with sqlite3.connect(source) as db:
+        db.execute("UPDATE mutation_operation SET after_state_json = '{}' WHERE id = 'stop'")
+    archive = snapshot_sqlite(source, saved_timer, tmp_path / "archive", stopped_synthetic=True)
+    migrate_hosted(pg_engine.url)
+    with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
+        preferences = app.get("/api/workspace/preferences").json()["preferences"]
+    with pytest.raises(RuntimeError, match="Timer snapshot.*receipt"):
+        import_snapshot(archive, pg_engine.url, preferences=preferences, stopped_synthetic=True)
+
+
+@pytest.mark.parametrize("transition", ["active", "finalized", "later_file"])
+def test_timer_generation_and_database_only_receipts_preserve_valid_import_restore(
+    pg_engine, replacement, tmp_path, clock, transition
+):
+    from datetime import datetime, timedelta
+
+    from cryptography.fernet import Fernet
+    from fastapi.testclient import TestClient
+    from sqlmodel import Session, create_engine
+    from test_postgres_spike import app_client
+
+    from timetrace.core.timer_store import TimerStore
+    from timetrace.db.hosted_migrate import migrate_hosted
+    from timetrace.db.hosted_rehearsal import backup_postgres, import_snapshot, restore_postgres, snapshot_sqlite
+    from timetrace.db.models import ScheduledSession
+    from timetrace.hosted import create_hosted_app
+
+    source, timer = sqlite_source(tmp_path)
+    local = create_engine(f"sqlite:///{source}")
+    with Session(local) as db:
+        plan = ScheduledSession(
+            original_start=datetime(2090, 1, 1, 10),
+            original_end=datetime(2090, 1, 1, 11),
+            start_time=datetime(2090, 1, 1, 10),
+            end_time=datetime(2090, 1, 1, 11),
+            revision=100,
+        )
+        db.add(plan)
+        db.commit()
+        plan_id = plan.id
+    with app_client(local) as app:
+        start = app.post("/timers", json={"operation_id": "z-start"})
+        assert start.status_code == 200, start.text
+        if transition == "finalized":
+            clock.instant += timedelta(minutes=10)
+            stop = app.post(f"/timers/{start.json()['timer']['id']}/stop", json={"operation_id": "a-stop"})
+            assert stop.status_code == 200, stop.text
+        # A real DB-only receipt has a resource revision larger than every timer generation.
+        extended = app.post(
+            f"/scheduled-sessions/{plan_id}/extend",
+            json={"operation_id": "newer-database-only", "expected_revision": 100, "end_time": "2090-01-01T12:00:00Z"},
+        )
+        assert extended.status_code == 200, extended.text
+        assert extended.json()["revision"] == 101
+        if transition == "later_file":
+            # Explicit historical file-only fixture, not a claim that today's HTTP funnel omits receipts.
+            store = TimerStore(timer)
+            state = store.inspect()
+            state["revision"] += 1
+            state["idle_threshold_seconds"] = 900
+            store.write(state)
+        expected_timer = app.get("/timers").json()
+        expected_receipts = {
+            operation: app.get("/operations/" + operation).json()
+            for operation in ["z-start", "newer-database-only"] + (["a-stop"] if transition == "finalized" else [])
+        }
+    local.dispose()
+    snapshot = snapshot_sqlite(source, timer, tmp_path / "archive", stopped_synthetic=True)
+    migrate_hosted(pg_engine.url)
+    migrate_hosted(replacement.url)
+    with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
+        preferences = app.get("/api/workspace/preferences").json()["preferences"]
+    import_snapshot(snapshot, pg_engine.url, preferences=preferences, stopped_synthetic=True)
+    key, backup = tmp_path / "backup.key", tmp_path / "backup.enc"
+    key.write_bytes(Fernet.generate_key())
+    key.chmod(0o600)
+    saved = backup_postgres(pg_engine.url, backup, key, stopped_synthetic=True)
+    assert restore_postgres(backup, replacement.url, key, stopped_synthetic=True) == saved
+    for target in (pg_engine, replacement):
+        with read_only_runtime(target) as runtime, TestClient(create_hosted_app(runtime, workspace_ui=True)) as app:
+            assert app.get("/timers").json() == expected_timer
+            for operation, receipt in expected_receipts.items():
+                assert app.get("/operations/" + operation).json() == receipt
+            assert app.get(f"/scheduled-sessions/{plan_id}").json() == extended.json()
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "malformed_json",
+        "embedded_generation",
+        "conflicting_generation",
+        "duplicate_generation",
+        "unknown_payload",
+        "result_generation",
+    ],
+)
+def test_ambiguous_timer_receipt_evidence_is_refused_without_target_writes(pg_engine, tmp_path, clock, fault):
+    from cryptography.fernet import Fernet
+    from fastapi.testclient import TestClient
+    from sqlmodel import Session, create_engine
+    from test_postgres_spike import app_client
+
+    from timetrace.db.hosted_migrate import migrate_hosted
+    from timetrace.db.hosted_rehearsal import backup_postgres, import_snapshot, snapshot_sqlite
+    from timetrace.db.models import MutationOperation
+    from timetrace.hosted import create_hosted_app
+
+    source, timer = sqlite_source(tmp_path)
+    local = create_engine(f"sqlite:///{source}")
+    with app_client(local) as app:
+        start = app.post("/timers", json={"operation_id": "start"})
+        assert start.status_code == 200, start.text
+    with Session(local) as db:
+        receipt = db.get(MutationOperation, "start")
+        after = json.loads(receipt.after_state_json)
+        if fault == "malformed_json":
+            receipt.after_state_json = "not JSON"
+        elif fault == "embedded_generation":
+            after["revision"] += 1
+            receipt.after_state_json = json.dumps(after)
+        elif fault == "result_generation":
+            result = json.loads(receipt.result_json)
+            result["timer_store_revision"] += 1
+            receipt.result_json = json.dumps(result)
+        elif fault in {"conflicting_generation", "duplicate_generation"}:
+            duplicate = MutationOperation(**{**receipt.model_dump(), "id": "duplicate-start"})
+            if fault == "conflicting_generation":
+                after["timers"][start.json()["timer"]["id"]]["notes"] = "Conflicting history"
+            duplicate.after_state_json = json.dumps(after)
+            db.add(duplicate)
+        else:
+            receipt.after_state_json = '{"unknown":"receipt shape"}'
+        db.add(receipt)
+        db.commit()
+    local.dispose()
+    source_before = source.read_bytes(), timer.read_bytes()
+    snapshot = snapshot_sqlite(source, timer, tmp_path / "archive", stopped_synthetic=True)
+    migrate_hosted(pg_engine.url)
+    key = tmp_path / "backup.key"
+    key.write_bytes(Fernet.generate_key())
+    key.chmod(0o600)
+    before = backup_postgres(pg_engine.url, tmp_path / "before.enc", key, stopped_synthetic=True)
+    with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
+        preferences = app.get("/api/workspace/preferences").json()["preferences"]
+    with pytest.raises(RuntimeError, match="Timer snapshot.*receipt"):
+        import_snapshot(snapshot, pg_engine.url, preferences=preferences, stopped_synthetic=True)
+    assert backup_postgres(pg_engine.url, tmp_path / "after.enc", key, stopped_synthetic=True) == before
+    assert (source.read_bytes(), timer.read_bytes()) == source_before

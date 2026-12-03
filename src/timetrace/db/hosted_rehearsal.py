@@ -136,6 +136,57 @@ def _gate(state, receipts):
             or not isinstance(timer.get("idle_gaps"), list)
         ):
             raise RuntimeError("Unresolved timer identity; preserve source for recovery.")
+    _check_timer_receipts(state, receipts)
+
+
+def _check_timer_receipts(state, receipts):
+    snapshots = {}
+    for receipt in receipts:
+        try:
+            after = json.loads(receipt["after_state_json"])
+            result = json.loads(receipt["result_json"])
+        except TypeError, ValueError:
+            raise RuntimeError("Timer snapshot has ambiguous receipt evidence; preserve source for recovery.") from None
+        if not isinstance(result, dict):
+            raise RuntimeError("Timer snapshot has ambiguous receipt result evidence.")
+        # Domain-only receipts use this sentinel and have unrelated resource revisions.
+        if after == {}:
+            if "timer" in result or "timer_store_revision" in result:
+                raise RuntimeError("Timer snapshot has contradictory database-only receipt evidence.")
+            continue
+        before_revision, after_revision = receipt["before_revision"], receipt["after_revision"]
+        if (
+            not isinstance(after, dict)
+            or after.get("version") != 2
+            or type(before_revision) is not int
+            or before_revision < 0
+            or type(after_revision) is not int
+            or after_revision != before_revision + 1
+            or type(after.get("revision")) is not int
+            or after["revision"] != after_revision
+            or not isinstance(after.get("timers"), dict)
+            or "pending_operation" not in after
+            or after["pending_operation"] is not None
+            or (
+                "timer_store_revision" in result
+                and (
+                    type(result["timer_store_revision"]) is not int or result["timer_store_revision"] != after_revision
+                )
+            )
+        ):
+            raise RuntimeError("Timer snapshot has ambiguous receipt generations; preserve source for recovery.")
+        if after_revision in snapshots:
+            # The timer funnel advances once per operation, even for a no-op/selection.
+            raise RuntimeError("Timer snapshot has ambiguous same-generation receipts; preserve source for recovery.")
+        snapshots[after_revision] = after
+    if snapshots:
+        latest = max(snapshots)
+        if state["revision"] < latest or (state["revision"] == latest and state != snapshots[latest]):
+            raise RuntimeError(
+                "Timer snapshot conflicts with finalized receipt evidence; preserve source for recovery."
+            )
+        # A later file generation can include file-only transitions. Old receipts are
+        # a lower bound, not authority to replace that later state with saved JSON.
 
 
 def _empty_target(connection, metadata):
