@@ -157,6 +157,7 @@ activemq-data/
 .env.local
 .envrc
 /.vercel/
+/deploy/vercel/workspace-assets/
 /env
 .venv
 env/

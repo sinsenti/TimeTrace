@@ -1,4 +1,4 @@
-"""Opt-in local qualification shell, not the daemon or a cloud entrypoint."""
+"""Shared qualification and protected Preview shell, not the daemon."""
 
 import re
 from pathlib import Path
@@ -7,27 +7,13 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from timetrace.interfaces.api.routers import web
+from timetrace.preview_assets import INDEX, SHARED_ASSETS
 
 router = APIRouter()
-_SHARED_ASSETS = frozenset(
-    {
-        "js/settings.js",
-        "js/timer_focus.js",
-        "js/api_client.js",
-        "js/personal_goals.js",
-        "js/app_dialogs.js",
-        "js/workspace_history.js",
-        "js/workspace_pins.js",
-        "js/plan_create_safety.js",
-        "css/appearance.css",
-        "css/app_dialogs.css",
-        "images/favicon.png",
-        "js/multiple_timers.js",
-        "js/stop_review.js",
-        "js/task_launcher.js",
-        "js/timer_corrections.js",
-    }
-)
+
+
+def _asset_root(request: Request) -> Path:
+    return request.app.state.workspace_assets or Path(web.STATIC_DIR)
 
 
 def _workspace_redirect(request: Request, destination: str):
@@ -92,8 +78,8 @@ def weekly_redirect(request: Request):
 @router.get("/all-day-events-preview")
 @router.get("/task-detail-preview")
 @router.get("/revision-preview")
-def workspace_shell():
-    index = Path(web.STATIC_DIR) / "react-agenda" / "index.html"
+def workspace_shell(request: Request):
+    index = _asset_root(request) / INDEX
     if not index.is_file():
         raise HTTPException(503, "Build the React UI before running local qualification.")
     html = index.read_text()
@@ -101,7 +87,7 @@ def workspace_shell():
     # Do not load daemon runtime scripts or unsupported feature presenters.
     html = re.sub(
         r'<script\b[^>]*src="/static/([^"?]+)(?:\?[^\"]*)?"[^>]*></script>',
-        lambda match: match[0] if match[1] in _SHARED_ASSETS or match[1].startswith("react-agenda/") else "",
+        lambda match: match[0] if match[1] in SHARED_ASSETS or match[1].startswith("react-agenda/") else "",
         html,
     )
     return HTMLResponse(
@@ -115,12 +101,12 @@ def workspace_shell():
 
 
 @router.get("/static/{file_path:path}")
-def workspace_asset(file_path: str):
-    root = Path(web.STATIC_DIR).resolve()
+def workspace_asset(request: Request, file_path: str):
+    root = _asset_root(request).resolve()
     path = (root / file_path).resolve()
     if (
         not path.is_relative_to(root)
-        or not (file_path in _SHARED_ASSETS or file_path.startswith("react-agenda/assets/"))
+        or not (file_path in SHARED_ASSETS or file_path.startswith("react-agenda/assets/"))
         or not path.is_file()
     ):
         raise HTTPException(404, "Static asset not found")

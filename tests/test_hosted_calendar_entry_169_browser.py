@@ -177,7 +177,8 @@ def test_phone_can_review_and_save_recorded_work_from_exact_plan(recording_runti
         assert receipt.status == 200, receipt.text()
         assert receipt.json()["result"] == saved
         expect(recording).not_to_be_visible()
-        expect(details.get_by_role("status")).to_contain_text("Recorded work saved")
+        saved_status = details.get_by_role("status").filter(has_text="Recorded work saved")
+        expect(saved_status).to_contain_text("Recorded work saved")
         expect(details).to_contain_text("Revision 2")
         assert page.request.get(plan_path).json() == {**plan, "revision": 2}
         details.get_by_role("button", name="Close details", exact=True).tap()
