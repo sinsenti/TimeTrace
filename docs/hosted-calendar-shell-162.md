@@ -89,6 +89,25 @@ Focus/assignment extras are still excluded individually; this repair does not ac
 
 No cloud publication, providers, personal storage or SQLite schema changes are involved.
 
+## Planning card drop (#175)
+
+Drop a non-recurring Planning card onto a timed slot, or onto a Month day to use 09:00 in the
+browser's local time. Calendar uses the task's tags and estimate (15 minutes by default; estimates
+above two hours use 30 minutes). A slot that has not ended saves one native scheduled session, then
+attempts a revision-checked Scheduled update only after the exact plan acknowledgment. A status
+warning does not roll back the saved plan. A lost plan acknowledgment blocks another plan save until
+you use **Plan session** to review the scheduled day; the read does not replay the plan or update status.
+
+An elapsed slot opens a recording draft with the exact interval and assigned task. Preview and
+explicitly save to record work; discarding the draft writes nothing. Recording from a drop does not
+link a plan or change task status. **Schedule** remains available without drag-and-drop. Standalone
+slots for recurring tasks remain unavailable.
+
+`tests/test_hosted_calendar_drop_175_browser.py` exercises real pointer drops in built Chromium
+against disposable PostgreSQL and checks the matched timed drop on SQLite. The #162 status-warning
+probes also exercise real drops with a missing task revision, stale status write and lost status
+acknowledgment. No production response is faked to demonstrate a successful write.
+
 ## Compatibility Totals (#174)
 
 Hosted Calendar uses the shared Totals disclosure and desktop width control. Task and tag
