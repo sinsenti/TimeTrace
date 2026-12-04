@@ -324,7 +324,9 @@ def test_built_reviews_survive_reload_and_process_replacement(review_runtime_url
             playwright.expect(page.get_by_role("slider")).to_have_value("2")
             for name in ("Schedule session", "Delete task", "Save task properties"):
                 assert page.get_by_role("button", name=name, exact=True).count() == 0
-            assert page.get_by_role("link", name="Open exact entry in Agenda", exact=False).count() == 0
+            playwright.expect(
+                page.get_by_role("link", name="Open exact entry in Agenda", exact=False)
+            ).to_have_attribute("href", f"/agenda-preview?date=2000-10-29&entry={work_id}")
             if width == 390:
                 page.get_by_role("button", name="More", exact=True).click()
                 page.get_by_role("navigation", name="More TimeTrace pages").get_by_role(
@@ -393,7 +395,7 @@ def test_built_reviews_survive_reload_and_process_replacement(review_runtime_url
             playwright.expect(page.get_by_role("article", name="Day review 2000-10-29", exact=True)).to_be_visible()
             assert page.get_by_role("dialog").count() == 0
             assert page.get_by_role("button", name="Save session", exact=False).count() == 0
-            assert page.get_by_role("link", name="Open in Calendar", exact=True).count() == 0
+            playwright.expect(page.get_by_role("link", name="Open in Calendar", exact=True)).to_have_count(1)
             page.goto(origin + f"/task-detail-preview?task={task_id}&return=%2Fcalendar-preview")
             playwright.expect(page.get_by_role("heading", name="Browser reflection coast", exact=True)).to_be_visible()
             assert page.get_by_role("link", name="Return to source", exact=True).get_attribute("href") == "/tasks"
