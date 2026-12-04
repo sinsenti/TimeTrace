@@ -1,17 +1,19 @@
 import type { components } from "../api.generated";
 import { client } from "../reads";
+import { hostedTaskManagement } from "../hosted-workspace";
+import { createTask, obtainTask, readBoard, type Board, type TaskPatch, type WorkspaceRevision } from "../tasks/api";
 
-export type Task = Omit<components["schemas"]["TaskWithPolicyResponse"], "completion_policy">;
-export type TaskUpdate = Partial<components["schemas"]["TaskUpdate"]>;
+export type Task = Omit<components["schemas"]["TaskWithPolicyResponse"], "completion_policy" | "created_at"> & WorkspaceRevision;
+export type TaskUpdate = TaskPatch;
 export type Definition = components["schemas"]["RatingDefinition"] & { id: string };
 export type Status = components["schemas"]["TaskStatus"];
-export type Policy = components["schemas"]["CompletionPolicyPrompt"];
+export type { Policy } from "../tasks/api";
 export type Rating = components["schemas"]["RatingEntry"];
 export type Review = components["schemas"]["TaskReviewCreate"];
 
 // Existing daemon tree/stats reads have no declared OpenAPI response model. Name only
 // their display fields here; accounting, eligibility and recurrence stay server-owned.
-export type Node = Pick<Task, "id" | "title" | "status" | "estimated_minutes" | "category" | "tags"> & { subtasks: Node[] };
+export type Node = Pick<Task, "id" | "title" | "status" | "category" | "tags"> & { estimated_minutes?: number | null; subtasks: Node[] };
 export type HistoryEntry = {
   id: string; kind: string; start_time: string | null; end_time: string | null;
   tags: string; notes: string | null; duration_seconds: number | null;
@@ -34,11 +36,7 @@ function result<T>({ data, error, response }: { data?: T; error?: unknown; respo
 const path = (task_id: string) => ({ path: { task_id } });
 const read = (signal: AbortSignal) => ({ signal, cache: "no-store" as const });
 
-export async function readTask(id: string, signal: AbortSignal) {
-  const task = result(await client.GET("/api/tasks/{task_id}", { params: path(id), ...read(signal) }));
-  if (task.id !== id) throw Error("Unexpected task identity.");
-  return task;
-}
+export const readTask = obtainTask;
 
 export async function readTaskStats(id: string, signal: AbortSignal) {
   const stats = result(await client.GET("/api/tasks/{task_id}/stats", { params: path(id), ...read(signal) })) as Stats;
@@ -46,7 +44,33 @@ export async function readTaskStats(id: string, signal: AbortSignal) {
   return stats;
 }
 
-export async function readDetail(id: string, signal: AbortSignal) {
+type Detail = { stats: Stats; tree: Node; statuses: Status[]; board?: Board };
+
+function taskTree(root: Omit<Node, "subtasks">, tasks: Board["tasks"]): Node {
+  const children = new Map<string, Board["tasks"]>();
+  for (const task of tasks) {
+    if (!task.parent_id) continue;
+    const group = children.get(task.parent_id) ?? [];
+    group.push(task);
+    children.set(task.parent_id, group);
+  }
+  const seen = new Set<string>();
+  function branch(task: Omit<Node, "subtasks">): Node {
+    seen.add(task.id);
+    return { ...task, subtasks: (children.get(task.id) ?? []).filter(row => !seen.has(row.id)).map(branch) };
+  }
+  return branch(root);
+}
+
+export async function readDetail(id: string, signal: AbortSignal): Promise<Detail> {
+  if (hostedTaskManagement) {
+    // Stats/reviews are display reads, never the source of editable fields or hierarchy.
+    const [stats, board, task] = await Promise.all([readTaskStats(id, signal), readBoard(signal), obtainTask(id, signal)]);
+    if (!board.workspaceRevision || task.workspaceRevision !== board.workspaceRevision || !board.tasks.some(row => row.id === id)) {
+      throw Error("Workspace changed while loading. Retry the task read.");
+    }
+    return { stats: { ...stats, task }, tree: taskTree(task, board.tasks), statuses: board.statuses, board };
+  }
   const options = { params: path(id), ...read(signal) };
   const [stats, treeResponse, statuses] = await Promise.all([
     readTaskStats(id, signal),
@@ -60,40 +84,10 @@ export async function readDetail(id: string, signal: AbortSignal) {
   return { stats, tree, statuses: result(statuses) };
 }
 
-export async function saveTask(id: string, body: TaskUpdate) {
-  // Generated defaults mark attachments required, but FastAPI uses exclude_unset
-  // for TaskUpdate. Send only explicitly edited fields to preserve saved metadata.
-  const task = result(await client.PUT("/api/tasks/{task_id}", {
-    params: path(id), body: body as components["schemas"]["TaskUpdate"],
-  }));
-  if (task.id !== id || (task.completion_policy && task.completion_policy.task_id !== id)) {
-    throw Error("Unrecognized task update response.");
-  }
+export async function addChild(parent: string, body: Parameters<typeof createTask>[0], revision?: string) {
+  const task = await createTask({ ...body, parent_id: parent }, revision);
+  if (task.parent_id !== parent) throw Error("Unrecognized subtask response.");
   return task;
-}
-
-type Create = components["schemas"]["TaskCreate"];
-export async function addChild(parent: string, body: Pick<Create, "title"> & Partial<Create>) {
-  const task = result(await client.POST("/api/tasks", {
-    body: { ...body, parent_id: parent } as Create, // Leave unspecified defaults to the daemon.
-  }));
-  if (!task.id || task.parent_id !== parent) throw Error("Unrecognized subtask response.");
-  return { ...task, id: task.id };
-}
-
-export async function deleteTask(id: string) {
-  const { response } = await client.DELETE("/api/tasks/{task_id}", { params: path(id) });
-  if (response.status !== 204) throw new TaskRequestError(response.status, "Task deletion was not confirmed.");
-}
-
-export async function clearSchedules(id: string, session_ids: string[], include_subtasks: boolean) {
-  const outcome = result(await client.POST("/api/tasks/{task_id}/clear-scheduled-sessions", {
-    params: path(id), body: { session_ids, include_subtasks },
-  }));
-  if (!Array.isArray(outcome.deleted_session_ids) || outcome.deleted_count !== outcome.deleted_session_ids.length) {
-    throw Error("Unrecognized clear response.");
-  }
-  return outcome.deleted_count;
 }
 
 export async function readRatingDefinitions(_: string, signal: AbortSignal) {

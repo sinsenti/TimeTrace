@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { localDay } from "../local-day";
-import { hostedNativePlanning, hostedTaskWorkspace } from "../hosted-workspace";
+import { hostedNativePlanning, hostedTaskWorkspace, taskManagementAvailable } from "../hosted-workspace";
+import { clearSchedule, deleteTask, staleTaskRevision, uncertain as unconfirmed, updateTask, writeError } from "../tasks/api";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { PreviewNavigation } from "../preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
 import { taskDetailContext } from "./context";
-import { addChild, clearSchedules, deleteTask, readDetail, saveTask, TaskRequestError, type Stats, type TaskUpdate, type Node, type Policy } from "./data";
+import { addChild, readDetail, type Stats, type TaskUpdate, type Node, type Policy } from "./data";
 import { Completion } from "./completion";
 import { ChildEditor, descendantCompletion, Hierarchy, Parent, type CreateIntent } from "./hierarchy";
 import { Properties } from "./properties";
@@ -63,7 +64,7 @@ function requestedSection() {
 
 function SectionJumps() {
   return <nav className="td-section-jumps" aria-label="Task sections">
-    {taskSections.filter(([id]) => !hostedTaskWorkspace || (id !== "task-properties" && id !== "task-hierarchy")).map(([id, label]) =>
+    {taskSections.filter(([id]) => taskManagementAvailable || (id !== "task-properties" && id !== "task-hierarchy")).map(([id, label]) =>
       <a key={id} href={`#${id}`} onClick={() => document.getElementById(id)?.focus({ preventScroll: true })}>{label}</a>)}
   </nav>;
 }
@@ -113,7 +114,9 @@ export function TaskWorkspace({ id, returnTo, inline }: {
   const [readState, setReadState] = useState<"loading" | "ready" | "failed">("loading");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
-  const [uncertain, setUncertain] = useState(false);
+  const [recovery, setRecovery] = useState<"check" | "review">();
+  const uncertain = Boolean(recovery);
+  const [stale, setStale] = useState(false);
   const [policy, setPolicy] = useState<{ result: Policy; launcher: HTMLButtonElement }>();
   const [child, setChild] = useState<CreateIntent>();
   const [schedule, setSchedule] = useState<HTMLButtonElement>();
@@ -156,6 +159,7 @@ export function TaskWorkspace({ id, returnTo, inline }: {
       const fresh = await readDetail(id, controller.signal);
       if (controller.signal.aborted) return false;
       setSnapshot(fresh);
+      setStale(false);
       setReadState("ready");
       return true;
     } catch {
@@ -168,16 +172,17 @@ export function TaskWorkspace({ id, returnTo, inline }: {
     void refresh();
     return () => request.current?.abort();
   }, [refresh, readVersion]);
-  usePlanDepartureGuard(pending);
+  usePlanDepartureGuard(pending || (hostedTaskWorkspace && uncertain));
 
   useImperativeHandle(inline?.activity, () => () => ({
-    dirty: propertiesDirty || review.dirty,
+    dirty: propertiesDirty || review.dirty || (hostedTaskWorkspace && uncertain),
     busy: writing.current || pending || review.pending || !!policy || !!child || !!schedule,
-  }), [propertiesDirty, review, pending, policy, child, schedule]);
+  }), [propertiesDirty, review, pending, policy, child, schedule, uncertain]);
 
-  const blocked = readState !== "ready" || pending || review.pending || uncertain || !!policy || !!child || !!schedule || !!inline?.boardBusy;
+  const revision = snapshot?.board?.workspaceRevision;
+  const blocked = readState !== "ready" || pending || review.pending || uncertain || stale || !!policy || !!child || !!schedule || !!inline?.boardBusy;
   async function mutate<T>(action: () => Promise<T>, accepted: (result: T) => string, refreshAfter = true) {
-    if (writing.current || uncertain || readState !== "ready" || review.pending || inline?.boardBusy) return;
+    if (!taskManagementAvailable || writing.current || uncertain || stale || readState !== "ready" || review.pending || inline?.boardBusy) return;
     writing.current = true;
     setPending(true);
     setNotice("Saving…");
@@ -188,9 +193,13 @@ export function TaskWorkspace({ id, returnTo, inline }: {
       inline?.changed();
       return result;
     } catch (error) {
-      if (error instanceof TaskRequestError && [400, 404, 409, 422].includes(error.status)) setNotice(error.message);
-      else {
-        setUncertain(true);
+      if (!unconfirmed(error)) {
+        if (staleTaskRevision(error)) {
+          setStale(true);
+          setNotice("Saved workspace changed. Refresh task to read saved values without discarding your draft.");
+        } else setNotice(writeError(error));
+      } else {
+        setRecovery("check");
         setNotice("Write not confirmed. Check the saved task and its schedules before allowing another write. Nothing will be replayed.");
       }
     } finally {
@@ -199,7 +208,7 @@ export function TaskWorkspace({ id, returnTo, inline }: {
     }
   }
   function update(target: string, body: TaskUpdate, launcher: HTMLButtonElement | null) {
-    return mutate(() => saveTask(target, body), result => {
+    return mutate(() => updateTask(target, body, revision), result => {
       // Adopt confirmed task/display data before requesting any fallible follow-up reads.
       setSnapshot(old => old && ({ ...old, ...(target === id
         ? { stats: { ...old.stats, task: result } }
@@ -209,8 +218,11 @@ export function TaskWorkspace({ id, returnTo, inline }: {
     });
   }
   async function remove(target: Pick<Node, "id" | "title">) {
-    if (blocked || !await confirm("Delete task?", `Delete “${target.title}” and its descendants? Saved history is kept without those task links, and saved plans are detached.`, "Delete task")) return;
-    await mutate(async () => { await deleteTask(target.id); return true; }, () => {
+    const consequence = hostedTaskWorkspace
+      ? "Saved plans, recorded work, reviews, recurrence and unfinished timers can block deletion. No history or links will be detached."
+      : "Saved history is kept without those task links, and saved plans are detached.";
+    if (blocked || !await confirm("Delete task?", `Delete “${target.title}” and its descendants? ${consequence}`, "Delete task")) return;
+    await mutate(async () => { await deleteTask(target.id, revision); return true; }, () => {
       if (target.id === id) {
         setSnapshot(undefined);
         setReadState("failed");
@@ -233,12 +245,19 @@ export function TaskWorkspace({ id, returnTo, inline }: {
       {!inline && <nav className="td-return" aria-label="Task context"><a href={returnTo}>Return to source</a></nav>}
       {notice && <p role="status">{notice}</p>}
       {readState === "loading" && <p role="status">{snapshot ? "Refreshing task…" : "Loading exact task…"}</p>}
-      {readState === "failed" && <p role="alert">{snapshot ? "Refresh unavailable. Last saved details and drafts were kept; Retry refresh reads only." : "This exact task is unavailable or was deleted."}</p>}
-      {uncertain && <div className="panel td-panel"><p>Inspect the current task or Calendar before proceeding. A successful refresh cannot recover a lost completion prompt.</p>
-        <button type="button" disabled={readState !== "ready"} onClick={async () => {
-          if (!await refresh()) return;
-          if (await confirm("Allow a new write?", "After checking the saved values and schedules, allow a new explicit action. No original request will be repeated for you.", "Allow new actions")) setUncertain(false);
-        }}>Check and allow new actions</button></div>}
+      {readState === "failed" && <p role="alert">{snapshot ? "Refresh unavailable. Last saved details and drafts were kept. Checking again only reads." : "This exact task is unavailable or was deleted."}</p>}
+      {uncertain && <section className="panel td-panel" aria-label="Check unconfirmed task change">
+        <p>Inspect the saved values and schedules. Readback cannot recover a lost completion prompt or prove which client wrote the values.</p>
+        {recovery === "review" && readState === "ready" ? <>
+          <p role="status">Saved task read back. Compare it with your draft before allowing a new action.</p>
+          <button type="button" onClick={() => {
+            setRecovery(undefined);
+            setNotice("Saved values reviewed. No write was repeated.");
+          }}>Allow new actions</button>
+        </> : <button type="button" disabled={readState === "loading" || !!policy || !!child} onClick={async () => {
+          if (await refresh()) setRecovery("review");
+        }}>Check saved task</button>}
+      </section>}
       {ready && snapshot && task && <>
         {task.parent_id && <Parent key={task.parent_id} id={task.parent_id} returnTo={returnTo} newTab={Boolean(inline)} />}
         <Accounting stats={ready} focus={heading} statusColor={snapshot.statuses.find(row => row.name === task.status)?.color}
@@ -252,15 +271,19 @@ export function TaskWorkspace({ id, returnTo, inline }: {
           <a href={pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id })}
             target="_blank" rel="noopener">Task schedule in Calendar (new tab)</a>
         </>}
-        <button type="button" ref={refreshButton} disabled={pending || review.pending || readState === "loading" || !!policy || !!child || !!schedule || !!inline?.boardBusy}
-          onClick={() => void refresh()}>{readState === "failed" ? "Retry refresh" : "Refresh task"}</button>
+        {!uncertain && <button type="button" ref={refreshButton} disabled={pending || review.pending || readState === "loading" || !!policy || !!child || !!schedule || !!inline?.boardBusy}
+          onClick={async () => {
+            if (await refresh() && stale) setNotice("Saved task refreshed. Your draft was kept.");
+          }}>{readState === "failed" ? "Retry refresh" : "Refresh task"}</button>}
       </div>
       {ready && snapshot && task && <>
-        {hostedTaskWorkspace ? <section className="panel td-panel" aria-label="Saved task properties">
+        {!taskManagementAvailable ? <section className="panel td-panel" aria-label="Saved task properties">
           <h2>Saved task properties</h2><p>{task.description || "No description provided"}</p>
           <p>{task.tags}</p><p>Task properties are read only in this hosted workspace.</p>
-        </section> : <Properties task={task} statuses={snapshot.statuses} blocked={blocked} onDirty={inline ? setPropertiesDirty : undefined} submit={(body, launcher) => update(id, body, launcher)} />}
-        {!hostedTaskWorkspace && <Hierarchy root={snapshot.tree} mobileCompletion={!inline ? descendantCompletion(snapshot.tree, isCompleted) : undefined}
+        </section> : <Properties task={task} statuses={snapshot.statuses} parentChoices={snapshot.board?.tasks}
+          blocked={blocked} checking={recovery === "review"} onDirty={setPropertiesDirty}
+          submit={(body, launcher) => update(id, body, launcher)} />}
+        {taskManagementAvailable && <Hierarchy root={snapshot.tree} mobileCompletion={!inline ? descendantCompletion(snapshot.tree, isCompleted) : undefined}
           actions={{ blocked, isCompleted, returnTo, select: inline?.select,
           add: (parent, launcher) => setChild({ parent, launcher }), remove: node => void remove(node),
           toggle: (node, launcher) => void update(node.id, { status: isCompleted(node.status)
@@ -268,30 +291,36 @@ export function TaskWorkspace({ id, returnTo, inline }: {
             : snapshot.statuses.find(row => row.is_completed)?.name ?? "Done" }, launcher) }} />}
         <History stats={ready} />
         <Postmortem stats={ready} blocked={blocked} onActivity={setReview} />
-        {!hostedTaskWorkspace && <section className="panel td-panel" aria-label="Delete task"><button className="td-danger" type="button" disabled={blocked} onClick={() => void remove(task)}>Delete task</button></section>}
+        {taskManagementAvailable && <section className="panel td-panel" aria-label="Delete task"><button className="td-danger" type="button" disabled={blocked} onClick={() => void remove(task)}>Delete task</button></section>}
         {schedule && <Schedule task={task} launcher={schedule} close={() => setSchedule(undefined)} refresh={() => { void refresh(); inline?.changed(); }} />}
-        {child && <ChildEditor intent={child} statuses={snapshot.statuses} pending={pending} blocked={pending || uncertain || readState !== "ready"} close={() => setChild(undefined)}
-          submit={async body => Boolean(await mutate(() => addChild(child.parent.id, { ...body, category: child.parent.category }),
+        {child && <ChildEditor intent={child} statuses={snapshot.statuses} pending={pending} blocked={pending || uncertain || stale || readState !== "ready"} close={() => setChild(undefined)}
+          submit={async body => Boolean(await mutate(() => addChild(child.parent.id, { ...body, category: child.parent.category }, revision),
             saved => {
               setSnapshot(old => old && ({ ...old, tree: appendNode(old.tree, child.parent.id, { ...saved, subtasks: [] }) }));
               return `Subtask saved · ${saved.id.slice(-8)}.`;
             }))} />}
         {policy && <Completion policy={policy.result} launcher={policy.launcher} pending={pending} keep={() => {
-          setPolicy(undefined); setNotice("Schedules kept. The task status remains saved.");
+          setPolicy(undefined);
+          setNotice(uncertain ? "The schedule clear was not confirmed. Check saved schedules before starting another action."
+            : stale ? "The schedule changed. Nothing was cleared by this attempt. Refresh task to read the current schedule."
+            : "Schedules kept. The task status remains saved.");
         }} clear={async (ids, include) => {
           if (writing.current) return;
           writing.current = true;
           setPending(true);
           try {
-            const count = await clearSchedules(policy.result.task_id, ids, include);
+            const { deleted_count: count } = await clearSchedule(policy.result.task_id,
+              { session_ids: ids, include_subtasks: include }, policy.result.workspaceRevision);
             setPolicy(undefined);
             setNotice(`Cleared ${count} future ${count === 1 ? "session" : "sessions"}. Task status remains saved.`);
             void refresh();
             inline?.changed();
           } catch (error) {
-            const rejected = error instanceof TaskRequestError && [400, 404, 409, 422].includes(error.status);
-            if (!rejected) void refresh();
-            return { error: rejected ? error.message : "Clear not confirmed. Check Calendar before any further action. This clear cannot be repeated here.", uncertain: !rejected };
+            const rejected = !unconfirmed(error);
+            const stalePolicy = staleTaskRevision(error);
+            if (stalePolicy) setStale(true);
+            else if (!rejected) setRecovery("check");
+            return { error: rejected ? writeError(error) : "Clear not confirmed. Check Calendar before any further action. This clear cannot be repeated here.", uncertain: !rejected || stalePolicy };
           } finally { writing.current = false; setPending(false); }
         }} />}
       </>}
