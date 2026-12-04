@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { localDay } from "../local-day";
-import { hostedTaskWorkspace } from "../hosted-workspace";
+import { hostedNativePlanning, hostedTaskWorkspace } from "../hosted-workspace";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { PreviewNavigation } from "../preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
@@ -69,20 +69,28 @@ function SectionJumps() {
 }
 
 function History({ stats }: { stats: Stats }) {
+  const timeZone = hostedNativePlanning ? getUserSettings().reportingTimezone : undefined;
+  const clock = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
   return <section className="panel td-panel" aria-labelledby="task-history">
     <h2 id="task-history" tabIndex={-1}>Own session history</h2>
     <p>Only rows linked directly to this task, not its descendants or projected occurrences. Not every row represents performed work.</p>
     {stats.sessions.length === 0 ? <p>No own history.</p> : <ul className="td-history">{stats.sessions.map(row => {
-      const date = row.start_time ? new Date(row.start_time) : null;
-      const valid = date && Number.isFinite(date.getTime());
-      const isMidnightPoint = date && date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() === 0 &&
-        date.getMilliseconds() === 0 && Date.parse(row.end_time ?? "") === date.getTime();
-      const href = valid && pageHref(previewRoutes.agenda.preview, { date: localDay(date), ...(!isMidnightPoint && { entry: row.id }) });
+      const parsed = row.start_time ? new Date(row.start_time) : null;
+      const start = parsed && Number.isFinite(+parsed) ? parsed : null;
+      const parts = start && Object.fromEntries(clock.formatToParts(start).map(({ type, value }) => [type, value]));
+      // Agenda excludes points exactly at midnight, not positive intervals or points just after it.
+      // Task stats serialize both endpoints as UTC ISO strings; compare before Date truncates microseconds.
+      const isMidnightPoint = parts && parts.hour === "00" && parts.minute === "00" && parts.second === "00" &&
+        row.start_time === row.end_time && !/\.\d*[1-9]/.test(row.start_time ?? "");
+      const href = parts && pageHref(previewRoutes.agenda.preview, {
+        date: `${parts.year.padStart(4, "0")}-${parts.month}-${parts.day}`, ...(!isMidnightPoint && { entry: row.id }),
+      });
       return <li key={row.id}>
-        <strong>{valid ? date.toLocaleString() : "Start unavailable"}</strong> · {row.duration_seconds == null ? "Open / duration unavailable" : `${Math.round(row.duration_seconds / 6) / 10} min`}
+        <strong>{start ? start.toLocaleString(undefined, { timeZone }) : "Start unavailable"}</strong> · {row.duration_seconds == null ? "Open / duration unavailable" : `${Math.round(row.duration_seconds / 6) / 10} min`}
         {row.kind === "legacy_uncertain" && " · Legacy (uncertain)"}
         {row.notes && <p className="td-note">{row.notes}</p>}{row.tags && <p>{row.tags}</p>}
-        {!hostedTaskWorkspace && href && <a href={href} target="_blank" rel="noopener">{isMidnightPoint ? "Open Agenda day" : "Open exact entry in Agenda"}<span className="td-sr"> · {row.id.slice(-8)} (new tab)</span></a>}
+        {(!hostedTaskWorkspace || hostedNativePlanning) && href && <a href={href} target="_blank" rel="noopener">{isMidnightPoint ? "Open Agenda day" : "Open exact entry in Agenda"}<span className="td-sr"> · {row.id.slice(-8)} (new tab)</span></a>}
       </li>;
     })}</ul>}
   </section>;
