@@ -1,5 +1,6 @@
 """Imported uncertain history stays visible/read-only without entering performed-work reports."""
 
+import re
 from datetime import datetime, timedelta
 
 import pytest
@@ -187,15 +188,21 @@ def test_built_imported_uncertain_history_exact_links_survive_process_replacemen
                     expect(events).to_have_count(2)
                     event = events.nth(0 if name == "ordinary" else 1)
                 else:
-                    events = page.locator('[data-kind="legacy_uncertain"]')
+                    for group in page.locator(".ledger-group").all():
+                        if group.get_attribute("open") is None:
+                            group.locator("summary").click()
+                    events = page.locator(".history").get_by_role("button", name=re.compile("Uncertain legacy"))
                     expect(events).to_have_count(2)
-                    event = events.nth(0 if name == "ordinary" else 1).get_by_role("button")
+                    event = events.nth(0 if name == "ordinary" else 1)
                 event.click()
                 details = page.get_by_role("region", name="Uncertain legacy details", exact=True)
                 expect(details).to_contain_text(values[name])
                 expect(details).to_contain_text("Read-only")
                 expect(details).to_contain_text("not performed work")
-                expect(details.get_by_role("button")).to_have_count(0)
+                assert set(details.get_by_role("button").all_text_contents()) <= {
+                    "Start again",
+                    "Back to selected entry",
+                }
                 assert "entry=" + values[name] in page.url
                 other = "Agenda" if mode == "calendar" else "Calendar"
                 link = details.get_by_role("link", name=f"Open this entry in {other}", exact=True)
@@ -215,6 +222,9 @@ def test_built_imported_uncertain_history_exact_links_survive_process_replacemen
                 restart()
                 page.reload()
                 expect(details).to_contain_text("not performed work")
-                expect(details.get_by_role("button")).to_have_count(0)
+                assert set(details.get_by_role("button").all_text_contents()) <= {
+                    "Start again",
+                    "Back to selected entry",
+                }
         assert errors == []
         assert writes == []

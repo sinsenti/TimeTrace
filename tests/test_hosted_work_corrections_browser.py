@@ -1,5 +1,6 @@
 """One exact saved-work inspector, built React and replacement PostgreSQL server."""
 
+import pytest
 from hosted_task_browser_support import hosted_task_browser
 from test_hosted_manual_recording import draft_for
 from test_hosted_native_plans import plan_runtime_url as plan_runtime_url
@@ -8,10 +9,13 @@ from test_hosted_work_corrections import pg_engine as pg_engine
 from test_hosted_work_corrections import recording_runtime_url as recording_runtime_url
 
 
-def test_exact_inspector_correction_and_explicit_attachment_survive_replacement(recording_runtime_url, tmp_path):
+@pytest.mark.parametrize("mode,width", [("calendar", 1440), ("agenda", 1440), ("agenda", 390)])
+def test_exact_inspector_correction_and_explicit_attachment_survive_replacement(
+    recording_runtime_url, tmp_path, mode, width
+):
     from playwright.sync_api import expect
 
-    with hosted_task_browser(recording_runtime_url, tmp_path) as (page, origin, restart):
+    with hosted_task_browser(recording_runtime_url, tmp_path, width=width) as (page, origin, restart):
         page.set_default_timeout(7000)
         errors, writes, reads = [], [], []
         page.on("request", lambda request: reads.append(request.url) if request.method == "GET" else None)
@@ -28,7 +32,7 @@ def test_exact_inspector_correction_and_explicit_attachment_survive_replacement(
             origin + "/recorded-work",
             data={**draft, "operation_id": "seed-work", "consent_token": approval["consent_token"]},
         ).json()
-        page.goto(origin + f"/calendar-preview?date=2025-01-03&entry={work['id']}")
+        page.goto(origin + f"/{mode}-preview?date=2025-01-03&entry={work['id']}")
         inspector = page.get_by_role("region", name="Recorded work details", exact=True)
         inspector.get_by_role("button", name="Adjust saved actual time", exact=True).click()
         dialog = page.get_by_role("dialog", name="Correct saved time", exact=True)

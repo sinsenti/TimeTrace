@@ -80,7 +80,7 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
                     return page.get_by_role("region", name="Calendar grid", exact=True).get_by_role(
                         "link", name=re.compile("Coastal survey")
                     )
-                return page.get_by_role("list", name="Day timeline", exact=True).get_by_role(
+                return page.get_by_role("list", name=re.compile("^Day (timeline|entries)$")).get_by_role(
                     "button", name=re.compile("Coastal survey")
                 )
 
@@ -168,7 +168,9 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
                 page.goto(origin + f"/{view}-preview?date=2090-05-06&view=timeGridDay")
                 assert "entry=" not in page.url
                 pw.expect(inspector).to_be_visible()
-                pw.expect(inspector.get_by_role("heading")).to_have_text(["Native plan details"])
+                pw.expect(inspector.get_by_role("heading")).to_have_text(
+                    ["Entry details" if view == "agenda" else "Native plan details"]
+                )
                 pw.expect(inspector.get_by_role("button")).to_have_count(0)
                 pw.expect(plan_entries(view)).to_have_count(0)
                 assert third["id"] not in [

@@ -31,6 +31,8 @@ Current entry points and implementations include:
   signed interval review and operation recovery with separately provisioned hosted signing material.
   [Hosted Task to time](hosted-task-launcher-161.md) reuses the bounded launcher ranking contract,
   with generated PostgreSQL search caches and explicit storage/latency qualification limits.
+  [Hosted Agenda layout](hosted-agenda-layout-163.md) reuses the regular responsive Agenda App with
+  exact hosted inspection, existing qualified writers/recovery and individual capability gates.
 - [Local hosted Focus & goals](research/hosted-focus-goals-150.md) qualifies goals/caps and
   explicit focus actions with open-page in-app notices on disposable PostgreSQL. No OS-idle,
   automatic-break, browser/native delivery or closed-page behavior is enabled.

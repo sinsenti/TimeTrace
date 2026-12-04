@@ -10,8 +10,8 @@ import { useLinkedPlan } from "./google/plan-controls";
 export type PlanLedgerChange = Pick<PlanOperationResult, "removedId"> & { saved?: Plan };
 type Action = "edit" | "extend" | "remove";
 
-export function PlanInspectorActions({ plan, title, blocked, acknowledge }: {
-  plan?: Plan; title: string; blocked: boolean; acknowledge: (change: PlanLedgerChange) => void;
+export function PlanInspectorActions({ plan, title, blocked, acknowledge, hosted = false }: {
+  plan?: Plan; title: string; blocked: boolean; acknowledge: (change: PlanLedgerChange) => void; hosted?: boolean;
 }) {
   const [intent, setIntent] = useState<{ action: Action; plan: Plan; title: string; launcher: HTMLButtonElement }>();
   const close = () => setIntent(undefined);
@@ -25,15 +25,15 @@ export function PlanInspectorActions({ plan, title, blocked, acknowledge }: {
   }
   return <>
     {calendar && <>
-      <p><a href={calendar.preview} target="_blank" rel="noopener">Open this plan in Calendar preview (new tab)</a></p>
+      <p><a href={calendar.preview} target={hosted ? undefined : "_blank"} rel="noopener">{hosted ? "Open this plan in Calendar" : "Open this plan in Calendar preview (new tab)"}</a></p>
       <div className="plan-actions">
         {!publication && !series && !checking && <>{button("edit", "Edit current schedule")}
-          {button("extend", "Extend current schedule")}</>}
-        {button("remove", "Remove, delete or fit schedule")}
+          {!hosted && button("extend", "Extend current schedule")}</>}
+        {button("remove", hosted ? "Remove schedule" : "Remove, delete or fit schedule")}
       </div>
     </>}
     {intent?.action === "edit" && <PlanEdit {...intent} close={close} acknowledge={saved => acknowledge({ saved })} />}
     {intent?.action === "extend" && <PlanExtension {...intent} close={close} acknowledge={acknowledge} refresh={refresh} />}
-    {intent?.action === "remove" && <PlanRemoval {...intent} close={close} acknowledge={acknowledge} refresh={refresh} />}
+    {intent?.action === "remove" && <PlanRemoval {...intent} onlySchedule={hosted} close={close} acknowledge={acknowledge} refresh={refresh} />}
   </>;
 }

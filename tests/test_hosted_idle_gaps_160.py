@@ -296,12 +296,15 @@ def test_sqlite_retained_gap_still_resolves_without_resuming(client, monkeypatch
 
 
 @pytest.mark.parametrize("decision,expected_seconds", [("claim", 600), ("discard", 0)])
+@pytest.mark.parametrize(
+    "page_path,width", [("/tasks-preview", 1440), ("/agenda-preview", 1440), ("/agenda-preview", 390)]
+)
 def test_built_idle_review_resolves_import_after_process_replacement(
-    imported_gap, tmp_path, decision, expected_seconds
+    imported_gap, tmp_path, decision, expected_seconds, page_path, width
 ):
     from hosted_task_browser_support import hosted_task_browser
 
-    with hosted_task_browser(imported_gap, tmp_path) as (page, origin, restart):
+    with hosted_task_browser(imported_gap, tmp_path, width=width) as (page, origin, restart):
         writes, errors, failures = [], [], []
         page.on(
             "request",
@@ -314,7 +317,7 @@ def test_built_idle_review_resolves_import_after_process_replacement(
             "response",
             lambda response: failures.append((response.status, response.url)) if response.status >= 400 else None,
         )
-        page.goto(origin + "/tasks-preview")
+        page.goto(origin + page_path)
         page.get_by_role("heading", name="Review idle gaps", exact=True).wait_for(timeout=5000)
         times = page.locator(".idle-review time")
         assert times.count() == 2
@@ -325,7 +328,7 @@ def test_built_idle_review_resolves_import_after_process_replacement(
         assert writes == []
         page.goto("about:blank")  # Browser absence is not evidence of owner inactivity.
         restart()
-        page.goto(origin + "/tasks-preview")
+        page.goto(origin + page_path)
         page.get_by_role("heading", name="Review idle gaps", exact=True).wait_for(timeout=5000)
         select = page.get_by_label("Decision for gap " + GAP_ID[-8:], exact=True)
         select.select_option(decision)
@@ -349,7 +352,7 @@ def test_built_idle_review_resolves_import_after_process_replacement(
         assert page.get_by_label("Idle preference for selected timer", exact=True).count() == 0
         page.goto("about:blank")
         restart()
-        page.goto(origin + "/tasks-preview")
+        page.goto(origin + page_path)
         page.get_by_role("heading", name="Active timers", exact=True).wait_for()
         current = page.request.get(origin + f"/timers/{TIMER_ID}").json()
         assert current["idle_gaps"][0]["decision"] == decision

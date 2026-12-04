@@ -148,6 +148,9 @@ uvicorn.run(create_hosted_app(workspace_ui=True), host='127.0.0.1', port={port})
                 assert work["end_time"] == "2025-01-02T00:10:00Z"
                 assert work["duration_seconds"] == 1200
             recorded = page.get_by_role("button", name=re.compile("Recorded work.*Unassigned"))
+            group = page.locator(".ledger-group").filter(has=recorded)
+            if group.count():
+                group.locator("summary").click()
             if overnight:
                 pw.expect(recorded).to_contain_text("Carry-in")
             recorded.click()
