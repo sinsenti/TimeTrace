@@ -88,7 +88,14 @@ def test_built_available_pages_ignore_deferred_deep_links_and_storage(plan_runti
                     "button", name="Cancel", exact=True
                 ).click()
             elif heading in {"Agenda", "Calendar"}:
-                expect(page.get_by_role("button", name="Add all-day event", exact=True)).to_be_enabled()
+                if heading == "Calendar" and width == 390:
+                    page.get_by_role("button", name="Calendar options", exact=True).click()
+                    options = page.get_by_role("dialog", name="Calendar options", exact=True)
+                    expect(options.get_by_role("button", name="Add all-day event", exact=True)).to_be_enabled()
+                    assert_deferred_controls_absent(page)
+                    options.get_by_role("button", name="Close Calendar options", exact=True).click()
+                else:
+                    expect(page.get_by_role("button", name="Add all-day event", exact=True)).to_be_enabled()
             else:
                 page.get_by_role("button", name="Edit routine", exact=True).click()
                 expect(
