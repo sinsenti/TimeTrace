@@ -112,7 +112,7 @@
         scalar.total === 1 && scalar.comparison_total === 0.5, 'Wrong independent comparator');
     const showing = await until(() => card(edited.title)?.querySelector('tbody'));
     const savedCells = [...showing.querySelectorAll('td')].map(td => td.textContent);
-    assert(savedCells.join('|') === 'Nov 24|1|0.5|+0.5|+100%', `Wrong saved cells: ${savedCells}`);
+    assert(savedCells.join('|') === 'Nov 24|1|0.5|+0.5|+100%|1', `Wrong saved cells (including contributing count): ${savedCells}`);
 
     const launcher = widgetAction('Edit', card(edited.title));
     launcher.click();
@@ -122,6 +122,7 @@
     button('Save widget', dialog).click();
     await until(() => dialog.textContent.includes('Change rejected:'));
     assert(field('Title', dialog).value === 'Draft not saved', 'Rejected draft lost');
+    field('Title', dialog).focus();
     press(field('Title', dialog), 'Escape');
     (await until(() => button('Keep editing', dialog))).click();
     const retainedTitle = field('Title', dialog);
