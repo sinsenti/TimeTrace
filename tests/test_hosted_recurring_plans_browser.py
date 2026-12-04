@@ -12,6 +12,8 @@ import httpx
 import pytest
 from hosted_task_browser_support import hosted_task_browser
 from sqlmodel import Session
+from test_google_calendar_plan_sync import event, plans, setup_plans
+from test_google_calendar_plan_sync import google_daemon as google_daemon
 from test_hosted_all_day_events import event_runtime_url as event_runtime_url
 from test_hosted_calendar_shell_162_browser import sqlite_calendar_browser
 from test_hosted_native_plans import plan_runtime_url as plan_runtime_url
@@ -97,6 +99,77 @@ def test_built_calendar_month_move_prefills_without_writing(request, tmp_path, b
         assert saved["original_start"] == plan["original_start"] and saved["original_end"] == plan["original_end"]
 
 
+def test_built_local_calendar_accepts_detached_google_originals_following_resize(google_daemon):
+    if os.getenv("TIMETRACE_PLAN_BROWSER") != "1":
+        pytest.skip("set TIMETRACE_PLAN_BROWSER=1 after building React")
+    pw = pytest.importorskip("playwright.sync_api")
+    client, google = google_daemon
+    source = setup_plans(client, google)
+    google.events[source["calendar_id"]] = [event()]
+    assert client.post("/google-calendar/sync").status_code == 200
+    (original,) = plans(client)
+    google.events[source["calendar_id"]][0].update(
+        start={"date": "2099-03-08"}, end={"date": "2099-03-09"}, etag="date-v2"
+    )
+    assert client.post("/google-calendar/sync").status_code == 200
+    (review,) = client.get("/google-calendar/plan-reviews").json()["reviews"]
+    assert client.post(
+        "/google-calendar/plan-reviews/" + review["id"],
+        json={"consent_token": review["consent_token"], "choice": "local", "consent": True},
+    ).is_success
+    (publication,) = client.get("/google-calendar/publications").json()["publications"]
+    assert publication["state"] == "detached"
+    path = "/scheduled-sessions/" + original["id"]
+    before = client.get(path).json()
+    writes = []
+    provider_before = len(google.traffic)
+
+    def to_daemon(route):
+        # Bridge the browser's same-origin HTTP to the real SQLite ASGI app in the existing
+        # fixture. Only the external Google provider is fake; no plan response is fabricated.
+        request = route.request
+        assert request.url.startswith(str(client.base_url) + "/")
+        if request.method == "PUT":
+            writes.append(request.url)
+        response = client.request(
+            request.method, request.url, content=request.post_data_buffer, headers=request.headers
+        )
+        route.fulfill(
+            status=response.status_code,
+            body=response.content,
+            headers={
+                key: value
+                for key, value in response.headers.items()
+                if key not in {"content-encoding", "content-length"}
+            },
+        )
+
+    with pw.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(
+            executable_path=os.getenv("TIMETRACE_TEST_CHROME", "/opt/google/chrome/chrome")
+        )
+        page = browser.new_page(timezone_id="UTC", viewport={"width": 1440, "height": 1000})
+        page.route("**/*", to_daemon)
+        page.goto(str(client.base_url) + "/calendar-preview?date=2099-03-08&view=timeGridDay")
+        block = page.get_by_role("region", name="Calendar grid", exact=True).get_by_role(
+            "link", name=re.compile("Google plan")
+        )
+        block.hover()
+        with page.expect_response(lambda response: response.request.method == "PUT" and path in response.url) as edited:
+            pointer_delta(page, block.locator(".fc-event-resizer-end"), 0, hour_height(page))
+        assert edited.value.status == 200
+        saved = edited.value.json()
+        assert saved["original_start"] == saved["start_time"] == before["start_time"]
+        assert saved["original_end"] == saved["end_time"] == "2099-03-08T15:00:00Z"
+        assert saved["original_end"] != before["original_end"]
+        # HTTP success alone does not prove that the Calendar accepted the committed resize.
+        pw.expect(page.get_by_role("status").filter(has_text="Current schedule saved.")).to_be_visible(timeout=5000)
+        pw.expect(page.get_by_role("region", name="Review unconfirmed Calendar change", exact=True)).to_have_count(0)
+        browser.close()
+    assert client.get(path).json() == saved
+    assert len(writes) == 1 and len(google.traffic) == provider_before
+
+
 @pytest.mark.parametrize("backend", ["sqlite", "postgres"])
 def test_built_calendar_end_resize_saves_directly(request, tmp_path, backend):
     if os.getenv("TIMETRACE_PLAN_BROWSER") != "1":
@@ -137,7 +210,7 @@ def test_built_calendar_end_resize_saves_directly(request, tmp_path, backend):
         assert saved["original_start"] == plan["original_start"] and saved["original_end"] == plan["original_end"]
 
 
-@pytest.mark.parametrize("fault", ["changed-before-read", "race", "lost-ack", "changed-selection"])
+@pytest.mark.parametrize("fault", ["changed-before-read", "race", "lost-ack", "changed-selection", "wrong-original"])
 def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_engine, tmp_path, fault):
     if os.getenv("TIMETRACE_PLAN_BROWSER") != "1":
         pytest.skip("set TIMETRACE_PLAN_BROWSER=1 after building React")
@@ -194,6 +267,10 @@ def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_e
                     assert actual.status == 200
                     grid.get_by_role("link", name=re.compile("Other plan")).click()
                     route.abort("failed")
+                elif fault == "wrong-original":
+                    # Corrupt only the acknowledgment; PostgreSQL's saved original remains intact.
+                    result = actual.json()
+                    route.fulfill(response=actual, json={**result, "original_end": result["end_time"]})
                 else:
                     route.fulfill(response=actual)
                 return
@@ -207,12 +284,13 @@ def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_e
             pw.expect(details).to_contain_text(other["id"])
             pw.expect(page).to_have_url(re.compile("entry=" + other["id"]))
             details.get_by_role("button", name="Close details", exact=True).click()
-        if fault in {"race", "lost-ack"}:
+        if fault in {"race", "lost-ack", "wrong-original"}:
             recovery = page.get_by_role("region", name="Review unconfirmed Calendar change", exact=True)
             pw.expect(recovery).to_be_visible()
             assert abs(block.bounding_box()["height"] - original_height) < 1  # Never leave optimistic geometry behind.
-            if fault == "lost-ack":
+            if fault in {"lost-ack", "wrong-original"}:
                 pw.expect(recovery).to_contain_text("Resize not confirmed")
+            if fault == "lost-ack":
                 restart()
             recovery.get_by_role("button", name="Read latest entry (read only)", exact=True).click()
             pw.expect(recovery).to_contain_text("This read does not confirm the attempted write.")
@@ -220,13 +298,25 @@ def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_e
         elif fault == "changed-before-read":
             pw.expect(page.get_by_text("The selected schedule changed.", exact=False)).to_be_visible()
         pw.expect(page.get_by_role("dialog", name="Edit current schedule", exact=True)).to_have_count(0)
-        assert writes == {"changed-before-read": [], "race": [409], "lost-ack": [200], "changed-selection": []}[fault]
+        assert (
+            writes
+            == {
+                "changed-before-read": [],
+                "race": [409],
+                "lost-ack": [200],
+                "changed-selection": [],
+                "wrong-original": [200],
+            }[fault]
+        )
         if fault == "changed-selection":
             assert page.request.get(path).json() == plan
         else:
             saved = page.request.get(path).json()
             assert saved["revision"] == plan["revision"] + 1
-            assert saved["end_time"] == ("2090-05-04T11:00:00Z" if fault == "lost-ack" else "2090-05-04T10:30:00Z")
+            assert saved["original_end"] == plan["original_end"]
+            assert saved["end_time"] == (
+                "2090-05-04T11:00:00Z" if fault in {"lost-ack", "wrong-original"} else "2090-05-04T10:30:00Z"
+            )
         assert page.request.get(origin + "/scheduled-sessions/" + other["id"]).json() == other
 
 

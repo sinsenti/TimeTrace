@@ -44,8 +44,10 @@ The range identifies the block the pointer saw. A separate exact plan/anchor rea
 snapshot, and the write carries the exact read's revision. Late reads cannot open an editor over
 another selection. Stale or unconfirmed direct resizes show the existing Calendar read-only review;
 reviewing refreshes saved data without retrying the write or selecting another entry. This does not
-introduce a durable edit receipt. Planning-rail removal, keyboard shortcuts and other Calendar
-parity gaps are separately tracked and not covered here.
+introduce a durable edit receipt. Hosted acknowledgments must retain the exact original interval;
+the local daemon still allows Google-origin originals to follow the current schedule after
+publication detachment. Planning-rail removal, keyboard shortcuts and other Calendar parity gaps
+are separately tracked and not covered here.
 
 Reproduce the pointer regressions with the build and PostgreSQL setup below, enabling both
 `TIMETRACE_PLAN_BROWSER=1` and `TIMETRACE_TASK_BROWSER=1`. The paired cases cover Month move/cancel
