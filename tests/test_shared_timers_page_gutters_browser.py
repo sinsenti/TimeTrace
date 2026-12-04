@@ -78,12 +78,16 @@ def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, w
                 assert box["x"] == pytest.approx(gutter, abs=1), path
                 if desktop_content_width:
                     assert width - box["x"] - box["width"] == pytest.approx(gutter, abs=1), path
+            is_wide_focus = label == "Focus & goals" and width == 1920
+            # Focus & Goals is the only destination sharing its content frame with the header and Timers.
             app_bar = page.locator(".preview-app-bar").bounding_box()
-            assert app_bar["x"] == 0 and app_bar["width"] == width, path
+            bar_edges = (box["x"], box["width"]) if is_wide_focus else (0, width)
+            assert (app_bar["x"], app_bar["width"]) == pytest.approx(bar_edges, abs=1), path
+            chrome_edge = box["x"] if is_wide_focus else gutter
             if label not in {"Agenda", "Calendar"}:
                 title = page.get_by_role("heading", level=1, name=label, exact=True)
                 expect(title).to_be_visible()
-                assert title.bounding_box()["x"] == pytest.approx(gutter, abs=1), path
+                assert title.bounding_box()["x"] == pytest.approx(chrome_edge, abs=1), path
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth"), path
             if path == "/agenda-preview":
                 expect(summary).to_have_count(0)
@@ -94,7 +98,10 @@ def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, w
                     assert dock.evaluate("node => getComputedStyle(node).position") == "fixed"
                 continue
             expect(summary).to_have_count(1)
-            assert summary.bounding_box()["x"] == pytest.approx(gutter, abs=1), path
+            timer_box = summary.bounding_box()
+            assert timer_box["x"] == pytest.approx(chrome_edge, abs=1), path
+            if label == "Focus & goals":
+                assert timer_box["width"] == pytest.approx(box["width"], abs=1), path
             expect(panel).not_to_have_attribute("open", "")
             expect(page.get_by_role("region", name="Task to time", exact=True)).to_have_count(0)
             if label == "Focus & goals":
