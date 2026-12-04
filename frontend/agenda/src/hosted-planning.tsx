@@ -9,6 +9,8 @@ import { CalendarFilters } from "./calendar/filters";
 import { EntryDetailsDialog } from "./calendar/entry-details-dialog";
 import { CalendarGrid, CalendarList } from "./calendar/schedule";
 import { CalendarTimers } from "./calendar/timers";
+import { useHostedCalendarGesture, type HostedGestureDraft } from "./calendar/hosted-gesture";
+import { ReviewAttempt } from "./calendar/review-attempt";
 import { calendarReadKey, readCalendar } from "./calendar/data";
 import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, matchesCalendarFilter } from "./calendar/context";
 import { localDay, parseLocalDay } from "./local-day";
@@ -49,12 +51,14 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   };
   const [intent, setIntent] = useState<
     { action: "create"; launcher: HTMLButtonElement } |
-    { action: "edit" | "remove"; launcher: HTMLButtonElement; plan: Plan; title: string }
+    { action: "edit" | "remove"; launcher: HTMLButtonElement; plan: Plan; title: string } |
+    ({ action: "gesture-edit" } & HostedGestureDraft)
   >();
   const launcher = useRef<HTMLButtonElement>(null);
   const timerIdle = useRef(false);
   const selectedButton = useRef<HTMLButtonElement>(null);
   const calendarRangeElement = useRef<HTMLElement>(null);
+  const gestureFallback = useRef(() => calendarRangeElement.current).current;
   const entryLauncher = useRef<{ id: string; node: HTMLElement }>(null);
   const previousEntry = useRef(context.entry);
   const closedEntry = useRef<string>(null);
@@ -98,6 +102,11 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     if (saved && (!isCalendar || !owner || new URLSearchParams(location.search).get("entry") === owner)) select(saved.id);
     setVersion(value => value + 1);
   }
+  const gesture = useHostedCalendarGesture({
+    blocked: blocked || Boolean(intent || context.entry || workIntent || work.recording || slotRecording || local.dialog || listLayout),
+    owner: location.href, titles: data?.task_titles,
+    open: draft => setIntent({ action: "gesture-edit", ...draft }), refresh: () => refresh(), notify: setScheduleNotice,
+  });
   function href(mode: Mode) {
     return pageHref(previewRoutes[mode].preview, {
       date: entry ? localDay(new Date(entry.start_time)) : context.date,
@@ -192,8 +201,9 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
         <dt>Current schedule</dt><dd>{planInterval(plan.start_time, plan.end_time)}</dd></dl>
       {plan.notes && <p className="notes">{plan.notes}</p>}
       <p><a href={href(mode === "calendar" ? "agenda" : "calendar")}>Open this plan in {mode === "calendar" ? "Agenda" : "Calendar"}</a></p>
-      <button disabled={blocked} onClick={event => setIntent({ action: "edit", launcher: event.currentTarget, plan, title })}>Edit current schedule</button>
-      <button disabled={blocked} onClick={event => setIntent({ action: "remove", launcher: event.currentTarget, plan, title })}>Remove schedule</button>
+      <button disabled={blocked || gesture.held(plan)} onClick={event => setIntent({ action: "edit", launcher: event.currentTarget, plan, title })}>Edit current schedule</button>
+      <button disabled={blocked || gesture.held(plan)} onClick={event => setIntent({ action: "remove", launcher: event.currentTarget, plan, title })}>Remove schedule</button>
+      {gesture.held(plan) && <p>Close details to review the earlier Calendar resize.</p>}
       <button disabled={work.recordingBlocked} onClick={() => work.recordFromPlan?.(plan, title)}>Record work from this plan</button>
     </>}
     {!context.entry && <p>Select a native plan, recorded interval or uncertain legacy entry to inspect it.</p>}
@@ -229,6 +239,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       <SavedWorkRecovery />
       <ManualRecordingRecovery changed={work.journalChanged} onSaved={recordingSaved} />
       {notices(entryOpen)}
+      {gesture.review && <ReviewAttempt review={gesture.review} reviewed={gesture.reviewed} />}
       <PlanRecovery {...hold} acknowledge={result => {
         if (result.removedId === context.entry) select(null);
         refresh(result.saved);
@@ -245,6 +256,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     {data && (mode === "calendar" ? listLayout
       ? <CalendarList {...scheduleProps} mobile={matchMedia("(max-width: 44rem)").matches} />
       : <CalendarGrid {...scheduleProps} taskPaints={new Map()} scrollNow={context.date === localDay() ? scrollNow : 0} keyboard={false}
+        gestures={gesture.gestures}
         mobile={matchMedia("(max-width: 44rem)").matches} /> : <LedgerEntries items={rows} titles={data.task_titles} day={context.date}
         selection={context.entry} selectedButton={selectedButton} onSelect={select} chronological
         filters={{ title: "", tag: "", note: "" }} />)}
@@ -271,6 +283,8 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     {intent?.action === "create" && <PlanCreate defaultMinutes={slotMinutes} day={context.date} launcher={intent.launcher} close={() => setIntent(undefined)} acknowledge={refresh} />}
     {intent?.action === "edit" && <PlanEdit plan={intent.plan} title={intent.title} launcher={intent.launcher}
       close={() => setIntent(undefined)} acknowledge={saved => refresh(saved, intent.plan.id)} />}
+    {intent?.action === "gesture-edit" && <PlanEdit plan={intent.plan} title={intent.title} launcher={intent.launcher}
+      proposal={intent.proposal} fallbackFocus={gestureFallback} close={() => setIntent(undefined)} acknowledge={() => refresh()} />}
     {intent?.action === "remove" && <PlanRemoval plan={intent.plan} title={intent.title} launcher={intent.launcher}
       onlySchedule close={() => setIntent(undefined)} refresh={refresh} acknowledge={result => {
         const selectedId = isCalendar ? new URLSearchParams(location.search).get("entry") : context.entry;

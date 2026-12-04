@@ -45,6 +45,9 @@ export async function legacyRecurring(task: string, signal: AbortSignal) {
 export async function updateSchedule(row: Plan, from: string, to: string, scope: EditScope) {
   const saved = await updatePlan(row, from, to, scope);
   if ((row.is_virtual && occurrenceIdentity(saved) !== row.id) ||
+      (!row.is_virtual && saved.revision !== row.revision + 1) ||
+      saved.series_task_id !== row.series_task_id || saved.occurrence_start !== row.occurrence_start ||
+      saved.original_start !== row.original_start || saved.original_end !== row.original_end ||
       Date.parse(saved.start_time) !== Date.parse(from) || Date.parse(saved.end_time) !== Date.parse(to)) {
     throw Error("Schedule acknowledgement did not match the exact edit.");
   }
