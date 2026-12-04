@@ -82,6 +82,9 @@ async function openPage(width, { failChart = false, search = `?dashboard=${board
             if (path === '/analytics/capabilities') return json(caps);
             if (path === '/google-calendar/status') return json({ connected: false, account: null, calendars: [], roles: {} });
             if (path === '/timers') return json({ timers: [], revision: 1, observed_at: '2000-01-05T12:00:00Z' });
+            // The shared Timers disclosure reads suggestions even while collapsed.
+            if (path === '/api/tasks/launcher') return json({ suggestions: [], measurement_at: '2000-01-05T12:00:00Z',
+                timezone: 'UTC', warnings: [] });
             if (path === '/timer-notifications') return json({ notices: [] });
         }
         if (request.method() === 'POST' && path === '/analytics/query') {
