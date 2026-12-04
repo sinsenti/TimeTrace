@@ -13,7 +13,7 @@ from test_postgres_spike import pg_engine as pg_engine
 
 
 @pytest.mark.parametrize("backend", ["sqlite", "postgres"])
-@pytest.mark.parametrize("width", [1440, 390, 360])
+@pytest.mark.parametrize("width", [1440, 768, 390, 360])
 def test_shared_timer_entry_and_aligned_content(request, tmp_path, backend, width):
     if os.getenv("TIMETRACE_TASK_BROWSER") != "1":
         pytest.skip("set TIMETRACE_TASK_BROWSER=1 after building React")

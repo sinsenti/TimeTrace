@@ -44,7 +44,9 @@ def sqlite_agenda_browser(tmp_path, width):
         def launch():
             process = subprocess.Popen([sys.executable, "-P", "-c", script], env=env, stdout=log, stderr=log)
             processes.append(process)
-            for _ in range(150):
+            # Fresh SQLite runs every migration, which can exceed 15s on a shared test host.
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
                 assert process.poll() is None, (tmp_path / "sqlite-server.log").read_text()
                 try:
                     if httpx.get(origin + "/health").status_code == 200:
