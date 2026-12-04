@@ -2,7 +2,7 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
-import { useLayoutEffect, useRef, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
 import type { EventClickArg } from "@fullcalendar/core";
 import { localDay, shiftDay } from "../local-day";
 import { calendarHref, calendarScrollTime, type CalendarContext } from "./context";
@@ -22,6 +22,15 @@ import { requestAIReview } from "../assistant/review-events";
 const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const plugins = [dayGridPlugin, timeGridPlugin, interactionPlugin];
+const detailedTime = new Intl.DateTimeFormat(undefined, {
+  year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
+});
+
+export function CalendarCursorStatus({ cursor }: { cursor?: Cursor }) {
+  return cursor && <span role="status" className="calendar-vim-mode">
+    {cursor.anchor ? "Visual" : "Normal"} · {detailedTime.format(cursor.at)}
+  </span>;
+}
 
 type Range = { start: string; end: string };
 type ScheduleProps = {
@@ -51,7 +60,7 @@ function openEntry(event: MouseEvent<HTMLAnchorElement> | EventClickArg["jsEvent
 }
 
 export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows, titles, live, inspect, googleEvents, inspectGoogle,
-  localEvents, inspectLocal, ghosts, taskPaints, dropTask, selectRange, gestures, railRemovalId, scrollNow, cursor, keyboard, mobile }: ScheduleProps & {
+  localEvents, inspectLocal, ghosts, taskPaints, dropTask, selectRange, gestures, railRemovalId, scrollNow, cursor, keyboard, mobile, gridRef }: ScheduleProps & {
   mobile: boolean;
   taskPaints: ReadonlyMap<string, TaskPaint>;
   dropTask?: (card: HTMLElement, date: Date) => void;
@@ -61,8 +70,10 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
   scrollNow: number;
   cursor?: Cursor;
   keyboard: boolean;
+  gridRef?: RefObject<HTMLDivElement | null>;
 }) {
-  const grid = useRef<HTMLDivElement>(null);
+  const ownGrid = useRef<HTMLDivElement>(null);
+  const grid = gridRef ?? ownGrid;
   const calendar = useRef<FullCalendar>(null);
   const dropRail = useRef<HTMLElement | null>(null);
   const droppedOnRail = useRef(false);

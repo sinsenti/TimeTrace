@@ -23,7 +23,7 @@ function samePlan(seen: Plan, exact: Plan) {
 export type HostedGestureTarget = { plan: Plan; launcher: HTMLElement; title: string; owner: string };
 export type HostedGestureDraft = HostedGestureTarget & { proposal: PlanEditProposal };
 
-// Grid rows identify what the pointer saw; only the exact read can authorize an intent.
+// Grid rows identify what the user saw; only the exact read can authorize an intent.
 export function useHostedCalendarGesture({ blocked, owner, titles, open, openRemoval, refresh, notify }: {
   blocked: boolean; owner: string; titles: CalendarTitles;
   open: (draft: HostedGestureDraft) => void; openRemoval: (target: HostedGestureTarget) => void;
@@ -89,7 +89,7 @@ export function useHostedCalendarGesture({ blocked, owner, titles, open, openRem
       });
     },
   };
-  return { gestures, review, reviewed: () => { setReview(undefined); refresh(); },
+  return { gestures, capture, review, reviewed: () => { setReview(undefined); refresh(); },
     held(plan: Plan) {
       const target = writing ?? review?.row;
       return Boolean(target && entryIdentity(target) === entryIdentity(plan));

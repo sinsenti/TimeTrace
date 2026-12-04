@@ -10,7 +10,7 @@ import { locationContext, taskDetailHref } from "../task-detail/context";
 import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, matchesCalendarFilter,
   type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
 import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
-import { CalendarGrid, CalendarList, type CalendarEventGestures } from "./schedule";
+import { CalendarCursorStatus, CalendarGrid, CalendarList, type CalendarEventGestures } from "./schedule";
 import { useAIOverlay } from "./ai-overlay";
 import { aiAppliedChanged, useAIRevision } from "../assistant/review-events";
 import type { ProposedTime } from "./entry-gesture";
@@ -37,9 +37,6 @@ import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
 
-const detailedTime = new Intl.DateTimeFormat(undefined, {
-  year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
-});
 const calendarPath = previewRoutes.calendar.preview;
 const interval = calendarIntervalFormatter();
 
@@ -186,9 +183,7 @@ function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, up
       <p role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}` : context.filter
         ? "No timed entries match this filter." : googleEvents.length || local.events.length ? "No timed entries in this Calendar range." : "No entries in this Calendar range."}</p>
       {!mobile && addEvent}
-      {keys.enabled && keys.cursor && <span role="status" className="calendar-vim-mode">
-        {keys.cursor.anchor ? "Visual" : "Normal"} · {detailedTime.format(keys.cursor.at)}
-      </span>}
+      {keys.enabled && <CalendarCursorStatus cursor={keys.cursor} />}
       {!mobile && layoutToggle}
       {optionsBody && createPortal(<>{addEvent}{filters}{layoutToggle}</>, optionsBody)}
     </div>

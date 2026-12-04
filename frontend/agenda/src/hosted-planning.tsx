@@ -7,13 +7,14 @@ import { LocalEventList, useLocalEvents } from "./all-day-events";
 import { HostedPlanningLayout } from "./calendar/hosted-layout";
 import { CalendarFilters } from "./calendar/filters";
 import { EntryDetailsDialog } from "./calendar/entry-details-dialog";
-import { CalendarGrid, CalendarList } from "./calendar/schedule";
+import { CalendarCursorStatus, CalendarGrid, CalendarList } from "./calendar/schedule";
+import { useCalendarKeys, type Cursor } from "./calendar/keyboard";
 import { calendarDraftForRange } from "./calendar/selection";
 import { CalendarTimers } from "./calendar/timers";
 import { useHostedCalendarGesture, type HostedGestureDraft, type HostedGestureTarget } from "./calendar/hosted-gesture";
 import { ReviewAttempt } from "./calendar/review-attempt";
 import { calendarReadKey, readCalendar } from "./calendar/data";
-import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, matchesCalendarFilter } from "./calendar/context";
+import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, matchesCalendarFilter, type CalendarView } from "./calendar/context";
 import { localDay, parseLocalDay } from "./local-day";
 import { LedgerEntries, rowTitle } from "./ledger";
 import { readDay } from "./reads";
@@ -48,13 +49,18 @@ function HostedDraftTaskCreator({ draft: [launcher, attach], close, changed }: {
 export function HostedPlanning({ mode }: { mode: Mode }) {
   const [workIntent, setWorkIntent] = useState<WorkIntent>();
   const [settings] = useState(getUserSettings);
+  const [vim, setVim] = useState(settings.enableVimMotions);
+  const [cursor, setCursor] = useState<Cursor>();
+  const [newTaskRequest, requestTask] = useState(0);
+  const grid = useRef<HTMLDivElement>(null);
+  const restoreGridFocus = useRef(false);
   const slotMinutes = calendarSlotMinutes(settings);
   const [context, setContext] = useState(() => calendarContext(location.search, settings));
   const [listLayout, setListLayout] = useState(false);
   const [scrollNow, recenter] = useState(0);
   const [scheduleNotice, setScheduleNotice] = useState("");
   const [slotRecording, setSlotRecording] = useState<{
-    day: string; slot: SlotRecordingSeed; range?: true; dropped?: true; launcher?: HTMLButtonElement;
+    day: string; slot: SlotRecordingSeed; range?: true; dropped?: true; launcher?: HTMLElement;
   }>();
   const planningDrop = useRef<PlanningDrop>(null);
   const [version, setVersion] = useState(0);
@@ -64,9 +70,10 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     setVersion(value => value + 1);
   };
   const [intent, setIntent] = useState<
-    { action: "create"; launcher: HTMLButtonElement; range?: { interval: { start: string; end: string }; owner: string } } |
+    { action: "create"; launcher: HTMLElement; range?: { interval: { start: string; end: string }; owner: string } } |
     { action: "edit" | "remove"; launcher: HTMLButtonElement; plan: Plan; title: string } |
-    ({ action: "gesture-edit" } & HostedGestureDraft) | ({ action: "drop-remove" } & HostedGestureTarget)
+    ({ action: "exact-edit"; proposal?: HostedGestureDraft["proposal"] } & HostedGestureTarget) |
+    ({ action: "exact-remove"; dropped: boolean } & HostedGestureTarget)
   >();
   const [nestedTask, setNestedTask] = useState<Parameters<CreateDraftTask>>();
   const launcher = useRef<HTMLButtonElement>(null);
@@ -79,12 +86,13 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     ".calendar-phone-date, .calendar-date-switch input",
   ) ?? calendarRangeElement.current, []);
   const slotLauncher = slotRecording?.launcher;
-  const slotFocus = useCallback(() => slotLauncher?.isConnected && !slotLauncher.disabled &&
+  const slotFocus = useCallback(() => slotLauncher?.isConnected && !slotLauncher.matches(":disabled") &&
     slotLauncher.getClientRects().length ? slotLauncher : rangeFocus(), [slotLauncher, rangeFocus]);
   const entryLauncher = useRef<{ id: string; node: HTMLElement }>(null);
   const previousEntry = useRef(context.entry);
   const closedEntry = useRef<string>(null);
   const isCalendar = mode === "calendar";
+  const keyboard = isCalendar && vim && !listLayout;
   const range = calendarRange(context.date, mode === "agenda" ? "timeGridDay" : context.view, settings.firstDayOfWeek);
   const local = useLocalEvents(range.start, range.end);
   const windowRead = useRead(mode === "agenda" ? readDay : readCalendar,
@@ -97,10 +105,31 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const legacy = entry?.kind === "legacy_uncertain" ? entry : null;
   useEffect(() => {
     if (mode !== "calendar") return;
-    const restore = () => setContext(calendarContext(location.search, getUserSettings()));
+    const restore = () => {
+      setCursor(undefined);
+      restoreGridFocus.current = false;
+      setContext(calendarContext(location.search, getUserSettings()));
+    };
+    const preferenceChanged = () => {
+      const enabled = getUserSettings().enableVimMotions;
+      setVim(enabled);
+      if (!enabled) setCursor(undefined);
+    };
     window.addEventListener("popstate", restore);
-    return () => window.removeEventListener("popstate", restore);
+    window.addEventListener("storage", preferenceChanged);
+    window.addEventListener("pageshow", preferenceChanged);
+    return () => {
+      window.removeEventListener("popstate", restore);
+      window.removeEventListener("storage", preferenceChanged);
+      window.removeEventListener("pageshow", preferenceChanged);
+    };
   }, [mode]);
+  useEffect(() => {
+    if (!keyboard || windowRead.read.status === "failed") restoreGridFocus.current = false;
+    if (!restoreGridFocus.current || !grid.current) return;
+    restoreGridFocus.current = false;
+    if (document.activeElement === document.body) grid.current.focus({ preventScroll: true });
+  }, [data, keyboard, context.date, context.view, windowRead.read.status]);
   useEffect(() => {
     const refreshWork = () => setVersion(value => value + 1);
     window.addEventListener("timetrace:timer-mutated", refreshWork);
@@ -127,8 +156,8 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const gesture = useHostedCalendarGesture({
     blocked: blocked || Boolean(intent || context.entry || workIntent || work.recording || slotRecording || local.dialog || listLayout),
     owner: location.href, titles: data?.task_titles,
-    open: draft => setIntent({ action: "gesture-edit", ...draft }),
-    openRemoval: target => { setScheduleNotice(""); setIntent({ action: "drop-remove", ...target }); },
+    open: draft => setIntent({ action: "exact-edit", ...draft }),
+    openRemoval: target => { setScheduleNotice(""); setIntent({ action: "exact-remove", dropped: true, ...target }); },
     refresh: () => refresh(), notify: setScheduleNotice,
   });
   function href(mode: Mode) {
@@ -143,9 +172,21 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     else if (`${location.pathname}${location.search}` !== href) history.pushState(null, "", href);
     setContext(next);
   }
-  function today() {
-    const date = localDay();
-    if (date !== context.date) update({ ...context, date, entry: null });
+  function showDate(date: string, fromKeys = false) {
+    if (!fromKeys) setCursor(undefined);
+    if (date === context.date) return;
+    restoreGridFocus.current = fromKeys && document.activeElement === grid.current;
+    update({ ...context, date, entry: null });
+  }
+  function showView(view: CalendarView, fromKeys = false) {
+    if (view === context.view) return;
+    if (!fromKeys) setCursor(undefined);
+    restoreGridFocus.current = fromKeys && document.activeElement === grid.current;
+    try { saveUserSettings({ ...getUserSettings(), lastSelectedView: view }); } catch { /* URL owns the view. */ }
+    update({ ...context, view });
+  }
+  function today(fromKeys = false) {
+    showDate(localDay(), fromKeys);
     recenter(value => value + 1);
   }
   // Preserve the launcher through loading and nested editors, but never scroll the
@@ -186,30 +227,48 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     <CalendarFilters rows={data?.items ?? []} titles={data?.task_titles} filter={context.filter}
       change={filter => update({ ...context, filter, entry: null })} />
     {addEvent}
-    <button type="button" className="calendar-layout-toggle" onClick={() => setListLayout(value => !value)}>
+    <button type="button" className="calendar-layout-toggle" onClick={() => { setCursor(undefined); setListLayout(value => !value); }}>
       {listLayout ? "Show calendar grid" : "Show as list"}
     </button>
   </> : addEvent;
-  function selectRange(start: Date, end: Date) {
+  function selectRange(start: Date, end: Date, fromKeys = false) {
     if (intent || work.recording || slotRecording || document.querySelector("dialog:modal")) return;
     const draft = calendarDraftForRange(start, end, Date.now());
     if (!draft || (draft.kind === "plan" ? blocked || planCreatePending() : work.recordingBlocked)) return;
-    const from = [launcher.current, recordButton.current,
+    const from = (fromKeys && grid.current) || [launcher.current, recordButton.current,
       calendarRangeElement.current?.querySelector<HTMLButtonElement>(".calendar-phone-date"),
     ].find(button => button?.getClientRects().length && !button.disabled);
     if (!from) return;
-    // Empty space has no focusable event link. The toolbar owns the return point.
+    // Keep the grid as the return point for keys, and the toolbar for empty-space gestures.
+    setCursor(undefined);
     from.focus({ preventScroll: true });
     if (draft.kind === "record") {
-      setSlotRecording({ day: context.date, range: true,
+      setSlotRecording({ day: context.date, range: true, launcher: fromKeys ? from : undefined,
         slot: { ...draft.interval, task: { id: null, title: "Unassigned" }, tags: "" } });
     } else {
       setIntent({ action: "create", launcher: from, range: { interval: draft.interval, owner: location.search } });
     }
   }
+  useCalendarKeys({ enabled: keyboard, date: context.date, view: context.view, step: slotMinutes, cursor, setCursor, rows,
+    select: data ? (start, end) => selectRange(start, end, true) : undefined,
+    action(row, mode) {
+      const from = grid.current;
+      if (!from) return;
+      const focused = document.activeElement;
+      void gesture.capture(row, from, target => {
+        // An exact read that settles after Tab must not take over a different control.
+        if (document.activeElement !== focused) return;
+        setScheduleNotice("");
+        setIntent(mode === "edit" ? { action: "exact-edit", ...target } : { action: "exact-remove", dropped: false, ...target });
+      });
+    },
+    newTask: () => requestTask(value => value + 1), today: () => today(true),
+    goTo: date => showDate(date, true), changeView: view => showView(view, true),
+  });
   const scheduleProps = { context, range, firstDay: settings.firstDayOfWeek, slotMinutes, autoScroll: settings.autoScrollNow,
     rows, titles: data?.task_titles, live: [], ghosts: [], googleEvents: [], inspectGoogle: () => {},
     localEvents: local.events, inspectLocal: local.inspect, inspect: (id: string, from: HTMLElement) => {
+      setCursor(undefined);
       entryLauncher.current = { id, node: from };
       update({ ...context, entry: id });
     } };
@@ -252,6 +311,11 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   // Acknowledge the exact saved ID immediately, but let the create editor show
   // its saved result and finish before opening a new top-layer dialog.
   const entryOpen = isCalendar && Boolean(context.entry) && intent?.action !== "create";
+  function rejectRemoval(message: string) {
+    setScheduleNotice(message);
+    setIntent(undefined);
+    refresh();
+  }
   const notices = (covered = false) => <>
     {work.update && <p role="status" aria-hidden={covered || undefined}>{work.update.message} {work.update.id && <code>{work.update.id}</code>}</p>}
     {isCalendar && scheduleNotice && <p role="status" aria-hidden={covered || undefined}>{scheduleNotice}</p>}
@@ -261,7 +325,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)}
       timers={<CalendarTimers holdPlanActions={blocked} changed={() => refresh()} />} />
     <HostedPlanningLayout calendar={isCalendar} rangeElement={calendarRangeElement} canDrop={!listLayout} drop={planningDrop}
-      totals={{ readKey: calendarReadKey(range, version), titles: data?.task_titles }} {...{ context, settings, update, today, version, rangeTools }} saved={(saved, outcome, owner) => {
+      totals={{ readKey: calendarReadKey(range, version), titles: data?.task_titles }} {...{ context, settings, update, showDate, showView, version, rangeTools, newTaskRequest }} today={() => today()} saved={(saved, outcome, owner) => {
       // A late drop acknowledgement can refresh, but not select on another viewport.
       const path = previewRoutes.calendar.preview;
       const current = calendarContext(location.search, getUserSettings());
@@ -301,11 +365,12 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       <LocalEventList events={local.events} inspect={local.inspect} /></section>}
     {windowRead.read.status === "loading" && <p role="status">Loading native plans…</p>}
     {windowRead.read.status === "failed" && <p role="alert">Could not load plans. <button onClick={windowRead.retry}>Retry plans</button></p>}
+    {keyboard && <CalendarCursorStatus cursor={cursor} />}
     {data && (mode === "calendar" ? listLayout
       ? <CalendarList {...scheduleProps} mobile={matchMedia("(max-width: 44rem)").matches} />
-      : <CalendarGrid {...scheduleProps} taskPaints={new Map()} scrollNow={context.date === localDay() ? scrollNow : 0} keyboard={false}
-        gestures={gesture.gestures} selectRange={selectRange}
-        railRemovalId={intent?.action === "drop-remove" ? intent.plan.id : undefined}
+      : <CalendarGrid {...scheduleProps} taskPaints={new Map()} scrollNow={context.date === localDay() ? scrollNow : 0} keyboard={keyboard}
+        gridRef={grid} cursor={keyboard ? cursor : undefined} gestures={gesture.gestures} selectRange={selectRange}
+        railRemovalId={intent?.action === "exact-remove" && intent.dropped ? intent.plan.id : undefined}
         dropTask={(card, date) => {
           if (!intent && !work.recording && !slotRecording && !document.querySelector("dialog:modal")) {
             planningDrop.current?.(card, date);
@@ -342,11 +407,11 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     {nestedTask && <HostedDraftTaskCreator draft={nestedTask} close={() => setNestedTask(undefined)} changed={() => refresh()} />}
     {intent?.action === "edit" && <PlanEdit plan={intent.plan} title={intent.title} launcher={intent.launcher}
       close={() => setIntent(undefined)} acknowledge={saved => refresh(saved, intent.plan.id)} />}
-    {intent?.action === "gesture-edit" && <PlanEdit plan={intent.plan} title={intent.title} launcher={intent.launcher}
+    {intent?.action === "exact-edit" && <PlanEdit plan={intent.plan} title={intent.title} launcher={intent.launcher}
       proposal={intent.proposal} fallbackFocus={rangeFocus} close={() => setIntent(undefined)} acknowledge={() => refresh()} />}
-    {intent?.action === "drop-remove" && <PlanRemoval plan={intent.plan} title={intent.title} launcher={intent.launcher}
+    {intent?.action === "exact-remove" && <PlanRemoval plan={intent.plan} title={intent.title} launcher={intent.launcher}
       onlySchedule fallbackFocus={rangeFocus} close={() => setIntent(undefined)} refresh={refresh}
-      validateDrop={preview => {
+      targetGuard={{ validate: preview => {
         if (intent.owner !== location.href) return "The Calendar selection changed. Nothing was removed.";
         if (!preview) return;
         const captured = intent.plan;
@@ -354,11 +419,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
         if (captured.is_virtual ? current.projection_revision !== captured.projection_revision : current.revision !== captured.revision) {
           return "The selected schedule changed before removal. Nothing was removed. Review the current block before trying again.";
         }
-      }} autoFailure={message => {
-        setScheduleNotice(message);
-        setIntent(undefined);
-        refresh();
-      }} acknowledge={result => {
+      }, reject: rejectRemoval }} autoFailure={intent.dropped ? rejectRemoval : undefined} acknowledge={result => {
         setScheduleNotice(result.message);
         refresh();
       }} />}
