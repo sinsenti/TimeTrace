@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { PlanDialog } from "../plan-shared";
-import { localDay, parseLocalDay, shiftDay } from "../local-day";
+import { parseLocalDay, shiftDay } from "../local-day";
 import { calendarRange, moveCalendarDate, viewLabels, type CalendarContext, type CalendarView } from "./context";
 import { CalendarMarkdownExport } from "./markdown-export";
 
@@ -51,7 +51,8 @@ export function CalendarToolbar({ context, firstDay, showDate, showView, today, 
   const rangeLabel = monthView ? monthDate.format(noon(context.date)) : rangeDate.formatRange(noon(range.start), lastDay);
   const phoneDateLabel = monthView ? rangeLabel : context.view === "timeGridDay" ? phoneDayDate.format(noon(context.date))
     : phoneRangeDate.formatRange(noon(range.start), lastDay);
-  return <>        {mobile ? <div className="calendar-phone-toolbar" role="group" aria-label="Calendar controls">
+  return <>
+        {mobile ? <div className="calendar-phone-toolbar" role="group" aria-label="Calendar controls">
           <button type="button" aria-label="Previous" onClick={() => showDate(moveCalendarDate(context.date, context.view, -1, firstDay))}>‹</button>
           <button ref={dateButton} type="button" className="calendar-phone-date" aria-haspopup="dialog"
             aria-label={`Go to date: ${phoneDateLabel}`} onClick={event => setDatePicker(event.currentTarget)}>

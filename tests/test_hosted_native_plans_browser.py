@@ -98,7 +98,10 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
                 assert bounds is not None
                 viewport = page.viewport_size
                 assert viewport is not None
-                assert bounds["width"] >= viewport["width"] * 0.9
+                # The restored desktop rail shares the width with the calendar, as in SQLite.
+                assert bounds["width"] >= viewport["width"] * 0.6
+                rail = page.locator("#calendar-planning").bounding_box()
+                assert rail is not None and bounds["x"] >= rail["x"] + rail["width"]
                 assert bounds["y"] < viewport["height"] * 0.3
                 summary = page.locator(".calendar-timer-panel > summary")
                 pw.expect(summary).to_have_text("Timers")

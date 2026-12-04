@@ -103,6 +103,10 @@ def test_weekly_exact_context_review_reload_restart_and_markdown(
         assert page.url == weekly_url
         assert totals.all_text_contents()[:4] == ["4.00h", "3.00h", "2.00h", "2.00h"]
     page.goto(origin + "/calendar-preview?date=2000-04-02&view=timeGridDay")
+    if width == 390:
+        page.get_by_role("button", name="Calendar options", exact=True).click()
+    else:
+        page.locator(".calendar-more > summary").click()
     page.get_by_role("button", name="Export Markdown", exact=True).click()
     page.get_by_label(re.compile("^Scope")).select_option("all_date_range")
     page.get_by_label("Start date (UTC)", exact=True).fill("2000-04-02")
@@ -163,6 +167,7 @@ def test_calendar_export_refuses_overflow_without_partial_download_then_retries(
 
     context.route("**/*", loopback_only)
     page.goto(origin + "/calendar-preview?date=2000-04-02&view=timeGridDay")
+    page.get_by_role("button", name="Calendar options", exact=True).click()
     with page.expect_response(lambda response: "/api/agenda/export" in response.url) as refused:
         page.get_by_role("button", name="Export Markdown", exact=True).click()
     assert refused.value.status == 400

@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { localDay } from "../local-day";
-import { calendarHref, type CalendarContext, type CalendarView } from "./context";
+import { type CalendarContext, type CalendarView } from "./context";
 import { CalendarPlanning } from "./planning";
 import { usePlanningResize } from "./planning-resize";
 import { CalendarToolbar, useCalendarPhone } from "./toolbar";

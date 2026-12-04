@@ -505,11 +505,11 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
           {task.category && <span className="calendar-task-chip">{task.category}</span>}
           <span className="calendar-task-chip">{task.status}</span>
           {task.priority !== "-" && <span className="calendar-task-chip">{task.priority}</span>}
-          <button type="button" aria-label={`Schedule ${task.title}`} data-calendar-schedule disabled={!fresh || (hostedNativePlanning && task.is_recurring)}
+          <button type="button" aria-label={`Schedule ${task.title}`} data-calendar-schedule disabled={!fresh || (hostedNativePlanning && (task.is_recurring || !!task.recurrence_rrule || !!task.recurrence_rule))}
             onClick={event => choose(task, event.currentTarget)}>Schedule</button>
-          {hostedNativePlanning ? <a href={taskDetailHref(task.id, returnTo)} aria-label={`Edit ${task.title}`}>Edit</a>
+          {hostedNativePlanning ? <a className="calendar-task-edit" href={taskDetailHref(task.id, returnTo)} aria-label={`Edit ${task.title}`}>Edit</a>
             : <button type="button" aria-label={`Edit ${task.title}`} disabled={!fresh} onClick={event => editTask(task.id, event.currentTarget)}>Edit</button>}
-          {hostedNativePlanning && task.is_recurring && <span className="calendar-task-caption">Edit recurring occurrences in the schedule; new standalone slots for recurring tasks are unavailable.</span>}
+          {hostedNativePlanning && (task.is_recurring || task.recurrence_rrule || task.recurrence_rule) && <span className="calendar-task-caption">Edit recurring occurrences in the schedule; new standalone slots for recurring tasks are unavailable.</span>}
         </div>
       </li>;
     })}</ul>

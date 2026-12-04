@@ -44,6 +44,8 @@ def sqlite_calendar_browser(tmp_path, width):
                 except httpx.ConnectError:
                     pass
                 time.sleep(0.1)
+            else:
+                pytest.fail("own SQLite daemon did not become ready")
             with pw.sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path="/opt/google/chrome/chrome")
                 context = browser.new_context(timezone_id="UTC", viewport={"width": width, "height": 1000})
@@ -82,6 +84,10 @@ def test_calendar_shared_shell_controls(request, tmp_path, backend, width):
         page.goto(origin + "/calendar-preview?date=2090-05-04&view=timeGridDay")
         grid = page.locator(".calendar-grid .fc")
         pw.expect(grid).to_be_visible()
+        bounds = grid.bounding_box()
+        assert bounds is not None and bounds["y"] < 300
+        assert bounds["width"] >= width * (0.6 if width == 1440 else 0.9)
+        page.screenshot(path=str(tmp_path / f"initial-{backend}-{width}.png"), full_page=True)
         summary = page.locator(".calendar-timer-panel > summary")
         summary.click()
         pw.expect(page.get_by_role("heading", name="Active timers", exact=True)).to_be_visible()
@@ -92,16 +98,24 @@ def test_calendar_shared_shell_controls(request, tmp_path, backend, width):
             page.get_by_role("button", name="Go to date:").click()
             picker = page.get_by_role("dialog", name="Go to date", exact=True)
             picker.get_by_label("Local date").fill("2090-05-06")
+            page.screenshot(path=str(tmp_path / f"date-picker-{backend}.png"))
             picker.get_by_role("button", name="Go to date", exact=True).click()
             page.get_by_role("button", name="Calendar options", exact=True).click()
             options = page.get_by_role("dialog", name="Calendar options", exact=True)
+            page.screenshot(path=str(tmp_path / f"options-{backend}.png"))
             options.get_by_role("button", name="Week", exact=True).click()
         else:
             pw.expect(planning).to_have_attribute("open", "")
+            rail = planning.bounding_box()
+            assert rail is not None and bounds["x"] >= rail["x"] + rail["width"]
             page.get_by_label("Local date", exact=True).fill("2090-05-06")
             page.get_by_role("button", name="Week", exact=True).click()
         pw.expect(page).to_have_url(re.compile("date=2090-05-06.*view=timeGridWeek"))
         page.get_by_role("button", name="Next", exact=True).click()
+        pw.expect(page).to_have_url(re.compile("date=2090-05-08"))
+        page.go_back()
+        pw.expect(page).to_have_url(re.compile("date=2090-05-06.*view=timeGridWeek"))
+        page.go_forward()
         pw.expect(page).to_have_url(re.compile("date=2090-05-08"))
         if width == 390:
             planning.locator(":scope > summary").click()
@@ -122,6 +136,27 @@ def test_calendar_shared_shell_controls(request, tmp_path, backend, width):
         assert page.request.get(origin + "/api/tasks/" + task.json()["id"]).json()["status"] == "Scheduled"
         page.reload()
         pw.expect(grid).to_be_visible()
+        if width == 390:
+            page.get_by_role("button", name="Calendar options", exact=True).click()
+            range_tools = page.get_by_role("dialog", name="Calendar options", exact=True)
+        else:
+            range_tools = page.locator(".calendar-range-tools")
+        range_tools.get_by_role("combobox", name="Task", exact=True).select_option(task.json()["id"])
+        range_tools.get_by_role("button", name="Show as list", exact=True).click()
+        if width == 390:
+            close = page.get_by_role("button", name="Close Calendar options", exact=True)
+            if close.is_visible():
+                close.click()
+        pw.expect(page.locator(".calendar-list")).to_be_visible()
+        pw.expect(page.locator(f'.calendar-list a[href*="entry={plan["id"]}"]')).to_be_visible()
+        if width == 390:
+            page.get_by_role("button", name="Calendar options", exact=True).click()
+        range_tools.get_by_role("button", name="Show calendar grid", exact=True).click()
+        if width == 390:
+            close = page.get_by_role("button", name="Close Calendar options", exact=True)
+            if close.is_visible():
+                close.click()
+        pw.expect(grid).to_be_visible()
         if backend == "postgres":
             assert not [
                 (method, url)
@@ -131,5 +166,14 @@ def test_calendar_shared_shell_controls(request, tmp_path, backend, width):
         assert errors == []
         page.screenshot(path=str(tmp_path / f"calendar-{backend}-{width}.png"), full_page=True)
         (tmp_path / "observations.json").write_text(
-            json.dumps({"backend": backend, "width": width, "plan": plan["id"], "requests": requests, "errors": errors})
+            json.dumps(
+                {
+                    "backend": backend,
+                    "width": width,
+                    "initial_grid": bounds,
+                    "plan": plan["id"],
+                    "requests": requests,
+                    "errors": errors,
+                }
+            )
         )

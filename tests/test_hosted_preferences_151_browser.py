@@ -300,12 +300,18 @@ def test_built_calendar_auto_remembers_explicit_view_without_workspace_write(bro
         calendar = page.get_by_role("link", name="Calendar", exact=True)
         assert "view=" not in calendar.get_attribute("href")
         calendar.click()
-        page.get_by_role("combobox", name=re.compile("^Calendar view")).select_option("dayGridMonth")
+        if width == 390:
+            page.get_by_role("button", name="Calendar options", exact=True).click()
+        page.get_by_role("button", name="Month", exact=True).click()
         page.locator(".fc-dayGridMonth-view").wait_for()
         page.get_by_role("link", name="Tasks", exact=True).click()
         page.get_by_role("heading", name="Tasks", exact=True).wait_for()
         page.get_by_role("link", name="Calendar", exact=True).click()
-        expect(page.get_by_role("combobox", name=re.compile("^Calendar view"))).to_have_value("dayGridMonth")
+        if width == 390:
+            page.get_by_role("button", name="Calendar options", exact=True).click()
+        expect(page.get_by_role("button", name="Month", exact=True)).to_have_attribute("aria-pressed", "true")
+        if width == 390:
+            page.get_by_role("button", name="Close Calendar options", exact=True).click()
         page.locator(".fc-dayGridMonth-view").wait_for()
         page.reload()
         page.locator(".fc-dayGridMonth-view").wait_for()

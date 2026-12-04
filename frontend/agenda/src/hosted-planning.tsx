@@ -5,10 +5,11 @@ import { ActiveTimers } from "./active-timers";
 import { TaskToTime } from "./task-to-time";
 import { LocalEventList, useLocalEvents } from "./all-day-events";
 import { HostedPlanningLayout } from "./calendar/hosted-layout";
-import { CalendarGrid } from "./calendar/schedule";
+import { CalendarFilters } from "./calendar/filters";
+import { CalendarGrid, CalendarList } from "./calendar/schedule";
 import { CalendarTimers } from "./calendar/timers";
 import { calendarReadKey, readCalendar } from "./calendar/data";
-import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes } from "./calendar/context";
+import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, matchesCalendarFilter } from "./calendar/context";
 import { localDay, parseLocalDay } from "./local-day";
 import { LedgerEntries, rowTitle } from "./ledger";
 import { readDay } from "./reads";
@@ -34,6 +35,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const [settings] = useState(getUserSettings);
   const slotMinutes = calendarSlotMinutes(settings);
   const [context, setContext] = useState(() => calendarContext(location.search, settings));
+  const [listLayout, setListLayout] = useState(false);
   const [slotRecording, setSlotRecording] = useState<{ day: string; slot: SlotRecordingSeed }>();
   const [version, setVersion] = useState(0);
   const work = useAgendaWork(context.date);
@@ -70,7 +72,8 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const blocked = Boolean(hold.operation || hold.error);
   const plan = entry?.kind === "scheduled_session" ? entry : null;
   const rows = data?.items.filter(row => row.kind === "recorded_work" || row.kind === "legacy_uncertain" ||
-    (row.kind === "scheduled_session" && !("provider_backed" in row))) ?? [];
+    (row.kind === "scheduled_session" && !("provider_backed" in row)))
+    .filter(row => mode !== "calendar" || matchesCalendarFilter(row, context.filter)) ?? [];
   const title = plan ? rowTitle(plan, data?.task_titles) : "";
   function select(entry: string | null) {
     setContext(current => ({ ...current, entry }));
@@ -101,7 +104,18 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
     <button type="button" onClick={() => refresh()}>Refresh plans</button>
   </>;
-  const rangeTools = <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>;
+  const addEvent = <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>;
+  const rangeTools = isCalendar ? <>
+    <CalendarFilters rows={data?.items ?? []} titles={data?.task_titles} filter={context.filter}
+      change={filter => update({ ...context, filter, entry: null })} />
+    {addEvent}
+    <button type="button" className="calendar-layout-toggle" onClick={() => setListLayout(value => !value)}>
+      {listLayout ? "Show calendar grid" : "Show as list"}
+    </button>
+  </> : addEvent;
+  const scheduleProps = { context, range, firstDay: settings.firstDayOfWeek, slotMinutes, autoScroll: settings.autoScrollNow,
+    rows, titles: data?.task_titles, live: [], ghosts: [], googleEvents: [], inspectGoogle: () => {},
+    localEvents: local.events, inspectLocal: local.inspect, inspect: (id: string) => select(id) };
   return <main className={isCalendar ? "calendar-page hosted-calendar-page" : "agenda-page"}
     style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
@@ -136,11 +150,10 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       <LocalEventList events={local.events} inspect={local.inspect} /></section>}
     {windowRead.read.status === "loading" && <p role="status">Loading native plans…</p>}
     {windowRead.read.status === "failed" && <p role="alert">Could not load plans. <button onClick={windowRead.retry}>Retry plans</button></p>}
-    {data && (mode === "calendar" ? <CalendarGrid context={context} range={range} firstDay={settings.firstDayOfWeek} slotMinutes={slotMinutes}
-      autoScroll={settings.autoScrollNow} rows={rows} titles={data.task_titles} live={[]} ghosts={[]} taskPaints={new Map()}
-      googleEvents={[]} inspectGoogle={() => {}} localEvents={local.events} inspectLocal={local.inspect}
-      scrollNow={0} keyboard={false} mobile={matchMedia("(max-width: 44rem)").matches}
-      inspect={id => select(id)} /> : <LedgerEntries items={rows} titles={data.task_titles} day={context.date}
+    {data && (mode === "calendar" ? listLayout
+      ? <CalendarList {...scheduleProps} mobile={matchMedia("(max-width: 44rem)").matches} />
+      : <CalendarGrid {...scheduleProps} taskPaints={new Map()} scrollNow={0} keyboard={false}
+        mobile={matchMedia("(max-width: 44rem)").matches} /> : <LedgerEntries items={rows} titles={data.task_titles} day={context.date}
         selection={context.entry} selectedButton={selectedButton} onSelect={select} chronological
         filters={{ title: "", tag: "", note: "" }} />)}
     {legacy ? <section id="entry-details" className="panel" role="region" aria-label="Uncertain legacy details">
