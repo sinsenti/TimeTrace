@@ -1,8 +1,5 @@
-.calendar-page { max-width: none; min-height: 100dvh; padding: 0; background: var(--bg-main); color: var(--text-main); }
+.calendar-page { min-height: 100dvh; padding-block: 0; background: var(--bg-main); color: var(--text-main); }
 .calendar-page .agenda-navigation { margin: 0; }
-.calendar-timers { background: var(--bg-header); border-bottom: 1px solid var(--line); padding-inline: 12px; }
-.calendar-timer-panel > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 650; }
-.calendar-timer-panel[open] { padding-bottom: .55rem; }
 .calendar-workspace { display: grid; grid-template-columns: var(--planning-rail-width, 16rem) 7px minmax(0, 1fr); }
 .calendar-planning-resize {
   position: relative; cursor: col-resize; touch-action: none; background: var(--bg-sidebar);

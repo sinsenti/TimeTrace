@@ -350,9 +350,12 @@ def test_built_idle_review_resolves_import_after_process_replacement(
         for name in ("Discard timer", "Adjust time", "Add 5 minutes", "Remove 5 minutes"):
             assert page.get_by_role("button", name=name, exact=True).count() == 0
         assert page.get_by_label("Idle preference for selected timer", exact=True).count() == 0
+        page.wait_for_function("sessionStorage.getItem('timetrace_timer_v2_operation') === null")
         page.goto("about:blank")
         restart()
         page.goto(origin + page_path)
+        if page_path == "/tasks-preview":
+            page.locator(".calendar-timer-panel > summary").click()
         page.get_by_role("heading", name="Active timers", exact=True).wait_for()
         current = page.request.get(origin + f"/timers/{TIMER_ID}").json()
         assert current["idle_gaps"][0]["decision"] == decision

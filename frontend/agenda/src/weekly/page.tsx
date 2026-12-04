@@ -1,14 +1,9 @@
-import { hostedWorkspace } from "../hosted-workspace";
 import { currentReportingContext } from "../reporting-context";
 import { useEffect, useRef, useState } from "react";
-import { ActiveTimers } from "../active-timers";
-import { AgendaAssignment } from "../agenda-assignment";
-import { AgendaFocus } from "../agenda-focus";
+import { PageTimers } from "../calendar/timers";
 import { localDay, parseLocalDay, shiftDay } from "../local-day";
-import { PlanRecovery, usePlanSafetyHold } from "../plan-confirmation";
 import { PreviewNavigation } from "../preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
-import { TaskToTime } from "../task-to-time";
 import { useRead } from "../use-read";
 import { readWeek, type WeeklyEvidence, type WeeklyQuery } from "./data";
 import { Evidence } from "./evidence";
@@ -38,8 +33,6 @@ function WeeklyReview() {
   const [epochs, setEpochs] = useState<NonNullable<WeeklyEvidence["reporting_context"]["epochs"]>>([]);
   const [lastScope, setLastScope] = useState<{ key: string; day: string }>();
   const topToggle = useRef<HTMLButtonElement>(null);
-  const idle = useRef(true);
-  const planSafety = usePlanSafetyHold();
   const query: WeeklyQuery = {
     week_start: selection.day, context_revision: selection.epoch ?? undefined, first_day_of_week: context,
     timezone: currentReportingContext().timezone,
@@ -88,8 +81,9 @@ function WeeklyReview() {
     select(next);
   }
 
-  return <main className="weekly-preview">
-    <PreviewNavigation page="weekly" links={previewLinks("weekly", scope.day)} />
+  return <main className="preview-page-frame weekly-preview">
+    <PreviewNavigation page="weekly" links={previewLinks("weekly", scope.day)}
+      timers={<PageTimers changed={retry} focusNotices />} />
     <div className="weekly-reader" data-view={selection.focused ? "C" : "A"}>
       <section className="weekly-toolbar" aria-labelledby="weekly-title">
         <h2 id="weekly-title">{selection.focused ? "Review your week." : "Your week, in perspective."}</h2>
@@ -108,18 +102,10 @@ function WeeklyReview() {
             {selection.epoch && !epochs.some(epoch => epoch.revision === selection.epoch) &&
               <option value={selection.epoch}>Epoch {selection.epoch}</option>}
           </select>
-          <details className="weekly-timer-workspace">
-            <summary>Timer workspace</summary>
-            <ActiveTimers shortcuts={null} holdPlanActions={Boolean(planSafety.operation || planSafety.error)} onTimerPlanChanged={retry} />
-            <PlanRecovery {...planSafety} acknowledge={retry} />
-            <TaskToTime shortcuts={null} idleValue={idle} />
-          </details>
         </div>
         {read.status === "loading" && <p role="status">Reading selected week…</p>}
         {read.status === "failed" && <p role="alert">Weekly evidence unavailable. Refresh retries the read only; no review or settings were submitted.</p>}
       </section>
-      <AgendaFocus />
-      {!hostedWorkspace && <AgendaAssignment />}
       {report && <Evidence report={report} focused={selection.focused} returnTo={pageHref(route.preview, parameters(scope))} onToggleView={() => {
         toggleView();
         topToggle.current?.focus();

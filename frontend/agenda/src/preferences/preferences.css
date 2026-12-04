@@ -14,7 +14,6 @@
 :root:has(.preferences-page)[data-theme="monokai"] {
   --bg-main: #2d2a2e; --panel: #221f22; --line: #4a474f; --border: #5b5760; --text-main: #fcfcfa;
 }
-.preferences-page { max-width: none; padding-inline: clamp(16px, 4vw, 64px); }
 .preferences-workspace {
   margin: 1.5rem 0 2rem;
   font-size: 14px;

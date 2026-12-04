@@ -1,4 +1,4 @@
-.revision-page { max-width: 1280px; margin-inline: auto; padding: .85rem clamp(.75rem, 2vw, 1.5rem) 1.5rem; }
+.revision-page { max-width: 1280px; padding-block: .85rem 1.5rem; }
 .revision-page, .revision-days, .revision-stack, .revision-list { display: grid; gap: .85rem; min-width: 0; }
 .revision-days { gap: 1.25rem; }
 .revision-page [hidden] { display: none !important; }

@@ -21,7 +21,7 @@
 :root[data-appearance="dark"][data-theme="midnight"] :is(.statistics-preview, .statistics-editor) {
   --statistics-primary-fill: #9333ea;
 }
-.statistics-preview { width: 100%; max-width: 1360px; padding: 24px 24px 48px; }
+.statistics-preview { width: 100%; max-width: 1360px; padding-block: 24px 48px; }
 .statistics-dashboard-header {
   display: flex;
   flex-wrap: wrap;
@@ -207,7 +207,7 @@
 
 @media (max-width: 60rem) { .statistics-span-1 { grid-column: span 2; } }
 @media (max-width: 767px) {
-  .statistics-preview { padding: 16px 16px 32px; }
+  .statistics-preview { padding-block: 16px 32px; }
   .statistics-dashboard-header { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
   .statistics-dashboard-header > div:first-child { grid-column: 1 / -1; }
   .statistics-dashboard-header h2 { font-size: 21px; }

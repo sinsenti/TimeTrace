@@ -163,6 +163,7 @@ def test_two_built_clients_select_pause_resume_and_restart(timer_runtime_url, tm
                 assert result.value.status == 201
                 tasks.append(result.value.json())
             for page in pages:
+                page.locator(".calendar-timer-panel > summary").click()
                 page.get_by_role("heading", name="Active timers", exact=True).wait_for(timeout=5000)
 
             def start(page, title):
@@ -208,7 +209,7 @@ def test_two_built_clients_select_pause_resume_and_restart(timer_runtime_url, tm
             assert unassigned["task_id"] is None
             assert len(writes) == before_unassigned + 1
             selected_a.get_by_role("button", name="Pause", exact=True).click()
-            selected_a.get_by_role("button", name="Resume", exact=True).wait_for()
+            playwright.expect(selected_a.get_by_role("button", name="Resume", exact=True)).to_be_enabled()
             snapshot = a.request.get(origin + "/timers").json()["timers"]
             assert len(snapshot) == 3
             assert {t["task_id"] for t in snapshot} == {tasks[0]["id"], tasks[1]["id"], None}
@@ -229,6 +230,9 @@ def test_two_built_clients_select_pause_resume_and_restart(timer_runtime_url, tm
             writes_before_reload = len(writes)
             for page in pages:
                 page.reload()
+                summary = page.locator(".calendar-timer-panel > summary")
+                playwright.expect(summary).to_have_text("Timers (3)")
+                summary.click()
                 page.get_by_role("button", name=re.compile("^Select Unassigned ·")).wait_for(timeout=10000)
                 recovered = page.request.get(origin + "/timers").json()["timers"]
                 for expected in snapshot:

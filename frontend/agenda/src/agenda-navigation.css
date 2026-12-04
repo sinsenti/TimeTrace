@@ -1,16 +1,15 @@
-/* Give the bar the root's available width, excluding a classic vertical scrollbar. */
-#root { container-type: inline-size; }
 main:has(> .agenda-navigation) { padding-block-start: 0; }
 .agenda-navigation { margin-block-end: .75rem; }
 .preview-app-bar {
-  inline-size: 100cqi;
-  margin-inline: calc(50% - 50cqi);
+  /* Bleed through the page frame without crossing the actual viewport edges. */
+  margin-left: calc(-1 * var(--tt-page-left));
+  margin-right: calc(-1 * var(--tt-page-right));
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 10px;
   min-height: 56px;
-  padding: 8px 16px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) var(--tt-page-right) 8px var(--tt-page-left);
   border-bottom: 1px solid var(--border-color);
   background: var(--nav-bg, var(--bg-header));
   color: var(--nav-text, var(--text-main));
@@ -64,7 +63,6 @@ main:has(> .agenda-navigation) { padding-block-start: 0; }
   white-space: nowrap;
 }
 @media (max-width: 50rem) {
-  .preview-app-bar { padding-inline: 12px; }
   .preview-app-bar nav { flex-basis: 100%; }
   .preview-app-bar .preview-utilities { margin-inline-start: 0; }
 }
@@ -86,7 +84,7 @@ main:has(> .agenda-navigation) { padding-block-start: 0; }
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: .3rem .6rem;
-    padding: .35rem max(.75rem, env(safe-area-inset-right, 0px)) .35rem max(.75rem, env(safe-area-inset-left, 0px));
+    padding-block: max(.35rem, env(safe-area-inset-top, 0px)) .35rem;
     min-height: 0;
   }
   .preview-app-bar .preview-brand { font-size: .925rem; }

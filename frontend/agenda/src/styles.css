@@ -10,6 +10,10 @@
   --accent: var(--accent-primary, #16584b);
   --selected: var(--accent-soft, #e6f3ed);
   --error: #9f2426;
+  /* Shared content edges; wide grids fill the space between these insets. */
+  --tt-page-gutter: clamp(.75rem, 2vw, 1.5rem);
+  --tt-page-left: max(var(--tt-page-gutter), env(safe-area-inset-left, 0px));
+  --tt-page-right: max(var(--tt-page-gutter), env(safe-area-inset-right, 0px));
 }
 /* Regular app dark palettes. Keep muted rules separate from stronger control/focus edges. */
 :root[data-appearance="dark"] {
@@ -46,6 +50,13 @@
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; line-height: 1.5; }
 main { max-width: 72rem; margin: auto; padding: clamp(.75rem, 3vw, 1.75rem); }
+.preview-page-frame, #root > :is(.agenda-navigation, .calendar-timers) {
+  margin-inline: 0;
+  padding-left: var(--tt-page-left);
+  padding-right: var(--tt-page-right);
+}
+/* With navigation inside the main, only its interior reading surfaces may be capped. */
+main.preview-page-frame:has(> .agenda-navigation) { max-inline-size: none; }
 .masthead, .section-heading, .day-controls, .day-buttons, .metadata {
   display: flex;
   flex-wrap: wrap;

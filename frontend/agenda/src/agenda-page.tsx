@@ -354,7 +354,7 @@ function App() {
   const panelOrder: (keyof typeof panels)[] = mobile
     ? ["timers", "launcher", "focus", "assignment", "day", "progress", "help", "events", "history", "activities"]
     : ["timers", "focus", "assignment", "launcher", "day", "progress", "activities", "help", "events", "history"];
-  return <main className="agenda-page">
+  return <main className="preview-page-frame agenda-page">
     <AgendaNavigation day={day} entry={selection} requestedTimer={entry.timer} />
     <div className="agenda-preview-body" ref={setDialogHost}>
       <AgendaDialogHost.Provider value={dialogHost}>

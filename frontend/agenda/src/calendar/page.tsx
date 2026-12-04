@@ -329,10 +329,9 @@ function CalendarWorkspace() {
   }
   function today() { showDate(localDay()); recenter(value => value + 1); }
   const range = calendarRange(context.date, context.view, firstDay);
-  return <main className="calendar-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
-    <PreviewNavigation page="calendar"
-      links={previewLinks("calendar", context.date)} />
-    <CalendarTimers holdPlanActions={actions.planBlocked} changed={() => committed({})} openRequest={openTimers} />
+  return <main className="preview-page-frame calendar-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
+    <PreviewNavigation page="calendar" links={previewLinks("calendar", context.date)}
+      timers={<CalendarTimers holdPlanActions={actions.planBlocked} changed={() => committed({})} openRequest={openTimers} />} />
     <div className="calendar-workspace" ref={planningResize.workspace}
       style={{ "--planning-rail-width": `${planningResize.width}px` } as CSSProperties}>
       <CalendarPlanning canDrop={canDrop} drop={planningDrop} taskVersion={actions.taskVersion + aiVersion} newTaskRequest={newTaskRequest} context={context} colors={settings} settings={settings} tasksRead={tasksRead} updateFilters={planning => {

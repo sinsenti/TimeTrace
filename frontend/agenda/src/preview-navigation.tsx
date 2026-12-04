@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { PageTimers } from "./calendar/timers";
 import { previewRoutes, type PreviewLink, type PreviewPage } from "./preview-routes";
 import type { CalendarPreferences, CalendarTimePreferences } from "./calendar/context";
 import type { CalendarColorPreferences } from "./calendar/colors";
@@ -6,7 +7,7 @@ import "./agenda-navigation.css";
 import { AssistantDrawer } from "./assistant/drawer";
 import { Notifications } from "./notifications";
 import { MobileNavigation } from "./mobile-navigation";
-import { hostedNativePlanning, hostedTaskWorkspace, hostedWorkspace } from "./hosted-workspace";
+import { hostedNativePlanning, hostedTaskWorkspace, hostedTimerWorkspace, hostedWorkspace } from "./hosted-workspace";
 
 declare global {
   function getUserSettings(): CalendarPreferences & CalendarTimePreferences & CalendarColorPreferences & {
@@ -17,7 +18,7 @@ declare global {
   function setAppearancePreference(key: "appearance" | "lightTheme", value: string): void;
 }
 
-export function PreviewNavigation({ page, links }: { page: PreviewPage; links: PreviewLink[] }) {
+export function PreviewNavigation({ page, links, timers }: { page: PreviewPage; links: PreviewLink[]; timers?: ReactNode }) {
   const { label } = previewRoutes[page];
   const availableLinks = hostedNativePlanning ? links
     .filter(link => ["Tasks", "Agenda", "Calendar", "Revision", "Habits", "Focus & goals", "Statistics", "Weekly review", "Preferences"].includes(link.label))
@@ -66,7 +67,7 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
       group.removeEventListener("focusout", blurred);
     };
   }, []);
-  return <header className="agenda-navigation">
+  return <><header className="agenda-navigation">
     <div className="preview-app-bar">
       <span className="preview-brand">TimeTrace</span>
       <nav ref={desktopNav} className="preview-desktop-nav" aria-label="TimeTrace destinations">
@@ -94,5 +95,7 @@ export function PreviewNavigation({ page, links }: { page: PreviewPage; links: P
     </div>
     <h1 className={page === "agenda" || page === "calendar" ? "preview-visually-hidden" : "preview-page-title"}>{label}</h1>
     {(!hostedTaskWorkspace || hostedNativePlanning) && <MobileNavigation page={page} links={availableLinks} focusDesktop={focusDesktop} nativeOnly={false} />}
-  </header>;
+  </header>
+    {page !== "agenda" && (!hostedWorkspace || hostedTimerWorkspace) && (timers ?? <PageTimers focusNotices={false} />)}
+  </>;
 }

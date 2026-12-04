@@ -1,7 +1,6 @@
 /* Folio's work hierarchy, scoped to Agenda (the timer components also render on other pages). */
 .agenda-preview-body {
   max-inline-size: 64rem;
-  margin-inline: auto;
   padding-block: 1rem 3rem;
   overflow-wrap: anywhere;
 }
@@ -218,7 +217,6 @@
 .agenda-preview-body .agenda-help-dialog .app-dialog-actions { margin-top: .85rem; }
 
 @media (max-width: 46.25rem) {
-  .agenda-preview-body { padding-inline: .375rem; }
   .agenda-preview-body .timer-panel { padding: .8rem .95rem; }
   .agenda-activity-toolbar .day-controls { width: 100%; }
   .agenda-activity-toolbar .day-field { margin-inline-start: auto; border: 0; padding: 0; }

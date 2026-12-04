@@ -1,4 +1,4 @@
-.tasks-page { max-width: none; padding: .85rem 1rem; }
+.tasks-page { padding-block: .85rem; }
 .tasks-toolbar, .tasks-workspace { padding-block: .85rem; }
 .tasks-toolbar {
   border-block: 1px solid var(--line);
@@ -238,7 +238,6 @@
   .tasks-toolbar :is(button, input, select) { min-height: 44px; }
 }
 @media (max-width: 32rem) {
-  .tasks-page { padding-inline: .75rem; }
   .task-editor-dialog[open] {
     width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); padding: .875rem;
   }

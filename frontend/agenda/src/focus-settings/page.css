@@ -1,7 +1,7 @@
 /* The current settings page uses a quiet tab strip and separate content cards. */
 .focus-settings-content {
   max-width: 1072px;
-  margin: 1.5rem auto 0;
+  margin-block-start: 1.5rem;
   font-size: 14px;
   overflow-wrap: anywhere;
   --routine-accent: #ac9ce8;
@@ -101,7 +101,6 @@
 .focus-settings-content summary { cursor: pointer; }
 .focus-settings-disclosure { margin-block: 1rem; }
 .focus-settings-disclosure > summary { font-size: 13px; padding-block: .6rem; }
-.focus-settings-content > .timer-panel { margin-top: 1.5rem; }
 .focus-settings-content :is(.focus-mobile-summary, .focus-live-widget) { display: none; }
 @media (max-width: 640px) {
   .focus-settings-content { margin-top: .75rem; --routine-accent: var(--accent); }

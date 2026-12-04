@@ -1,0 +1,3 @@
+.calendar-timers { min-width: 0; background: var(--bg-header); border-bottom: 1px solid var(--line); }
+.calendar-timer-panel > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 650; }
+.calendar-timer-panel[open] { padding-bottom: .55rem; }

@@ -125,10 +125,10 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const scheduleProps = { context, range, firstDay: settings.firstDayOfWeek, slotMinutes, autoScroll: settings.autoScrollNow,
     rows, titles: data?.task_titles, live: [], ghosts: [], googleEvents: [], inspectGoogle: () => {},
     localEvents: local.events, inspectLocal: local.inspect, inspect: (id: string) => select(id) };
-  return <main className={isCalendar ? "calendar-page hosted-calendar-page" : "agenda-page"}
+  return <main className={isCalendar ? "preview-page-frame calendar-page hosted-calendar-page" : "preview-page-frame agenda-page"}
     style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
-    <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
-    {isCalendar && <CalendarTimers hosted holdPlanActions={blocked} changed={() => refresh()} />}
+    <PreviewNavigation page={mode} links={previewLinks(mode, context.date)}
+      timers={<CalendarTimers holdPlanActions={blocked} changed={() => refresh()} />} />
     <HostedPlanningLayout calendar={isCalendar} {...{ context, settings, update, today, version, rangeTools }} saved={(saved, outcome) => {
       refresh(saved);
       if (outcome) setScheduleNotice(`Scheduled session saved. ${outcome}`);

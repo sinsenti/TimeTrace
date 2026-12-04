@@ -63,7 +63,7 @@ export function HostedPreferencesPage() {
     } finally { pending.current = false; setBusy(false); }
   }
 
-  return <main className="preferences-page">
+  return <main className="preview-page-frame preferences-page">
     <PreviewNavigation page="preferences" links={previewLinks("preferences", localDay())} />
     <section className="preferences-workspace preferences-browser" aria-labelledby="workspace-preferences-heading">
       <div className="preferences-browser-editor">

@@ -61,6 +61,8 @@ def test_fuzzy_requires_explicit_choice_and_exact_timer_receipts_survive_replace
             ),
         )
         page.goto(origin + "/tasks-preview")
+        summary = page.locator(".calendar-timer-panel > summary")
+        summary.click()
         launcher = page.get_by_role("region", name="Task to time", exact=True)
         field = launcher.get_by_label("Search by task title", exact=True)
         expect(launcher.get_by_role("button", name="Start timer for Reading", exact=True)).to_be_visible()
@@ -106,6 +108,8 @@ def test_fuzzy_requires_explicit_choice_and_exact_timer_receipts_survive_replace
         assert page.request.get(origin + "/timers/" + paused["id"]).json() == paused
         restart()
         page.reload()
+        expect(summary).to_have_text("Timers (2)")
+        summary.click()
         expect(page.get_by_role("button", name=re.compile("^Select Reading ·"))).to_be_visible()
         assert page.request.get(origin + "/operations/" + operation).json() == receipt
         assert page.request.get(origin + "/timers/" + paused["id"]).json() == paused

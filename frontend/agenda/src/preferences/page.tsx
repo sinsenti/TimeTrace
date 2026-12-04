@@ -135,7 +135,7 @@ function BrowserPreferencesPage() {
     }
   }
 
-  return <main className="preferences-page">
+  return <main className="preview-page-frame preferences-page">
     <PreviewNavigation page="preferences" links={previewLinks("preferences", localDay())} />
     <div ref={workspace} className="preferences-workspace" data-mobile-category={mobileCategory}>
       <nav className="preferences-directory" aria-label="Preferences categories">

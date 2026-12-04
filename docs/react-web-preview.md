@@ -25,13 +25,34 @@ The generated same-origin client is in `src/reads.ts`; build on root-daemon resp
 parallel browser model of domain rules. For bounded reads see `src/use-read.ts` and Calendar's
 keyed range boundary; keep state owned by the route or the captured request. Timer controls must
 reuse the [Agenda timer workspace and operation recovery](react-agenda-preview.md#timer-write-boundary),
-not create a new writer or use navigation to start, resume or replay an operation. Calendar's
-**Timers** disclosure uses the same workspace for Start, Pause/Resume, reviewed Stop, idle review
-and receipt recovery. Optional assignment of work already saved without a task stays inside
-**Timers**, hidden by default. An unconfirmed assignment adds **Assignment needs review** to the
-collapsed label without opening it. Stop keeps the actual intervals and primary actions visible; entry metadata
-and optional schedule actions are expandable. Live fragments come from the workspace's authoritative
-snapshot.
+not create a new writer or use navigation to start, resume or replay an operation.
+
+### Shared Timers and page frame ([#167](https://github.com/sinsenti/TimeTrace/issues/167))
+
+`PreviewNavigation` is the shared placement for Calendar's **Timers** disclosure on the main
+destinations. It excludes Agenda, which retains its inline workspace and phone dock, and only mounts
+timers in hosted shells advertising timer controls. Each document has one existing
+`TimerWorkspaceProvider`; navigation keeps the selected timer ID and pending operation in the same
+tab, then refreshes authoritative state. The disclosure starts collapsed unless a timer needs review
+or the page requests it. Start, Pause/Resume, reviewed Stop, idle review and receipt recovery use the
+same workflow. Local optional assignment of saved work stays inside **Timers**; unconfirmed
+assignment adds **Assignment needs review** to the label without forcing it open.
+
+Calendar passes its plan hold, refresh callback and contextual open request to the disclosure from
+its own editor. Other destinations use the shared plan safety hold and read-only recovery. Focus &
+goals keeps its settings, notices and shortcuts, including exact timer-scoped selection. Hosted
+capability exclusions still apply; the shared navigation is not an entitlement to Assistant, Google,
+raw SQL, or OS-only features.
+
+Use `preview-page-frame` on a top-level content surface to share its responsive horizontal edges,
+including left/right safe areas. Full-width navigation bleeds through the frame; a reading or form
+width belongs to the interior surface, aligned at the same start. Calendar's workspace and the task
+board can use the full space between the gutters. Do not opt an embedded editor (such as the task
+inspector) into the outer frame.
+
+`tests/test_shared_timers_page_gutters_browser.py` compares the ten built pages at 360, 390 and 1440
+pixels, using fresh synthetic SQLite and PostgreSQL. Build React and run the test with
+`TIMETRACE_TASK_BROWSER=1` and the [disposable hosted test setup](research/hosted-workspace-parity.md#reproduce-the-disposable-qualification).
 
 ## Mobile navigation
 
