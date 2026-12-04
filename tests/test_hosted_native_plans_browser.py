@@ -94,23 +94,36 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             if creation_mode == "calendar":
                 grid = page.locator(".calendar-grid .fc")
                 pw.expect(grid).to_be_visible()
+                totals = page.locator("#calendar-totals")
+                pw.expect(totals.locator(":scope > summary")).to_contain_text(re.compile(r"Day total"))
+                pw.expect(totals).not_to_have_attribute("open", "")
+                summary = page.locator(".calendar-timer-panel > summary")
+                pw.expect(summary).to_have_text("Timers")
+                pw.expect(timers).not_to_be_visible()
                 bounds = grid.bounding_box()
-                assert bounds is not None
+                totals_bounds = totals.bounding_box()
+                timer_bounds = page.locator(".calendar-timer-panel").bounding_box()
                 viewport = page.viewport_size
-                assert viewport is not None
+                assert bounds and totals_bounds and timer_bounds and viewport
+                # Keep the original chrome budget, excluding only the restored one-line Totals
+                # strip (#174). At 1280×720 it adds 33px to the previous 204px grid offset.
+                assert 0 < totals_bounds["height"] <= 36
+                assert 0 < timer_bounds["height"] <= 48  # One compact 44px control, not a banner.
+                assert totals_bounds["y"] + totals_bounds["height"] <= bounds["y"]
+                assert bounds["y"] - totals_bounds["height"] < viewport["height"] * 0.3
+                visible_height = min(bounds["y"] + bounds["height"], viewport["height"]) - max(bounds["y"], 0)
+                assert visible_height >= viewport["height"] * 0.5
                 # The restored desktop rail shares the width with the calendar, as in SQLite.
                 assert bounds["width"] >= viewport["width"] * 0.6
                 rail = page.locator("#calendar-planning").bounding_box()
                 assert rail is not None and bounds["x"] >= rail["x"] + rail["width"]
-                assert bounds["y"] < viewport["height"] * 0.3
-                summary = page.locator(".calendar-timer-panel > summary")
-                pw.expect(summary).to_have_text("Timers")
-                pw.expect(timers).not_to_be_visible()
                 summary.click()
                 pw.expect(timers).to_be_visible()
                 summary.click()
                 pw.expect(timers).not_to_be_visible()
                 pw.expect(grid).to_be_visible()
+                collapsed = grid.bounding_box()
+                assert collapsed is not None and collapsed["y"] == pytest.approx(bounds["y"], abs=1)
             else:
                 pw.expect(timers).to_be_visible()
             page.get_by_role("button", name="Add all-day event", exact=True).click()
