@@ -364,12 +364,18 @@ class QueryService:
 
         if len(ids) > 2000:
             raise ValidationError("Recorded-work cohort cannot exceed 2,000 IDs.")
-        context = replace(context, recorded_work_ids=ids, recorded_work_seconds=True)
+        context = replace(
+            context,
+            recorded_work_ids=ids,
+            recorded_work_seconds=True,
+            postgres_spike=self.db.get_bind().dialect.name == "postgresql",
+        )
         result = {}
         for measure in (Measure.SUMMED_RECORDED_WORK, Measure.ELAPSED_RECORDED_TIME):
             compiled = compile_query(AnalyticsQuery(source=QuerySource.RECORDED_WORK, measure=measure), context)
             seconds = self.db.exec(text(compiled.sql), params=compiled.params).first()[0]
-            result[measure.value + "_seconds"] = seconds
+            # PostgreSQL SUM/union return Decimal; keep the existing numeric envelope and report text.
+            result[measure.value + "_seconds"] = float(seconds)
         return result
 
     def summed_work_total(

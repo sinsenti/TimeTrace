@@ -72,6 +72,7 @@ def assets(tmp_path):
     (chunks / "entry.css").write_text("body {}", encoding="utf-8")
     (chunks.parent / "index.html").write_text(
         '<head><script src="/static/react-agenda/assets/entry.js"></script>'
+        '<script src="/static/js/history_export.js?v=ledger92"></script>'
         '<link href="/static/react-agenda/assets/entry.css" rel="stylesheet"></head>',
         encoding="utf-8",
     )
@@ -183,7 +184,9 @@ def test_git_full_preview_requires_trusted_metadata_and_separate_settings(monkey
 
 
 @pytest.mark.usefixtures("full_preview_settings")
-@pytest.mark.parametrize("missing", ["workspace-manifest.json", "js/task_launcher.js", "react-agenda/assets/lazy.js"])
+@pytest.mark.parametrize(
+    "missing", ["workspace-manifest.json", "js/task_launcher.js", "js/history_export.js", "react-agenda/assets/lazy.js"]
+)
 def test_git_full_preview_refuses_incomplete_artifact(assets, missing):
     (assets / missing).unlink()
     with TestClient(run_path(str(assets.parent / "git_app.py"))["app"]) as client:
@@ -214,6 +217,15 @@ def test_git_artifact_checks_real_schema_before_serving_workspace(pg_engine, ass
         assert client.get("/", follow_redirects=False).headers["location"] == "/agenda-preview"
         shell = client.get("/agenda-preview")
         assert shell.status_code == 200 and 'content="hosted-native-plans"' in shell.text
+        assert "/static/js/history_export.js?v=ledger92" in shell.text
+        assert client.get("/static/js/history_export.js").status_code == 200
+        export = "/api/agenda/history-export/preview"
+        scope = {"start_date": "2000-04-02", "end_date": "2000-04-02", "timezone": "America/New_York"}
+        assert client.post(export, json=scope).status_code == 403
+        response = client.post(export, json=scope, headers={"origin": ORIGIN, "sec-fetch-site": "same-origin"})
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        assert response.json()["rows"] == []
         chunk = client.get("/static/react-agenda/assets/lazy.js")
         assert chunk.text == "export const loaded = true;"
         assert chunk.headers["cache-control"] == "no-store"

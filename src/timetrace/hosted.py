@@ -203,6 +203,7 @@ def create_hosted_app(
         from timetrace.interfaces.api.routers.analytics import (
             export_agenda_briefing,
             get_analytics_capabilities,
+            preview_history_export,
             run_analytics_query_batch,
         )
         from timetrace.interfaces.api.routers.dashboards import router as dashboards_router
@@ -247,6 +248,7 @@ def create_hosted_app(
         app.include_router(goals_router)
         app.add_api_route("/weekly-review", weekly_review, methods=["GET"])
         app.add_api_route("/api/agenda/export", export_agenda_briefing, methods=["GET"])
+        app.add_api_route("/api/agenda/history-export/preview", preview_history_export, methods=["POST"])
         app.add_api_route("/goal-reporting-context", reporting_context, methods=["GET"])
         app.add_api_route("/goal-reporting-context", change_reporting_context, methods=["PUT"])
         app.add_api_route("/recorded-work/{work_id}/association-preview", association_preview, methods=["POST"])

@@ -175,8 +175,8 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
         <div className="agenda-ledger-tools">
           <button className="agenda-record-launch" type="button" hidden={!mobile} disabled={recordingBlocked} onClick={openRecording}>Record actual work</button>
           <span className="agenda-classification">Local time</span>
-          {hostedNativePlanning ? <button type="button" disabled title="Saved-history export is not available on hosted. Use Weekly review or Calendar Markdown export.">Export saved history</button>
-            : <LedgerExport day={day} filters={filters} revision={exportRevision} />}</div>
+          <LedgerExport day={day} filters={filters} revision={exportRevision} />
+        </div>
       </div>
       <details className="agenda-history-filters" open={!mobile || filtersOpen}
         onToggle={event => { if (mobile) setFiltersOpen(event.currentTarget.open); }}>
@@ -328,7 +328,7 @@ function App() {
         <SavedWorkRecovery />
         {work.update && <p role="status" className="work-notice">{work.update.message}</p>}
       </section>,
-    progress: hostedNativePlanning ? <p key="progress" className="muted">Hosted: day progress, saved-history export, batch work assignment, Start from plan, plan extension, fit/delete-linked-work and Google Calendar are unavailable here. Recorded totals remain available in Statistics; native plans and saved-work corrections stay separate.</p>
+    progress: hostedNativePlanning ? <p key="progress" className="muted">Hosted: day progress, batch work assignment, Start from plan, plan extension, fit/delete-linked-work and Google Calendar are unavailable here. Recorded totals remain available in Statistics; native plans and saved-work corrections stay separate.</p>
       : read.status === "ready" && <LedgerProgress key="progress" day={day} items={read.data.items}
         selected={read.data.items.find(row => row.id === selection)} />,
     activities: <details key="activities" className="agenda-activity-options" open={!mobile || activitiesOpen}

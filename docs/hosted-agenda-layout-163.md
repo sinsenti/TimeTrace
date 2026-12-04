@@ -27,8 +27,8 @@ The completed integration `f13975c9` was fast-forwarded before implementation.
 Unsupported actions are gated individually rather than sending requests to unmounted routes:
 Start from plan, plan extension, fit/delete-linked-work, saved entry-note editing/deletion,
 active-time adjustments/discard/notes, OS activity/idle preferences, optional batch work assignment,
-day-progress endpoint and saved-history export. The latter remains visible but disabled with an
-explanation; supported reporting remains in Statistics and Weekly Review/Calendar Markdown exports.
+and the day-progress endpoint. Supported reporting remains in Statistics and Weekly Review/Calendar
+Markdown exports. [#181](hosted-history-export-181.md) separately restores Agenda's saved-history export.
 Interactive Focus and in-app notices, including the separately reviewed Stop schedule choices,
 remain supported. Google, Assistant, raw SQL and unattended/OS behavior remain excluded. These are existing capability limits, not new release approval or fake
 success endpoints.
