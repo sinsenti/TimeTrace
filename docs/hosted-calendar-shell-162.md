@@ -78,11 +78,10 @@ remaining gaps below.
 
 ## Remaining Calendar parity gaps — not accepted omissions
 
-Calendar grid range creation, drag/resize/drop-to-unschedule and Vim editing remain missing from
-the hosted adapter. Plan session, Schedule and exact-entry Edit/Remove are working alternatives,
-not completion of those gesture gaps. None of those gesture differences is a parity pass,
-an accepted omission or waived by the bounded shell repair. Physical touch, other engines and
-whole-app acceptance remain unproved.
+[Native grid move and resize](research/hosted-recurring-plans.md#native-calendar-move-and-resize-173)
+are covered by #173. Drop-to-unschedule and Vim editing remain missing from the hosted adapter.
+Plan session, Schedule and exact-entry Edit/Remove do not substitute for those remaining gestures.
+Physical touch, other engines and whole-app acceptance remain unproved.
 
 Google, Assistant, raw SQL and OS idle behavior remain unavailable. Local Timer-strip
 Focus/assignment extras are still excluded individually; this repair does not activate them.
@@ -138,3 +137,21 @@ failed against the built `64be5ae2` baseline (no dialog) and passed with the fix
 busy fixture, the dialog for **Morning illustration block** opened fully inside both the 1440×979
 and 390×844 Chromium viewports; closing restored focus and retained grid scroll without a write.
 This does not qualify physical devices, other browser engines, or cloud deployments.
+
+## Native range-to-draft (#172)
+
+Hosted Calendar uses the shared grid selection and range classifier. Click or drag in the timed
+schedule to open a draft. An entirely elapsed range opens **Record actual work** with an explicit
+preview and any required overlap consent; all other ranges open **Plan session**. A single Month
+cell starts at local 09:00 for the configured slot length; a Month drag keeps its local midnight
+boundaries. Date-only entries still open their own dialog. A range starts unassigned and unlinked;
+choosing or creating a task attaches only to the draft until time is explicitly saved. Selection
+and cancellation do not write time or change task status, and cancel returns focus to the Calendar
+controls. Existing safety holds and read-only recording recovery still apply.
+
+`tests/test_hosted_calendar_range_172_browser.py` exercises native click/drag, cancellation,
+suggestions and create-and-attach, exact plan originals and recording readback, overlap consent,
+and a dropped recording acknowledgment through the actual API on both backends. It checks
+non-UTC Month boundaries, restarts the hosted server before receipt recovery, and checks the
+phone-width list and manual alternatives with emulated Chromium. This is #172 evidence only;
+it does not qualify physical touch or the rest of the Calendar parity matrix.

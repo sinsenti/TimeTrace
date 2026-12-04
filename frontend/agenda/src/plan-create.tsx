@@ -73,12 +73,13 @@ type CreateOptions = {
   attachment: (draft: PlanAttachment) => ReactNode;
 };
 
-export function PlanCreate({ day, launcher, close, acknowledge, options, defaultMinutes, interval, createDraftTask }: {
+export function PlanCreate({ day, launcher, close, acknowledge, options, defaultMinutes, interval, createDraftTask, fallbackFocus }: {
   day: string; launcher: HTMLButtonElement; close: () => void; acknowledge: (saved?: SavedPlan) => void;
   options?: CreateOptions;
   defaultMinutes?: number;
   interval?: { start: string; end: string };
   createDraftTask?: CreateDraftTask;
+  fallbackFocus?: () => HTMLElement | null;
 }) {
   const initialStart = options?.seed.start ?? (interval ? planInputTime(interval.start) : `${day}T09:00`);
   const initialEnd = options?.seed.end ?? (interval ? planInputTime(interval.end) : defaultMinutes === undefined ? `${day}T10:00`
@@ -198,7 +199,7 @@ export function PlanCreate({ day, launcher, close, acknowledge, options, default
     if (!phone) requestAnimationFrame(() => taskToggle.current?.focus());
   }
 
-  return <><PlanDialog title={options?.title ?? "Plan session"} launcher={launcher} cancel={cancel}
+  return <><PlanDialog title={options?.title ?? "Plan session"} launcher={launcher} cancel={cancel} fallbackFocus={fallbackFocus}
     initialFocus={createDraftTask && !options && !phone ? "[data-draft-task-search]" : undefined}>
     {initialHold.broken ? <>
       <p role="alert">Plan-create safety storage is unavailable or unreadable. No new plan can be saved.</p>
