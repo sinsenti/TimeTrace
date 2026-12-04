@@ -55,11 +55,16 @@ main { max-width: 72rem; margin: auto; padding: clamp(.75rem, 3vw, 1.75rem); }
   padding-left: var(--tt-page-left);
   padding-right: var(--tt-page-right);
 }
-/* A reading route sets one cap on the parent shared by its content and chrome. */
+/* A reading route shares one cap between its title, Timers and content, not the global app bar. */
 .preview-centered-content,
-:is(#root, .preview-page-frame):has(> .preview-centered-content) > :is(.agenda-navigation, .calendar-timers) {
+:is(#root, .preview-page-frame):has(> .preview-centered-content) > .agenda-navigation > .preview-page-title,
+:is(#root, .preview-page-frame):has(> .preview-centered-content) > .calendar-timers {
   max-inline-size: var(--tt-reading-cap);
   margin-inline: auto;
+}
+/* Root-level frames include gutters in the cap; the title matches their inner edges. */
+#root:has(> .preview-centered-content) > .agenda-navigation > .preview-page-title {
+  max-inline-size: calc(var(--tt-reading-cap) - var(--tt-page-left) - var(--tt-page-right));
 }
 /* With navigation inside the main, only its interior reading surfaces may be capped. */
 main.preview-page-frame:has(> .agenda-navigation) { max-inline-size: none; }

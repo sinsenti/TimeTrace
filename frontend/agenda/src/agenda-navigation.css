@@ -72,13 +72,6 @@ main:has(> .agenda-navigation) { padding-block-start: 0; }
   }
 }
 
-/* Reading chrome stays inside the content edges on desktop; compact bars still bleed. */
-@media (width > 50rem) {
-  :is(#root, .preview-page-frame):has(> .preview-centered-content) > .agenda-navigation > .preview-app-bar {
-    margin-inline: 0;
-    padding-inline: 0;
-  }
-}
 .mobile-tab-bar { display: none; }
 @media (max-width: 44rem) {
   html:has(.mobile-tab-bar) {

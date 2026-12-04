@@ -47,10 +47,10 @@ raw SQL, or OS-only features.
 Use `preview-page-frame` on a top-level content surface to share its responsive horizontal edges,
 including left/right safe areas. The [#170 comparison](https://github.com/sinsenti/TimeTrace/issues/170)
 uses `preview-centered-content` on a reading or form surface and `--tt-reading-cap` on its shared
-parent (the page frame or `#root`). The desktop header, title and Timers follow that content's
-edges without centering its labels. Compact navigation still bleeds through the gutters; Statistics
-keeps its wider chart canvas. Agenda, Calendar and Tasks keep their existing workspace layouts;
-embedded editors do not opt in.
+parent (the page frame or `#root`). The page title and Timers follow that content's edges without
+centering the labels. The global app bar stays full-width with its existing gutters on every page.
+Statistics keeps its wider chart canvas. Agenda, Calendar and Tasks keep their existing workspace
+layouts; embedded editors do not opt in.
 
 `tests/test_shared_timers_page_gutters_browser.py` checks the ten built pages at 360, 390, 768 and
 1920 pixels, using fresh synthetic SQLite and PostgreSQL. Build React and run the test with
