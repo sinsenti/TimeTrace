@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { canAutoRemoveDroppedPlan } from "./calendar/drop-removal";
-import { previewRemoval, removalActions, removePlan, type Plan, type PlanRemovalAction } from "./plan-api";
+import { previewRemoval, removalActions, removePlan, type Plan, type PlanRemovalAction, type RemovalPreview } from "./plan-api";
 import { usePlanConfirmation, PlanConfirmationResult } from "./plan-confirmation";
 import type { PlanOperation, PlanOperationResult } from "./plan-operation";
 import { PlanDialog, usePlanDepartureGuard } from "./plan-shared";
@@ -22,14 +22,16 @@ function manifestInterval(start: string, end: string) {
   return planInterval(manifestUtc(start), manifestUtc(end));
 }
 
-export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh, onlySchedule = false, autoFailure }: {
+export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh, onlySchedule = false, autoFailure, validateDrop, fallbackFocus }: {
   plan: Plan; title: string; launcher: HTMLElement; close: () => void; acknowledge: (result: PlanOperationResult) => void; refresh: () => void;
   onlySchedule?: boolean; autoFailure?: (message: string) => void;
+  validateDrop?: (preview?: RemovalPreview) => string | undefined; fallbackFocus?: () => HTMLElement | null;
 }) {
   const load = useCallback((_: string, signal: AbortSignal) => previewRemoval(plan, signal), [plan]);
   const { read, retry } = useRead(load, plan.id);
   const confirmation = usePlanConfirmation(acknowledge);
   const [requireReview, setRequireReview] = useState(false);
+  const invalidDrop = !confirmation.attempted && validateDrop?.(read.status === "ready" ? read.data : undefined);
   const automatic = Boolean(autoFailure && !requireReview && read.status === "ready" && canAutoRemoveDroppedPlan(plan, read.data));
   usePlanDepartureGuard(Boolean(autoFailure && (read.status === "loading" || confirmation.pending)));
   function cancel() {
@@ -39,25 +41,28 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
   }
 
   function apply(action: PlanRemovalAction) {
-    if (read.status !== "ready" || (onlySchedule && action !== "remove_schedule") || read.data.blocked[action].length) return;
+    if (read.status !== "ready" || validateDrop?.(read.data) ||
+        (onlySchedule && action !== "remove_schedule") || read.data.blocked[action].length) return;
     const payload = { action, consent_token: read.data.consent_token, operation_id: crypto.randomUUID() };
     const operation: PlanOperation = { kind: "remove", plan_id: plan.id, ...payload };
     void confirmation.apply(operation, () => removePlan(plan.id, payload));
   }
 
   useEffect(() => {
+    if (invalidDrop) { autoFailure?.(invalidDrop); return; }
     if (!automatic) return;
     if (confirmation.result) close();
     else if (confirmation.error) autoFailure?.(confirmation.error);
     else if (!confirmation.attempted) apply("remove_schedule");
   });
 
+  if (invalidDrop) return null;
   if (automatic || (autoFailure && read.status === "loading" && !requireReview)) {
     return <p role="status">{automatic ? "Removing scheduled time…" : "Checking scheduled time…"}</p>;
   }
   const manifest = read.status === "ready" ? read.data.manifest : null;
   const hasLinkedWork = Boolean(manifest?.work.length);
-  return <PlanDialog title={onlySchedule ? "Remove scheduled time?" : "Review scheduled session actions"} launcher={launcher} cancel={cancel}>
+  return <PlanDialog title={onlySchedule ? "Remove scheduled time?" : "Review scheduled session actions"} launcher={launcher} cancel={cancel} fallbackFocus={fallbackFocus}>
     {confirmation.result ? <PlanConfirmationResult result={confirmation.result} close={close} /> : <>
       {read.status === "loading" && <p role="status">Loading exact affected records…</p>}
       {read.status === "failed" && <>
@@ -72,7 +77,9 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
           <dt>Current schedule</dt>
           <dd>{manifestInterval(manifest.plan.start_time, manifest.plan.end_time)}</dd>
         </dl>
-        {plan.is_virtual ? <p>Removing the schedule skips only this occurrence. The rest of the series stays unchanged.</p> : <>
+        {(plan.is_virtual || (onlySchedule && plan.series_task_id)) &&
+          <p>Removing the schedule skips only this occurrence. The rest of the series stays unchanged.</p>}
+        {!plan.is_virtual && <>
           {hasLinkedWork
             ? <p><strong>Remove schedule only</strong> detaches the linked entries below without deleting them or changing task status.</p>
             : <p>This removes the scheduled time without changing the task.</p>}

@@ -79,8 +79,9 @@ remaining gaps below.
 ## Remaining Calendar parity gaps — not accepted omissions
 
 [Native grid move and resize](research/hosted-recurring-plans.md#native-calendar-move-and-resize-173)
-are covered by #173. Drop-to-unschedule and Vim editing remain missing from the hosted adapter.
-Plan session, Schedule and exact-entry Edit/Remove do not substitute for those remaining gestures.
+are covered by #173; [drop-to-unschedule](#native-drop-to-unschedule-176) is covered by #176.
+Vim editing remains missing from the hosted adapter. Plan session, Schedule and exact-entry
+Edit/Remove do not substitute for keyboard workflows.
 Physical touch, other engines and whole-app acceptance remain unproved.
 
 Google, Assistant, raw SQL and OS idle behavior remain unavailable. Local Timer-strip
@@ -155,3 +156,25 @@ and a dropped recording acknowledgment through the actual API on both backends. 
 non-UTC Month boundaries, restarts the hosted server before receipt recovery, and checks the
 phone-width list and manual alternatives with emulated Chromium. This is #172 evidence only;
 it does not qualify physical touch or the rest of the Calendar parity matrix.
+
+## Native drop-to-unschedule (#176)
+
+Dragging a hosted native Calendar block onto the highlighted Planning rail removes **only its
+schedule**. Calendar checks that the exact plan still matches the block the user picked up, then
+reads the ownership preview. An unchanged, independent plan without dependencies can be removed
+without a dialog. Linked work, other dependencies and recurring occurrences use the existing
+**Remove scheduled time?** review instead. Cancel leaves the block at its original time. Removal
+detaches linked work without deleting it or changing the task; occurrence removal skips that
+occurrence, not the series. A rail drop never also moves the block. Recorded work, uncertain
+history, timers and date-only events are not native plan drag targets.
+
+An intervening plan change before preview stops the gesture without a write. A change after
+preview can invalidate consent at the server; Calendar does not submit it again. A lost
+acknowledgment keeps the existing browser safety hold: **Check plan action (read only)** looks
+up the operation receipt, including after reload and server replacement, without replaying removal.
+
+After building React, run `tests/test_hosted_calendar_unschedule_176_browser.py` with
+`TIMETRACE_TASK_BROWSER=1`, Chromium/Playwright and a disposable loopback PostgreSQL URL.
+The probe drags actual grid blocks: it checks plain removal on both stores, and linked work,
+virtual/materialized occurrence scope, stale reads and consent, and lost acknowledgment recovery
+on PostgreSQL. This is desktop Chromium evidence, not physical-touch or whole-app qualification.

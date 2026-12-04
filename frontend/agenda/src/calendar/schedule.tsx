@@ -139,14 +139,15 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
         dropRail.current?.setAttribute("data-schedule-drop", "");
       }}
       eventDragStop={({ event, el, jsEvent }) => {
-        const row = byId.get(event.id);
-        const rail = document.getElementById("calendar-planning")?.getBoundingClientRect();
+        const row = gestureRow.current;
+        const rail = dropRail.current?.getBoundingClientRect();
         clearDropHint();
-        if (row && rail && gestures?.canRemove(row) &&
+        if (row?.id === event.id && rail &&
           jsEvent.clientX >= rail.left && jsEvent.clientX < rail.right &&
           jsEvent.clientY >= rail.top && jsEvent.clientY < rail.bottom) {
           droppedOnRail.current = true;
-          gestures.remove(row, el);
+          gestureRow.current = undefined;
+          if (gestures?.canRemove(row)) gestures.remove(row, el);
         }
       }}
       eventDrop={arg => {

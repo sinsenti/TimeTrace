@@ -16,7 +16,8 @@ export type RemovalPreview = {
   consent_token: string;
   blocked: Record<PlanRemovalAction, string[]>;
   manifest: {
-    plan: ManifestInterval & { end_time: string; original_start: string; original_end: string; revision?: number };
+    plan: ManifestInterval & { end_time: string; original_start: string; original_end: string;
+      revision?: number; projection_revision?: string };
     work: ManifestInterval[];
     google_publication?: unknown; google_occurrence?: unknown; google_work_publications?: unknown[];
     recurrence: unknown[]; lineage: unknown[]; ratings: unknown[]; drafts: unknown[]; unfinished_timers: unknown[];
