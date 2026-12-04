@@ -361,7 +361,8 @@ are display data, not a basis for a task write. Task changes, parent/subtask act
 explicit schedule clearing use the existing hosted guarded endpoints. Completion clears use the
 revision from the status acknowledgment, never from a later refresh. Native plans and recorded
 work remain protected. Hosted title scheduling and the session-review requirement control remain
-unavailable; Outline navigation is unchanged.
+unavailable. The subsequent [#180 Outline restoration](#tasks-outline-and-retained-inspector-180)
+uses this same guarded editor.
 
 A stale rejection leaves the draft in place. Refresh only reads; if saved and draft edits overlap,
 compare the saved values before keeping or discarding the draft. An unconfirmed write pauses new
@@ -376,6 +377,20 @@ readback, stale conflict, typing during an acknowledged save, lost acknowledgmen
 successful recovery reads, protected completion/deletion, and a SQLite task edit with an independent
 review draft. These are local
 synthetic checks, not whole-app #156 qualification or Preview acceptance.
+
+## Tasks Outline and retained inspector (#180)
+
+Hosted Tasks uses the regular Outline selector, ancestor context for matching descendants and
+exact `selected` UUIDs on deep links. View and search history restore with Back/Forward without
+replacing the retained inspector. Its properties, hierarchy, own history and review reuse the
+Task Details workspace; there is no separate hosted editor or legacy writer. The existing
+capability gates for task actions and the hosted schedule/work protections remain in force.
+
+The paired opt-in tests in `tests/test_hosted_tasks_outline_180_browser.py` use built Chromium
+on isolated SQLite and restricted PostgreSQL at desktop and phone widths. They cover layout,
+focus, exact reload and history, draft-aware selection and departure, independent review drafts,
+and one exact task update read back after server restart. This is local synthetic qualification,
+not private Preview, physical-device or deployment evidence.
 
 ## Full-app acceptance before release
 
