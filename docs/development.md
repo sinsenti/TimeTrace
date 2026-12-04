@@ -42,7 +42,10 @@ Current entry points and implementations include:
   comparisons and complete bounded JSON exports on disposable PostgreSQL; raw SQL remains unavailable.
 - [Local hosted Weekly Review and Calendar Markdown](research/hosted-weekly-export-153.md) qualifies
   exact-week evidence, existing Day/task review destinations and actual Markdown downloads on disposable
-  PostgreSQL. API-only/cloud routing and deferred capabilities remain unchanged.
+  PostgreSQL. Its deferred capabilities remain unchanged.
+- [Private Vercel Preview packaging](research/vercel-neon-preview-runbook.md#full-preview-build-the-reviewed-git-artifact-locally-138156)
+  builds the existing hosted workspace from a committed revision; this is separate from the
+  loopback qualification server and the API-only Preview fallback.
 - [Synthetic hosted import and recovery rehearsal](research/hosted-import-rehearsal-155.md) provides
   explicit read-only SQLite snapshots, gated native import, separately protected archives/signing material,
   encrypted PostgreSQL replacement restore and post-switch rollback accounting. No personal-data cutover,
