@@ -29,8 +29,8 @@ Start from plan, plan extension, fit/delete-linked-work, saved entry-note editin
 active-time adjustments/discard/notes, OS activity/idle preferences, optional batch work assignment,
 day-progress endpoint and saved-history export. The latter remains visible but disabled with an
 explanation; supported reporting remains in Statistics and Weekly Review/Calendar Markdown exports.
-Interactive Focus and in-app notices remain supported. Google, Assistant, raw SQL and unattended/OS
-behavior remain excluded. These are existing capability limits, not new release approval or fake
+Interactive Focus and in-app notices, including the separately reviewed Stop schedule choices,
+remain supported. Google, Assistant, raw SQL and unattended/OS behavior remain excluded. These are existing capability limits, not new release approval or fake
 success endpoints.
 
 ## Verification
@@ -67,8 +67,72 @@ Focused native-plan/manual-work/correction/Stop/receipt/timer API checks passed 
 4 skips in 34.32s**: three SQLite cells are PostgreSQL-only fault/concurrency cases; one optional
 two-browser timer test was not enabled in that API invocation. Generated client freshness,
 TypeScript, **96 frontend tests**, Vite build, **8 existing Node timer/history/pin cases**, scoped
-Ruff, formatting and whitespace pass. Final resumed browser/timer receipts will be recorded below.
+Ruff, formatting and whitespace pass. The resumed assembled receipt below supersedes the pending
+browser/timer checks, not the retained failure history.
 
 Full suites remain reserved for the final integration candidate, not a blocking ticket handoff.
 Physical touch, screen readers, non-Chromium engines and owner visual acceptance remain unverified.
 Local synthetic latency is not hosted/cold-start qualification. Independent review remains required.
+
+### Resumed final scoped receipt
+
+On product source `83d89a0c`, the final serial assembled invocation passed **57 tests, zero skips,
+55 framework/deprecation warnings in 542.67s**. Only test-width parameterization and documentation
+changed after that product checkpoint. This includes:
+
+- actual built SQLite and restricted-PG Agenda at **1440 and 390**: shared Activity/date/create,
+  priority search and device-local pins, desktop History & Plans/side inspector, phone week strip,
+  timeline and fixed timer dock; history filtering without replacing inspected work, independent
+  selection and no horizontal page overflow;
+- independent paused-timer selection without a POST/implicit Resume, native plan create/edit with
+  immutable originals, and manual-save lost-ACK recovery after process replacement without replay;
+- reviewed Stop at **both widths**, same-day and overnight: real committed lost-ACK recovery,
+  exact saved endpoints, carry-in/start-day reporting and competing-client stale-plan refusal;
+- exact uncertain imported history at **both widths**, ordinary and occurrence identities, retained
+  metadata, read-only history and performed-report exclusion across process replacement;
+- exact saved-work corrections/explicit association, recurrence, retained imported gap decisions
+  and recovery, excluded-capability guards, and the original two-built-client timer authority case.
+
+The original two-client invocation was interrupted before producing a result; it is not claimed
+as a pass. That unchanged case is explicitly enabled and passes in this final assembled run.
+Framework warnings do not indicate clean lint or whole-app acceptance; the scoped Ruff/format
+checks separately pass. No full suite was run or required for this bounded handoff.
+
+Local receipts are retained in `.scratch/ticket-163/`: `resumed-browser.log`/`.exit`,
+`focused-api.log`/`.exit`, `final-frontend-guard.log`, `focused-node.log`, the earlier failed/red logs,
+and paired screenshots/traffic in `resumed-paired/`. These are local review artifacts, not public
+attachments. After all checks, the independently owned PG17 container was verified by full ID/name
+and zero other database sessions, normally stopped and removed with its own disposable volume.
+No owned browser/daemon remains; fixture/log files are retained. No demo/integration workspace,
+issue, cloud/provider, personal state or release publication was changed during the resumed run.
+Independent review and later final integration qualification remain separate gates.
+
+### Reproduce the scoped assembled checks
+
+Use an independently owned disposable loopback PG17 instance and private scratch SQLite/timer state
+as in [the workspace recipe](research/hosted-workspace-parity.md#reproduce-the-disposable-qualification).
+Build `frontend/agenda` first and install the optional Playwright/Chromium dependency. Export
+`TIMETRACE_SPIKE_POSTGRES_URL` for that instance only; the fixtures generate separate schemas and
+restricted runtime roles. Run serially rather than contending on the migration advisory lock:
+
+```sh
+TIMETRACE_TASK_BROWSER=1 TIMETRACE_PLAN_BROWSER=1 TIMETRACE_STOP_BROWSER=1 TIMETRACE_TIMER_BROWSER=1 \
+  .venv/bin/python -P -m pytest -q \
+  tests/test_hosted_agenda_layout_163_browser.py tests/test_hosted_work_corrections_browser.py \
+  tests/test_hosted_native_plans_browser.py tests/test_hosted_recurring_plans_browser.py \
+  tests/test_hosted_task_recurrence_browser.py tests/test_hosted_stop_browser_145.py \
+  tests/test_hosted_idle_gaps_160.py tests/test_hosted_legacy_history_156.py \
+  tests/test_hosted_exclusion_guards_154_browser.py \
+  tests/test_hosted_timer_workspace.py::test_two_built_clients_select_pause_resume_and_restart
+
+.venv/bin/python -P -m pytest -q \
+  tests/test_hosted_native_plans.py tests/test_hosted_manual_recording.py \
+  tests/test_hosted_work_corrections.py tests/test_hosted_stop_review_145.py \
+  tests/test_hosted_work_receipt_safety_147.py tests/test_hosted_timer_workspace.py
+```
+
+The first command includes paired desktop/phone Agenda, both Stop widths with same-day/overnight
+receipts, exact uncertain history at both widths, and the original two-client timer authority
+workflow. The second is the focused API invocation described above; the first separately enables
+its optional timer browser case. No full-app suite or cloud/provider operation is needed for these
+bounded checks.

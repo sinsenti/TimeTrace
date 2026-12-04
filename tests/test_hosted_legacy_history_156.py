@@ -169,11 +169,12 @@ def test_legacy_read_not_added_to_default_api_only(imported_legacy):
         assert app.get("/agenda/legacy/" + values["ordinary"]).status_code == 404
 
 
-def test_built_imported_uncertain_history_exact_links_survive_process_replacement(imported_legacy, tmp_path):
+@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "phone"])
+def test_built_imported_uncertain_history_exact_links_survive_process_replacement(imported_legacy, tmp_path, width):
     from hosted_task_browser_support import hosted_task_browser
 
     url, values = imported_legacy
-    with hosted_task_browser(url, tmp_path) as (page, origin, restart):
+    with hosted_task_browser(url, tmp_path, width=width) as (page, origin, restart):
         from playwright.sync_api import expect
 
         errors, writes = [], []
@@ -188,10 +189,11 @@ def test_built_imported_uncertain_history_exact_links_survive_process_replacemen
                     expect(events).to_have_count(2)
                     event = events.nth(0 if name == "ordinary" else 1)
                 else:
-                    expect(page.locator(".ledger-group")).to_have_count(2)
-                    for group in page.locator(".ledger-group").all():
-                        if group.get_attribute("open") is None:
-                            group.locator("summary").click()
+                    if width == 1440:
+                        expect(page.locator(".ledger-group")).to_have_count(2)
+                        for group in page.locator(".ledger-group").all():
+                            if group.get_attribute("open") is None:
+                                group.locator("summary").click()
                     events = page.locator(".history").get_by_role("button", name=re.compile("Uncertain legacy"))
                     expect(events).to_have_count(2)
                     event = events.nth(0 if name == "ordinary" else 1)

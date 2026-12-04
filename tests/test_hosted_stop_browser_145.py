@@ -15,8 +15,11 @@ from test_hosted_native_plans import plan_runtime_url as plan_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
 
 
+@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "phone"])
 @pytest.mark.parametrize("overnight", [False, True], ids=["same-day", "overnight"])
-def test_agenda_reviewed_stop_disconnect_and_process_replacement(plan_runtime_url, pg_engine, tmp_path, overnight):
+def test_agenda_reviewed_stop_disconnect_and_process_replacement(
+    plan_runtime_url, pg_engine, tmp_path, overnight, width
+):
     if os.getenv("TIMETRACE_STOP_BROWSER") != "1":
         pytest.skip("set TIMETRACE_STOP_BROWSER=1 after building React")
     pw = pytest.importorskip("playwright.sync_api")
@@ -78,7 +81,9 @@ uvicorn.run(create_hosted_app(workspace_ui=True), host='127.0.0.1', port={port})
             browser = playwright.chromium.launch(
                 executable_path=os.getenv("TIMETRACE_TEST_CHROME", "/opt/google/chrome/chrome")
             )
-            a, b = browser.new_context(timezone_id="UTC"), browser.new_context(timezone_id="UTC")
+            viewport = {"width": width, "height": 1000}
+            a = browser.new_context(timezone_id="UTC", viewport=viewport)
+            b = browser.new_context(timezone_id="UTC", viewport=viewport)
             page, other = a.new_page(), b.new_page()
             errors = []
             stop_writes = []
@@ -148,10 +153,11 @@ uvicorn.run(create_hosted_app(workspace_ui=True), host='127.0.0.1', port={port})
                 assert work["end_time"] == "2025-01-02T00:10:00Z"
                 assert work["duration_seconds"] == 1200
             recorded = page.get_by_role("button", name=re.compile("Recorded work.*Unassigned"), include_hidden=True)
-            group = page.locator(".ledger-group").filter(has=recorded)
-            pw.expect(group).to_have_count(1)
-            if group.get_attribute("open") is None:
-                group.locator("summary").click()
+            if width == 1440:
+                group = page.locator(".ledger-group").filter(has=recorded)
+                pw.expect(group).to_have_count(1)
+                if group.get_attribute("open") is None:
+                    group.locator("summary").click()
             if overnight:
                 pw.expect(recorded).to_contain_text("Carry-in")
             recorded.click()
