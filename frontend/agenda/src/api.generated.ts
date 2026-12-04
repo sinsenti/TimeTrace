@@ -953,6 +953,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendar/compatibility-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calendar Compatibility Rows */
+        get: operations["calendar_compatibility_rows_calendar_compatibility_rows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/goal-reporting-context": {
         parameters: {
             query?: never;
@@ -2912,6 +2929,25 @@ export interface components {
             rows: components["schemas"]["QueryRow"][];
             /** Total */
             total: number | null;
+        };
+        /**
+         * CalendarCompatibilityRow
+         * @description The bounded compatibility accounting cohort, not a session edit DTO.
+         */
+        CalendarCompatibilityRow: {
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Tags */
+            tags: string;
+            /** Task Id */
+            task_id: string | null;
         };
         /** CapabilityDimension */
         CapabilityDimension: {
@@ -7722,6 +7758,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspacePreferencesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calendar_compatibility_rows_calendar_compatibility_rows_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarCompatibilityRow"][];
                 };
             };
             /** @description Validation Error */

@@ -1,9 +1,11 @@
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { type CalendarContext, type CalendarView } from "./context";
+import type { CalendarTitles } from "./data";
 import { CalendarPlanning } from "./planning";
 import { usePlanningResize } from "./planning-resize";
 import { CalendarToolbar, useCalendarPhone } from "./toolbar";
+import { CalendarTotals } from "./totals";
 import type { SavedPlan } from "../plan-api";
 import type { SlotRecordingSeed } from "../work-recording";
 
@@ -11,6 +13,7 @@ type Props = {
   calendar: boolean; context: CalendarContext; settings: ReturnType<typeof getUserSettings>;
   update: (context: CalendarContext, replace?: boolean) => void; controls: ReactNode; children: ReactNode;
   today: () => void; version: number; saved: (plan?: SavedPlan, outcome?: string) => void; recordingBlocked: boolean;
+  totals: { readKey: string; titles: CalendarTitles };
   record: (seed: SlotRecordingSeed) => void; rangeTools: ReactNode; rangeElement: RefObject<HTMLElement | null>;
 };
 
@@ -20,8 +23,10 @@ export function HostedPlanningLayout({ calendar, controls, children, ...props }:
     : <>{controls}{children}</>;
 }
 
-function HostedCalendarLayout({ context, settings, update, controls, children, today, version, saved, recordingBlocked, record, rangeTools, rangeElement }: Omit<Props, "calendar">) {
+function HostedCalendarLayout({ context, settings, update, controls, children, today, version, saved, recordingBlocked, record, rangeTools, rangeElement, totals }: Omit<Props, "calendar">) {
   const resize = usePlanningResize();
+  const totalsResize = usePlanningResize("right");
+  const [totalsVisible, setTotalsVisible] = useState(settings.totalsVisible);
   const mobile = useCalendarPhone();
   const dateField = useRef<HTMLInputElement>(null), dateButton = useRef<HTMLButtonElement>(null);
   const dateControl = useCallback(() => dateButton.current ?? dateField.current, []);
@@ -44,9 +49,17 @@ function HostedCalendarLayout({ context, settings, update, controls, children, t
     <section ref={rangeElement} className="calendar-range" aria-labelledby="calendar-range" tabIndex={-1}>
       <CalendarToolbar {...{ context, showDate, showView, dateField, dateButton, dateControl, mobile, options, setOptions, setOptionsBody }}
         firstDay={settings.firstDayOfWeek} today={today} createControls={controls} />
-      {!mobile && <div className="calendar-range-tools">{rangeTools}</div>}
       {optionsBody && createPortal(rangeTools, optionsBody)}
-      {children}
+      <div className="calendar-results-layout" ref={totalsResize.workspace}
+        style={{ "--calendar-totals-width": `${totalsResize.width}px` } as CSSProperties}>
+        <CalendarTotals {...totals} context={context} visible={totalsVisible} visibilityChanged={setTotalsVisible}
+          change={filter => update({ ...context, filter, entry: null })} />
+        {totalsResize.separator}
+        <div className="calendar-results-main">
+          {!mobile && <div className="calendar-range-tools">{rangeTools}</div>}
+          {children}
+        </div>
+      </div>
     </section>
   </div>;
 }

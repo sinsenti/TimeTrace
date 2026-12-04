@@ -3,7 +3,7 @@ import { localDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks } from "../preview-routes";
 import { client } from "../reads";
-import { hostedSelectFields } from "./fields";
+import { collectChanges, editField, formValues, hostedSelectFields, readSettings, totalsCheckField, totalsSelectField, type Fields } from "./fields";
 import { adoptHostedPreferences, loadHostedPreferences, savedHostedPreferences, type HostedPreferences } from "./hosted-state";
 import "./preferences.css";
 
@@ -100,6 +100,40 @@ export function HostedPreferencesPage() {
         </form>
         <p role="status">{status}</p>
       </div>
+      <BrowserTotalsPreferences />
     </section>
   </main>;
+}
+
+function BrowserTotalsPreferences() {
+  const [values, setValues] = useState(() => {
+    try { return formValues(readSettings()); }
+    catch { return { hideRightSidebar: "auto", totalsVisible: getUserSettings().totalsVisible }; }
+  });
+  const [status, setStatus] = useState("");
+  const [policyKey, policyLabel, policies] = totalsSelectField;
+  const [visibleKey, visibleLabel] = totalsCheckField;
+  function update<K extends typeof policyKey | typeof visibleKey>(key: K, value: Fields[K]) {
+    try {
+      const current = readSettings();
+      const next = editField(formValues(current), key, value);
+      saveUserSettings({ ...current, ...collectChanges(current, next, current) });
+      setValues(next);
+      setStatus("Calendar Totals preference saved in this browser.");
+    } catch { setStatus("Could not save the Calendar Totals preference in this browser."); }
+  }
+  return <section aria-labelledby="totals-preferences-heading">
+    <h2 id="totals-preferences-heading">Calendar Totals</h2>
+    <p>These controls save immediately in this browser, like the Calendar Totals disclosure and width.</p>
+    <div className="preferences-grid">
+      <label>{policyLabel}
+        <select aria-label={policyLabel} value={values.hideRightSidebar} onChange={event => update(policyKey, event.currentTarget.value)}>
+          {policies.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
+        </select>
+      </label>
+      <label className="preferences-check"><input type="checkbox" checked={values.totalsVisible}
+        onChange={event => update(visibleKey, event.currentTarget.checked)} />{visibleLabel}</label>
+    </div>
+    <p role="status">{status}</p>
+  </section>;
 }
