@@ -143,7 +143,7 @@ export default function StatisticsPage() {
   </>;
   return <>
     <PreviewNavigation page="statistics" links={previewLinks("statistics", day)} />
-    <main className="preview-page-frame statistics-preview">
+    <main className="preview-page-frame preview-centered-content statistics-preview">
       <header className="statistics-dashboard-header" aria-label="Dashboard controls">
         <div>
           <p className="statistics-eyebrow">Statistics · Widget canvas</p>

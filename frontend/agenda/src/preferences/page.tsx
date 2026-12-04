@@ -137,7 +137,7 @@ function BrowserPreferencesPage() {
 
   return <main className="preview-page-frame preferences-page">
     <PreviewNavigation page="preferences" links={previewLinks("preferences", localDay())} />
-    <div ref={workspace} className="preferences-workspace" data-mobile-category={mobileCategory}>
+    <div ref={workspace} className="preferences-workspace preview-centered-content" data-mobile-category={mobileCategory}>
       <nav className="preferences-directory" aria-label="Preferences categories">
         <p>Choose a category. Each editor saves its own changes.</p>
         {preferencesCategories.map(item => <a key={item.id} id={`preferences-category-${item.id}`} data-preferences-category={item.id}

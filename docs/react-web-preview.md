@@ -45,13 +45,14 @@ capability exclusions still apply; the shared navigation is not an entitlement t
 raw SQL, or OS-only features.
 
 Use `preview-page-frame` on a top-level content surface to share its responsive horizontal edges,
-including left/right safe areas. Full-width navigation bleeds through the frame; a reading or form
-width belongs to the interior surface, aligned at the same start. Calendar's workspace and the task
-board can use the full space between the gutters. Do not opt an embedded editor (such as the task
-inspector) into the outer frame.
+including left/right safe areas. Full-width navigation bleeds through the frame. The
+[#170 comparison](https://github.com/sinsenti/TimeTrace/issues/170) uses `preview-centered-content`
+to center capped reading and form surfaces without changing text alignment. Apply it only to the
+interior when navigation is inside the frame. Statistics keeps a wider cap for its chart grid.
+Agenda, Calendar and Tasks keep their existing workspace layouts; embedded editors do not opt in.
 
-`tests/test_shared_timers_page_gutters_browser.py` compares the ten built pages at 360, 390 and 1440
-pixels, using fresh synthetic SQLite and PostgreSQL. Build React and run the test with
+`tests/test_shared_timers_page_gutters_browser.py` checks the ten built pages at 360, 390, 768 and
+1920 pixels, using fresh synthetic SQLite and PostgreSQL. Build React and run the test with
 `TIMETRACE_TASK_BROWSER=1` and the [disposable hosted test setup](research/hosted-workspace-parity.md#reproduce-the-disposable-qualification).
 
 ## Mobile navigation

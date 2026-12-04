@@ -65,7 +65,7 @@ export function HostedPreferencesPage() {
 
   return <main className="preview-page-frame preferences-page">
     <PreviewNavigation page="preferences" links={previewLinks("preferences", localDay())} />
-    <section className="preferences-workspace preferences-browser" aria-labelledby="workspace-preferences-heading">
+    <section className="preferences-workspace preferences-browser preview-centered-content" aria-labelledby="workspace-preferences-heading">
       <div className="preferences-browser-editor">
         <h2 id="workspace-preferences-heading">Workspace Preferences</h2>
         <p>Saved to this hosted workspace, not this browser. Reporting timezone defaults to UTC; Calendar uses the device timezone.</p>

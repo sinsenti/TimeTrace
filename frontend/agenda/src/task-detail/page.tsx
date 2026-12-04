@@ -221,7 +221,7 @@ export function TaskWorkspace({ id, returnTo, inline }: {
   return <>
     {!inline && <PreviewNavigation page="taskDetail" links={previewLinks("taskDetail", day,
       { calendar: pageHref(previewRoutes.calendar.preview, { date: day, view: "timeGridDay", task: id }) })} />}
-    <Surface className={inline ? "td-root td-inline" : "preview-page-frame td-root"}>
+    <Surface className={inline ? "td-root td-inline" : "preview-page-frame preview-centered-content td-root"}>
       {!inline && <nav className="td-return" aria-label="Task context"><a href={returnTo}>Return to source</a></nav>}
       {notice && <p role="status">{notice}</p>}
       {readState === "loading" && <p role="status">{snapshot ? "Refreshing task…" : "Loading exact task…"}</p>}
@@ -304,5 +304,5 @@ export default function TaskDetailPage() {
   const context = taskDetailContext(location.href);
   if (context.id) return <TaskWorkspace key={context.id} {...context} id={context.id} />;
   return <><PreviewNavigation page="taskDetail" links={previewLinks("taskDetail", localDay())} />
-    <main className="preview-page-frame td-root"><p role="alert">Open Task details from a task link with an exact task ID.</p><a href={context.returnTo}>Return to source</a></main></>;
+    <main className="preview-page-frame preview-centered-content td-root"><p role="alert">Open Task details from a task link with an exact task ID.</p><a href={context.returnTo}>Return to source</a></main></>;
 }

@@ -55,6 +55,8 @@ main { max-width: 72rem; margin: auto; padding: clamp(.75rem, 3vw, 1.75rem); }
   padding-left: var(--tt-page-left);
   padding-right: var(--tt-page-right);
 }
+/* Center capped content without changing shared gutters or navigation. */
+.preview-centered-content { margin-inline: auto; }
 /* With navigation inside the main, only its interior reading surfaces may be capped. */
 main.preview-page-frame:has(> .agenda-navigation) { max-inline-size: none; }
 .masthead, .section-heading, .day-controls, .day-buttons, .metadata {

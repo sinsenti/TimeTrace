@@ -13,8 +13,8 @@ from test_postgres_spike import pg_engine as pg_engine
 
 
 @pytest.mark.parametrize("backend", ["sqlite", "postgres"])
-@pytest.mark.parametrize("width", [1440, 768, 390, 360])
-def test_shared_timer_entry_and_aligned_content(request, tmp_path, backend, width):
+@pytest.mark.parametrize("width", [1920, 768, 390, 360])
+def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, width):
     if os.getenv("TIMETRACE_TASK_BROWSER") != "1":
         pytest.skip("set TIMETRACE_TASK_BROWSER=1 after building React")
     pytest.importorskip("playwright.sync_api")
@@ -34,7 +34,7 @@ def test_shared_timer_entry_and_aligned_content(request, tmp_path, backend, widt
         panel = page.locator("details").filter(has=page.locator("summary", has_text=re.compile(r"^Timers\b")))
         summary = panel.locator(":scope > summary")
         selected = panel.get_by_role("group", name="Selected timer", exact=True)
-        starts = {}
+        gutter = max(12, min(width * 0.02, 24))
 
         def navigate(label, path):
             if width >= 600:
@@ -51,25 +51,39 @@ def test_shared_timer_entry_and_aligned_content(request, tmp_path, backend, widt
             return response.url == origin + "/timers" and response.request.method == "POST"
 
         destinations = [
-            ("Tasks", "/tasks-preview", ".tasks-workspace"),
-            ("Statistics", "/stats-preview", ".statistics-dashboard-header"),
-            ("Habits", "/habits-preview", ".habit-workspace-header"),
-            ("Revision", "/revision-preview", ".revision-tabs"),
-            ("Focus & goals", "/timer-settings-preview", ".focus-settings-content"),
-            ("Preferences", "/settings-preview", ".preferences-workspace"),
-            ("Weekly review", "/weekly-review-preview", ".weekly-reader"),
-            ("Task details", f"/task-detail-preview?task={task_id}", ".td-summary"),
-            ("Calendar", "/calendar-preview", ".calendar-workspace"),
-            ("Agenda", "/agenda-preview", ".agenda-preview-body"),
+            ("Tasks", "/tasks-preview", ".tasks-workspace", None),
+            ("Statistics", "/stats-preview", ".statistics-dashboard-header", 1312),
+            ("Habits", "/habits-preview", ".habit-workspace-header", 1132),
+            ("Revision", "/revision-preview", ".revision-toolbar", 1232),
+            ("Focus & goals", "/timer-settings-preview", ".focus-settings-content", 1072),
+            ("Preferences", "/settings-preview", ".preferences-workspace", 1200),
+            ("Weekly review", "/weekly-review-preview", ".weekly-reader", 1180),
+            ("Task details", f"/task-detail-preview?task={task_id}", ".td-summary", 1104),
+            ("Calendar", "/calendar-preview", ".calendar-workspace", None),
+            ("Agenda", "/agenda-preview", ".agenda-preview-body", None),
         ]
-        for label, path, selector in destinations:
+        for label, path, selector, desktop_content_width in destinations:
             if label in {"Tasks", "Task details"}:
                 page.goto(origin + path)
             else:
                 navigate(label, path)
             content = page.locator(selector)
             expect(content).to_be_visible()
-            starts[path] = content.bounding_box()["x"]
+            box = content.bounding_box()
+            if desktop_content_width and width == 1920:
+                expected_edge = (width - desktop_content_width) / 2
+                assert box["x"] == pytest.approx(expected_edge, abs=1), path
+                assert width - box["x"] - box["width"] == pytest.approx(expected_edge, abs=1), path
+            else:
+                assert box["x"] == pytest.approx(gutter, abs=1), path
+                if desktop_content_width:
+                    assert width - box["x"] - box["width"] == pytest.approx(gutter, abs=1), path
+            app_bar = page.locator(".preview-app-bar").bounding_box()
+            assert app_bar["x"] == 0 and app_bar["width"] == width, path
+            if label not in {"Agenda", "Calendar"}:
+                title = page.get_by_role("heading", level=1, name=label, exact=True)
+                expect(title).to_be_visible()
+                assert title.bounding_box()["x"] == pytest.approx(gutter, abs=1), path
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth"), path
             if path == "/agenda-preview":
                 expect(summary).to_have_count(0)
@@ -80,6 +94,7 @@ def test_shared_timer_entry_and_aligned_content(request, tmp_path, backend, widt
                     assert dock.evaluate("node => getComputedStyle(node).position") == "fixed"
                 continue
             expect(summary).to_have_count(1)
+            assert summary.bounding_box()["x"] == pytest.approx(gutter, abs=1), path
             expect(panel).not_to_have_attribute("open", "")
             expect(page.get_by_role("region", name="Task to time", exact=True)).to_have_count(0)
             if label == "Focus & goals":
@@ -124,7 +139,6 @@ def test_shared_timer_entry_and_aligned_content(request, tmp_path, backend, widt
                     first_card_y = card.bounding_box()["y"]
                     print(f"{backend} {width}px: first Tasks card with a paused timer at y={first_card_y:g}")
                     assert first_card_y < 720
-        assert min(starts.values()) >= 12 and max(starts.values()) - min(starts.values()) <= 1, starts
 
         navigate("Weekly review", "/weekly-review-preview")
         summary.click()

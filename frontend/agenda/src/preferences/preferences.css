@@ -15,7 +15,8 @@
   --bg-main: #2d2a2e; --panel: #221f22; --line: #4a474f; --border: #5b5760; --text-main: #fcfcfa;
 }
 .preferences-workspace {
-  margin: 1.5rem 0 2rem;
+  max-width: 1200px;
+  margin-block: 1.5rem 2rem;
   font-size: 14px;
   overflow-wrap: anywhere;
   --preferences-control-border: var(--border);
@@ -44,7 +45,6 @@
 .preferences-categories > [aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: .3em; }
 .preferences-categories a:hover { background: var(--selected); }
 .preferences-categories > :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.preferences-browser { max-width: 1200px; }
 .preferences-browser h2 { font-size: 20px; font-weight: 700; }
 .preferences-browser p { margin-block: .75rem; font-size: 13px; }
 .preferences-grid {

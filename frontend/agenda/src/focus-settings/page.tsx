@@ -48,7 +48,7 @@ function FocusPage() {
   return <main className="preview-page-frame focus-settings-page">
     <PreviewNavigation page="focus" links={links} timers={<PageTimers keyboard focusNotices openRequest={openTimers}
       onSelectTimer={id => { if (target.scope === "timer" && target.id !== id) change(tab, { scope: "timer", id }); }} />} />
-    <div className="focus-settings-content">
+    <div className="focus-settings-content preview-centered-content">
       <p className="focus-intro">Choose your targets and how you want to focus. <a href="#timers-title"
         onClick={() => revealTimers(value => value + 1)}>{state.receipt ? "Go to timer operation recovery" : "Go to active timers"}</a></p>
       <nav className="focus-settings-tabs" aria-label="Timer settings sections">

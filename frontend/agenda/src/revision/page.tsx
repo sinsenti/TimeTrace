@@ -96,7 +96,7 @@ export default function RevisionPage() {
   const dayActive = tab === "day";
   return <>
     <PreviewNavigation page="revision" links={previewLinks("revision", context.day)} />
-    <main className="preview-page-frame revision-page">
+    <main className="preview-page-frame preview-centered-content revision-page">
       {hostedTaskWorkspace && <p>Local PostgreSQL qualification: task and day reviews only. Session editing and session ratings are unavailable; recorded evidence is read only.</p>}
       <nav className="revision-tabs" aria-label="Revision views" ref={viewNav} tabIndex={-1}>
         <label className="revision-section-picker">Section

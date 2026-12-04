@@ -84,7 +84,7 @@ function WeeklyReview() {
   return <main className="preview-page-frame weekly-preview">
     <PreviewNavigation page="weekly" links={previewLinks("weekly", scope.day)}
       timers={<PageTimers changed={retry} focusNotices />} />
-    <div className="weekly-reader" data-view={selection.focused ? "C" : "A"}>
+    <div className="weekly-reader preview-centered-content" data-view={selection.focused ? "C" : "A"}>
       <section className="weekly-toolbar" aria-labelledby="weekly-title">
         <h2 id="weekly-title">{selection.focused ? "Review your week." : "Your week, in perspective."}</h2>
         <div className="weekly-controls">
