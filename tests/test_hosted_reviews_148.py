@@ -322,8 +322,10 @@ def test_built_reviews_survive_reload_and_process_replacement(review_runtime_url
                 "Detail review edited"
             )
             playwright.expect(page.get_by_role("slider")).to_have_value("2")
-            for name in ("Schedule session", "Delete task", "Save task properties"):
-                assert page.get_by_role("button", name=name, exact=True).count() == 0
+            # #179 restores guarded task editing, not the legacy scheduling editor.
+            assert page.get_by_role("button", name="Schedule session", exact=True).count() == 0
+            playwright.expect(page.get_by_role("button", name="Delete task", exact=True)).to_be_visible()
+            playwright.expect(page.get_by_role("button", name="Save task changes", exact=True)).to_be_disabled()
             playwright.expect(
                 page.get_by_role("link", name="Open exact entry in Agenda", exact=False)
             ).to_have_attribute("href", f"/agenda-preview?date=2000-10-29&entry={work_id}")
@@ -398,7 +400,9 @@ def test_built_reviews_survive_reload_and_process_replacement(review_runtime_url
             playwright.expect(page.get_by_role("link", name="Open in Calendar", exact=True)).to_have_count(1)
             page.goto(origin + f"/task-detail-preview?task={task_id}&return=%2Fcalendar-preview")
             playwright.expect(page.get_by_role("heading", name="Browser reflection coast", exact=True)).to_be_visible()
-            assert page.get_by_role("link", name="Return to source", exact=True).get_attribute("href") == "/tasks"
+            playwright.expect(page.get_by_role("link", name="Return to source", exact=True)).to_have_attribute(
+                "href", "/calendar-preview"
+            )
             playwright.expect(page.get_by_role("textbox", name=re.compile("^What went well"))).to_have_value(
                 "Revision task edited"
             )
