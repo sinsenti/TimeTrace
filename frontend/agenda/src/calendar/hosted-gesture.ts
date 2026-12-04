@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { readHostedEntry } from "../hosted-entry";
-import { unconfirmed, type Plan } from "../plan-api";
+import type { Plan } from "../plan-api";
 import type { PlanEditProposal } from "../plan-edit";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { planInterval } from "../plan-times";
 import { entryTitle, type CalendarEntry, type CalendarTitles } from "./data";
 import type { WriteReview } from "./review-attempt";
-import { entryIdentity, requiresCalendarWriteReview, updateSchedule } from "./mutations";
+import { classifyResizeFailure, entryIdentity, updateSchedule } from "./mutations";
 import type { CalendarEventGestures } from "./schedule";
 
 function nativePlan(row: CalendarEntry | null): row is Plan {
@@ -43,11 +43,11 @@ export function useHostedCalendarGesture({ blocked, owner, titles, open, openRem
       notify("Current schedule saved.");
       refresh();
     } catch (failure) {
-      if (requiresCalendarWriteReview(failure)) {
-        setReview({ row: plan, message: unconfirmed(failure) ? "Resize not confirmed." : (failure as Error).message,
-          attempt: `Resize: ${planInterval(plan.start_time, end)}.` });
+      const { review, message } = classifyResizeFailure(failure);
+      if (review) {
+        setReview({ row: plan, message, attempt: `Resize: ${planInterval(plan.start_time, end)}.` });
         notify("");
-      } else notify((failure as Error).message);
+      } else notify(message);
     } finally { setWriting(undefined); }
   }
   const allows = (row: CalendarEntry) => !blocked && !reading && !writing && !review && nativePlan(row);

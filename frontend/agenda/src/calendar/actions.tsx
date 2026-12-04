@@ -17,7 +17,7 @@ import type { CalendarEntry, CalendarPosition } from "./data";
 import { CalendarEntryEditor, LegacyRemoval } from "./entry-editor";
 import { GooglePlanControls } from "../google/plan-controls";
 import { useGoogle, usePublications } from "../google/state";
-import { entryIdentity, occurrenceIdentity, requiresCalendarWriteReview, updateSchedule } from "./mutations";
+import { classifyResizeFailure, entryIdentity, occurrenceIdentity, requiresCalendarWriteReview, updateSchedule } from "./mutations";
 import { ReviewAttempt, type WriteReview } from "./review-attempt";
 import { CalendarTaskCreator } from "./planning";
 import { planningStatuses } from "./planning-api";
@@ -96,8 +96,8 @@ export function useCalendarActions(context: CalendarContext, slotMinutes: number
       const saved = await updateSchedule(row, row.start_time, end, "only_this");
       change({ owner, source: row.id, saved, message: "Current schedule saved." });
     } catch (failure) {
-      const message = unconfirmed(failure) ? "Resize not confirmed." : (failure as Error).message;
-      if (requiresCalendarWriteReview(failure)) hold({ row, attempt: `Resize: ${planInterval(row.start_time, end)}.`, message });
+      const { review, message } = classifyResizeFailure(failure);
+      if (review) hold({ row, attempt: `Resize: ${planInterval(row.start_time, end)}.`, message });
       else change({ owner, message });
     } finally { resizeLock.current = false; setResizing(false); }
   }

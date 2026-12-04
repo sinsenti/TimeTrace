@@ -13,6 +13,11 @@ export function requiresCalendarWriteReview(error: unknown) {
   return unconfirmed(error) || (error instanceof PlanRequestError && [404, 409].includes(error.status));
 }
 
+export function classifyResizeFailure(error: unknown) {
+  return { review: requiresCalendarWriteReview(error),
+    message: unconfirmed(error) ? "Resize not confirmed." : (error as Error).message };
+}
+
 function refusal(response: Response, error: unknown) {
   const { detail, code } = (error ?? {}) as { detail?: unknown; code?: string };
   return new PlanRequestError(response.status, code,
@@ -43,16 +48,20 @@ export async function legacyRecurring(task: string, signal: AbortSignal) {
   return data.is_recurring;
 }
 
+// Shared with PlanCreate's exact POST acknowledgement and recovery.
+declare function samePlanInstant(a: string, b: string): boolean;
+
 export async function updateSchedule(row: Plan, from: string, to: string, scope: EditScope) {
   const saved = await updatePlan(row, from, to, scope);
   // The local daemon lets Google-origin originals follow the current schedule, even after detachment.
   const unexpectedOriginal = hostedNativePlanning &&
-    (saved.original_start !== row.original_start || saved.original_end !== row.original_end);
+    (!samePlanInstant(saved.original_start, row.original_start) || !samePlanInstant(saved.original_end, row.original_end));
+  const sameAnchor = saved.occurrence_start == null || row.occurrence_start == null
+    ? saved.occurrence_start === row.occurrence_start : samePlanInstant(saved.occurrence_start, row.occurrence_start);
   if ((row.is_virtual && occurrenceIdentity(saved) !== row.id) ||
       (!row.is_virtual && saved.revision !== row.revision + 1) ||
-      saved.series_task_id !== row.series_task_id || saved.occurrence_start !== row.occurrence_start ||
-      unexpectedOriginal ||
-      Date.parse(saved.start_time) !== Date.parse(from) || Date.parse(saved.end_time) !== Date.parse(to)) {
+      saved.series_task_id !== row.series_task_id || !sameAnchor || unexpectedOriginal ||
+      !samePlanInstant(saved.start_time, from) || !samePlanInstant(saved.end_time, to)) {
     throw Error("Schedule acknowledgement did not match the exact edit.");
   }
   return saved;

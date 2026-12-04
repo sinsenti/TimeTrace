@@ -1,5 +1,6 @@
 """Planning card drops through the built Calendar and native persistence APIs."""
 
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 import pytest
@@ -59,7 +60,7 @@ def test_future_card_drop_saves_one_exact_native_plan_then_updates_status(calend
 @pytest.fixture
 def hosted_drop_browser(recording_runtime_url, pg_engine, tmp_path):
     with pg_engine.begin() as conn:
-        conn.exec_driver_sql(f"GRANT UPDATE ON task TO {recording_runtime_url.username}")
+        conn.exec_driver_sql(f"GRANT UPDATE ON task, taskstatus TO {recording_runtime_url.username}")
     expect = pytest.importorskip("playwright.sync_api").expect
     with hosted_task_browser(recording_runtime_url, tmp_path, timezone_id="America/New_York") as (
         page,
@@ -77,6 +78,84 @@ def hosted_drop_browser(recording_runtime_url, pg_engine, tmp_path):
         )
         yield page, origin, restart, expect, writes
         assert errors == []
+
+
+def test_drop_does_not_transition_when_scheduled_becomes_completed_after_status_read(hosted_drop_browser):
+    page, origin, _, expect, writes = hosted_drop_browser
+    task = page.request.post(origin + "/api/tasks", data={"title": "Status race"})
+    assert task.status == 201, task.text()
+    exact = origin + f"/api/tasks/{task.json()['id']}"
+    statuses = origin + "/api/tasks/statuses"
+    page.goto(origin + "/calendar-preview?date=2090-05-04&view=timeGridDay")
+    expect(planning_card(page, "Status race")).to_be_visible()
+    transitions = []
+
+    def change_after_snapshot(route):
+        if writes and not transitions:
+            snapshot = route.fetch(max_retries=0)
+            status = next(row for row in snapshot.json() if row["name"] == "Scheduled")
+            assert not status["is_completed"]
+            changed = page.request.put(
+                f"{statuses}/{status['id']}",
+                headers={"If-Match": snapshot.headers["etag"]},
+                data={"is_completed": True},
+            )
+            assert changed.ok, changed.text()
+            assert changed.headers["etag"] != snapshot.headers["etag"]
+            transitions.append(changed.json()["is_completed"])
+            route.fulfill(response=snapshot)
+        else:
+            route.continue_()
+
+    page.route(statuses, change_after_snapshot)
+    with page.expect_response(
+        lambda res: res.url == origin + "/scheduled-sessions" and res.request.method == "POST"
+    ) as res:
+        drop_on_time(page, "Status race", "10:00")
+    plan = res.value.json()
+    notice = page.get_by_role("status").filter(has_text="Scheduled session saved.")
+    expect(notice).to_contain_text("Task status was not updated. The workspace changed")
+    assert transitions == [True]
+    assert page.request.get(exact).json()["status"] == "To Do"
+    assert page.request.get(origin + f"/scheduled-sessions/{plan['id']}").json() == plan
+    assert writes == [("POST", "/scheduled-sessions")]
+
+
+@pytest.mark.parametrize("equivalent", [False, True], ids=["different-microsecond", "equivalent-offset"])
+def test_drop_requires_exact_current_and_original_plan_ack(hosted_drop_browser, equivalent):
+    page, origin, _, expect, writes = hosted_drop_browser
+    task = page.request.post(origin + "/api/tasks", data={"title": "Precision drop"})
+    assert task.status == 201, task.text()
+    task_path = f"/api/tasks/{task.json()['id']}"
+    page.goto(origin + "/calendar-preview?date=2090-05-04&view=timeGridDay")
+    saved = {}
+
+    def serialize_ack(route):
+        actual = route.fetch(max_retries=0)
+        assert actual.status == 201, actual.text()
+        saved.update(actual.json())
+        ack = dict(saved)
+        if equivalent:
+            for field in ("start_time", "end_time", "original_start", "original_end"):
+                instant = datetime.fromisoformat(ack[field]).astimezone(timezone(timedelta(hours=5, minutes=30)))
+                ack[field] = instant.isoformat(timespec="microseconds")
+        else:
+            # Keep current time exact, but shift the acknowledged original by one microsecond.
+            ack["original_end"] = (datetime.fromisoformat(ack["original_end"]) + timedelta(microseconds=1)).isoformat()
+        route.fulfill(response=actual, json=ack)
+
+    page.route(origin + "/scheduled-sessions", serialize_ack)
+    drop_on_time(page, "Precision drop", "10:00")
+    if equivalent:
+        expect(page.get_by_role("status").filter(has_text="Task status updated to Scheduled.")).to_be_visible()
+        assert writes == [("POST", "/scheduled-sessions"), ("PUT", task_path)]
+    else:
+        expect(page.get_by_role("alert").filter(has_text="Plan save not confirmed.")).to_be_visible()
+        drop_on_time(page, "Precision drop", "11:00")
+        expect(page.get_by_role("alert").filter(has_text="Nothing was sent.")).to_be_visible()
+        assert writes == [("POST", "/scheduled-sessions")]
+    assert page.request.get(origin + task_path).json()["status"] == ("Scheduled" if equivalent else "To Do")
+    assert page.request.get(origin + f"/scheduled-sessions/{saved['id']}").json() == saved
 
 
 def test_elapsed_drop_opens_reviewed_assigned_recording_with_no_plan_or_status_write(hosted_drop_browser):
