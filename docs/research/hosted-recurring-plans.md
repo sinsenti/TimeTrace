@@ -31,6 +31,30 @@ All affected writes reserve the shared PostgreSQL timer-state row, not a process
 zero-row UPDATE. Hosted reservations refuse pending timer operations before writing. PostgreSQL does
 not inspect local timer files or nonexistent AI/provider tables; SQLite retains its existing guards.
 
+## Native Calendar move and resize (#173)
+
+In the hosted Calendar grid, moving a native timed plan opens **Edit current schedule** with the
+proposed endpoints. Month moves keep local wall time, even across a daylight-saving transition.
+An ordinary plan's end handle saves directly. Resizing a recurring occurrence instead opens the
+same editor with no scope preselected: choose **This occurrence** or **All future occurrences**.
+The grid restores the saved geometry after the gesture; recorded work, uncertain imported history,
+live timers and date-only entries are not gesture-write targets.
+
+The range identifies the block the pointer saw. A separate exact plan/anchor read must match that
+snapshot, and the write carries the exact read's revision. Late reads cannot open an editor over
+another selection. Stale or unconfirmed direct resizes show the existing Calendar read-only review;
+reviewing refreshes saved data without retrying the write or selecting another entry. This does not
+introduce a durable edit receipt. Hosted acknowledgments must retain the exact original interval;
+the local daemon still allows Google-origin originals to follow the current schedule after
+publication detachment. Planning-rail removal, keyboard shortcuts and other Calendar parity gaps
+are separately tracked and not covered here.
+
+Reproduce the pointer regressions with the build and PostgreSQL setup below, enabling both
+`TIMETRACE_PLAN_BROWSER=1` and `TIMETRACE_TASK_BROWSER=1`. The paired cases cover Month move/cancel
+and direct end resize; hosted cases add recurring scope, stale discovery, concurrent edit, selection
+change, and a committed resize with a dropped response followed by read-only recovery after real
+server replacement. These are local Chromium checks, not a Preview/device qualification.
+
 ## Setup and runtime privileges
 
 Use the disposable loopback recipe in [the parity checklist](hosted-workspace-parity.md), never a
