@@ -15,7 +15,7 @@ if $full; then
     # Mirror the Git build inputs, not the working tree or a locally built React directory.
     git -C "$root" archive "$commit" -- .python-version .vercelignore LICENSE README.md \
         pyproject.toml uv.lock vercel.json deploy/vercel/git_app.py scripts/build-vercel-workspace.sh \
-        frontend/agenda/{index.html,package.json,package-lock.json,vite.config.ts,src} src/timetrace |
+        frontend/agenda/{index.html,package.json,package-lock.json,tsconfig.json,vite.config.ts,src} src/timetrace |
         tar -xf - -C "$target"
     printf 'Staged full Git build inputs from %s in %s\n' "$commit" "$target"
     exit

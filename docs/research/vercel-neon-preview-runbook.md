@@ -70,11 +70,13 @@ this stage. Use Python **3.14** (put the real Python 3.14 executable directory o
 ```bash
 ./scripts/prepare-vercel-preview.sh --full /path/to/new/full-preview-stage <reviewed-commit>
 cd /path/to/new/full-preview-stage
-uv sync --frozen --no-dev --extra hosted --no-editable
+uv sync --frozen --no-dev --extra hosted --no-install-project
 bash scripts/build-vercel-workspace.sh
 ```
 
 The Git project uses the same install/build commands from `vercel.json` at repository root (FastAPI).
+Vercel installs the locked dependencies, not the TimeTrace wheel, and bundles its source without
+migration, seed or restore tooling. Run operator commands only from the reviewed checkout.
 The build recreates `deploy/vercel/workspace-assets/` using locked `npm ci` and Vite, copies the shared
 browser allowlist, and seals the index, CSS, JS (including lazy chunks), and common assets with a
 relative-path SHA-256 manifest. The function includes this directory next to `git_app.py`; neither

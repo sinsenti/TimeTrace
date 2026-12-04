@@ -60,6 +60,7 @@ def hosted_task_browser(url, tmp_path, *, width=1440, has_touch=False, preview_s
         assets = preview_stage / "deploy/vercel/workspace-assets"
         app_options += f", preview_origin={origin!r}, workspace_assets=Path({str(assets)!r})"
         python = str(preview_stage / ".venv/bin/python")
+        env["PYTHONPATH"] = str(preview_stage / "src")
     script = (
         "from pathlib import Path; import uvicorn; from timetrace.hosted import create_hosted_app; "
         f"uvicorn.run(create_hosted_app({app_options}), host='127.0.0.1', port={port})"

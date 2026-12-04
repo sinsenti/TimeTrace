@@ -7,4 +7,4 @@ assets="$PWD/deploy/vercel/workspace-assets"
 rm -rf -- "$assets"
 npm --prefix frontend/agenda ci --include=dev --ignore-scripts --no-audit --no-fund
 npm --prefix frontend/agenda run build -- --outDir "$assets/react-agenda" --emptyOutDir
-python3 -P src/timetrace/preview_assets.py src/timetrace/interfaces/api/static "$assets"
+uv run --frozen --no-sync python -P src/timetrace/preview_assets.py src/timetrace/interfaces/api/static "$assets"

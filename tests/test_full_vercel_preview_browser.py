@@ -36,6 +36,7 @@ def test_private_preview_package_routes_writes_and_receipt_after_restart(tmp_pat
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("response", lambda res: failures.append((res.status, res.url)) if res.status >= 400 else None)
         page.on("request", lambda req: requests.append(req.url))
+        page.set_default_timeout(10_000)
         page.goto(origin + "/")
         assert page.url == origin + "/agenda-preview"
         page.get_by_role("heading", name="Agenda", exact=True).wait_for()
@@ -67,11 +68,22 @@ def test_private_preview_package_routes_writes_and_receipt_after_restart(tmp_pat
             review.get_by_role("button", name="Save actual time", exact=True).click()
         assert stopped.value.status == 200
         result = stopped.value.json()
-        operation_id = stopped.value.request.post_data_json["operation_id"]
+        request = stopped.value.request
+        operation_id = request.post_data_json["operation_id"]
         (work_id,) = result["recorded_work_ids"]
         restart()
         receipt = page.request.get(origin + f"/operations/{operation_id}").json()
         assert receipt["result"] == result
+        retry = page.evaluate(
+            """async ({url, body}) => {
+                const response = await fetch(url, {
+                    method: 'POST', headers: {'Content-Type': 'application/json'}, body,
+                });
+                return [response.status, await response.json()];
+            }""",
+            {"url": request.url, "body": request.post_data},
+        )
+        assert retry == [200, result]
         assert page.request.get(origin + f"/recorded-work/{work_id}").json()["id"] == work_id
         assert page.request.get(origin + "/timers").json()["timers"] == []
 
