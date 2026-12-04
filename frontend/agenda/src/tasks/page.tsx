@@ -296,8 +296,8 @@ export default function TasksPage() {
               returnTo={taskBoardHref(previewRoutes.tasks.preview, context)} inline={{
                 activity: workspace, readVersion: detailVersion, boardBusy: Boolean(modal) || pending,
                 select: id => void selectOutline(id), changed: () => void refresh(),
-                deleted: () => {
-                  setNotice("Task deleted. Saved history was not erased.");
+                deleted: message => {
+                  setNotice(message);
                   navigate({ ...current.current, selected: null }, "replaceState");
                   focusHierarchy();
                 },

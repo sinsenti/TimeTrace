@@ -24,9 +24,10 @@ class Rejected extends Error {
   }
 }
 
-async function checked<T>(request: Promise<{ response: Response; data?: T; error?: unknown }>) {
+async function checked<T>(request: Promise<{ response: Response; data?: T; error?: unknown }>, expectedStatus?: number) {
   const { response, data, error } = await request;
   if (!response.ok) throw new Rejected(response.status, error);
+  if (expectedStatus !== undefined && response.status !== expectedStatus) throw new Error("Unrecognized response status");
   const workspaceRevision = hostedTaskManagement ? response.headers.get("ETag") ?? undefined : undefined;
   if (hostedTaskManagement && !workspaceRevision) throw new Error("Response missing a saved workspace revision");
   return (hostedTaskManagement ? Object.assign(data ?? {}, { workspaceRevision }) : data) as T & WorkspaceRevision;
@@ -85,10 +86,16 @@ export const obtainTask = (id: string, signal: AbortSignal) => checked(client.GE
   if (row?.id !== id) throw new Error("Task read returned a different identity");
   return identified(row);
 });
-export const deleteTask = (id: string, revision?: string) => checked(client.DELETE("/api/tasks/{task_id}", { params: taskPath(id), headers: precondition(revision) }).then(receipt => {
-  if (receipt.response.status === 204 || !receipt.response.ok) return receipt;
-  throw new Error("Task deletion was not confirmed");
-}));
+export async function readDeletionTarget(id: string, signal: AbortSignal) {
+  try { return await obtainTask(id, signal); }
+  catch (error) {
+    if (error instanceof Rejected && error.status === 404) return null;
+    throw error;
+  }
+}
+export async function deleteTask(id: string, revision?: string) {
+  await checked(client.DELETE("/api/tasks/{task_id}", { params: taskPath(id), headers: precondition(revision) }), 204);
+}
 export const deleteCompleted = () => checked(client.DELETE("/api/tasks/completed"));
 export const clearSchedule = (id: string, body: components["schemas"]["ClearScheduledSessionsRequest"], revision?: string) =>
   checked(client.POST("/api/tasks/{task_id}/clear-scheduled-sessions", { params: taskPath(id), body, headers: precondition(revision) })).then(outcome => {

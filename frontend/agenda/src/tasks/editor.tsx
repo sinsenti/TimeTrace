@@ -3,7 +3,7 @@ import { hostedTaskManagement, hostedTaskWorkspace, taskManagementAvailable } fr
 import { displayTaskDue, parseTaskDue } from "../task-due";
 import { useRead } from "../use-read";
 import { usePlanDepartureGuard } from "../plan-shared";
-import { createTask, deleteTask, obtainTask, uncertain, updateTask, writeError,
+import { createTask, deleteTask, obtainTask, readDeletionTarget, uncertain, updateTask, writeError,
   type NewTask, type Policy, type TaskFields } from "./api";
 import { named, Options, SaveShortcut, TaskDialog } from "./dialog";
 import { TaskDateInput, TaskTagInput } from "./editor-fields";
@@ -86,6 +86,7 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
   const [queue, setQueue] = useState<{ title: string; id?: string }[]>([]);
   const [savedParent, setSavedParent] = useState<CreatedTask & { tags: string; category: string; policy?: Policy | null; workspaceRevision?: string }>();
   const [deleting, setDeleting] = useState(false);
+  const [deleteUnconfirmed, setDeleteUnconfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [futureScopeConfirmed, setFutureScopeConfirmed] = useState(false);
@@ -188,7 +189,22 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
     if (!task || lock.current || blocked || savedParent) return;
     lock.current = true; setBusy(true); setError("");
     try { await deleteTask(task.id, task.workspaceRevision); finish("Task deleted."); }
-    catch (e) { setBlocked(uncertain(e)); setError(writeError(e)); }
+    catch (e) {
+      setBlocked(uncertain(e));
+      setDeleteUnconfirmed(uncertain(e));
+      setError(writeError(e));
+    }
+    finally { lock.current = false; setBusy(false); }
+  }
+
+  async function checkDeleted() {
+    if (!task || !deleteUnconfirmed || lock.current) return;
+    lock.current = true; setBusy(true); setError("");
+    try {
+      const saved = await readDeletionTarget(task.id, new AbortController().signal);
+      finish(saved ? "The task still exists. Reopen it to review the saved state. No write was repeated."
+        : "The exact task no longer exists. No write was repeated.");
+    } catch { setError("Task read unavailable. No deletion was retried."); }
     finally { lock.current = false; setBusy(false); }
   }
 
@@ -201,7 +217,8 @@ function TaskForm({ task, statuses, finish, forAttachment, guardDraft, readOnly 
       {deleting ? <>
         <p>{hostedTaskWorkspace ? `Delete ${task?.title} and its empty subtasks? Any saved plans, sessions, reviews, recurrence or unfinished timer work block deletion; history and links are never detached.` : `Delete ${task?.title} and its subtasks? Attached sessions remain, but lose their task links.`}</p>
         <div className="tasks-actions"><button onClick={close} disabled={busy}>{blocked ? "Close" : "Cancel"}</button>
-          <button onClick={() => void remove()} disabled={busy || blocked}>Confirm delete</button></div>
+          {deleteUnconfirmed ? <button onClick={() => void checkDeleted()} disabled={busy}>Check saved task</button>
+            : <button onClick={() => void remove()} disabled={busy || blocked}>Confirm delete</button>}</div>
       </> : <form ref={form} className="task-editor-form" onSubmit={save}>
         <div className="task-editor-scroll tasks-fields">
           <fieldset className="task-editor-basics tasks-fields" disabled={readOnly || busy || blocked || Boolean(savedParent)}>
