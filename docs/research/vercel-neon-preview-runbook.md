@@ -1,8 +1,13 @@
-# Protected synthetic Vercel + Neon preview (#73)
+# Protected synthetic Vercel + Neon Preview (#73, #138)
 
-Preview only: TimeTrace serves unlinked timer Start/Stop, operation and recorded-work reads, and one bounded elapsed-work report. No React UI, task editing, Goals, background jobs, or personal data. Do not promote the synthetic Preview into Production. Vercel Authentication is the owner access control; the app's Preview environment switch and branch checks are not authentication.
+Two separate targets: the existing API-only Preview/database pair is a fallback, and the proposed
+Git-connected `dev` full Preview uses a new synthetic database and runtime role. Neither is
+Production. Vercel Authentication, not the app configuration, authenticates the owner.
 
-## Build and fail closed
+## API-only fallback: build and fail closed
+
+This target serves unlinked Start/Stop, operation and recorded-work reads, and a bounded report.
+It does not serve React. Keep the existing deployment and database matched and unchanged.
 
 From the hosting branch, stage a committed revision in a new directory. This uses a Git archive allowlist rather than uploading a working tree. No local SQLite state, keys, `.env`, React build, or local migration chain belong in the Vercel build. Start/Stop and the operation receipt share one PostgreSQL transaction.
 
@@ -54,12 +59,87 @@ event. The starter `today` elapsed tile is intentionally zero: no work is invent
 future day. Compare recent and earlier work on the Overview and inspect estimates, habit logs and
 varied day ratings in the other starters.
 
-## Connect GitHub after the local build is verified
+## Full Preview: build the reviewed Git artifact locally (#138/#156)
 
-The Git build uses the repository root, FastAPI, Python 3.14 and `uv sync --frozen --no-dev --extra hosted --no-editable`. Its entrypoint is `deploy/vercel/git_app.py`; it serves data only when Vercel reports the **`dev` Git ref** in **Preview** and the explicit enable flag and validated Neon URL are present. Missing Git metadata is disabled, unlike the separate manual artifact. The root Git configuration enables deployments from `dev` only. Keep the existing manual deployment available until a Git-built replacement is qualified.
+From the reviewed checkout, stage an immutable commit in a new private directory. The full staging
+mode is a **local build input** for the Git entrypoint, not a way to upload a manual data deployment.
+It archives only named Git paths; no working-tree assets, env, local storage or operator SQL enters
+this stage. Use Python **3.14** (put the real Python 3.14 executable directory on `PATH`) and Node
+**24.x**. The build needs no database, signing secret, project link or provider token.
 
-1. Keep **Vercel Authentication → All Deployments**, owner-only access, system variables enabled, fork protection on, and no bypass, exceptions or external approvals. Verify that trusted `dev` is at the reviewed revision and Production has no credentials. Vercel rejects branch scoping on an unlinked project, so **disable new Preview deployments** and temporarily set the [Ignored Build Step](https://vercel.com/docs/project-configuration/ignored-build-step) to `exit 0` before connecting. Verify both controls on the existing project; the already deployed API Preview stays active.
-2. Connect only `sinsenti/TimeTrace` in the existing project (authorize GitHub for this repository only, if prompted). Keep the root directory at repository root, the framework FastAPI, and `main` as the planned Production branch. **While builds are still blocked**, scope **both** TimeTrace environment variables to Preview branch `dev` and verify no unscoped or Production copy remains. Prefer the provider's metadata-only update so the secret is not read. If it cannot be re-scoped, use the restricted runtime credential privately to replace it; do not download it into the repo or grant Production access. Finally change the dashboard's ignored build command to `[ "$VERCEL_GIT_COMMIT_REF" != "dev" ]` and re-enable Preview deployments. This guard is independent of repo config because `main` does not yet contain it. Do not authorize fork builds.
-3. Check in Vercel that the new deployment says **Preview**, Git ref **`dev`**, expected commit, and generated hostname. Verify owner and signed-out behavior and run the synthetic report and exact Stop receipt checks before retiring any manual Preview URL. Keep the default Production alias inert. A move from `dev` to `main` is a separate release after hosted feature parity and a data-migration/restore rehearsal; never reuse the synthetic database or its credential in Production.
+```bash
+./scripts/prepare-vercel-preview.sh --full /path/to/new/full-preview-stage <reviewed-commit>
+cd /path/to/new/full-preview-stage
+uv sync --frozen --no-dev --extra hosted --no-editable
+bash scripts/build-vercel-workspace.sh
+```
 
-Use the dashboard for the initial credential and protection checks. [Vercel MCP](https://vercel.com/docs/agent-resources/vercel-mcp) is optional for deployment and log inspection. It is available on Hobby but requires an OAuth grant; inspect the applicable team scope before authorizing. No global Pi configuration or account token is required to build locally.
+The Git project uses the same install/build commands from `vercel.json` at repository root (FastAPI).
+The build recreates `deploy/vercel/workspace-assets/` using locked `npm ci` and Vite, copies the shared
+browser allowlist, and seals the index, CSS, JS (including lazy chunks), and common assets with a
+relative-path SHA-256 manifest. The function includes this directory next to `git_app.py`; neither
+published CDN assets nor a pre-existing SQLite/React installation is needed. The Git entrypoint
+refuses incomplete assets even with otherwise valid configuration. Assets and page/API routes are
+served through the app with `Cache-Control: no-store`; there is no CDN/public asset copy. Opening `/`
+on a qualified deployment leads to Agenda. Local loopback qualification remains separate.
+
+The Git entrypoint refuses untrusted or missing project metadata (`VERCEL=1`, both environment
+variables `preview`, generated `VERCEL_URL`, GitHub `sinsenti/TimeTrace`, Git ref `dev`, commit SHA).
+It also requires the full Preview variables below. Missing configuration/assets gives a health-only
+503 app; with config present but an incompatible/unavailable PostgreSQL schema, health, pages,
+assets and data requests fail closed. There is no runtime migration or SQLite fallback. Every write
+requires the **exact generated deployment origin** (not a branch alias). Non-DELETE writes require
+JSON; bodyless DELETE requires that same Origin, no `Content-Type`, and an empty body. Cross-site
+requests are refused and existing per-operation preconditions still apply. The existing hosted
+capabilities govern unavailable Google Calendar, Assistant, raw SQL, daemon/OS-only behavior, and
+in-app-only notices; see [release dispositions](hosted-release-dispositions.md).
+
+### Later operator checkpoints (#157; separate authorization)
+
+1. **Keep the fallback pair and inert Production unchanged.** Do not reuse the API-only project
+   credential, database, signing material or deploy URL for full Preview. Use a separate owner-only
+   protected project; before putting any data or credentials in it, verify **Vercel Authentication →
+   All Deployments**, system variables enabled, fork protection on, and no bypass, exceptions,
+   share links, external approvals or extra members. If configured with Git, keep new deployments
+   blocked during setup, authorize only `sinsenti/TimeTrace`, and enable only trusted `dev` Preview
+   builds. Keep `main` Production inactive and without credentials. If Vercel requires a first
+   Production deployment on the new project, use only a protected, credential-free placeholder;
+   verify owner-only access and 503 health before proceeding. Never change the existing pair.
+2. **Provision a separate synthetic Neon project/database** `timetrace_full_preview`. From the
+   reviewed checkout (not the staged function), set `TIMETRACE_DB_FILE` to an absolute unused path
+   under a fresh temporary directory. Independently verify the project's direct hostname in Neon.
+   Supply its direct URL privately as `TIMETRACE_HOSTED_MIGRATION_URL` only in the operator shell;
+   do not store it in `.env`, staging, or Vercel. With `uv sync --frozen --extra hosted`, run:
+
+   ```bash
+   uv run --no-sync python -P -m timetrace.db.hosted_migrate --full-preview --neon-preview-endpoint "$DIRECT_HOST"
+   uv run --no-sync python -P -m timetrace.preview_seed --full-preview --neon-preview-endpoint "$DIRECT_HOST"
+   ```
+
+   Optionally add `--busy --timezone America/Los_Angeles` to the seed command, but only on the fresh
+   target. Re-run neither seeder against a populated target. Both commands require the exact verified
+   direct endpoint and the separate database name; neither accepts the runtime role.
+3. **Grant only runtime access.** In `psql` as the migration role on the verified database, create a
+   new plain SQL login (`CREATE ROLE timetrace_full_runtime LOGIN`) and set its password with
+   `\password timetrace_full_runtime`. Apply `deploy/vercel/full-preview-runtime-grants.sql` to that
+   reviewed schema. Do not create the login as a privileged Neon Console role. Keep the migration
+   login/URL local to the operator; remove it from the shell when finished. Use the restricted
+   role's **pooler** URL named `timetrace_full_preview`, with `sslmode=verify-full` (optionally
+   `channel_binding=require`). Scope exactly these settings to **Preview / dev**:
+
+   | Setting | Purpose |
+   | --- | --- |
+   | `TIMETRACE_FULL_PREVIEW_ENABLED=1` | Opt into this target only. |
+   | `TIMETRACE_FULL_PREVIEW_DATABASE_URL` (sensitive) | Pooled, restricted runtime URL. |
+   | `TIMETRACE_HOSTED_CORRECTION_SECRET` (sensitive) | Stable, high-entropy server-only signing secret (at least 32 bytes). Keep identical across fresh processes and redeployments; do not print it, use a `VITE_` variable, or casually rotate it while signed reviews are pending. |
+
+4. **Verify before enabling use.** Once #156's final candidate has passed, check the exact SHA,
+   Preview/Git metadata, Python 3.14, Node 24, function size, manifest and lazy asset delivery on
+   the protected Git deployment. Check signed-out and unrelated-account denial, plus owner access,
+   on the generated URL and all aliases for pages, assets, health and data APIs; do not use bypass
+   headers or a Vercel CLI authentication bypass. Verify same-origin CRUD, phone and desktop,
+   supported workflows, excluded routes, signed correction, exact Stop receipt/readback after
+   a cold process/Neon idle, and timing/quota observability. Local status checks do not prove these
+   gates. If protection/privacy fails, disable the full enable flag, revoke the new restricted
+   role and remove the affected full deployment. Leave the existing API-only pair unchanged.
+   Owner acceptance, Production and personal-data import are separate decisions.

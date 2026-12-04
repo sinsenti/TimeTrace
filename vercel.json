@@ -2,6 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastapi",
   "installCommand": "uv sync --frozen --no-dev --extra hosted --no-editable",
-  "functions": { "deploy/vercel/git_app.py": { "maxDuration": 30 } },
+  "buildCommand": "bash scripts/build-vercel-workspace.sh",
+  "functions": {
+    "deploy/vercel/git_app.py": {
+      "maxDuration": 30,
+      "includeFiles": "deploy/vercel/workspace-assets/**",
+      "excludeFiles": "{frontend/**,scripts/**,src/timetrace/db/{migrations,hosted_migrations}/**,src/timetrace/interfaces/api/{static,templates}/**,**/hosted_migrate.py,**/hosted_rehearsal.py,**/preview_seed.py,deploy/vercel/*.sql}"
+    }
+  },
   "git": { "deploymentEnabled": { "**": false, "dev": true } }
 }

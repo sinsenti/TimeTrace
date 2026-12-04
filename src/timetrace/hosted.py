@@ -2,11 +2,12 @@
 
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from threading import Lock
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
@@ -72,10 +73,14 @@ from timetrace.services import HostedPlanService
 
 
 def create_hosted_app(
-    database_url: str | URL | None = None, *, preview_origin: str | None = None, workspace_ui: bool = False
+    database_url: str | URL | None = None,
+    *,
+    preview_origin: str | None = None,
+    workspace_ui: bool = False,
+    workspace_assets: Path | None = None,
 ) -> FastAPI:
-    if workspace_ui and preview_origin is not None:
-        raise RuntimeError("The workspace is for local qualification only.")
+    if workspace_ui and preview_origin is not None and workspace_assets is None:
+        raise RuntimeError("Without packaged assets the workspace is for local qualification only.")
     url = postgres_url("TIMETRACE_HOSTED_DATABASE_URL", database_url)
     engine = hosted_engine(url)
     schema_lock = Lock()
@@ -132,12 +137,28 @@ def create_hosted_app(
             headers = {"Cache-Control": "no-store"}
             if request.method not in {"GET", "HEAD", "OPTIONS"}:
                 origin = request.headers.get("origin")
+                site = request.headers.get("sec-fetch-site")
                 content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-                if (
-                    (origin is not None and origin != preview_origin)
-                    or request.headers.get("sec-fetch-site") not in {None, "same-origin", "none"}
-                    or content_type != "application/json"
-                ):
+                if workspace_ui:
+                    allowed = origin == preview_origin and site in {None, "same-origin"}
+                    if allowed and request.method == "DELETE":
+                        # These routes take identifiers/revisions, not a document. Inspect the ASGI
+                        # body rather than trusting Content-Length, and stop at the first nonempty chunk.
+                        allowed = "content-type" not in request.headers
+                        if allowed:
+                            async for chunk in request.stream():
+                                if chunk:
+                                    allowed = False
+                                    break
+                    else:
+                        allowed = allowed and content_type == "application/json"
+                else:
+                    allowed = (
+                        origin in {None, preview_origin}
+                        and site in {None, "same-origin", "none"}
+                        and content_type == "application/json"
+                    )
+                if not allowed:
                     return JSONResponse(status_code=403, content={"detail": "Request not allowed."}, headers=headers)
             try:
                 await run_in_threadpool(check_preview_schema)
@@ -236,7 +257,14 @@ def create_hosted_app(
         app.add_api_route("/timers/{timer_id}/stop-review", stop_review, methods=["POST"])
         app.add_api_route("/timers/{timer_id}/stop-preview", stop_preview, methods=["POST"])
         app.add_api_route("/timers/{timer_id}/stop-commit", stop_commit, methods=["POST"])
+        app.state.workspace_assets = workspace_assets
         app.include_router(workspace_router)
+        if workspace_assets is not None:
+
+            @app.get("/")
+            def workspace_home():
+                return RedirectResponse("/agenda-preview")
+
         app.add_api_route(
             "/agenda/legacy/{session_id}", get_legacy_agenda_entry, methods=["GET"], response_model=AgendaLegacyRead
         )
