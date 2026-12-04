@@ -210,7 +210,18 @@ def test_built_calendar_end_resize_saves_directly(request, tmp_path, backend):
         assert saved["original_start"] == plan["original_start"] and saved["original_end"] == plan["original_end"]
 
 
-@pytest.mark.parametrize("fault", ["changed-before-read", "race", "lost-ack", "changed-selection", "wrong-original"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "changed-before-read",
+        "race",
+        "lost-ack",
+        "changed-selection",
+        "wrong-original",
+        "fractional-ack",
+        "equivalent-ack",
+    ],
+)
 def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_engine, tmp_path, fault):
     if os.getenv("TIMETRACE_PLAN_BROWSER") != "1":
         pytest.skip("set TIMETRACE_PLAN_BROWSER=1 after building React")
@@ -224,7 +235,7 @@ def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_e
             assert res.status == 201, res.text()
             return res.json()
 
-        plan = create("Resize target", "2090-05-04T09:00:00Z", "2090-05-04T10:00:00Z")
+        plan = create("Resize target", "2090-05-04T09:00:00.123456Z", "2090-05-04T10:00:00Z")
         other = create("Other plan", "2090-05-04T12:00:00Z", "2090-05-04T13:00:00Z")
         path = origin + "/scheduled-sessions/" + plan["id"]
         grid = page.get_by_role("region", name="Calendar grid", exact=True)
@@ -271,6 +282,16 @@ def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_e
                     # Corrupt only the acknowledgment; PostgreSQL's saved original remains intact.
                     result = actual.json()
                     route.fulfill(response=actual, json={**result, "original_end": result["end_time"]})
+                elif fault in {"fractional-ack", "equivalent-ack"}:
+                    result = actual.json()
+                    assert result["start_time"] == "2090-05-04T09:00:00.123456Z"
+                    result["start_time"] = "2090-05-04T14:30:00.123456+05:30"
+                    if fault == "fractional-ack":
+                        result["start_time"] = "2090-05-04T14:30:00.123457+05:30"
+                    else:
+                        result["original_start"] = "2090-05-04T14:30:00.123456+05:30"
+                        result["original_end"] = "2090-05-04T10:00:00.000000+00:00"
+                    route.fulfill(response=actual, json=result)
                 else:
                     route.fulfill(response=actual)
                 return
@@ -284,11 +305,11 @@ def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_e
             pw.expect(details).to_contain_text(other["id"])
             pw.expect(page).to_have_url(re.compile("entry=" + other["id"]))
             details.get_by_role("button", name="Close details", exact=True).click()
-        if fault in {"race", "lost-ack", "wrong-original"}:
+        if fault in {"race", "lost-ack", "wrong-original", "fractional-ack"}:
             recovery = page.get_by_role("region", name="Review unconfirmed Calendar change", exact=True)
             pw.expect(recovery).to_be_visible()
             assert abs(block.bounding_box()["height"] - original_height) < 1  # Never leave optimistic geometry behind.
-            if fault in {"lost-ack", "wrong-original"}:
+            if fault in {"lost-ack", "wrong-original", "fractional-ack"}:
                 pw.expect(recovery).to_contain_text("Resize not confirmed")
             if fault == "lost-ack":
                 restart()
@@ -297,6 +318,8 @@ def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_e
             recovery.get_by_role("button", name="Reviewed — discard attempt", exact=True).click()
         elif fault == "changed-before-read":
             pw.expect(page.get_by_text("The selected schedule changed.", exact=False)).to_be_visible()
+        elif fault == "equivalent-ack":
+            pw.expect(page.get_by_text("Current schedule saved.", exact=True)).to_be_visible()
         pw.expect(page.get_by_role("dialog", name="Edit current schedule", exact=True)).to_have_count(0)
         assert (
             writes
@@ -306,6 +329,8 @@ def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_e
                 "lost-ack": [200],
                 "changed-selection": [],
                 "wrong-original": [200],
+                "fractional-ack": [200],
+                "equivalent-ack": [200],
             }[fault]
         )
         if fault == "changed-selection":
@@ -315,7 +340,9 @@ def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_e
             assert saved["revision"] == plan["revision"] + 1
             assert saved["original_end"] == plan["original_end"]
             assert saved["end_time"] == (
-                "2090-05-04T11:00:00Z" if fault in {"lost-ack", "wrong-original"} else "2090-05-04T10:30:00Z"
+                "2090-05-04T11:00:00Z"
+                if fault in {"lost-ack", "wrong-original", "fractional-ack", "equivalent-ack"}
+                else "2090-05-04T10:30:00Z"
             )
         assert page.request.get(origin + "/scheduled-sessions/" + other["id"]).json() == other
 

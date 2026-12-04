@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { localDay } from "../local-day";
 import { hostedNativePlanning, hostedTaskWorkspace, taskManagementAvailable } from "../hosted-workspace";
-import { clearSchedule, deleteTask, staleTaskRevision, uncertain as unconfirmed, updateTask, writeError } from "../tasks/api";
+import { clearSchedule, deleteTask, readDeletionTarget, staleTaskRevision, uncertain as unconfirmed, updateTask, writeError } from "../tasks/api";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { PreviewNavigation } from "../preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
@@ -106,7 +106,7 @@ export function TaskWorkspace({ id, returnTo, inline }: {
     boardBusy: boolean;
     readVersion: number;
     changed: () => void;
-    deleted: () => void;
+    deleted: (notice: string) => void;
     select: (id: string) => void;
   };
 }) {
@@ -115,6 +115,8 @@ export function TaskWorkspace({ id, returnTo, inline }: {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [recovery, setRecovery] = useState<"check" | "review">();
+  const [deleteTarget, setDeleteTarget] = useState<string>();
+  const [deleteReadFailed, setDeleteReadFailed] = useState(false);
   const uncertain = Boolean(recovery);
   const [stale, setStale] = useState(false);
   const [policy, setPolicy] = useState<{ result: Policy; launcher: HTMLButtonElement }>();
@@ -181,7 +183,7 @@ export function TaskWorkspace({ id, returnTo, inline }: {
 
   const revision = snapshot?.board?.workspaceRevision;
   const blocked = readState !== "ready" || pending || review.pending || uncertain || stale || !!policy || !!child || !!schedule || !!inline?.boardBusy;
-  async function mutate<T>(action: () => Promise<T>, accepted: (result: T) => string, refreshAfter = true) {
+  async function mutate<T>(action: () => Promise<T>, accepted: (result: T) => string, refreshAfter = true, deleting?: string) {
     if (!taskManagementAvailable || writing.current || uncertain || stale || readState !== "ready" || review.pending || inline?.boardBusy) return;
     writing.current = true;
     setPending(true);
@@ -199,6 +201,7 @@ export function TaskWorkspace({ id, returnTo, inline }: {
           setNotice("Saved workspace changed. Refresh task to read saved values without discarding your draft.");
         } else setNotice(writeError(error));
       } else {
+        setDeleteTarget(deleting);
         setRecovery("check");
         setNotice("Write not confirmed. Check the saved task and its schedules before allowing another write. Nothing will be replayed.");
       }
@@ -222,14 +225,50 @@ export function TaskWorkspace({ id, returnTo, inline }: {
       ? "Saved plans, recorded work, reviews, recurrence and unfinished timers can block deletion. No history or links will be detached."
       : "Saved history is kept without those task links, and saved plans are detached.";
     if (blocked || !await confirm("Delete task?", `Delete “${target.title}” and its descendants? ${consequence}`, "Delete task")) return;
-    await mutate(async () => { await deleteTask(target.id, revision); return true; }, () => {
-      if (target.id === id) {
-        setSnapshot(undefined);
-        setReadState("failed");
-        inline?.deleted();
-      } else heading.current?.focus();
-      return "Task deleted. Saved history was not erased.";
-    }, target.id !== id);
+    await mutate(() => deleteTask(target.id, revision), () =>
+      finishDeletion(target.id, "Task deleted. Saved history was not erased."), target.id !== id, target.id);
+  }
+
+  function finishDeletion(target: string, message: string) {
+    if (target === id) {
+      request.current?.abort();
+      setSnapshot(undefined);
+      setReadState("failed");
+      inline?.deleted(message);
+    } else heading.current?.focus();
+    return message;
+  }
+
+  async function checkSavedTask() {
+    if (writing.current) return;
+    if (!deleteTarget) {
+      if (await refresh()) setRecovery("review");
+      return;
+    }
+    writing.current = true;
+    setPending(true);
+    setDeleteReadFailed(false);
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const target = await readDeletionTarget(deleteTarget, controller.signal);
+      if (controller.signal.aborted) return;
+      if (target) {
+        if (await refresh()) setRecovery("review");
+        return;
+      }
+      setRecovery(undefined);
+      setDeleteTarget(undefined);
+      setNotice(finishDeletion(deleteTarget, "The exact task no longer exists. No write was repeated."));
+      if (deleteTarget !== id) void refresh();
+      inline?.changed();
+    } catch {
+      if (!controller.signal.aborted) setDeleteReadFailed(true);
+    } finally {
+      writing.current = false;
+      setPending(false);
+    }
   }
 
   const ready = snapshot?.stats;
@@ -248,15 +287,16 @@ export function TaskWorkspace({ id, returnTo, inline }: {
       {readState === "failed" && <p role="alert">{snapshot ? "Refresh unavailable. Last saved details and drafts were kept. Checking again only reads." : "This exact task is unavailable or was deleted."}</p>}
       {uncertain && <section className="panel td-panel" aria-label="Check unconfirmed task change">
         <p>Inspect the saved values and schedules. Readback cannot recover a lost completion prompt or prove which client wrote the values.</p>
+        {deleteReadFailed && <p role="alert">Task read unavailable. Last saved details and drafts were kept. No deletion was retried.</p>}
         {recovery === "review" && readState === "ready" ? <>
           <p role="status">Saved task read back. Compare it with your draft before allowing a new action.</p>
           <button type="button" onClick={() => {
             setRecovery(undefined);
+            setDeleteTarget(undefined);
             setNotice("Saved values reviewed. No write was repeated.");
           }}>Allow new actions</button>
-        </> : <button type="button" disabled={readState === "loading" || !!policy || !!child} onClick={async () => {
-          if (await refresh()) setRecovery("review");
-        }}>Check saved task</button>}
+        </> : <button type="button" disabled={readState === "loading" || pending || !!policy || !!child}
+          onClick={() => void checkSavedTask()}>Check saved task</button>}
       </section>}
       {ready && snapshot && task && <>
         {task.parent_id && <Parent key={task.parent_id} id={task.parent_id} returnTo={returnTo} newTab={Boolean(inline)} />}

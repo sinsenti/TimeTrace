@@ -1,3 +1,16 @@
+// Parse the whole second with its offset; Date alone discards the microseconds
+// stored by the backend. A receipt must match the instant, not its ISO spelling.
+function planInstantMicros(value) {
+    const parts = typeof value === 'string' && /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+    if (!parts) return null;
+    const ms = Date.parse(parts[1] + parts[3]);
+    return Number.isFinite(ms) ? BigInt(ms) * 1000n + BigInt((parts[2] || '').padEnd(6, '0')) : null;
+}
+function samePlanInstant(a, b) {
+    const instant = planInstantMicros(a);
+    return instant !== null && instant === planInstantMicros(b);
+}
+
 /* Same-origin, same-tab hold for Agenda's non-idempotent plan creation. Not a receipt. */
 const planCreateSafety = (() => {
     // Retain the key and intent fields from the original React preview.
@@ -10,9 +23,9 @@ const planCreateSafety = (() => {
     function settle(attempt) {
         if (pending(attempt)) live = null;
     }
-    const instant = value => typeof value === 'string' ? Date.parse(value) : NaN;
     function intent({start_time, end_time, task_id = null}) {
-        if (!Number.isFinite(instant(start_time)) || !(instant(end_time) > instant(start_time)) ||
+        const start = planInstantMicros(start_time), end = planInstantMicros(end_time);
+        if (start === null || end === null || end <= start ||
             (task_id !== null && typeof task_id !== 'string')) throw Error('Unreadable plan-create hold.');
         return {start_time, end_time, task_id};
     }
@@ -39,15 +52,15 @@ const planCreateSafety = (() => {
         const {start_time, end_time, task_id} = attempt.intent;
         return saved?.kind === 'scheduled_session' && saved.is_virtual === false &&
             typeof saved.id === 'string' && Boolean(saved.id) && Number.isInteger(saved.revision) && saved.revision > 0 &&
-            instant(saved.start_time) === instant(start_time) && instant(saved.original_start) === instant(start_time) &&
-            instant(saved.end_time) === instant(end_time) && instant(saved.original_end) === instant(end_time) &&
+            samePlanInstant(saved.start_time, start_time) && samePlanInstant(saved.original_start, start_time) &&
+            samePlanInstant(saved.end_time, end_time) && samePlanInstant(saved.original_end, end_time) &&
             (saved.task_id ?? null) === task_id;
     }
     // This POST's domain validation, missing-task check and request-schema validation precede commit.
     const rejected = status => [400, 404, 422].includes(status);
     function possibleMatches(rows, {intent: {start_time, end_time, task_id}}) {
         return rows.filter(row => row.kind === 'scheduled_session' && row.is_virtual === false &&
-            instant(row.original_start) === instant(start_time) && instant(row.original_end) === instant(end_time) &&
+            samePlanInstant(row.original_start, start_time) && samePlanInstant(row.original_end, end_time) &&
             (row.task_id ?? null) === task_id);
     }
     function verificationMessage(matches) {

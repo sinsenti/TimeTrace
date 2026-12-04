@@ -102,22 +102,28 @@ async function saveSlotPlan(draft: PlanDraft) {
   return saved;
 }
 
-// The API has no conditional status-write contract. Re-read the exact task and
-// do not overwrite visible intervening changes; this remains best effort.
+// PostgreSQL revisions cover both task and status configuration. Local reads
+// have no revision contract and remain best effort.
 async function markScheduled(task: PlanningTask) {
   if (task.status.toLowerCase() === "ongoing") return "Ongoing status was kept.";
   const path = { task_id: task.id };
   let latest;
   let workspaceRevision: string | null = null;
   try {
-    const statuses = requireData(await client.GET("/api/tasks/statuses", { cache: "no-store" }));
-    if (statuses.some(item => item.name === "Scheduled" && item.is_completed)) {
+    const statusRead = await client.GET("/api/tasks/statuses", { cache: "no-store" });
+    const scheduled = requireData(statusRead).find(item => item.name === "Scheduled");
+    if (scheduled?.is_completed) {
       return "Task status was not updated. Scheduled is configured as completed.";
     }
     const read = await client.GET("/api/tasks/{task_id}", { cache: "no-store", params: { path } });
     latest = requireData(read);
     workspaceRevision = read.response.headers.get("ETag");
-    if (hostedNativePlanning && !workspaceRevision) return "Task status was not updated. The workspace revision is unavailable.";
+    if (hostedNativePlanning) {
+      const statusRevision = statusRead.response.headers.get("ETag");
+      if (!workspaceRevision || !statusRevision) return "Task status was not updated. The workspace revision is unavailable.";
+      if (workspaceRevision !== statusRevision) return "Task status was not updated. The workspace changed while checking Scheduled. The plan remains saved.";
+      if (scheduled?.is_completed !== false) return "Task status was not updated. Scheduled is unavailable.";
+    }
   } catch { return "Task status was not updated. Current task or status configuration could not be read."; }
   if (latest.id !== task.id || typeof latest.status !== "string") return "Task status was not updated. Task identity could not be verified.";
   if (latest.status.toLowerCase() === "ongoing") return "Ongoing status was kept.";
