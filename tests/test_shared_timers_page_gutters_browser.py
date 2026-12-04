@@ -78,12 +78,11 @@ def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, w
                 assert box["x"] == pytest.approx(gutter, abs=1), path
                 if desktop_content_width:
                     assert width - box["x"] - box["width"] == pytest.approx(gutter, abs=1), path
-            is_wide_focus = label == "Focus & goals" and width == 1920
-            # Focus & Goals is the only destination sharing its content frame with the header and Timers.
+            is_wide_reader = desktop_content_width is not None and width == 1920
             app_bar = page.locator(".preview-app-bar").bounding_box()
-            bar_edges = (box["x"], box["width"]) if is_wide_focus else (0, width)
+            bar_edges = (box["x"], box["width"]) if is_wide_reader else (0, width)
             assert (app_bar["x"], app_bar["width"]) == pytest.approx(bar_edges, abs=1), path
-            chrome_edge = box["x"] if is_wide_focus else gutter
+            chrome_edge = box["x"] if is_wide_reader else gutter
             if label not in {"Agenda", "Calendar"}:
                 title = page.get_by_role("heading", level=1, name=label, exact=True)
                 expect(title).to_be_visible()
@@ -100,7 +99,7 @@ def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, w
             expect(summary).to_have_count(1)
             timer_box = summary.bounding_box()
             assert timer_box["x"] == pytest.approx(chrome_edge, abs=1), path
-            if label == "Focus & goals":
+            if desktop_content_width is not None:
                 assert timer_box["width"] == pytest.approx(box["width"], abs=1), path
             expect(panel).not_to_have_attribute("open", "")
             expect(page.get_by_role("region", name="Task to time", exact=True)).to_have_count(0)
@@ -110,6 +109,9 @@ def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, w
                 summary.focus()
                 page.keyboard.press("Enter")
             expect(panel.get_by_role("region", name="Task to time", exact=True)).to_be_visible()
+            if desktop_content_width is not None:
+                open_box = summary.bounding_box()
+                assert (open_box["x"], open_box["width"]) == pytest.approx((box["x"], box["width"]), abs=1), path
             expect(page.get_by_role("region", name="Task to time", exact=True)).to_have_count(1)
             expect(page.get_by_role("heading", name="Active timers", exact=True)).to_have_count(1)
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth"), path

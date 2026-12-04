@@ -1,12 +1,12 @@
+#root:has(> .td-root.preview-centered-content) { --tt-reading-cap: 72rem; }
 .td-root {
-  max-width: 72rem;
   padding-block: clamp(.75rem, 2vw, 1.5rem);
   display: grid;
   gap: .75rem;
   overflow-wrap: anywhere;
   font-size: .8125rem;
 }
-.td-inline { margin-inline: auto; padding-inline: clamp(.75rem, 2vw, 1.5rem); }
+.td-inline { max-width: 72rem; margin-inline: auto; padding-inline: clamp(.75rem, 2vw, 1.5rem); }
 .td-root > *, .td-fields > *, .td-date-fields > *, .td-core-fields > *, .td-accounting > *, .td-summary-header > * { min-width: 0; }
 .td-panel { padding: clamp(.75rem, 2vw, 1.15rem); margin: 0; border-color: var(--line); border-radius: .65rem; }
 .td-inline .td-panel { background: var(--bg-inset, var(--bg-main)); }

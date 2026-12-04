@@ -1,4 +1,5 @@
-.revision-page { max-width: 1280px; padding-block: .85rem 1.5rem; }
+#root:has(> .revision-page) { --tt-reading-cap: 1280px; }
+.revision-page { padding-block: .85rem 1.5rem; }
 .revision-page, .revision-days, .revision-stack, .revision-list { display: grid; gap: .85rem; min-width: 0; }
 .revision-days { gap: 1.25rem; }
 .revision-page [hidden] { display: none !important; }

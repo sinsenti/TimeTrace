@@ -21,7 +21,8 @@
 :root[data-appearance="dark"][data-theme="midnight"] :is(.statistics-preview, .statistics-editor) {
   --statistics-primary-fill: #9333ea;
 }
-.statistics-preview { width: 100%; max-width: 1360px; padding-block: 24px 48px; }
+#root:has(> .statistics-preview) { --tt-reading-cap: 1360px; }
+.statistics-preview { width: 100%; padding-block: 24px 48px; }
 .statistics-dashboard-header {
   display: flex;
   flex-wrap: wrap;

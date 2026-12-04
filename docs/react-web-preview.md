@@ -45,13 +45,12 @@ capability exclusions still apply; the shared navigation is not an entitlement t
 raw SQL, or OS-only features.
 
 Use `preview-page-frame` on a top-level content surface to share its responsive horizontal edges,
-including left/right safe areas. Full-width navigation bleeds through the frame. The
-[#170 comparison](https://github.com/sinsenti/TimeTrace/issues/170) uses `preview-centered-content`
-to center capped reading and form surfaces without changing text alignment. Apply it only to the
-interior when navigation is inside the frame. Focus & Goals is the exception: it shares its 1072px
-cap with the desktop header and Timers, keeping full-width navigation on phones. Statistics keeps
-a wider cap for its chart grid.
-Agenda, Calendar and Tasks keep their existing workspace layouts; embedded editors do not opt in.
+including left/right safe areas. The [#170 comparison](https://github.com/sinsenti/TimeTrace/issues/170)
+uses `preview-centered-content` on a reading or form surface and `--tt-reading-cap` on its shared
+parent (the page frame or `#root`). The desktop header, title and Timers follow that content's
+edges without centering its labels. Compact navigation still bleeds through the gutters; Statistics
+keeps its wider chart canvas. Agenda, Calendar and Tasks keep their existing workspace layouts;
+embedded editors do not opt in.
 
 `tests/test_shared_timers_page_gutters_browser.py` checks the ten built pages at 360, 390, 768 and
 1920 pixels, using fresh synthetic SQLite and PostgreSQL. Build React and run the test with

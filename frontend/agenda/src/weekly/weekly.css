@@ -1,13 +1,13 @@
 /* Keep the reading measure inside the shared page frame. */
+.weekly-preview { --tt-reading-cap: 1180px; }
+.weekly-preview:has(> .weekly-reader[data-view="C"]) { --tt-reading-cap: 800px; }
 .weekly-reader {
   font-size: 14px;
   line-height: 1.65;
-  max-width: 1180px;
   margin-block-start: 1rem;
   overflow-wrap: anywhere;
   --weekly-mark: var(--accent);
 }
-.weekly-reader[data-view="C"] { max-width: 800px; }
 /* The regular Weekly Review uses its own dark reading surface. */
 :root[data-appearance="dark"] #root:has(> .weekly-preview) { background: #101219; min-height: 100dvh; }
 :root[data-appearance="dark"] .weekly-reader {

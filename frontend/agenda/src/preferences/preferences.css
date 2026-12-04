@@ -14,8 +14,8 @@
 :root:has(.preferences-page)[data-theme="monokai"] {
   --bg-main: #2d2a2e; --panel: #221f22; --line: #4a474f; --border: #5b5760; --text-main: #fcfcfa;
 }
+.preferences-page { --tt-reading-cap: 1200px; }
 .preferences-workspace {
-  max-width: 1200px;
   margin-block: 1.5rem 2rem;
   font-size: 14px;
   overflow-wrap: anywhere;

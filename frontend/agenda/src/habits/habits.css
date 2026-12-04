@@ -1,8 +1,8 @@
 /* A habit workspace: page actions, weekly strips, then the selected-day editor. */
+#root:has(> .habits-preview) { --tt-reading-cap: 1180px; }
 .habits-preview {
   --habit-divider: var(--line);
   --habit-action: var(--accent);
-  max-width: 1180px;
   padding-block: .85rem 1.25rem;
   overflow-wrap: anywhere;
 }

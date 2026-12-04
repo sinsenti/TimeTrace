@@ -1,12 +1,4 @@
-/* Focus & Goals shares one cap across its header, Timers and settings. */
-.focus-settings-page > :is(.agenda-navigation, .calendar-timers, .focus-settings-content) {
-  max-inline-size: 1072px;
-  margin-inline: auto;
-}
-/* Once the 1072px frame and the two 24px gutters fit, stop the toolbar bleeding out of it. */
-@media (min-width: 1120px) {
-  .focus-settings-page .preview-app-bar { margin-inline: 0; padding-inline: 0; }
-}
+.focus-settings-page { --tt-reading-cap: 1072px; }
 .focus-settings-content {
   margin-block-start: 1.5rem;
   font-size: 14px;
