@@ -166,9 +166,9 @@ function instant(value: string) {
 }
 
 export function ManualRecording({ day, plan, title, slot, onClose, onSaved, journalChanged, createDraftTask,
-  suggestTasksOnOpen = false, fallbackFocus }: Capture & {
+  suggestTasksOnOpen = false, requirePreview = false, fallbackFocus }: Capture & {
   onClose: () => void; onSaved: OnSaved; journalChanged: () => void; createDraftTask?: CreateDraftTask;
-  suggestTasksOnOpen?: boolean; fallbackFocus?: () => HTMLElement | null;
+  suggestTasksOnOpen?: boolean; requirePreview?: boolean; fallbackFocus?: () => HTMLElement | null;
 }) {
   const [context, setContext] = useState(plan);
   const { status: googleStatus, refresh: refreshGoogle } = useGoogle();
@@ -223,7 +223,7 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
       }
       const result = await workApi.previewRecording(draft);
       const approval = { draft, preview: result };
-      if (compact && !needsCalendarRecordingReview(result, reviewPublication)) {
+      if (compact && !requirePreview && !needsCalendarRecordingReview(result, reviewPublication)) {
         await persist(approval, false, false);
       } else {
         setApproved(approval);
@@ -371,7 +371,7 @@ export function ManualRecording({ day, plan, title, slot, onClose, onSaved, jour
     </>}
     <div className={compact ? "work-editor-actions calendar-recording-actions" : "work-editor-actions"}>
       {compact && !approved && <button type="submit" form={draftForm} className="calendar-recording-save"
-        disabled={Boolean(busy) || loadingTags || blocked || (attach && refreshPlan)}>Save work</button>}
+        disabled={Boolean(busy) || loadingTags || blocked || (attach && refreshPlan)}>{requirePreview ? "Preview recording" : "Save work"}</button>}
       {approved && <button type="button" className={compact ? "calendar-recording-save" : undefined} onClick={() => void save()}
         disabled={Boolean(busy) || loadingTags || blocked || (approved.preview.duplicate_warning && !consent)}>
         {approved.preview.plan ? "Save linked recorded work" : "Save recorded work"}
