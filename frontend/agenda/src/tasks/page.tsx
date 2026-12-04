@@ -77,10 +77,7 @@ function MoveDialog({ task, statuses, busy, move, close }: {
 
 export default function TasksPage() {
   const { board, state, refresh } = useBoard();
-  const [context, setContext] = useState(() => {
-    const context = viewContext();
-    return hostedTaskWorkspace ? { ...context, view: context.view === "outline" ? "grouped" as const : context.view, selected: null } : context;
-  });
+  const [context, setContext] = useState(viewContext);
   const [{ filter, warning }, setFilter] = useState(readFilter);
   const [prefWarning, setPrefWarning] = useState("");
   const [modal, setModal] = useState<Modal>();
@@ -119,7 +116,6 @@ export default function TasksPage() {
       const previous = current.current;
       // In-page Back/Forward restores view/search without replacing a live inspector owner.
       const next = { ...viewContext(), selected: previous.selected };
-      if (hostedTaskWorkspace && next.view === "outline") next.view = "grouped";
       if (workspace.current?.().busy && next.view !== previous.view) next.view = previous.view;
       history.replaceState(history.state, "", taskBoardHref(previewRoutes.tasks.preview, next));
       setContext(next);
@@ -243,7 +239,7 @@ export default function TasksPage() {
 
   const filters = <div key="filters" className="tasks-actions tasks-toolbar-filters">
     <label>View<select id="tasks-view" value={context.view} onChange={event => chooseView(event.target.value as View)}>
-      <Options current={context.view} values={hostedTaskWorkspace ? [["kanban", "Kanban"], ["grouped", "Grouped list"]] : [["kanban", "Kanban"], ["grouped", "Grouped list"], ["outline", "Outline"]]} />
+      <Options current={context.view} values={[["kanban", "Kanban"], ["grouped", "Grouped list"], ["outline", "Outline"]]} />
     </select></label>
     <label className="tasks-toolbar-search"><span className="tasks-sr">Search tasks</span><input type="search" value={context.q} placeholder="Search tasks or tags"
       onChange={event => navigate({ ...context, q: event.target.value }, "replaceState")} /></label>
