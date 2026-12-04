@@ -58,7 +58,9 @@ With the disposable setup and built bundle below, run
 `TIMETRACE_TASK_BROWSER=1 uv run --with playwright python -P -m pytest -q tests/test_hosted_review_handoffs_browser.py`.
 This pairs desktop and phone-width Chromium against both SQLite and PostgreSQL. It checks full
 IDs and exact reads against synthetic crossing-midnight work and uncertain history, including a
-hosted browser whose device zone disagrees with the saved reporting zone.
+hosted browser whose device zone disagrees with the saved reporting zone. Submillisecond history
+that appears in the Agenda day retains its exact link; only a point exactly at midnight gets the
+day-only fallback.
 
 ## Forward migration and integration order
 

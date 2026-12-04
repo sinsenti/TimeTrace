@@ -79,9 +79,10 @@ function History({ stats }: { stats: Stats }) {
       const parsed = row.start_time ? new Date(row.start_time) : null;
       const start = parsed && Number.isFinite(+parsed) ? parsed : null;
       const parts = start && Object.fromEntries(clock.formatToParts(start).map(({ type, value }) => [type, value]));
-      // Agenda's overlap cohort excludes a zero-length import exactly at the start of the day.
+      // Agenda excludes points exactly at midnight, not positive intervals or points just after it.
+      // Task stats serialize both endpoints as UTC ISO strings; compare before Date truncates microseconds.
       const isMidnightPoint = parts && parts.hour === "00" && parts.minute === "00" && parts.second === "00" &&
-        start.getMilliseconds() === 0 && Date.parse(row.end_time ?? "") === +start;
+        row.start_time === row.end_time && !/\.\d*[1-9]/.test(row.start_time ?? "");
       const href = parts && pageHref(previewRoutes.agenda.preview, {
         date: `${parts.year.padStart(4, "0")}-${parts.month}-${parts.day}`, ...(!isMidnightPoint && { entry: row.id }),
       });

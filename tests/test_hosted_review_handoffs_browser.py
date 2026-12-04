@@ -223,3 +223,44 @@ def test_task_history_opens_exact_entries_or_the_start_day(workspace, width):
         assert get_json(page, work_url) == work_before
         assert get_json(page, legacy_url) == legacy_before
         assert writes == []
+
+
+def test_task_history_preserves_selectable_submillisecond_entries(workspace):
+    expect = pytest.importorskip("playwright.sync_api").expect
+    hosted, engine, launch = workspace
+    day = "2025-01-03"
+    midnight = datetime(2025, 1, 3, 5)
+    later = midnight.replace(microsecond=700)
+    with launch(width=1440, timezone_id=ZONE) as (page, origin, _restart):
+        page.set_default_timeout(5000)
+        if hosted:
+            set_reporting_zone(page, origin)
+        with Session(engine) as db:
+            task = Task(title="Synthetic precision witness")
+            db.add(task)
+            db.flush()
+            entries = [
+                HistoryRow(task_id=task.id, notes=note, start_time=start, end_time=later, duration_seconds=0)
+                for note, start in (("Midnight 700µs interval", midnight), ("Point 700µs after midnight", later))
+            ]
+            db.add_all(entries)
+            db.flush()
+            task_id = task.id
+            saved = {row.id: row.notes for row in entries}
+            db.commit()
+        # The same public Agenda window shows both entries, not just an exact-GET fallback.
+        window = origin + "/agenda?start=2025-01-03T05:00:00Z&end=2025-01-04T05:00:00Z"
+        before = {row["id"]: row for row in get_json(page, window)["items"]}
+        assert before.keys() == saved.keys()
+        writes = observe_read_only(page.context, origin)
+        page.goto(origin + f"/task-detail-preview?task={task_id}")
+        history = page.get_by_role("region", name="Own session history", exact=True)
+        for saved_id, note in saved.items():
+            row = history.get_by_role("listitem").filter(has_text=note)
+            agenda = open_handoff(
+                page, row.get_by_role("link"), "/agenda-preview", {"date": [day], "entry": [saved_id]}
+            )
+            expect(agenda.locator("#entry-details")).to_contain_text(note)
+            agenda.close()
+        assert {row["id"]: row for row in get_json(page, window)["items"]} == before
+        assert writes == []
