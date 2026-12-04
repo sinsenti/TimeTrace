@@ -78,11 +78,10 @@ remaining gaps below.
 
 ## Remaining Calendar parity gaps — not accepted omissions
 
-Calendar grid drag/resize/drop-to-unschedule and Vim editing remain missing from
-the hosted adapter. Plan session, Schedule and exact-entry Edit/Remove are working alternatives,
-not completion of those gesture gaps. None of those gesture differences is a parity pass,
-an accepted omission or waived by the bounded shell repair. Physical touch, other engines and
-whole-app acceptance remain unproved.
+[Native grid move and resize](research/hosted-recurring-plans.md#native-calendar-move-and-resize-173)
+are covered by #173. Drop-to-unschedule and Vim editing remain missing from the hosted adapter.
+Plan session, Schedule and exact-entry Edit/Remove do not substitute for those remaining gestures.
+Physical touch, other engines and whole-app acceptance remain unproved.
 
 Google, Assistant, raw SQL and OS idle behavior remain unavailable. Local Timer-strip
 Focus/assignment extras are still excluded individually; this repair does not activate them.

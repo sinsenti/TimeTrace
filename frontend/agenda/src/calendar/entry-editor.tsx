@@ -10,8 +10,8 @@ import { deleteLegacy, legacyRecurring, requiresCalendarWriteReview, updateLegac
 
 import type { ProposedTime } from "./entry-gesture";
 import { CalendarTagsField, CalendarTimeControls, submitCalendarDraft } from "./draft-fields";
+import type { WriteReview } from "./review-attempt";
 
-export type WriteReview = { row: EditableEntry; attempt: string; message: string };
 type Failed = (review: WriteReview) => void;
 
 function ScopeUnavailable({ failed, retry }: { failed: boolean; retry: () => void }) {

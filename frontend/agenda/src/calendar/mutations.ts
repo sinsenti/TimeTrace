@@ -1,4 +1,5 @@
 import type { components } from "../api.generated";
+import { hostedNativePlanning } from "../hosted-workspace";
 import { PlanRequestError, readPlan, unconfirmed, updatePlan, type Plan } from "../plan-api";
 import { client } from "../reads";
 import type { CalendarEntry } from "./data";
@@ -44,7 +45,13 @@ export async function legacyRecurring(task: string, signal: AbortSignal) {
 
 export async function updateSchedule(row: Plan, from: string, to: string, scope: EditScope) {
   const saved = await updatePlan(row, from, to, scope);
+  // The local daemon lets Google-origin originals follow the current schedule, even after detachment.
+  const unexpectedOriginal = hostedNativePlanning &&
+    (saved.original_start !== row.original_start || saved.original_end !== row.original_end);
   if ((row.is_virtual && occurrenceIdentity(saved) !== row.id) ||
+      (!row.is_virtual && saved.revision !== row.revision + 1) ||
+      saved.series_task_id !== row.series_task_id || saved.occurrence_start !== row.occurrence_start ||
+      unexpectedOriginal ||
       Date.parse(saved.start_time) !== Date.parse(from) || Date.parse(saved.end_time) !== Date.parse(to)) {
     throw Error("Schedule acknowledgement did not match the exact edit.");
   }
