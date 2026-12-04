@@ -18,7 +18,7 @@ from test_postgres_spike import pg_engine as pg_engine
 
 
 @contextmanager
-def sqlite_agenda_browser(tmp_path, width):
+def sqlite_agenda_browser(tmp_path, width, *, timezone_id="UTC", has_touch=False):
     from playwright.sync_api import sync_playwright
 
     with socket.socket() as listener:
@@ -31,7 +31,7 @@ def sqlite_agenda_browser(tmp_path, width):
         "TIMETRACE_IDLE_DETECTION_ENABLED": "false",
         "TIMETRACE_NATIVE_NOTIFICATIONS_ENABLED": "false",
         "LANGSMITH_TRACING": "false",
-        "TZ": "UTC",
+        "TZ": timezone_id,
     }
     env.pop("TIMETRACE_HOSTED_DATABASE_URL", None)
     script = (
@@ -67,7 +67,9 @@ def sqlite_agenda_browser(tmp_path, width):
                 browser = pw.chromium.launch(
                     executable_path=os.getenv("TIMETRACE_TEST_CHROME", "/opt/google/chrome/chrome")
                 )
-                context = browser.new_context(timezone_id="UTC", viewport={"width": width, "height": 1000})
+                context = browser.new_context(
+                    timezone_id=timezone_id, viewport={"width": width, "height": 1000}, has_touch=has_touch
+                )
                 context.add_init_script("""localStorage.setItem('timetrace_user_settings',
                     JSON.stringify({idleDetectorEnabled:false}));""")
                 page = context.new_page()
@@ -273,7 +275,6 @@ def test_existing_agenda_hierarchy_and_supported_controls(request, tmp_path, bac
                         "/google/",
                         "/idle/",
                         "/recorded-work-progress",
-                        "/history-export/",
                         "/unassigned-work",
                     )
                 )

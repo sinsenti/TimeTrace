@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from fastapi.responses import PlainTextResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlmodel import Session as DBSession
 
+from timetrace.core.exceptions import ValidationError
 from timetrace.core.history_export import HistoryExportRequest
 from timetrace.db.session import get_session
 from timetrace.interfaces.api.schemas import (
@@ -18,10 +20,22 @@ from timetrace.services import AnalyticsService, QueryService, SqlQueryService
 
 router = APIRouter(tags=["Analytics & Markdown Agenda"])
 
+# Leave headroom under the hosted 4.5 MB response limit. The envelope includes rows,
+# two artifacts, and JSON escaping; the raw artifact byte cap cannot bound it.
+_HOSTED_HISTORY_RESPONSE_LIMIT = 4_000_000
+
 
 @router.post("/api/agenda/history-export/preview")
 def preview_history_export(request: HistoryExportRequest, db: DBSession = Depends(get_session)):
     return AnalyticsService(db).preview_history_export(request)
+
+
+def preview_hosted_history_export(request: HistoryExportRequest, db: DBSession = Depends(get_session)):
+    payload = AnalyticsService(db).preview_history_export(request)
+    response = JSONResponse(jsonable_encoder(payload))
+    if len(response.body) > _HOSTED_HISTORY_RESPONSE_LIMIT:
+        raise ValidationError("History export exceeds the hosted response limit; narrow dates or filters.")
+    return response
 
 
 @router.get("/analytics/summary")

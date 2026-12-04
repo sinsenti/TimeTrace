@@ -27,8 +27,9 @@ not Preview deployment, Production acceptance, personal-data import, or a new we
   projections; task/habit definitions remain unfiltered. Existing minute-rounded Markdown is not a
   lossless backup. Download bytes equal the exact displayed generated preview.
 - Hosted Weekly links identify Calendar as the Markdown destination. Optional saved-work batch
-  assignment and Agenda saved-history export are not enabled by this slice; neither are their
-  unsupported presenters mounted. #154 Google/Assistant/raw SQL/daemon exclusions remain intact.
+  assignment is not enabled. [#181](../hosted-history-export-181.md) separately restores Agenda's
+  saved-history export; it is not the Weekly Review or Calendar Markdown selection. #154
+  Google/Assistant/raw SQL/daemon exclusions remain intact.
 
 ## Reproduction and bounded evidence
 

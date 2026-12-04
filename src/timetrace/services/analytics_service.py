@@ -3,12 +3,13 @@ from typing import Any
 
 from sqlmodel import Session, select
 
+from timetrace.core.history_export import HistoryExportRequest
 from timetrace.core.ids import short_id
 from timetrace.core.parser import export_sessions_to_markdown, parse_markdown_to_sessions
 from timetrace.core.query_spec import AnalyticsQuery, Dimension, Measure, QuerySource, SortKey
 from timetrace.db.models import Habit, HabitLog, Task
 from timetrace.db.models import Session as SessionModel
-from timetrace.db.session import sqlite_read_snapshot
+from timetrace.db.session import planning_read_snapshot, sqlite_read_snapshot
 from timetrace.interfaces.api.schemas import QueryContextRequest
 from timetrace.interfaces.api.utils import ensure_utc
 from timetrace.services.query_service import QueryService
@@ -45,7 +46,7 @@ class AnalyticsService:
             for row in result.rows
         ]
 
-    def preview_history_export(self, request) -> dict:
+    def preview_history_export(self, request: HistoryExportRequest) -> dict:
         """Freeze bounded evidence and both artifacts in one read snapshot, without writes."""
         from uuid import UUID
         from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -53,12 +54,13 @@ class AnalyticsService:
         from timetrace.core.exceptions import ValidationError
         from timetrace.core.history_report import render_history
         from timetrace.core.query_compiler import QueryContext
-        from timetrace.core.timezones import daemon_timezone_name
+        from timetrace.core.timezones import daemon_timezone_name, reporting_timezone
 
         if not 0 <= (request.end_date - request.start_date).days < 400:
             raise ValidationError("Choose between 1 and 400 local start days.")
+        hosted = self.db.get_bind().dialect.name == "postgresql"
         try:
-            ZoneInfo(request.timezone)
+            requested_zone = reporting_timezone(request.timezone) if hosted else ZoneInfo(request.timezone)
             for identifier in [*request.selected_ids, *([request.task_id] if request.task_id is not None else [])]:
                 UUID(identifier)
         except (ValueError, ZoneInfoNotFoundError) as error:
@@ -67,15 +69,19 @@ class AnalyticsService:
             raise ValidationError("Filtered mode cannot include selected IDs.")
         if request.taskless and request.task_id:
             raise ValidationError("Task and taskless filters cannot be combined.")
-        zone_name = daemon_timezone_name()
         warnings = []
-        try:
-            zone = ZoneInfo(zone_name)
-        except ZoneInfoNotFoundError, ValueError:
-            warnings.append(f"Daemon timezone {zone_name!r} is unavailable; effective fallback is UTC.")
-            zone_name, zone = "UTC", ZoneInfo("UTC")
-        if zone_name != request.timezone:
-            warnings.append(f"Requested {request.timezone}; effective daemon zone is {zone_name}.")
+        if hosted:
+            # Hosted Agenda dates are the browser's local days, not the server's days.
+            zone_name, zone = request.timezone, requested_zone
+        else:
+            zone_name = daemon_timezone_name()
+            try:
+                zone = ZoneInfo(zone_name)
+            except ZoneInfoNotFoundError, ValueError:
+                warnings.append(f"Daemon timezone {zone_name!r} is unavailable; effective fallback is UTC.")
+                zone_name, zone = "UTC", ZoneInfo("UTC")
+            if zone_name != request.timezone:
+                warnings.append(f"Requested {request.timezone}; effective daemon zone is {zone_name}.")
         try:
             start = datetime.combine(request.start_date, datetime.min.time(), zone).astimezone(UTC).replace(tzinfo=None)
             end = (
@@ -86,7 +92,7 @@ class AnalyticsService:
         except (OverflowError, ValueError) as error:
             raise ValidationError("Local date bounds cannot be represented in the effective timezone.") from error
         measurement = datetime.now(UTC)
-        with sqlite_read_snapshot(self.db) as reader:
+        with planning_read_snapshot(self.db) as reader:
             statement = (
                 select(SessionModel, Task)
                 .join(Task, Task.id == SessionModel.task_id, isouter=True)
@@ -105,7 +111,12 @@ class AnalyticsService:
 
                 from sqlalchemy import text
 
-                statement = statement.where(text("session.id IN (SELECT value FROM json_each(:selected_ids))"))
+                membership = (
+                    "session.id IN (SELECT jsonb_array_elements_text(CAST(:selected_ids AS jsonb)))"
+                    if hosted
+                    else "session.id IN (SELECT value FROM json_each(:selected_ids))"
+                )
+                statement = statement.where(text(membership))
                 candidates = reader.exec(statement, params={"selected_ids": json.dumps(request.selected_ids)}).all()
             else:
                 candidates = reader.exec(statement).all()

@@ -321,7 +321,9 @@ at 390px; this is width emulation, not a physical-device check.
 - **Export saved history** opens the same export workflow as current Agenda, initialized with the
   selected day and history filters. It reads bounded whole saved intervals by local **start day**,
   not the overlap ledger. Exact selection, legacy opt-in, Markdown/CSV, and immutable preview bytes
-  retain their existing semantics. History filters are never encoded in a navigation URL.
+  retain their existing semantics. History filters are never encoded in a navigation URL. Hosted
+  Agenda uses the browser's IANA zone for the same selected local days; SQLite retains its daemon
+  zone and warns on a mismatch. See [hosted saved-history qualification](hosted-history-export-181.md).
 
 For the ledger browser probe, use a scratch daemon on **18198** with a private, disposable
 `react-design-review/<fixture>/daemon/scratch.db` and the same time zone as the browser. `probeReactAgendaLedger('2000-11-15')` from `tests/browser_react_agenda_ledger.js`
