@@ -351,6 +351,32 @@ Full Python/JS suites, physical devices/accessibility, private Preview/auth/deni
 Neon, import/restore/rollback and owner acceptance were **not run** for #149. This is local slice
 qualification, not completion of #138/#155–158 or approval for Production/personal-data cutover.
 
+## Exact Task Details editing (#179)
+
+Calendar Planning **Edit** opens the existing Task Details properties for the full task ID and
+retains the Calendar return context. Standalone Details and the retained inspector share the same
+editor. Hosted editing is available only with the task-management capability. The exact task,
+status options and hierarchy must agree on the #140 workspace ETag; accounting and review reads
+are display data, not a basis for a task write. Task changes, parent/subtask actions, deletion and
+explicit schedule clearing use the existing hosted guarded endpoints. Completion clears use the
+revision from the status acknowledgment, never from a later refresh. Native plans and recorded
+work remain protected. Hosted title scheduling and the session-review requirement control remain
+unavailable; Outline navigation is unchanged.
+
+A stale rejection leaves the draft in place. Refresh only reads; if saved and draft edits overlap,
+compare the saved values before keeping or discarding the draft. An unconfirmed write pauses new
+actions until the user checks the saved task and explicitly allows new actions. A matching readback
+becomes the saved baseline, not a durable operation receipt or evidence of which client wrote it.
+Readback cannot recover a lost completion prompt and never replays a write. The SQLite editor
+retains its local scheduling, review and write contract.
+
+The opt-in built Chromium checks are in `tests/test_hosted_task_detail_179_browser.py`. They cover
+Calendar handoff at desktop and phone widths, saved properties and parent after replacement-server
+readback, stale conflict, typing during an acknowledged save, lost acknowledgment plus failed and
+successful recovery reads, protected completion/deletion, and a SQLite task edit with an independent
+review draft. These are local
+synthetic checks, not whole-app #156 qualification or Preview acceptance.
+
 ## Full-app acceptance before release
 
 | Area | Hosted acceptance still required |

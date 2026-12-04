@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { useActivityPins } from "../activity-pins";
+import { hostedTaskWorkspace } from "../hosted-workspace";
 import { usePlanDepartureGuard } from "../plan-shared";
 import { displayTaskDue, parseTaskDue } from "../task-due";
 import type { Status, Task, TaskUpdate } from "./data";
@@ -10,10 +11,16 @@ const fields = (task: Task) => ({
   category: task.category, priority: task.priority, estimated_minutes: task.estimated_minutes?.toString() ?? "",
   assigned_date: task.assigned_date ?? "", due_date: displayTaskDue(task.due_date), attachments: task.attachments ?? "",
   is_recurring: task.is_recurring, recurrence_rule: task.recurrence_rule ?? (task.recurrence_rrule ? "custom" : "daily"),
-  color: task.color, requires_session_review: task.requires_session_review,
+  color: task.color, requires_session_review: task.requires_session_review, parent_id: task.parent_id ?? "",
 });
 type Fields = ReturnType<typeof fields>;
 const keys = (value: Fields) => Object.keys(value) as (keyof Fields)[];
+const fieldLabels: Record<keyof Fields, string> = {
+  title: "Task title", tags: "Tags", description: "Description", status: "Status", category: "Category",
+  priority: "Priority", estimated_minutes: "Estimate (minutes)", assigned_date: "Target day", due_date: "Due day",
+  attachments: "Attachments / links", is_recurring: "Recurring task", recurrence_rule: "Recurrence frequency",
+  color: "Task color", requires_session_review: "Require session review", parent_id: "Parent task",
+};
 
 function parseDate(value: string) {
   value = value.trim();
@@ -51,6 +58,7 @@ function payload(draft: Fields, baseline: Fields): TaskUpdate {
     if (changed(key)) Object.assign(body, { [key]: draft[key] });
   }
   if (changed("title")) body.title = draft.title.trim();
+  if (changed("parent_id")) body.parent_id = draft.parent_id || null;
   if (!draft.title.trim()) throw Error("Task title is required.");
   if (changed("estimated_minutes")) body.estimated_minutes = parseDuration(draft.estimated_minutes);
   if (changed("assigned_date")) body.assigned_date = parseDate(draft.assigned_date);
@@ -72,29 +80,41 @@ function DateField({ label, value, change }: { label: string; value: string; cha
   </div>;
 }
 
-export function Properties({ task, statuses, blocked, submit, onDirty }: {
-  task: Task; statuses: Status[]; blocked: boolean; onDirty?: (dirty: boolean) => void;
+export function Properties({ task, statuses, parentChoices, blocked, checking, submit, onDirty }: {
+  task: Task; statuses: Status[]; parentChoices?: readonly Pick<Task, "id" | "title">[]; blocked: boolean;
+  checking: boolean; onDirty?: (dirty: boolean) => void;
   submit: (body: TaskUpdate, launcher: HTMLButtonElement | null) => Promise<Task | undefined>;
 }) {
-  const [baseline, setBaseline] = useState(() => fields(task));
-  const [draft, setDraft] = useState(baseline);
-  const checkpoint = useRef(baseline);
+  const [{ baseline, draft, conflicts }, setFields] = useState(() => {
+    const baseline = fields(task);
+    return { baseline, draft: baseline, conflicts: [] as (keyof Fields)[] };
+  });
   const [error, setError] = useState("");
+  const [scopeConfirmation, setScopeConfirmation] = useState("");
+  const scope = hostedTaskWorkspace && task.recurrence_rrule &&
+    (draft.is_recurring !== baseline.is_recurring || (draft.is_recurring && draft.recurrence_rule !== baseline.recurrence_rule))
+    ? JSON.stringify([task.workspaceRevision, draft.is_recurring, draft.recurrence_rule]) : "";
+  const needsScope = Boolean(scope && scope !== scopeConfirmation);
   const pins = useActivityPins();
   const pinned = pins.ids.includes(task.id);
   const dirty = keys(draft).some(key => draft[key] !== baseline[key]);
+  const review = (checking ? keys(draft) : conflicts).filter(key => draft[key] !== baseline[key]);
   usePlanDepartureGuard(dirty);
   useLayoutEffect(() => { onDirty?.(dirty); }, [dirty, onDirty]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const next = fields(task);
-    const prior = checkpoint.current;
-    checkpoint.current = next;
-    setDraft(value => reconcile(value, prior, next));
-    setBaseline(next);
+    setFields(previous => ({
+      baseline: next,
+      draft: reconcile(previous.draft, previous.baseline, next),
+      // A newer revision never silently authorizes overwriting overlapping edits.
+      conflicts: hostedTaskWorkspace ? keys(next).filter(key => previous.conflicts.includes(key) ||
+        (previous.draft[key] !== previous.baseline[key] && previous.baseline[key] !== next[key] && previous.draft[key] !== next[key])) : [],
+    }));
   }, [task]);
 
   function change<K extends keyof Fields>(key: K, value: Fields[K]) {
-    setDraft(d => ({ ...d, [key]: value }));
+    if (key === "is_recurring" || key === "recurrence_rule") setScopeConfirmation("");
+    setFields(previous => ({ ...previous, draft: { ...previous.draft, [key]: value } }));
   }
   function text(key: "title" | "tags" | "estimated_minutes" | "attachments" | "color", label: string) {
     return <label>{label}<input value={draft[key]} onChange={e => change(key, e.target.value)} /></label>;
@@ -108,7 +128,7 @@ export function Properties({ task, statuses, blocked, submit, onDirty }: {
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (blocked || !dirty) return;
+    if (blocked || !dirty || review.length || needsScope) return;
     const launcher = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     setError("");
     let body: TaskUpdate;
@@ -117,9 +137,7 @@ export function Properties({ task, statuses, blocked, submit, onDirty }: {
     const saved = await submit(body, launcher);
     if (!saved) return;
     const next = fields(saved);
-    checkpoint.current = next;
-    setDraft(value => reconcile(value, draft, next));
-    setBaseline(next);
+    setFields(previous => ({ baseline: next, draft: reconcile(previous.draft, draft, next), conflicts: [] }));
   }
 
   return <section className="panel td-panel td-properties" aria-labelledby="task-properties">
@@ -132,6 +150,11 @@ export function Properties({ task, statuses, blocked, submit, onDirty }: {
       <div className="td-fields">
         {text("title", "Task title (quick syntax supported)")}
         {text("tags", "Tags")}
+        {parentChoices && <label>Parent task<select value={draft.parent_id} onChange={e => change("parent_id", e.target.value)}>
+          <option value="">No parent</option>
+          {draft.parent_id && !parentChoices.some(row => row.id === draft.parent_id) && <option value={draft.parent_id}>Unavailable task · {draft.parent_id.slice(-8)}</option>}
+          {parentChoices.filter(row => row.id !== task.id).map(row => <option key={row.id} value={row.id}>{row.title} · {row.id.slice(-8)}</option>)}
+        </select></label>}
         <label className="td-wide">Description<textarea rows={3} value={draft.description} onChange={e => change("description", e.target.value)} /></label>
         <div className="td-wide td-core-fields">
           {select("status", "Status", statuses.length ? statuses.map(item => item.name) : ["To Do", "Ongoing", "Scheduled", "Done", "Backlog"])}
@@ -148,14 +171,26 @@ export function Properties({ task, statuses, blocked, submit, onDirty }: {
             onChange={e => change("color", e.target.value)} /></label>
           <button type="button" disabled={draft.color === "auto"} onClick={() => change("color", "auto")}>Use automatic color</button>
         </div>
-        <label className="td-check"><input type="checkbox" checked={draft.requires_session_review} onChange={e => change("requires_session_review", e.target.checked)} />Require session review</label>
+        {!hostedTaskWorkspace && <label className="td-check"><input type="checkbox" checked={draft.requires_session_review} onChange={e => change("requires_session_review", e.target.checked)} />Require session review</label>}
         <label className="td-check"><input type="checkbox" checked={draft.is_recurring} onChange={e => change("is_recurring", e.target.checked)} />Recurring task</label>
         {draft.is_recurring && select("recurrence_rule", "Recurrence frequency", [...presets, ...(baseline.recurrence_rule === "custom" ? ["custom"] : [])])}
       </div>
       {task.is_recurring && <p className="td-note">Saved rule: {task.recurrence_rrule ?? "None"} · {task.recurrence_timezone ?? "No timezone"}{task.recurrence_duration_minutes != null && ` · ${task.recurrence_duration_minutes} min per occurrence`}</p>}
+      {scope && <>
+        <p>Only future projections change. Moved and skipped anchors, original plans, explicit work links and recorded history are kept.</p>
+        <label className="td-check"><input type="checkbox" checked={!needsScope}
+          onChange={event => setScopeConfirmation(event.target.checked ? scope : "")} />Apply to future projections only</label>
+      </>}
+      {review.length > 0 && <div role="status" className="td-note">
+        <p>{checking ? "Current saved values for your remaining draft edits:" : "These saved fields changed while you were editing. Compare them with your draft before saving."}</p>
+        <ul>{review.map(key => <li key={key}>{fieldLabels[key]}: <strong>{key === "parent_id" && baseline.parent_id
+          ? parentChoices?.find(row => row.id === baseline.parent_id)?.title ?? baseline.parent_id
+          : String(baseline[key] === "" ? "(empty)" : baseline[key])}</strong></li>)}</ul>
+        {!checking && <button type="button" disabled={blocked} onClick={() => setFields(previous => ({ ...previous, conflicts: [] }))}>Keep my edits</button>}
+      </div>}
       <div className="td-actions td-property-actions">
-        <button type="submit" className="td-primary" disabled={blocked || !dirty}>Save task changes</button>
-        <button type="button" disabled={blocked || !dirty} onClick={() => { setDraft(baseline); setError(""); }}>Cancel property edits</button>
+        <button type="submit" className="td-primary" disabled={blocked || !dirty || Boolean(review.length) || needsScope}>Save task changes</button>
+        <button type="button" disabled={blocked || !dirty} onClick={() => { setFields({ baseline, draft: baseline, conflicts: [] }); setScopeConfirmation(""); setError(""); }}>Cancel property edits</button>
         <button type="button" disabled={!pins.readable} onClick={() => pins.change(task.id, !pinned)}>{pinned ? "Unpin task" : "Pin task"}</button>
       </div>
       {pins.failure && <p role="alert">Could not change this browser’s task pins.</p>}

@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type RefObject } from "react";
-import { hostedNativePlanning } from "../hosted-workspace";
+import { hostedNativePlanning, taskManagementAvailable } from "../hosted-workspace";
 import { Draggable } from "@fullcalendar/interaction";
 import { PlanPublicationNotice } from "../google/plan-notice";
 import { useGoogle } from "../google/state";
@@ -507,8 +507,9 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
           {task.priority !== "-" && <span className="calendar-task-chip">{task.priority}</span>}
           <button type="button" aria-label={`Schedule ${task.title}`} data-calendar-schedule disabled={!fresh || (hostedNativePlanning && (task.is_recurring || !!task.recurrence_rrule || !!task.recurrence_rule))}
             onClick={event => choose(task, event.currentTarget)}>Schedule</button>
-          {hostedNativePlanning ? <a className="calendar-task-edit" href={taskDetailHref(task.id, returnTo)} aria-label={`Edit ${task.title}`}>Edit</a>
-            : <button type="button" aria-label={`Edit ${task.title}`} disabled={!fresh} onClick={event => editTask(task.id, event.currentTarget)}>Edit</button>}
+          {taskManagementAvailable && (hostedNativePlanning
+            ? <a className="calendar-task-edit" href={`${taskDetailHref(task.id, returnTo)}#task-properties`} aria-label={`Edit ${task.title}`}>Edit</a>
+            : <button type="button" aria-label={`Edit ${task.title}`} disabled={!fresh} onClick={event => editTask(task.id, event.currentTarget)}>Edit</button>)}
           {hostedNativePlanning && (task.is_recurring || task.recurrence_rrule || task.recurrence_rule) && <span className="calendar-task-caption">Edit recurring occurrences in the schedule; new standalone slots for recurring tasks are unavailable.</span>}
         </div>
       </li>;
