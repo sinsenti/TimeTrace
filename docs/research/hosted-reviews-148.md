@@ -44,6 +44,22 @@ Runtime privileges, in addition to #139's SELECT/read and task INSERT privileges
 `INSERT, UPDATE` on `taskreview` and `dayreview`; `INSERT, UPDATE, DELETE` on `ratingdefinition`
 and `ratingentry`. No task UPDATE/DELETE, work/plan write, DDL or migration credentials are needed.
 
+## Read-only handoffs on the integrated workspace (#178)
+
+The native-planning workspace restores Revision Day’s **Open in Calendar** link with the
+selected date and activity/task filter. In Task details, history links use the saved reporting
+timezone and the full session ID for recorded work and uncertain legacy history. A zero-length
+import at local midnight links to the Agenda day without selecting an entry. SQLite continues
+to use the browser timezone. Links open in a new tab; traversal, Back and reload submit no edits.
+The destination pages' existing time-display and write policies are unchanged. Session Review
+and legacy session writers are still unavailable on hosted.
+
+With the disposable setup and built bundle below, run
+`TIMETRACE_TASK_BROWSER=1 uv run --with playwright python -P -m pytest -q tests/test_hosted_review_handoffs_browser.py`.
+This pairs desktop and phone-width Chromium against both SQLite and PostgreSQL. It checks full
+IDs and exact reads against synthetic crossing-midnight work and uncertain history, including a
+hosted browser whose device zone disagrees with the saved reporting zone.
+
 ## Forward migration and integration order
 
 `0001_hosted_timer_slice` → frozen `0002_hosted_workspace_reads` → `0003_hosted_reviews_148`.
