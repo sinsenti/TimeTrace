@@ -14,6 +14,10 @@ Plans, projections and live timers are not saved history. Opted-in uncertain leg
 labeled and contribute no recorded duration. Text escaping and immutable preview/download bytes
 use the same encoder on both stores. Stale IDs, over 400 days, over 10,000 candidates, more than
 2,000 eligible rows or selected IDs, and over 4 MiB of combined artifacts are refused, not clipped.
+Hosted also caps the actual serialized JSON response at 4,000,000 bytes, below the 4.5 MB Preview
+transport ceiling. Rows repeat evidence from both artifacts, and JSON escaping can add bytes.
+When this cap is exceeded, the request returns a no-store 400 with instructions to narrow dates or
+filters, not partial artifacts. SQLite retains the original raw-artifact cap and bytes.
 
 ## Local verification
 
@@ -31,5 +35,8 @@ launcher was disabled. The paired probe uses 1440px desktop and 390px touch Chro
 browser over the spring DST boundary (hosted process in UTC). It checks exact filtered and selected
 UUIDs, independent overlap totals, safe CSV/Markdown contents, whole overnight rows, legacy opt-in,
 empty selection/results, stale selection and immutable downloaded bytes, and explicit refusal with
-Download disabled. The HTTP probes exercise the candidate/byte bounds and packaged access boundary.
-This is isolated synthetic verification, not #157's private Preview or physical-device evidence.
+Download disabled. The packaged ASGI regression observed HTTP 200 with 6,440,882 escaped JSON
+bytes and 4,680,883 multibyte JSON bytes before the hosted response cap. Both now refuse without
+artifacts; a smaller exact selection of the same rows still succeeds with unchanged CSV/Markdown.
+The hosted and daemon OpenAPI documents compare byte-for-byte before and after the cap. This is
+isolated synthetic verification, not #157's private Preview or physical-device evidence.

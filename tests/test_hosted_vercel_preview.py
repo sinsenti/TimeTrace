@@ -1,7 +1,9 @@
+import csv
+import io
 import shutil
 import subprocess
 import sys
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from runpy import run_path
 from unittest.mock import Mock
@@ -10,11 +12,14 @@ from zoneinfo import ZoneInfo
 import pytest
 from certifi import where
 from fastapi.testclient import TestClient
+from sqlmodel import Session
+from test_hosted_native_plans import plan_runtime_url as plan_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
 
 import timetrace.hosted_preview as entrypoint
 from timetrace.db.hosted import hosted_engine, neon_preview_direct_url
 from timetrace.db.hosted_migrate import migrate_hosted
+from timetrace.db.models import Session as SavedSession
 from timetrace.hosted import create_hosted_app
 from timetrace.preview_seed import _seed_postgres
 
@@ -269,6 +274,56 @@ def test_full_preview_waits_for_explicit_starters_and_never_resurrects_deleted_b
     with opening() as client:
         assert client.get("/health").status_code == 200
         assert client.get("/api/dashboards").json() == []
+
+
+@pytest.mark.usefixtures("full_preview_settings")
+@pytest.mark.parametrize("prefix", ["\\" * 3400, "🧪" * 1600], ids=["escaping", "multibyte"])
+def test_packaged_history_export_bounds_serialized_json_and_keeps_exact_selection(
+    pg_engine, plan_runtime_url, assets, monkeypatch, prefix
+):
+    _seed_postgres(pg_engine.url, date(2000, 4, 2), ZoneInfo("UTC"))
+    # Both raw artifact pairs are below 4 MiB; JSON escapes and repeats notes, encoded as UTF-8.
+    note = prefix + 'é🧪\n"' * 40
+    with Session(pg_engine) as db, db.begin():
+        start = datetime(2001, 1, 2, 1)
+        rows = [
+            SavedSession(
+                start_time=start + timedelta(minutes=i),
+                end_time=start + timedelta(minutes=i + 1),
+                kind="recorded_work",
+                provenance="manual",
+                notes=note,
+                duration_seconds=60,
+            )
+            for i in range(220)
+        ]
+        db.add_all(rows)
+        first_id = rows[0].id
+    monkeypatch.setattr("timetrace.hosted.hosted_engine", lambda _url: hosted_engine(plan_runtime_url))
+    app = run_path(str(assets.parent / "git_app.py"))["app"]
+    path = "/api/agenda/history-export/preview"
+    scope = {"start_date": "2001-01-02", "end_date": "2001-01-02", "timezone": "UTC", "mode": "filtered"}
+    headers = {"origin": ORIGIN, "sec-fetch-site": "same-origin"}
+    with TestClient(app, base_url=ORIGIN) as client:
+        refused = client.post(path, headers=headers, json=scope)
+        assert refused.status_code == 400, (
+            f"unexpected {refused.status_code} with {len(refused.content):,} wire bytes / {len(refused.text):,} chars"
+        )
+        assert refused.headers["cache-control"] == "no-store"
+        assert set(refused.json()) == {"detail"}
+        assert "response limit" in refused.json()["detail"]
+        assert "narrow dates or filters" in refused.json()["detail"]
+        selected = client.post(path, headers=headers, json={**scope, "mode": "selected", "selected_ids": [first_id]})
+        assert selected.status_code == 200
+        assert selected.headers["cache-control"] == "no-store"
+        assert int(selected.headers["content-length"]) == len(selected.content) < 4_000_000
+        assert len(selected.content) > len(selected.text)  # Actual UTF-8 bytes, not character count.
+        body = selected.json()
+        assert [row["id"] for row in body["rows"]] == [first_id]
+        assert body["rows"][0]["note"] == note
+        assert [row["note"] for row in csv.DictReader(io.StringIO(body["csv"]["content"]))] == [note]
+        assert "é🧪&#10;&quot;" in body["markdown"]["content"]
+        assert all(len(body[k]["content"].encode()) == body[k]["byte_count"] for k in ("csv", "markdown"))
 
 
 def test_full_preview_allows_same_origin_bodyless_delete_without_loosening_writes(pg_engine, tmp_path):
