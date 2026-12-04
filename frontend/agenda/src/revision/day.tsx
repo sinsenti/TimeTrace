@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { localDay, parseLocalDay } from "../local-day";
-import { hostedTaskWorkspace } from "../hosted-workspace";
+import { hostedNativePlanning, hostedTaskWorkspace } from "../hosted-workspace";
 import { pageHref, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
 import { readDay, readHistory, writes, type Day, type DayWrite, type Session } from "./data";
@@ -62,7 +62,7 @@ export function DayEditor({ day, active, open, promote, changed, evidenceVersion
       <div className="revision-line revision-day-header-actions">
         <button type="button" disabled={editor.busy || editor.loading} onClick={() => void editor.refresh()}>Refresh day</button>
         {promote && <button type="button" onClick={promote}>Use as main day</button>}
-        {!hostedTaskWorkspace && <a href={calendar} target="_blank" rel="noopener">Open in Calendar</a>}
+        {(!hostedTaskWorkspace || hostedNativePlanning) && <a href={calendar} target="_blank" rel="noopener">Open in Calendar</a>}
       </div>
     </header>
     <p className="revision-day-receipt" role="status">{editor.message}</p>
