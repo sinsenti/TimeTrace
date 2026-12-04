@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore, type Ref, type RefObject } from "react";
 import { handleTaskSearchKey, preventRepeatedButtonActivation, type LauncherShortcuts } from "./agenda-keyboard";
 import type { components } from "./api.generated";
 import { timerTransport } from "./timer-transport";
@@ -36,10 +36,19 @@ declare global {
   };
 }
 
+const phoneQuery = "(max-width: 44rem)";
+const phoneMatches = () => matchMedia(phoneQuery).matches;
+function subscribePhone(change: () => void) {
+  const media = matchMedia(phoneQuery);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
+}
+
 export function TaskToTime({ shortcuts, idleValue, compact = false }: {
   shortcuts: Ref<LauncherShortcuts>; idleValue: RefObject<boolean>; compact?: boolean;
 }) {
   const { state, control, quick } = useTimerWorkspace();
+  const phone = useSyncExternalStore(subscribePhone, phoneMatches);
   const [published, publish] = useState<LauncherState>();
   const [idle, setIdle] = useState(idleValue.current);
   const quickPending = useRef(quick.pending);
@@ -100,10 +109,12 @@ export function TaskToTime({ shortcuts, idleValue, compact = false }: {
     onChange={(event) => { if (compact) setShowSuggestions(true); void launcher.input(event.target.value); }}
     onKeyDown={(event) => void handleTaskSearchKey(document, launcher, event.nativeEvent)} />;
   const chooserSettings = <>
-    <p className="muted" id="task-search-help">Use ↑/↓ to choose and Enter to start. Escape dismisses the choice without clearing your search.
-      Tab only moves focus. Close matches need an explicit choice.</p>
+    <p className={phone ? "preview-visually-hidden" : "muted"} id="task-search-help">{phone ?
+      "Use the Start button beside the task you want to time." :
+      "Use ↑/↓ to choose and Enter to start. Escape dismisses the choice without clearing your search. " +
+      "Tab only moves focus. Close matches need an explicit choice."}</p>
     {model.open && model.rows.length > 0 && <p className="muted" role="status">{selected ? `Selected: ${selected.title}` :
-      "No task selected. Choose a close match with an arrow key or its Start button."}</p>}
+      phone ? "No task selected." : "No task selected. Choose a close match with an arrow key or its Start button."}</p>}
     <label className="launch-idle"><input type="checkbox" checked={model.includeCompleted}
       onChange={event => void launcher.includeCompleted(event.target.checked)} /> Include completed</label>
   </>;
@@ -125,7 +136,7 @@ export function TaskToTime({ shortcuts, idleValue, compact = false }: {
     </div>}
   </>;
   const taskSuggestions = <>
-    <p className="muted">Up to 20 suggestions: scheduled tasks first when search is empty. Search ranks title matches, then priority and recent recorded work. A schedule hint does not link the timer.</p>
+    {!phone && <p className="muted">Up to 20 suggestions: scheduled tasks first when search is empty. Search ranks title matches, then priority and recent recorded work. A schedule hint does not link the timer.</p>}
     {!compact ? resultStatus : loading && <p role="status">Loading tasks…</p>}
     {!error && !loading && model.rows.length === 0 && !model.actionMessage && <p role="status">
       {model.query.trim() ? "No matching tasks." : "No available tasks."}

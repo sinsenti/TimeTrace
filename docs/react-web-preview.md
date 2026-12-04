@@ -49,6 +49,12 @@ bar, or planning editor. Tasks puts **Create task** ahead of its View, Search, a
 and keeps status configuration and clear-completed actions under **Manage tasks** on phones. These
 actions remain directly available on desktop.
 
+At that same phone breakpoint, **Task to time** keeps its selected/no-selection status, **Include
+completed** and each task’s **Start** action without showing keyboard and ranking paragraphs.
+The search retains a short accessible description. On wider layouts it still shows the keyboard
+and ranking help. A close match still needs an explicit choice; typing alone never starts a timer.
+See [the #166 mobile audit](mobile-touch-audit-166.md) for reproduction and coverage limits.
+
 `tests/browser_react_mobile_navigation.cjs` exercises the built UI on an isolated loopback daemon at
 port 18410 with a fresh `/tmp/timetrace-mobile-tabs.XXXXXX/test.db`. It checks every destination,
 320px and 390px bar/dock clearance, compact header and Tasks controls, resize and Escape focus,

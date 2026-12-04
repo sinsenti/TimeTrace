@@ -73,9 +73,10 @@ def test_fuzzy_requires_explicit_choice_and_exact_timer_receipts_survive_replace
         expect(launcher.get_by_text("Close match", exact=True).first).to_be_visible()
         before = len(posts)
         field.press("Enter")
-        expect(
-            launcher.get_by_text("No task selected. Choose a close match with an arrow key or its Start button.")
-        ).to_be_visible()
+        no_selection = "No task selected."
+        if width == 1440:
+            no_selection += " Choose a close match with an arrow key or its Start button."
+        expect(launcher.get_by_text(no_selection, exact=True)).to_be_visible()
         assert len(posts) == before
         assert page.request.get(origin + "/timers").json()["timers"] == []
         with page.expect_response(
