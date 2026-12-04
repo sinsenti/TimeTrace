@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from sqlmodel import Session
-from test_hosted_native_plans import create_plan, edit_body
+from test_hosted_native_plans import create_plan, edit_body, seed_linked_work
 from test_hosted_native_plans import plan_runtime_url as plan_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
 
@@ -43,9 +43,39 @@ def test_removal_racing_edit_never_accepts_stale_consent(plan_runtime_url):
             assert app.get(path).status_code == 404
 
 
-def test_failed_receipt_insert_rolls_back_plan_and_detachment(plan_runtime_url, pg_engine):
-    from test_hosted_native_plans import seed_linked_work
+def test_end_resize_racing_move_cannot_overwrite_the_winner(plan_runtime_url, pg_engine):
+    with TestClient(create_hosted_app(plan_runtime_url, workspace_ui=True)) as app:
+        plan = create_plan(app)
+        linked, _unrelated, _rating = seed_linked_work(pg_engine, plan)
+        work_path = f"/recorded-work/{linked['id']}"
+        work_before = app.get(work_path).json()
+        path = f"/scheduled-sessions/{plan['id']}"
+        captured = app.get(path).json()
+        resized = {
+            "expected_revision": captured["revision"],
+            "start_time": captured["start_time"],
+            "end_time": "2090-05-04T11:00:00Z",
+        }
+        moved = edit_body(captured)
+        barrier = Barrier(2)
 
+        def write(body):
+            barrier.wait(timeout=10)
+            return app.put(path, params={"scope": "only_this"}, json=body)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            resize, move = pool.submit(write, resized), pool.submit(write, moved)
+            results = (resize.result(), move.result())
+        assert sorted(result.status_code for result in results) == [200, 409]
+        winner = next(result.json() for result in results if result.status_code == 200)
+        assert app.get(path).json() == winner
+        assert winner["id"] == captured["id"] and winner["revision"] == captured["revision"] + 1
+        assert winner["original_start"] == captured["original_start"]
+        assert winner["original_end"] == captured["original_end"]
+        assert app.get(work_path).json() == work_before
+
+
+def test_failed_receipt_insert_rolls_back_plan_and_detachment(plan_runtime_url, pg_engine):
     schema = pg_engine.url.query["options"].split("search_path=")[1].split()[0]
     with TestClient(create_hosted_app(plan_runtime_url, workspace_ui=True)) as app:
         plan = create_plan(app)

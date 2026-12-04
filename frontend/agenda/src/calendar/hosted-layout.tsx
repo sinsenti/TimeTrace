@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type
 import { createPortal } from "react-dom";
 import { type CalendarContext, type CalendarView } from "./context";
 import type { CalendarTitles } from "./data";
-import { CalendarPlanning } from "./planning";
+import { CalendarPlanning, type PlanningDrop } from "./planning";
 import { usePlanningResize } from "./planning-resize";
 import { CalendarToolbar, useCalendarPhone } from "./toolbar";
 import { CalendarTotals } from "./totals";
@@ -12,9 +12,11 @@ import type { SlotRecordingSeed } from "../work-recording";
 type Props = {
   calendar: boolean; context: CalendarContext; settings: ReturnType<typeof getUserSettings>;
   update: (context: CalendarContext, replace?: boolean) => void; controls: ReactNode; children: ReactNode;
-  today: () => void; version: number; saved: (plan?: SavedPlan, outcome?: string) => void; recordingBlocked: boolean;
+  today: () => void; version: number; saved: (plan?: SavedPlan, outcome?: string, owner?: CalendarContext) => void;
+  recordingBlocked: boolean; canDrop: boolean; drop: RefObject<PlanningDrop | null>;
   totals: { readKey: string; titles: CalendarTitles };
-  record: (seed: SlotRecordingSeed) => void; rangeTools: ReactNode; rangeElement: RefObject<HTMLElement | null>;
+  record: (seed: SlotRecordingSeed, launcher: HTMLButtonElement, dropped?: true) => void;
+  rangeTools: ReactNode; rangeElement: RefObject<HTMLElement | null>;
 };
 
 // Presentation adapter only: the existing editors and exact-read recovery still own writes.
@@ -23,7 +25,7 @@ export function HostedPlanningLayout({ calendar, controls, children, ...props }:
     : <>{controls}{children}</>;
 }
 
-function HostedCalendarLayout({ context, settings, update, controls, children, today, version, saved, recordingBlocked, record, rangeTools, rangeElement, totals }: Omit<Props, "calendar">) {
+function HostedCalendarLayout({ context, settings, update, controls, children, today, version, saved, recordingBlocked, record, rangeTools, rangeElement, totals, canDrop, drop }: Omit<Props, "calendar">) {
   const resize = usePlanningResize();
   const totalsResize = usePlanningResize("right");
   const [totalsVisible, setTotalsVisible] = useState(settings.totalsVisible);
@@ -32,7 +34,6 @@ function HostedCalendarLayout({ context, settings, update, controls, children, t
   const dateControl = useCallback(() => dateButton.current ?? dateField.current, []);
   const [options, setOptions] = useState<HTMLElement>();
   const [optionsBody, setOptionsBody] = useState<HTMLDivElement | null>(null);
-  const drop = useRef(null);
   const tasksRead = useCallback(() => {}, []);
   const showDate = (date: string) => { if (date !== context.date) update({ ...context, date, entry: null }); };
   function showView(view: CalendarView) {
@@ -42,9 +43,9 @@ function HostedCalendarLayout({ context, settings, update, controls, children, t
   return <div className="calendar-workspace" ref={resize.workspace}
     style={{ "--planning-rail-width": `${resize.width}px` } as CSSProperties}>
     <CalendarPlanning context={context} colors={settings} settings={settings} tasksRead={tasksRead}
-      taskVersion={version} newTaskRequest={0} canDrop={false} drop={drop}
+      taskVersion={version} newTaskRequest={0} canDrop={canDrop} drop={drop}
       updateFilters={planning => update({ ...context, planning }, true)} recordingBlocked={recordingBlocked}
-      record={(_capture, seed) => record(seed)} planSaved={(_owner, plan, outcome) => saved(plan, outcome)} tasksChanged={() => saved()} />
+      record={({ launcher, dropped }, seed) => record(seed, launcher, dropped)} planSaved={(owner, plan, outcome) => saved(plan, outcome, owner)} tasksChanged={() => saved()} />
     {resize.separator}
     <section ref={rangeElement} className="calendar-range" aria-labelledby="calendar-range" tabIndex={-1}>
       <CalendarToolbar {...{ context, showDate, showView, dateField, dateButton, dateControl, mobile, options, setOptions, setOptionsBody }}

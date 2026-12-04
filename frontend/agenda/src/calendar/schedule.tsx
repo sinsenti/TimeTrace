@@ -66,6 +66,7 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
   const calendar = useRef<FullCalendar>(null);
   const dropRail = useRef<HTMLElement | null>(null);
   const droppedOnRail = useRef(false);
+  const gestureRow = useRef<CalendarEntry | undefined>(undefined);
   function clearDropHint() {
     dropRail.current?.removeAttribute("data-schedule-drop");
     dropRail.current = null;
@@ -104,11 +105,12 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
   const byId = new Map(rows.map(row => [row.id, row]));
   function propose({ event, el, revert }: { event: EventClickArg["event"]; el: HTMLElement; revert: () => void },
     gesture: "move" | "resize", monthDelta?: { start: number; end: number }) {
-    const row = byId.get(event.id);
-    const proposal = row && gestures?.allows(row) && (monthDelta
+    const row = gestureRow.current;
+    gestureRow.current = undefined;
+    const proposal = row?.id === event.id && gestures?.allows(row) && (monthDelta
       ? calendarGesture(row, shiftCalendarWallDays(new Date(row.start_time), monthDelta.start),
         row.end_time ? shiftCalendarWallDays(new Date(row.end_time), monthDelta.end) : null, false)
-      : calendarGesture(row, event.start, event.end, event.allDay));
+      : calendarGesture(row, gesture === "resize" ? new Date(row.start_time) : event.start, event.end, event.allDay));
     // The grid displays saved times until the daemon acknowledges the edit.
     revert();
     if (row && proposal && gestures) gestures.edit(row, el, proposal, gesture);
@@ -131,7 +133,7 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
       dragRevertDuration={0}
       eventDragStart={({ event }) => {
         droppedOnRail.current = false;
-        const row = byId.get(event.id);
+        const row = gestureRow.current = byId.get(event.id);
         if (!row || !gestures?.canRemove(row)) return;
         dropRail.current = document.getElementById("calendar-planning");
         dropRail.current?.setAttribute("data-schedule-drop", "");
@@ -153,7 +155,12 @@ export function CalendarGrid({ context, firstDay, slotMinutes, autoScroll, rows,
         if (droppedOnRail.current) { arg.revert(); return; }
         propose(arg, "move", context.view === "dayGridMonth" ? { start: arg.delta.days, end: arg.delta.days } : undefined);
       }}
-      eventResize={arg => propose(arg, "resize", context.view === "dayGridMonth" ? { start: arg.startDelta.days, end: arg.endDelta.days } : undefined)}
+      eventResizeStart={({ event }) => { gestureRow.current = byId.get(event.id); }}
+      eventResize={arg => {
+        const { years, months, days, milliseconds } = arg.startDelta;
+        if (years || months || days || milliseconds) { arg.revert(); return; }
+        propose(arg, "resize", context.view === "dayGridMonth" ? { start: 0, end: arg.endDelta.days } : undefined);
+      }}
       select={({ start, end, allDay, view, jsEvent }) => {
         if (!jsEvent) return; // Keyboard highlighting is a preview, not a selection gesture.
         view.calendar.unselect();

@@ -59,6 +59,7 @@ function scopedPlanningFilter(value: string | undefined, fallback: PlanningFilte
 }
 
 type Captured = { launcher: HTMLButtonElement; owner: CalendarContext };
+type RecordingCapture = Captured & { dropped?: true };
 type Intent = Captured & ({ mode: "task"; taskId?: string; recover?: boolean } | { mode: "slot"; task: PlanningTask; droppedStart?: string });
 export type PlanningDrop = (card: HTMLElement, date: Date) => void;
 type Dialog = { launcher: HTMLButtonElement; close: () => void };
@@ -263,7 +264,7 @@ export function CalendarTaskCreator({ launcher, close, statuses, created, return
 export function CalendarPlanning({ context, colors, tasksRead, updateFilters, recordingBlocked, record, planSaved, tasksChanged, canDrop, drop, taskVersion, settings, newTaskRequest }: {
   colors: CalendarColorPreferences; tasksRead: (status: string, rows: PlanningTask[]) => void;
   context: CalendarContext; updateFilters: (value: string) => void; recordingBlocked: boolean;
-  record: (capture: Captured, seed: SlotRecordingSeed) => void;
+  record: (capture: RecordingCapture, seed: SlotRecordingSeed) => void;
   planSaved: (owner: CalendarContext, plan: SavedPlan, outcome: string) => void; tasksChanged: () => void;
   canDrop: boolean; drop: RefObject<PlanningDrop | null>; taskVersion: number;
   newTaskRequest: number;
@@ -292,13 +293,13 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
     setDropError("");
     const owner = context;
     if (!date) { setIntent({ launcher, owner, mode: "slot", task }); return; }
-    const publication = !google || (google.connected && google.roles.plans) ? "review" : "local";
+    const publication = !hostedNativePlanning && (!google || (google.connected && google.roles.plans)) ? "review" : "local";
     const slot = calendarTaskDrop(date, task.estimated_minutes, Date.now(), publication);
     if (!slot) { setDropError("Choose a valid time slot. Nothing was saved."); return; }
     const tags = task.tags || "";
     if (slot.action === "record") {
       if (recordingBlocked) { setDropError("Check the earlier recording before opening a new draft."); return; }
-      record({ launcher, owner }, { start: slot.start, end: slot.end, tags, task });
+      record({ launcher, owner, dropped: true }, { start: slot.start, end: slot.end, tags, task });
       return;
     }
     if (slot.action === "review") {
@@ -481,15 +482,17 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
     <ul className="calendar-task-cards" ref={cardList}>{rows.map(task => {
       const paint = taskPaint(task, colors);
       const due = planningDateCue(task.due_date, task.next_occurrence_date || task.assigned_date, localDay());
+      const recurring = hostedNativePlanning && Boolean(task.is_recurring || task.recurrence_rrule || task.recurrence_rule);
+      const draggable = canDrop && Boolean(fresh) && !recurring;
       return <li key={task.id} data-task-id={task.id} className={paint ? "calendar-task-painted" : undefined}
         style={paint && { backgroundColor: paint.background, color: paint.ink }}>
-        {canDrop && fresh && <span className="calendar-task-drag-surface" data-calendar-drag aria-hidden="true" />}
+        {draggable && <span className="calendar-task-drag-surface" data-calendar-drag aria-hidden="true" />}
         <div>
           <div className="calendar-task-title">
             <a href={taskDetailHref(task.id, returnTo)} draggable={false}
-              title={canDrop && fresh ? "Drag to a time slot, or click to open task details" : undefined}
-              data-calendar-drag={canDrop && !!fresh || undefined}
-              className={canDrop && fresh ? "calendar-task-drag-title" : undefined}><strong>{task.title}</strong></a>
+              title={draggable ? "Drag to a time slot, or click to open task details" : undefined}
+              data-calendar-drag={draggable || undefined}
+              className={draggable ? "calendar-task-drag-title" : undefined}><strong>{task.title}</strong></a>
             {task.status.toLowerCase() !== "ongoing" && <span className="calendar-task-chip">{task.estimated_minutes || 15}m</span>}
           </div>
           {task.description && <span className="calendar-task-caption">{task.description}</span>}
@@ -505,12 +508,12 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
           {task.category && <span className="calendar-task-chip">{task.category}</span>}
           <span className="calendar-task-chip">{task.status}</span>
           {task.priority !== "-" && <span className="calendar-task-chip">{task.priority}</span>}
-          <button type="button" aria-label={`Schedule ${task.title}`} data-calendar-schedule disabled={!fresh || (hostedNativePlanning && (task.is_recurring || !!task.recurrence_rrule || !!task.recurrence_rule))}
+          <button type="button" aria-label={`Schedule ${task.title}`} data-calendar-schedule disabled={!fresh || recurring}
             onClick={event => choose(task, event.currentTarget)}>Schedule</button>
           {taskManagementAvailable && (hostedNativePlanning
             ? <a className="calendar-task-edit" href={`${taskDetailHref(task.id, returnTo)}#task-properties`} aria-label={`Edit ${task.title}`}>Edit</a>
             : <button type="button" aria-label={`Edit ${task.title}`} disabled={!fresh} onClick={event => editTask(task.id, event.currentTarget)}>Edit</button>)}
-          {hostedNativePlanning && (task.is_recurring || task.recurrence_rrule || task.recurrence_rule) && <span className="calendar-task-caption">Edit recurring occurrences in the schedule; new standalone slots for recurring tasks are unavailable.</span>}
+          {recurring && <span className="calendar-task-caption">Edit recurring occurrences in the schedule; new standalone slots for recurring tasks are unavailable.</span>}
         </div>
       </li>;
     })}</ul>
