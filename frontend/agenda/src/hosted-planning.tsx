@@ -36,6 +36,8 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const slotMinutes = calendarSlotMinutes(settings);
   const [context, setContext] = useState(() => calendarContext(location.search, settings));
   const [listLayout, setListLayout] = useState(false);
+  const [scrollNow, recenter] = useState(0);
+  const [scheduleNotice, setScheduleNotice] = useState("");
   const [slotRecording, setSlotRecording] = useState<{ day: string; slot: SlotRecordingSeed }>();
   const [version, setVersion] = useState(0);
   const work = useAgendaWork(context.date);
@@ -93,9 +95,16 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     });
   }
   const isCalendar = mode === "calendar";
-  function update(next: typeof context) {
-    history.pushState(null, "", calendarHref(previewRoutes.calendar.preview, next));
+  function update(next: typeof context, replace = false) {
+    const href = calendarHref(previewRoutes.calendar.preview, next);
+    if (replace) history.replaceState(null, "", href);
+    else if (`${location.pathname}${location.search}` !== href) history.pushState(null, "", href);
     setContext(next);
+  }
+  function today() {
+    const date = localDay();
+    if (date !== context.date) update({ ...context, date, entry: null });
+    recenter(value => value + 1);
   }
   const controls = <>
     <button ref={launcher} type="button" disabled={blocked} onClick={event => {
@@ -120,7 +129,10 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
     {isCalendar && <CalendarTimers hosted holdPlanActions={blocked} changed={() => refresh()} />}
-    <HostedPlanningLayout calendar={isCalendar} {...{ context, settings, update, version, rangeTools }} saved={refresh}
+    <HostedPlanningLayout calendar={isCalendar} {...{ context, settings, update, today, version, rangeTools }} saved={(saved, outcome) => {
+      refresh(saved);
+      if (outcome) setScheduleNotice(`Scheduled session saved. ${outcome}`);
+    }}
       recordingBlocked={work.recordingBlocked} record={slot => setSlotRecording({ day: context.date, slot })}
       controls={isCalendar ? controls : <section className="panel" aria-label="Native planning">
         <p>Local PostgreSQL qualification: native plans, recurring occurrence edits, date-only events and reviewed manual recording. Set up native task recurrence in Tasks. Google is unavailable. Reviewed Stop records actual timer work.</p>
@@ -137,6 +149,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       <SavedWorkRecovery />
       <ManualRecordingRecovery changed={work.journalChanged} onSaved={recordingSaved} />
       {work.update && <p role="status">{work.update.message} {work.update.id && <code>{work.update.id}</code>}</p>}
+      {isCalendar && scheduleNotice && <p role="status">{scheduleNotice}</p>}
       <PlanRecovery {...hold} acknowledge={result => {
         if (result.removedId === context.entry) select(null);
         refresh(result.saved);
@@ -152,7 +165,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     {windowRead.read.status === "failed" && <p role="alert">Could not load plans. <button onClick={windowRead.retry}>Retry plans</button></p>}
     {data && (mode === "calendar" ? listLayout
       ? <CalendarList {...scheduleProps} mobile={matchMedia("(max-width: 44rem)").matches} />
-      : <CalendarGrid {...scheduleProps} taskPaints={new Map()} scrollNow={0} keyboard={false}
+      : <CalendarGrid {...scheduleProps} taskPaints={new Map()} scrollNow={context.date === localDay() ? scrollNow : 0} keyboard={false}
         mobile={matchMedia("(max-width: 44rem)").matches} /> : <LedgerEntries items={rows} titles={data.task_titles} day={context.date}
         selection={context.entry} selectedButton={selectedButton} onSelect={select} chronological
         filters={{ title: "", tag: "", note: "" }} />)}

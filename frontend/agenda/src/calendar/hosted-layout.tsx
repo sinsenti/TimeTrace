@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { localDay } from "../local-day";
 import { type CalendarContext, type CalendarView } from "./context";
 import { CalendarPlanning } from "./planning";
 import { usePlanningResize } from "./planning-resize";
@@ -10,8 +9,8 @@ import type { SlotRecordingSeed } from "../work-recording";
 
 type Props = {
   calendar: boolean; context: CalendarContext; settings: ReturnType<typeof getUserSettings>;
-  update: (context: CalendarContext) => void; controls: ReactNode; children: ReactNode;
-  version: number; saved: (plan?: SavedPlan) => void; recordingBlocked: boolean;
+  update: (context: CalendarContext, replace?: boolean) => void; controls: ReactNode; children: ReactNode;
+  today: () => void; version: number; saved: (plan?: SavedPlan, outcome?: string) => void; recordingBlocked: boolean;
   record: (seed: SlotRecordingSeed) => void; rangeTools: ReactNode;
 };
 
@@ -21,7 +20,7 @@ export function HostedPlanningLayout({ calendar, controls, children, ...props }:
     : <>{controls}{children}</>;
 }
 
-function HostedCalendarLayout({ context, settings, update, controls, children, version, saved, recordingBlocked, record, rangeTools }: Omit<Props, "calendar">) {
+function HostedCalendarLayout({ context, settings, update, controls, children, today, version, saved, recordingBlocked, record, rangeTools }: Omit<Props, "calendar">) {
   const resize = usePlanningResize();
   const mobile = useCalendarPhone();
   const dateField = useRef<HTMLInputElement>(null), dateButton = useRef<HTMLButtonElement>(null);
@@ -30,7 +29,7 @@ function HostedCalendarLayout({ context, settings, update, controls, children, v
   const [optionsBody, setOptionsBody] = useState<HTMLDivElement | null>(null);
   const drop = useRef(null);
   const tasksRead = useCallback(() => {}, []);
-  const showDate = (date: string) => update({ ...context, date, entry: null });
+  const showDate = (date: string) => { if (date !== context.date) update({ ...context, date, entry: null }); };
   function showView(view: CalendarView) {
     try { saveUserSettings({ ...getUserSettings(), lastSelectedView: view }); } catch { /* URL owns the view. */ }
     update({ ...context, view });
@@ -39,12 +38,12 @@ function HostedCalendarLayout({ context, settings, update, controls, children, v
     style={{ "--planning-rail-width": `${resize.width}px` } as CSSProperties}>
     <CalendarPlanning context={context} colors={settings} settings={settings} tasksRead={tasksRead}
       taskVersion={version} newTaskRequest={0} canDrop={false} drop={drop}
-      updateFilters={planning => update({ ...context, planning })} recordingBlocked={recordingBlocked}
-      record={(_capture, seed) => record(seed)} planSaved={(_owner, plan) => saved(plan)} tasksChanged={() => saved()} />
+      updateFilters={planning => update({ ...context, planning }, true)} recordingBlocked={recordingBlocked}
+      record={(_capture, seed) => record(seed)} planSaved={(_owner, plan, outcome) => saved(plan, outcome)} tasksChanged={() => saved()} />
     {resize.separator}
     <section className="calendar-range" aria-labelledby="calendar-range">
       <CalendarToolbar {...{ context, showDate, showView, dateField, dateButton, dateControl, mobile, options, setOptions, setOptionsBody }}
-        firstDay={settings.firstDayOfWeek} today={() => showDate(localDay())} createControls={controls} />
+        firstDay={settings.firstDayOfWeek} today={today} createControls={controls} />
       {!mobile && <div className="calendar-range-tools">{rangeTools}</div>}
       {optionsBody && createPortal(rangeTools, optionsBody)}
       {children}

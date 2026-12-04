@@ -26,7 +26,7 @@ at y=205 versus SQLite y=238 because compatibility Totals are excluded. Both pho
 observed differences, not pixel-parity claims. This is functional shell evidence, not full
 visual/accessibility or all-action parity.
 
-Final focused checks: four shell browser cells passed; 22 selected workflow/exclusion checks passed
+Initial implementation focused checks: four shell browser cells passed; 22 selected workflow/exclusion checks passed
 (native create/edit/removal, date-only Calendar interaction, recurring move/resize/skip, reviewed
 manual recording/lost acknowledgment, signed corrections/association, exact legacy recovery across
 process replacement, actual Markdown downloads, remembered views and all-page capability gating).
@@ -42,14 +42,52 @@ received obsolete-asset 404s; final workflow execution used a frozen build. Four
 probes initially used an incorrect exact nested-select label selector; the corrected accessible
 combobox selector passes all four cells. No production response was faked to obtain these passes.
 
-## Remaining boundaries
+## Review repair: schedule outcomes, history and Today
 
-Hosted Calendar does not enable Google, Assistant, raw SQL or OS idle behavior. Calendar grid
-range creation, drag/resize/drop-to-unschedule and Vim editing are not wired on the hosted adapter;
-use Plan session, Schedule and exact-entry Edit/Remove instead. Compatibility-row Totals are not
-exposed: their legacy `/sessions` accounting API is not a hosted capability. Focus/assignment
-extras in the local Timer strip remain individually excluded in hosted mode. Exact-entry panels
-retain the qualified hosted editors rather than claiming the full local details-dialog presentation.
-Physical touch, other engines and whole-app acceptance remain outside this bounded check.
+The three review findings are repaired without changing the existing desktop/phone model:
+
+- The Planning rail forwards and visibly reports `Scheduled session saved.` with the status-write
+  outcome, using the local Calendar wording. Missing-revision, stale and unconfirmed status updates
+  remain warnings after a saved plan, not reasons to retry either write. Refresh plans reads only.
+- Planning filter edits replace the current URL entry, as on SQLite. Date/view navigation still
+  pushes distinct viewports, so Back returns to the preceding viewport rather than intermediate
+  search keystrokes.
+- Today uses the existing CalendarGrid recenter signal and date guard. Clicking Today twice while
+  already on today's date recenters both times, without adding redundant history entries. The
+  actual phone Go to date dialog uses that same action.
+
+`tests/test_hosted_calendar_review_162_browser.py` exercises these behaviors in real built React
+on disposable SQLite/restricted PostgreSQL at 1440/390. History and repeated same-day recentering
+are compared on both backends. Six PostgreSQL warning cases use the actual plan/status APIs:
+only the exact task-read ETag is withheld for missing-revision; a real concurrent task edit makes
+an original status PUT return 409; a real successful status PUT loses only its acknowledgment.
+Persisted plan originals/task status and exactly one submitted plan write (and zero/one status
+write) are checked after read-only Refresh and reload. No write success is fabricated.
+
+Review-repair validation passed all 14 new browser cases plus the four existing shell cases
+(18 total). A final strengthened run explicitly checked all six warning notices are visible;
+all six passed. The two focused Node files passed 10 cases; typecheck/build, scoped Ruff/format
+and whitespace checks passed. Earlier implementation suite counts above are historical evidence,
+not full-suite reruns for this repair. Screenshots and JSON readback/traffic observations accompany
+the browser outputs; no physical-touch or whole-Calendar parity claim follows from them.
+
+The three initial hosted regression probes failed on the reviewed source. An intermediate scroll
+oracle also failed on SQLite because it omitted the browser viewport's maximum-scroll clamp;
+the corrected oracle checks the existing current-time target bounded by that measured maximum.
+These failed runs remain separate from passing evidence. The review does not close any of the
+remaining gaps below.
+
+## Remaining Calendar parity gaps — not accepted omissions
+
+Calendar grid range creation, drag/resize/drop-to-unschedule and Vim editing remain missing from
+the hosted adapter. Plan session, Schedule and exact-entry Edit/Remove are working alternatives,
+not completion of those gesture gaps. Compatibility-row Totals remain absent because their legacy
+`/sessions` accounting API is not a hosted capability; this is still a UI/accounting parity gap.
+Exact-entry panels retain the qualified hosted editors, but the local details-dialog presentation
+is still missing. None of these differences is a parity pass, an accepted omission or waived by
+this bounded shell repair. Physical touch, other engines and whole-app acceptance remain unproved.
+
+Google, Assistant, raw SQL and OS idle behavior remain unavailable. Local Timer-strip
+Focus/assignment extras are still excluded individually; this repair does not activate them.
 
 No cloud publication, providers, personal storage or SQLite schema changes are involved.
