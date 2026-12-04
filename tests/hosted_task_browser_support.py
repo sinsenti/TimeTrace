@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 from contextlib import contextmanager
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
@@ -36,7 +37,9 @@ def assert_hosted_navigation(page, current):
 
 
 @contextmanager
-def hosted_task_browser(url, tmp_path, *, width=1440, has_touch=False, timezone_id="UTC"):
+def hosted_task_browser(
+    url, tmp_path, *, width=1440, has_touch=False, timezone_id="UTC", preview_stage: Path | None = None
+):
     if os.getenv("TIMETRACE_TASK_BROWSER") != "1":
         pytest.skip("set TIMETRACE_TASK_BROWSER=1 for the built React browser workflow")
     playwright = pytest.importorskip("playwright.sync_api")
@@ -52,16 +55,24 @@ def hosted_task_browser(url, tmp_path, *, width=1440, has_touch=False, timezone_
         "TIMETRACE_NATIVE_NOTIFICATIONS_ENABLED": "false",
         "LANGSMITH_TRACING": "false",
     }
+    app_options = "workspace_ui=True"
+    python = sys.executable
+    if preview_stage is not None:
+        # Real Preview middleware with loopback transport in lieu of Vercel/Neon.
+        assets = preview_stage / "deploy/vercel/workspace-assets"
+        app_options += f", preview_origin={origin!r}, workspace_assets=Path({str(assets)!r})"
+        python = str(preview_stage / ".venv/bin/python")
+        env["PYTHONPATH"] = str(preview_stage / "src")
     script = (
-        "import uvicorn; from timetrace.hosted import create_hosted_app; "
-        f"uvicorn.run(create_hosted_app(workspace_ui=True), host='127.0.0.1', port={port})"
+        "from pathlib import Path; import uvicorn; from timetrace.hosted import create_hosted_app; "
+        f"uvicorn.run(create_hosted_app({app_options}), host='127.0.0.1', port={port})"
     )
     processes = []
     log_path = tmp_path / "management-server.log"
     with log_path.open("w") as log:
 
         def launch():
-            process = subprocess.Popen([sys.executable, "-P", "-c", script], env=env, stdout=log, stderr=log)
+            process = subprocess.Popen([python, "-P", "-c", script], env=env, stdout=log, stderr=log)
             processes.append(process)
             for _ in range(150):
                 assert process.poll() is None, log_path.read_text()
