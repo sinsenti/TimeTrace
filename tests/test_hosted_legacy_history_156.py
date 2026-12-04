@@ -188,6 +188,7 @@ def test_built_imported_uncertain_history_exact_links_survive_process_replacemen
                     expect(events).to_have_count(2)
                     event = events.nth(0 if name == "ordinary" else 1)
                 else:
+                    expect(page.locator(".ledger-group")).to_have_count(2)
                     for group in page.locator(".ledger-group").all():
                         if group.get_attribute("open") is None:
                             group.locator("summary").click()

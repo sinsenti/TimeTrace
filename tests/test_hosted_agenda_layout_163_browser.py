@@ -288,3 +288,42 @@ def test_existing_agenda_hierarchy_and_supported_controls(request, tmp_path, bac
                 }
             )
         )
+
+
+def test_hosted_agenda_plan_hold_blocks_create_until_read_only_recovery(recording_runtime_url, tmp_path):
+    with hosted_task_browser(recording_runtime_url, tmp_path) as (page, origin, restart):
+        from playwright.sync_api import expect
+
+        plan = page.request.post(
+            origin + "/scheduled-sessions",
+            data={
+                "start_time": "2025-01-02T09:00:00Z",
+                "end_time": "2025-01-02T10:00:00Z",
+            },
+        ).json()
+        writes, captured = [], {}
+        page.on("request", lambda req: writes.append(req.url) if req.method == "POST" else None)
+        page.goto(origin + f"/agenda-preview?date=2025-01-02&entry={plan['id']}")
+        page.get_by_role("button", name="Remove schedule", exact=True).click()
+        review = page.get_by_role("dialog", name="Remove scheduled time?", exact=True)
+
+        def lose_removal_ack(route):
+            actual = route.fetch()
+            assert actual.status == 200, actual.text()
+            captured.update(actual.json())
+            route.abort("failed")
+
+        page.route("**/removal", lose_removal_ack)
+        review.get_by_role("button", name="Remove scheduled time", exact=True).click()
+        expect(review.get_by_role("alert")).to_contain_text("Action not confirmed")
+        review.get_by_role("button", name="Close", exact=True).click()
+        create = page.get_by_role("button", name="Plan session", exact=True)
+        expect(create).to_be_disabled()
+        restart()
+        page.reload()
+        expect(create).to_be_disabled()
+        page.get_by_role("button", name="Check plan action (read only)", exact=True).click()
+        expect(create).to_be_enabled()
+        expect(page.get_by_text("Schedule removed.", exact=True)).to_be_visible()
+        assert len(writes) == 1 and writes[0].endswith("/removal")
+        assert page.request.get(origin + "/operations/" + captured["operation_id"]).json()["result"] == captured

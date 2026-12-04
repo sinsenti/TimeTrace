@@ -147,9 +147,10 @@ uvicorn.run(create_hosted_app(workspace_ui=True), host='127.0.0.1', port={port})
                 assert work["start_time"] == "2025-01-01T23:50:00Z"
                 assert work["end_time"] == "2025-01-02T00:10:00Z"
                 assert work["duration_seconds"] == 1200
-            recorded = page.get_by_role("button", name=re.compile("Recorded work.*Unassigned"))
+            recorded = page.get_by_role("button", name=re.compile("Recorded work.*Unassigned"), include_hidden=True)
             group = page.locator(".ledger-group").filter(has=recorded)
-            if group.count():
+            pw.expect(group).to_have_count(1)
+            if group.get_attribute("open") is None:
                 group.locator("summary").click()
             if overnight:
                 pw.expect(recorded).to_contain_text("Carry-in")

@@ -46,7 +46,29 @@ Focused correction, Stop, recurrence, uncertain-history, imported-gap and exclus
 that layout test. Existing assertions are adapted only where the actual shared hierarchy differs
 from the former hosted-only composition (desktop grouped history and Entry details heading).
 
-Final run counts and exact product SHA will be recorded after the scoped checks. Full suites are
-reserved for the final integration candidate, not a blocking ticket handoff. Physical touch,
-screen readers, non-Chromium engines and owner visual acceptance remain unverified. Local synthetic
-latency is not hosted/cold-start qualification.
+### Checked checkpoint and retained failures
+
+Product checkpoint `e4163a3b` passed the paired desktop/phone SQLite/PostgreSQL and exact
+correction/association probes: **7 passed in 74.77s**. A broader serial invocation then returned
+**49 passed, 3 failed, 52 warnings in 469.71s**. The failures were older desktop probes attempting
+to click collapsed/not-yet-loaded History groups (Stop twice, imported uncertain history once).
+Their repairs explicitly wait for the real groups and open their summaries; saved-data assertions
+are unchanged. The separate targeted rerun passed **7 tests, 8 warnings in 77.33s**, including both
+Stop cases, exact imported history and the held-plan receipt regression below. The failed run is
+retained, not relabeled green. An earlier combined invocation was interrupted by the tool's 120s
+process timeout after nine progress dots; it is not a completed qualification.
+
+Self-review also found that the old hosted Plan session launcher was disabled during a held
+plan-operation receipt, unlike the regular App's launcher. A real lost-removal-ACK test first
+failed on the enabled launcher; the minimal hosted-only guard now passes before/after process
+replacement and clears only through read-only receipt recovery. The local launcher is unchanged.
+
+Focused native-plan/manual-work/correction/Stop/receipt/timer API checks passed **77 tests with
+4 skips in 34.32s**: three SQLite cells are PostgreSQL-only fault/concurrency cases; one optional
+two-browser timer test was not enabled in that API invocation. Generated client freshness,
+TypeScript, **96 frontend tests**, Vite build, **8 existing Node timer/history/pin cases**, scoped
+Ruff, formatting and whitespace pass. Final resumed browser/timer receipts will be recorded below.
+
+Full suites remain reserved for the final integration candidate, not a blocking ticket handoff.
+Physical touch, screen readers, non-Chromium engines and owner visual acceptance remain unverified.
+Local synthetic latency is not hosted/cold-start qualification. Independent review remains required.

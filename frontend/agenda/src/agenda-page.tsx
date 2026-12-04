@@ -299,8 +299,8 @@ function App() {
     </div>
   </div>;
   const dayActions = <div key="actions" className="agenda-activity-actions">
-    <button type="button" key="plan" className="agenda-plan-launch" onClick={event => {
-      if (!planCreatePending()) setCreateFrom(event.currentTarget);
+    <button type="button" key="plan" className="agenda-plan-launch" disabled={hostedNativePlanning && holdPlanActions} onClick={event => {
+      if (!(hostedNativePlanning && holdPlanActions) && !planCreatePending()) setCreateFrom(event.currentTarget);
     }}>Plan session</button>
     <button className="agenda-record-launch" type="button" key="record" hidden={mobile} disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
     <button type="button" key="help" className="agenda-help-launch" onClick={event => {
