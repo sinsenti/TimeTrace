@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { type CalendarContext, type CalendarView } from "./context";
 import { CalendarPlanning } from "./planning";
@@ -11,7 +11,7 @@ type Props = {
   calendar: boolean; context: CalendarContext; settings: ReturnType<typeof getUserSettings>;
   update: (context: CalendarContext, replace?: boolean) => void; controls: ReactNode; children: ReactNode;
   today: () => void; version: number; saved: (plan?: SavedPlan, outcome?: string) => void; recordingBlocked: boolean;
-  record: (seed: SlotRecordingSeed) => void; rangeTools: ReactNode;
+  record: (seed: SlotRecordingSeed) => void; rangeTools: ReactNode; rangeElement: RefObject<HTMLElement | null>;
 };
 
 // Presentation adapter only: the existing editors and exact-read recovery still own writes.
@@ -20,7 +20,7 @@ export function HostedPlanningLayout({ calendar, controls, children, ...props }:
     : <>{controls}{children}</>;
 }
 
-function HostedCalendarLayout({ context, settings, update, controls, children, today, version, saved, recordingBlocked, record, rangeTools }: Omit<Props, "calendar">) {
+function HostedCalendarLayout({ context, settings, update, controls, children, today, version, saved, recordingBlocked, record, rangeTools, rangeElement }: Omit<Props, "calendar">) {
   const resize = usePlanningResize();
   const mobile = useCalendarPhone();
   const dateField = useRef<HTMLInputElement>(null), dateButton = useRef<HTMLButtonElement>(null);
@@ -41,7 +41,7 @@ function HostedCalendarLayout({ context, settings, update, controls, children, t
       updateFilters={planning => update({ ...context, planning }, true)} recordingBlocked={recordingBlocked}
       record={(_capture, seed) => record(seed)} planSaved={(_owner, plan, outcome) => saved(plan, outcome)} tasksChanged={() => saved()} />
     {resize.separator}
-    <section className="calendar-range" aria-labelledby="calendar-range">
+    <section ref={rangeElement} className="calendar-range" aria-labelledby="calendar-range" tabIndex={-1}>
       <CalendarToolbar {...{ context, showDate, showView, dateField, dateButton, dateControl, mobile, options, setOptions, setOptionsBody }}
         firstDay={settings.firstDayOfWeek} today={today} createControls={controls} />
       {!mobile && <div className="calendar-range-tools">{rangeTools}</div>}

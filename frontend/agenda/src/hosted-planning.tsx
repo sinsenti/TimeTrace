@@ -6,6 +6,7 @@ import { TaskToTime } from "./task-to-time";
 import { LocalEventList, useLocalEvents } from "./all-day-events";
 import { HostedPlanningLayout } from "./calendar/hosted-layout";
 import { CalendarFilters } from "./calendar/filters";
+import { EntryDetailsDialog } from "./calendar/entry-details-dialog";
 import { CalendarGrid, CalendarList } from "./calendar/schedule";
 import { CalendarTimers } from "./calendar/timers";
 import { calendarReadKey, readCalendar } from "./calendar/data";
@@ -28,6 +29,7 @@ import "./agenda-page.css";
 import "./calendar/calendar.css";
 
 type Mode = "agenda" | "calendar";
+const entryHeading = () => document.getElementById("calendar-entry-title");
 // A capability-limited composition of the ordinary editors/grid/ledger, not another domain UI.
 // As hosted capabilities land, converge this composition with the full page containers.
 export function HostedPlanning({ mode }: { mode: Mode }) {
@@ -45,14 +47,22 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     work.recordingSaved(row);
     setVersion(value => value + 1);
   };
-  const [intent, setIntent] = useState<{ action: "create" | "edit" | "remove"; launcher: HTMLButtonElement; plan?: Plan }>();
+  const [intent, setIntent] = useState<
+    { action: "create"; launcher: HTMLButtonElement } |
+    { action: "edit" | "remove"; launcher: HTMLButtonElement; plan: Plan; title: string }
+  >();
   const launcher = useRef<HTMLButtonElement>(null);
   const timerIdle = useRef(false);
   const selectedButton = useRef<HTMLButtonElement>(null);
+  const calendarRangeElement = useRef<HTMLElement>(null);
+  const entryLauncher = useRef<{ id: string; node: HTMLElement }>(null);
+  const previousEntry = useRef(context.entry);
+  const closedEntry = useRef<string>(null);
+  const isCalendar = mode === "calendar";
   const range = calendarRange(context.date, mode === "agenda" ? "timeGridDay" : context.view, settings.firstDayOfWeek);
   const local = useLocalEvents(range.start, range.end);
   const windowRead = useRead(mode === "agenda" ? readDay : readCalendar,
-    mode === "agenda" ? context.date : calendarReadKey(range, version), 0, version);
+    isCalendar ? calendarReadKey(range) : context.date, 0, version);
   const data = windowRead.read.status === "ready" ? windowRead.read.data : null;
   const selected = data?.items.find(row => row.id === context.entry);
   const exact = useRead(readHostedEntry, JSON.stringify([context.entry, selected?.kind, version]));
@@ -84,8 +94,8 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     else url.searchParams.delete("entry");
     history.replaceState(null, "", url);
   }
-  function refresh(saved?: Plan) {
-    if (saved) select(saved.id);
+  function refresh(saved?: Plan, owner?: string) {
+    if (saved && (!isCalendar || !owner || new URLSearchParams(location.search).get("entry") === owner)) select(saved.id);
     setVersion(value => value + 1);
   }
   function href(mode: Mode) {
@@ -94,7 +104,6 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       view: "timeGridDay", ...(context.entry ? { entry: context.entry } : {}),
     });
   }
-  const isCalendar = mode === "calendar";
   function update(next: typeof context, replace = false) {
     const href = calendarHref(previewRoutes.calendar.preview, next);
     if (replace) history.replaceState(null, "", href);
@@ -106,6 +115,32 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     if (date !== context.date) update({ ...context, date, entry: null });
     recenter(value => value + 1);
   }
+  // Preserve the launcher through loading and nested editors, but never scroll the
+  // Calendar to focus a fallback after an exact link or a removed occurrence.
+  useEffect(() => {
+    if (!isCalendar) return;
+    if (!context.entry && previousEntry.current) closedEntry.current = previousEntry.current;
+    previousEntry.current = context.entry;
+    if (context.entry) { closedEntry.current = null; return; }
+    if (!closedEntry.current || intent || workIntent || work.recording) return;
+    const frame = requestAnimationFrame(() => {
+      const id = closedEntry.current;
+      if (!id) return;
+      closedEntry.current = null;
+      if (document.querySelector("dialog:modal")) return; // A still-open Calendar options sheet owns focus.
+      const from = entryLauncher.current;
+      const range = calendarRangeElement.current;
+      const exactLink = (node: HTMLElement) => node.isConnected && node.getClientRects().length > 0 &&
+        new URLSearchParams(node.getAttribute("href")?.split("?")[1]).get("entry") === id;
+      const target = from?.id === id && exactLink(from.node) ? from.node :
+        Array.from(range?.querySelectorAll<HTMLAnchorElement>(".calendar-grid a[href], .calendar-list a[href]") ?? []).find(exactLink);
+      const dateControl = range?.querySelector<HTMLElement>(".calendar-phone-date, .calendar-date-switch input");
+      (target ?? dateControl ?? range)?.focus({ preventScroll: true });
+      entryLauncher.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [context.entry, isCalendar, intent, workIntent, work.recording]);
+
   const controls = <>
     <button ref={launcher} type="button" disabled={blocked} onClick={event => {
       setIntent({ action: "create", launcher: event.currentTarget });
@@ -124,12 +159,57 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   </> : addEvent;
   const scheduleProps = { context, range, firstDay: settings.firstDayOfWeek, slotMinutes, autoScroll: settings.autoScrollNow,
     rows, titles: data?.task_titles, live: [], ghosts: [], googleEvents: [], inspectGoogle: () => {},
-    localEvents: local.events, inspectLocal: local.inspect, inspect: (id: string) => select(id) };
+    localEvents: local.events, inspectLocal: local.inspect, inspect: (id: string, from: HTMLElement) => {
+      entryLauncher.current = { id, node: from };
+      update({ ...context, entry: id });
+    } };
+  const details = legacy ? <section id="entry-details" className="panel" role="region" aria-label="Uncertain legacy details">
+    <h2>Uncertain legacy</h2>
+    <h3>{rowTitle(legacy, data?.task_titles)}</h3>
+    <p>{legacy.id}</p>
+    <p><WorkInterval start={legacy.start_time} end={legacy.end_time} /></p>
+    <p>Read-only imported history · Uncertain legacy is not performed work.</p>
+    {legacy.series_task_id && <p>Series task: {legacy.series_task_id} · Original occurrence: {legacy.occurrence_start}</p>}
+    {legacy.notes && <p className="notes">{legacy.notes}</p>}
+    <p><a href={href(mode === "calendar" ? "agenda" : "calendar")}>Open this entry in {mode === "calendar" ? "Agenda" : "Calendar"}</a></p>
+  </section> : selectedWork?.kind === "recorded_work" ? <section id="entry-details" className="panel" role="region" aria-label="Recorded work details">
+    <h2>Recorded work</h2>
+    <h3>{rowTitle(selectedWork, data?.task_titles)}</h3>
+    <p>{selectedWork.id}</p>
+    <p><WorkInterval start={selectedWork.start_time} end={selectedWork.end_time} /></p>
+    <p>Linked scheduled session: {selectedWork.scheduled_session_id ?? "None"}</p>
+    {selectedWork.notes && <p className="notes">{selectedWork.notes}</p>}
+    <p>Saved interval · Revision {selectedWork.revision}</p>
+    <WorkInspectorActions hosted row={selectedWork} title={rowTitle(selectedWork, data?.task_titles)} onIntent={setWorkIntent} />
+  </section> : <section id="entry-details" className="panel" role="region" aria-label="Native plan details">
+    <h2 id={isCalendar ? undefined : "details-title"} tabIndex={-1}>Native plan details</h2>
+    {context.entry && exact.read.status === "loading" && <p role="status">Reading exact entry…</p>}
+    {context.entry && exact.read.status === "failed" && <p role="alert">This entry is unavailable. It may have been removed or require an unsupported capability.
+      <button type="button" onClick={exact.retry}>Retry exact entry</button></p>}
+    {plan && <>
+      <h3>{title}</h3><p>{plan.id} · {plan.is_virtual ? "Projected occurrence" : `Revision ${plan.revision}`}</p>
+      <dl><dt>{plan.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt><dd>{planInterval(plan.original_start, plan.original_end)}</dd>
+        <dt>Current schedule</dt><dd>{planInterval(plan.start_time, plan.end_time)}</dd></dl>
+      {plan.notes && <p className="notes">{plan.notes}</p>}
+      <p><a href={href(mode === "calendar" ? "agenda" : "calendar")}>Open this plan in {mode === "calendar" ? "Agenda" : "Calendar"}</a></p>
+      <button disabled={blocked} onClick={event => setIntent({ action: "edit", launcher: event.currentTarget, plan, title })}>Edit current schedule</button>
+      <button disabled={blocked} onClick={event => setIntent({ action: "remove", launcher: event.currentTarget, plan, title })}>Remove schedule</button>
+      <button disabled={work.recordingBlocked} onClick={() => work.recordFromPlan?.(plan, title)}>Record work from this plan</button>
+    </>}
+    {!context.entry && <p>Select a native plan, recorded interval or uncertain legacy entry to inspect it.</p>}
+  </section>;
+  // Acknowledge the exact saved ID immediately, but let the create editor show
+  // its saved result and finish before opening a new top-layer dialog.
+  const entryOpen = isCalendar && Boolean(context.entry) && intent?.action !== "create";
+  const notices = (covered = false) => <>
+    {work.update && <p role="status" aria-hidden={covered || undefined}>{work.update.message} {work.update.id && <code>{work.update.id}</code>}</p>}
+    {isCalendar && scheduleNotice && <p role="status" aria-hidden={covered || undefined}>{scheduleNotice}</p>}
+  </>;
   return <main className={isCalendar ? "preview-page-frame calendar-page hosted-calendar-page" : "preview-page-frame agenda-page"}
     style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)}
       timers={<CalendarTimers holdPlanActions={blocked} changed={() => refresh()} />} />
-    <HostedPlanningLayout calendar={isCalendar} {...{ context, settings, update, today, version, rangeTools }} saved={(saved, outcome) => {
+    <HostedPlanningLayout calendar={isCalendar} rangeElement={calendarRangeElement} {...{ context, settings, update, today, version, rangeTools }} saved={(saved, outcome) => {
       refresh(saved);
       if (outcome) setScheduleNotice(`Scheduled session saved. ${outcome}`);
     }}
@@ -148,8 +228,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       </section>}>
       <SavedWorkRecovery />
       <ManualRecordingRecovery changed={work.journalChanged} onSaved={recordingSaved} />
-      {work.update && <p role="status">{work.update.message} {work.update.id && <code>{work.update.id}</code>}</p>}
-      {isCalendar && scheduleNotice && <p role="status">{scheduleNotice}</p>}
+      {notices(entryOpen)}
       <PlanRecovery {...hold} acknowledge={result => {
         if (result.removedId === context.entry) select(null);
         refresh(result.saved);
@@ -169,57 +248,34 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
         mobile={matchMedia("(max-width: 44rem)").matches} /> : <LedgerEntries items={rows} titles={data.task_titles} day={context.date}
         selection={context.entry} selectedButton={selectedButton} onSelect={select} chronological
         filters={{ title: "", tag: "", note: "" }} />)}
-    {legacy ? <section id="entry-details" className="panel" role="region" aria-label="Uncertain legacy details">
-      <h2>Uncertain legacy</h2>
-      <h3>{rowTitle(legacy, data?.task_titles)}</h3>
-      <p>{legacy.id}</p>
-      <p><WorkInterval start={legacy.start_time} end={legacy.end_time} /></p>
-      <p>Read-only imported history · Uncertain legacy is not performed work.</p>
-      {legacy.series_task_id && <p>Series task: {legacy.series_task_id} · Original occurrence: {legacy.occurrence_start}</p>}
-      {legacy.notes && <p className="notes">{legacy.notes}</p>}
-      <p><a href={href(mode === "calendar" ? "agenda" : "calendar")}>Open this entry in {mode === "calendar" ? "Agenda" : "Calendar"}</a></p>
-    </section> : selectedWork?.kind === "recorded_work" ? <section id="entry-details" className="panel" role="region" aria-label="Recorded work details">
-      <h2>Recorded work</h2>
-      <h3>{rowTitle(selectedWork, data?.task_titles)}</h3>
-      <p>{selectedWork.id}</p>
-      <p><WorkInterval start={selectedWork.start_time} end={selectedWork.end_time} /></p>
-      <p>Linked scheduled session: {selectedWork.scheduled_session_id ?? "None"}</p>
-      {selectedWork.notes && <p className="notes">{selectedWork.notes}</p>}
-      <p>Saved interval · Revision {selectedWork.revision}</p>
-      <WorkInspectorActions hosted row={selectedWork} title={rowTitle(selectedWork, data?.task_titles)} onIntent={setWorkIntent} />
-    </section> : <section id="entry-details" className="panel" role="region" aria-label="Native plan details">
-      <h2 id="details-title" tabIndex={-1}>Native plan details</h2>
-      {context.entry && exact.read.status === "loading" && <p role="status">Reading exact entry…</p>}
-      {context.entry && exact.read.status === "failed" && <p role="alert">This entry is unavailable. It may have been removed or require an unsupported capability.
-        <button type="button" onClick={exact.retry}>Retry exact entry</button></p>}
-      {plan && <>
-        <h3>{title}</h3><p>{plan.id} · {plan.is_virtual ? "Projected occurrence" : `Revision ${plan.revision}`}</p>
-        <dl><dt>{plan.is_virtual ? "Original plan (provisional)" : "Original plan"}</dt><dd>{planInterval(plan.original_start, plan.original_end)}</dd>
-          <dt>Current schedule</dt><dd>{planInterval(plan.start_time, plan.end_time)}</dd></dl>
-        {plan.notes && <p className="notes">{plan.notes}</p>}
-        <p><a href={href(mode === "calendar" ? "agenda" : "calendar")}>Open this plan in {mode === "calendar" ? "Agenda" : "Calendar"}</a></p>
-        <button disabled={blocked} onClick={event => setIntent({ action: "edit", launcher: event.currentTarget, plan })}>Edit current schedule</button>
-        <button disabled={blocked} onClick={event => setIntent({ action: "remove", launcher: event.currentTarget, plan })}>Remove schedule</button>
-        <button disabled={work.recordingBlocked} onClick={() => work.recordFromPlan?.(plan, title)}>Record work from this plan</button>
-      </>}
-      {!context.entry && <p>Select a native plan, recorded interval or uncertain legacy entry to inspect it.</p>}
-    </section>}
+    {isCalendar ? entryOpen && <EntryDetailsDialog close={() => update({ ...context, entry: null })}>
+      {details}
+      {plan && work.recordingBlocked && <p>Close details to check an earlier recording before starting another.</p>}
+      {notices()}
+    </EntryDetailsDialog> : details}
     </HostedPlanningLayout>
-    {workIntent && <WorkInspectorEditor intent={workIntent} onClose={() => setWorkIntent(undefined)} onChanged={(_message, id) => {
-      if (id) select(id); setVersion(value => value + 1);
+    {workIntent && <WorkInspectorEditor intent={workIntent} onClose={() => {
+      setWorkIntent(undefined);
+      if (isCalendar) requestAnimationFrame(() => {
+        if (document.activeElement === document.body) entryHeading()?.focus({ preventScroll: true });
+      });
+    }} onChanged={(_message, id) => {
+      if (id && (!isCalendar || new URLSearchParams(location.search).get("entry") === workIntent.row.id)) select(id);
+      setVersion(value => value + 1);
     }} />}
     {local.dialog}
     {(work.recording || slotRecording) && <ManualRecording {...(work.recording || slotRecording)!} onClose={() => {
       work.closeRecording(); setSlotRecording(undefined);
     }} onSaved={recordingSaved}
-      journalChanged={work.journalChanged} />}
+      fallbackFocus={isCalendar ? entryHeading : undefined} journalChanged={work.journalChanged} />}
     {intent?.action === "create" && <PlanCreate defaultMinutes={slotMinutes} day={context.date} launcher={intent.launcher} close={() => setIntent(undefined)} acknowledge={refresh} />}
-    {intent?.action === "edit" && intent.plan && <PlanEdit plan={intent.plan} title={title} launcher={intent.launcher}
-      close={() => setIntent(undefined)} acknowledge={refresh} />}
-    {intent?.action === "remove" && intent.plan && <PlanRemoval plan={intent.plan} title={title} launcher={intent.launcher}
+    {intent?.action === "edit" && <PlanEdit plan={intent.plan} title={intent.title} launcher={intent.launcher}
+      close={() => setIntent(undefined)} acknowledge={saved => refresh(saved, intent.plan.id)} />}
+    {intent?.action === "remove" && <PlanRemoval plan={intent.plan} title={intent.title} launcher={intent.launcher}
       onlySchedule close={() => setIntent(undefined)} refresh={refresh} acknowledge={result => {
-        if (result.removedId === context.entry) select(null);
-        refresh(result.saved);
+        const selectedId = isCalendar ? new URLSearchParams(location.search).get("entry") : context.entry;
+        if (result.removedId === selectedId) select(null);
+        refresh(result.saved, intent.plan.id);
       }} />}
   </main>;
 }

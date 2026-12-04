@@ -91,6 +91,10 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
                 return inspector
 
             inspector = open_plan(first, "2090-05-04")
+            details = page.get_by_role("dialog", name="Entry details", exact=True)
+            if mode == "calendar":
+                pw.expect(details).to_be_in_viewport()
+                details.get_by_role("button", name="Close details", exact=True).click()
             plan_entries(mode).click()
             page.get_by_role("button", name="Edit current schedule", exact=True).click()
             edit = page.get_by_role("dialog", name="Edit current schedule", exact=True)
@@ -167,11 +171,12 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
                 assert page.request.get(origin + "/agenda/occurrences/" + first["id"]).json() == current
                 page.goto(origin + f"/{view}-preview?date=2090-05-06&view=timeGridDay")
                 assert "entry=" not in page.url
-                pw.expect(inspector).to_be_visible()
-                pw.expect(inspector.get_by_role("heading")).to_have_text(
-                    ["Entry details" if view == "agenda" else "Native plan details"]
-                )
-                pw.expect(inspector.get_by_role("button")).to_have_count(0)
+                if view == "calendar":
+                    pw.expect(details).to_have_count(0)
+                else:
+                    pw.expect(inspector).to_be_visible()
+                    pw.expect(inspector.get_by_role("heading")).to_have_text(["Entry details"])
+                    pw.expect(inspector.get_by_role("button")).to_have_count(0)
                 pw.expect(plan_entries(view)).to_have_count(0)
                 assert third["id"] not in [
                     row["id"]

@@ -168,6 +168,8 @@ def test_saved_schedule_status_warning_is_visible_without_replay(plan_runtime_ur
         page.screenshot(path=str(tmp_path / "saved-schedule-warning.png"), full_page=True)
         assert status_results == ([] if fault == "missing-revision" else [409 if fault == "stale" else 200])
         # Retry only display reads. Neither a stale nor a lost status ACK replays either write.
+        entry_link = page.url
+        page.get_by_role("button", name="Close details", exact=True).click()
         if width == 390:
             page.get_by_role("button", name="Calendar options", exact=True).click()
         page.get_by_role("button", name="Refresh plans", exact=True).click()
@@ -175,7 +177,7 @@ def test_saved_schedule_status_warning_is_visible_without_replay(plan_runtime_ur
             page.get_by_role("button", name="Close Calendar options", exact=True).click()
         expect(notice).to_have_text("Scheduled session saved. " + warning)
         page.unroute(task_url, status_boundary)
-        page.reload()
+        page.goto(entry_link)
         expect(page.get_by_role("region", name="Native plan details", exact=True)).to_contain_text(saved["id"])
         assert (
             page.request.get(origin + "/scheduled-sessions/" + saved["id"]).json()["original_start"]

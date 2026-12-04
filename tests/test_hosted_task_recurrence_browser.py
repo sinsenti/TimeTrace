@@ -222,11 +222,12 @@ def test_rule_revision_and_restore_preserve_moved_skip_and_linked_history_after_
                 assert current[field] == moved[field]
             page.goto(origin + f"/{view}-preview?date=2090-05-05&view=timeGridDay")
             assert "entry=" not in page.url
-            expect(inspector).to_be_visible()
-            expect(inspector.get_by_role("heading")).to_have_text(
-                ["Entry details" if view == "agenda" else "Native plan details"]
-            )
-            expect(inspector.get_by_role("button")).to_have_count(0)
+            if view == "calendar":
+                expect(page.get_by_role("dialog", name="Entry details", exact=True)).to_have_count(0)
+            else:
+                expect(inspector).to_be_visible()
+                expect(inspector.get_by_role("heading")).to_have_text(["Entry details"])
+                expect(inspector.get_by_role("button")).to_have_count(0)
             expect(plan_entries(page, view, "Anchors159")).to_have_count(0)
         assert page.request.get(work_path).json() == before_work
 
