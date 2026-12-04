@@ -20,6 +20,40 @@ Python 3.14 is required. When running `vercel build` locally, put the Python 3.1
 4. **Create a restricted runtime login.** As the migration role on the dedicated database, use PostgreSQL to `CREATE ROLE timetrace_runtime LOGIN`, then use `\password timetrace_runtime` in `psql` to enter a strong password without putting it in SQL history. Do not create the runtime role in Neon's Console as a privileged Neon role. Apply `deploy/vercel/preview-runtime-grants.sql` on the verified target. Use that role's **pooled** Neon URL, named database `timetrace_preview`, and `sslmode=verify-full` (optionally `channel_binding=require`); percent-encode the password as needed. The hosted app and migration explicitly use the packaged CA bundle with hostname and certificate verification (`verify-full`). Enter that URL as sensitive Preview-only `TIMETRACE_HOSTED_DATABASE_URL`, and set Preview-only `TIMETRACE_PREVIEW_ENABLED=1`; scope to the trusted preview branch where available. Never set the direct migration URL in Vercel. Remove local credential variables after use. Redeploy a fresh Preview from the same reviewed artifact after setting Preview environment variables.
 5. **Verify data and shutdown behavior.** Recheck signed-out, unrelated account and owner access before testing writes. With the owner signed in, verify the seeded report (17 recorded intervals and 725 elapsed minutes in UTC), Start, Stop, operation lookup and a same-ID retry that returns the original recorded interval. Check timings after Vercel/Neon idle and after a new function starts; observe free-tier usage in both dashboards. If protection or privacy checks fail, disable the Preview env flags and revoke the Neon runtime role's access immediately; remove the affected deployment. Never use real data to test this.
 
+## Optional busy fixture (#165)
+
+The small fixture above remains the default; its 17-interval/725-minute check does not apply to
+`--busy`. The busy fixture is fictional, intended for workflow and visual smoke checks, not load
+benchmarks. It uses the same guarded PostgreSQL seeder; it does not deploy anything. Seed only a
+freshly migrated, unserved synthetic database. A second seed against populated data refuses instead
+of appending or replacing rows. Do not clear the current Preview or a local demo to make room.
+
+For **separately authorized** Neon work, first verify the dedicated direct `timetrace_preview`
+endpoint as in checkpoint 3 and set `TIMETRACE_HOSTED_MIGRATION_URL` privately from that connection
+string. After migrating that fresh target, use the reviewed revision with the hosted extra:
+
+```bash
+scratch="$(mktemp -d -t timetrace-preview-busy.XXXXXX)"
+export TIMETRACE_DB_FILE="$scratch/unused.sqlite"
+uv run --frozen --extra hosted python -P -m timetrace.preview_seed \
+  --busy --timezone America/Los_Angeles --neon-preview-endpoint "$DIRECT_HOST"
+```
+
+To reproduce locally, use a fresh, dedicated loopback PostgreSQL 17 container (`tt_test` / `tt_spike`)
+with its own port as in the [local hosted workspace setup](hosted-workspace-parity.md#ordinary-task-createread-139-local-qualification-only).
+Set an absolute scratch `TIMETRACE_DB_FILE`, set `TIMETRACE_SPIKE_POSTGRES_URL` to that container, and
+use the same seed command **without** `--neon-preview-endpoint`. To migrate the local container, pass
+its URL as `TIMETRACE_HOSTED_MIGRATION_URL` just for `python -P -m timetrace.db.hosted_migrate`.
+
+History ends yesterday in the selected zone by default; `--day YYYY-MM-DD` selects a different
+historical anchor. For the starter dashboards' rolling ranges, use a recent anchor and the same zone
+in the workspace. Upcoming plans always start from tomorrow in that zone, independent of the anchor.
+Expect eight tasks per built-in status (40 total), 33 recorded intervals (24 across three dense days),
+eight upcoming stored plans, four upcoming recurring projections, one historical plan and one date-only
+event. The starter `today` elapsed tile is intentionally zero: no work is invented for the current or
+future day. Compare recent and earlier work on the Overview and inspect estimates, habit logs and
+varied day ratings in the other starters.
+
 ## Connect GitHub after the local build is verified
 
 The Git build uses the repository root, FastAPI, Python 3.14 and `uv sync --frozen --no-dev --extra hosted --no-editable`. Its entrypoint is `deploy/vercel/git_app.py`; it serves data only when Vercel reports the **`dev` Git ref** in **Preview** and the explicit enable flag and validated Neon URL are present. Missing Git metadata is disabled, unlike the separate manual artifact. The root Git configuration enables deployments from `dev` only. Keep the existing manual deployment available until a Git-built replacement is qualified.
