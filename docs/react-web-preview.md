@@ -34,9 +34,11 @@ destinations. It excludes Agenda, which retains its inline workspace and phone d
 timers in hosted shells advertising timer controls. Each document has one existing
 `TimerWorkspaceProvider`; navigation keeps the selected timer ID and pending operation in the same
 tab, then refreshes authoritative state. The disclosure starts collapsed unless a timer needs review
-or the page requests it. Start, Pause/Resume, reviewed Stop, idle review and receipt recovery use the
-same workflow. Local optional assignment of saved work stays inside **Timers**; unconfirmed
-assignment adds **Assignment needs review** to the label without forcing it open.
+or the page requests it. Its full-width native summary owns the label inset, independent of the
+page frame, and shows a count only from a fresh nonempty timer read. Start, Pause/Resume, reviewed
+Stop, idle review and receipt recovery use the same workflow. Local optional assignment of saved
+work stays inside **Timers**; unconfirmed assignment adds **Assignment needs review** to the label
+without forcing it open.
 
 Calendar passes its plan hold, refresh callback and contextual open request to the disclosure from
 its own editor. Other destinations use the shared plan safety hold and read-only recovery. Focus &

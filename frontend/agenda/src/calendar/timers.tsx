@@ -70,8 +70,20 @@ export function CalendarTimers({ holdPlanActions, changed = unchanged, openReque
   }, [keyboard]);
   return <div className="calendar-timers">
     <details className="calendar-timer-panel" ref={details}>
-      <summary ref={summary}>Timers{state.fresh && state.timers.length > 0 && ` (${state.timers.length})`}
-        {(needsReview || planNeedsReview) && " · Review needed"}{assignmentNeedsReview && " · Assignment needs review"}</summary>
+      <summary ref={summary}>
+        <svg className="calendar-timer-cue" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          <circle cx="10" cy="11" r="6.25" />
+          <path d="M8 2h4m-2 6v3l2 1.5" />
+        </svg>
+        <span className="calendar-timer-label">
+          Timers{state.fresh && state.timers.length > 0 && <span>{` (${state.timers.length})`}</span>}
+          {(needsReview || planNeedsReview) && <span> · Review needed</span>}
+          {assignmentNeedsReview && <span> · Assignment needs review</span>}
+        </span>
+        <svg className="calendar-timer-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </summary>
       <ActiveTimers shortcuts={timerShortcuts} holdPlanActions={holdPlanActions} onTimerPlanChanged={changed}
         onSelectTimer={onSelectTimer} />
       {planRecovery}

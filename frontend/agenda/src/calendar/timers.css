@@ -1,3 +1,37 @@
-.calendar-timers { min-width: 0; background: var(--bg-header); border-bottom: 1px solid var(--line); }
-.calendar-timer-panel > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 650; }
-.calendar-timer-panel[open] { padding-bottom: .55rem; }
+.calendar-timers { min-width: 0; }
+/* The page frame still owns the gutters; the painted control owns the label inset. */
+.calendar-timer-panel > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: .35rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  background: var(--bg-header);
+  cursor: pointer;
+  font-weight: 650;
+}
+.calendar-timer-panel > summary::-webkit-details-marker { display: none; }
+@media (hover: hover) {
+  .calendar-timer-panel > summary:hover { background: var(--selected); }
+}
+.calendar-timer-panel[open] {
+  border-radius: .6rem;
+  background: var(--bg-header);
+  padding-bottom: .55rem;
+}
+.calendar-timer-panel[open] > summary .calendar-timer-chevron { transform: rotate(180deg); }
+.calendar-timer-label { overflow-wrap: anywhere; }
+.calendar-timer-label > span { color: var(--muted); font-size: .875rem; font-weight: 550; }
+.calendar-timer-cue, .calendar-timer-chevron {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--muted);
+}

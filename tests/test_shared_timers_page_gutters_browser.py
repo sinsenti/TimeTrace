@@ -35,6 +35,22 @@ def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, w
         summary = panel.locator(":scope > summary")
         selected = panel.get_by_role("group", name="Selected timer", exact=True)
         gutter = max(12, min(width * 0.02, 24))
+        label_inset = None
+
+        def timer_label_inset():
+            # Measure the actual label against the visible control surface, not the page gutter.
+            return summary.evaluate("""summary => {
+                let surface = summary;
+                while (surface.parentElement && getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") {
+                    surface = surface.parentElement;
+                }
+                const text = document.createTreeWalker(summary, NodeFilter.SHOW_TEXT);
+                while (text.nextNode() && !text.currentNode.textContent.startsWith("Timers")) continue;
+                const label = document.createRange();
+                label.setStart(text.currentNode, 0);
+                label.setEnd(text.currentNode, "Timers".length);
+                return label.getBoundingClientRect().left - surface.getBoundingClientRect().left;
+            }""")
 
         def navigate(label, path):
             if width >= 600:
@@ -106,6 +122,13 @@ def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, w
             if desktop_content_width is not None:
                 assert timer_box["width"] == pytest.approx(box["width"], abs=1), path
             expect(panel).not_to_have_attribute("open", "")
+            compare_inset = label in {"Habits", "Preferences", "Calendar", "Revision"}
+            if compare_inset:
+                inset = timer_label_inset()
+                if label_inset is None:
+                    label_inset = inset
+                assert inset == pytest.approx(label_inset, abs=1), path
+                assert timer_box["height"] >= 44, path
             expect(page.get_by_role("region", name="Task to time", exact=True)).to_have_count(0)
             if label == "Focus & goals":
                 page.get_by_role("link", name="Go to active timers", exact=True).click()
@@ -118,6 +141,12 @@ def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, w
                 assert (open_box["x"], open_box["width"]) == pytest.approx((box["x"], box["width"]), abs=1), path
             expect(page.get_by_role("region", name="Task to time", exact=True)).to_have_count(1)
             expect(page.get_by_role("heading", name="Active timers", exact=True)).to_have_count(1)
+            if compare_inset:
+                assert timer_label_inset() == pytest.approx(label_inset, abs=1), path
+                summary.click(position={"x": timer_box["width"] - 3, "y": 20})
+                expect(panel).not_to_have_attribute("open", "")
+                summary.press("Space")
+                expect(panel).to_have_attribute("open", "")
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth"), path
             if path == "/tasks-preview":
                 panel.get_by_label("Search by task title", exact=True).fill("Shared timer witness")
@@ -164,6 +193,8 @@ def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, w
 
         navigate("Preferences", "/settings-preview")
         expect(summary).to_have_text("Timers (2) · Review needed")
+        expect(panel).to_have_attribute("open", "")
+        assert timer_label_inset() == pytest.approx(label_inset, abs=1)
         expect(stop).to_be_visible()
         stop.click()
         commit = f"/timers/{timer_id}/stop-commit"
