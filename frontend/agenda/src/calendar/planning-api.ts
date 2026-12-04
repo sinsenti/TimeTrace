@@ -1,3 +1,4 @@
+import { hostedNativePlanning } from "../hosted-workspace";
 import type { components } from "../api.generated";
 import { createPlan, PlanRequestError, type PlanDraft } from "../plan-api";
 import { client } from "../reads";
@@ -107,12 +108,16 @@ async function markScheduled(task: PlanningTask) {
   if (task.status.toLowerCase() === "ongoing") return "Ongoing status was kept.";
   const path = { task_id: task.id };
   let latest;
+  let workspaceRevision: string | null = null;
   try {
     const statuses = requireData(await client.GET("/api/tasks/statuses", { cache: "no-store" }));
     if (statuses.some(item => item.name === "Scheduled" && item.is_completed)) {
       return "Task status was not updated. Scheduled is configured as completed.";
     }
-    latest = requireData(await client.GET("/api/tasks/{task_id}", { cache: "no-store", params: { path } }));
+    const read = await client.GET("/api/tasks/{task_id}", { cache: "no-store", params: { path } });
+    latest = requireData(read);
+    workspaceRevision = read.response.headers.get("ETag");
+    if (hostedNativePlanning && !workspaceRevision) return "Task status was not updated. The workspace revision is unavailable.";
   } catch { return "Task status was not updated. Current task or status configuration could not be read."; }
   if (latest.id !== task.id || typeof latest.status !== "string") return "Task status was not updated. Task identity could not be verified.";
   if (latest.status.toLowerCase() === "ongoing") return "Ongoing status was kept.";
@@ -124,7 +129,8 @@ async function markScheduled(task: PlanningTask) {
     // The generator marks the defaulted attachments field required, but this
     // PATCH-like PUT uses exclude_unset; send only status, never attachments.
     const body = { status: "Scheduled" } as components["schemas"]["TaskUpdate"];
-    const saved = requireData(await client.PUT("/api/tasks/{task_id}", { params: { path }, body }));
+    const saved = requireData(await client.PUT("/api/tasks/{task_id}", { params: { path }, body,
+      headers: hostedNativePlanning ? { "if-match": workspaceRevision! } : undefined }));
     if (saved.id !== task.id || saved.status !== "Scheduled" || saved.completion_policy) throw Error("Unexpected status acknowledgement.");
     return "Task status updated to Scheduled.";
   } catch (failure) {

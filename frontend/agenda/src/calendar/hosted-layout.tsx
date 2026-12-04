@@ -1,0 +1,53 @@
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { localDay } from "../local-day";
+import { calendarHref, type CalendarContext, type CalendarView } from "./context";
+import { CalendarPlanning } from "./planning";
+import { usePlanningResize } from "./planning-resize";
+import { CalendarToolbar, useCalendarPhone } from "./toolbar";
+import type { SavedPlan } from "../plan-api";
+import type { SlotRecordingSeed } from "../work-recording";
+
+type Props = {
+  calendar: boolean; context: CalendarContext; settings: ReturnType<typeof getUserSettings>;
+  update: (context: CalendarContext) => void; controls: ReactNode; children: ReactNode;
+  version: number; saved: (plan?: SavedPlan) => void; recordingBlocked: boolean;
+  record: (seed: SlotRecordingSeed) => void; rangeTools: ReactNode;
+};
+
+// Presentation adapter only: the existing editors and exact-read recovery still own writes.
+export function HostedPlanningLayout({ calendar, controls, children, ...props }: Props) {
+  return calendar ? <HostedCalendarLayout {...props} controls={controls}>{children}</HostedCalendarLayout>
+    : <>{controls}{children}</>;
+}
+
+function HostedCalendarLayout({ context, settings, update, controls, children, version, saved, recordingBlocked, record, rangeTools }: Omit<Props, "calendar">) {
+  const resize = usePlanningResize();
+  const mobile = useCalendarPhone();
+  const dateField = useRef<HTMLInputElement>(null), dateButton = useRef<HTMLButtonElement>(null);
+  const dateControl = useCallback(() => dateButton.current ?? dateField.current, []);
+  const [options, setOptions] = useState<HTMLElement>();
+  const [optionsBody, setOptionsBody] = useState<HTMLDivElement | null>(null);
+  const drop = useRef(null);
+  const tasksRead = useCallback(() => {}, []);
+  const showDate = (date: string) => update({ ...context, date, entry: null });
+  function showView(view: CalendarView) {
+    try { saveUserSettings({ ...getUserSettings(), lastSelectedView: view }); } catch { /* URL owns the view. */ }
+    update({ ...context, view });
+  }
+  return <div className="calendar-workspace" ref={resize.workspace}
+    style={{ "--planning-rail-width": `${resize.width}px` } as CSSProperties}>
+    <CalendarPlanning context={context} colors={settings} settings={settings} tasksRead={tasksRead}
+      taskVersion={version} newTaskRequest={0} canDrop={false} drop={drop}
+      updateFilters={planning => update({ ...context, planning })} recordingBlocked={recordingBlocked}
+      record={(_capture, seed) => record(seed)} planSaved={(_owner, plan) => saved(plan)} tasksChanged={() => saved()} />
+    {resize.separator}
+    <section className="calendar-range" aria-labelledby="calendar-range">
+      <CalendarToolbar {...{ context, showDate, showView, dateField, dateButton, dateControl, mobile, options, setOptions, setOptionsBody }}
+        firstDay={settings.firstDayOfWeek} today={() => showDate(localDay())} createControls={controls} />
+      {!mobile && <div className="calendar-range-tools">{rangeTools}</div>}
+      {optionsBody && createPortal(rangeTools, optionsBody)}
+      {children}
+    </section>
+  </div>;
+}

@@ -4,11 +4,11 @@ import { WorkInterval } from "./work-fields";
 import { ActiveTimers } from "./active-timers";
 import { TaskToTime } from "./task-to-time";
 import { LocalEventList, useLocalEvents } from "./all-day-events";
-import { CalendarMarkdownExport } from "./calendar/markdown-export";
+import { HostedPlanningLayout } from "./calendar/hosted-layout";
 import { CalendarGrid } from "./calendar/schedule";
 import { CalendarTimers } from "./calendar/timers";
 import { calendarReadKey, readCalendar } from "./calendar/data";
-import { calendarContext, calendarRange, calendarSlotMinutes, viewLabels, type CalendarView } from "./calendar/context";
+import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes } from "./calendar/context";
 import { localDay, parseLocalDay } from "./local-day";
 import { LedgerEntries, rowTitle } from "./ledger";
 import { readDay } from "./reads";
@@ -22,7 +22,7 @@ import { planInterval } from "./plan-times";
 import { PreviewNavigation } from "./preview-navigation";
 import { pageHref, previewLinks, previewRoutes } from "./preview-routes";
 import { useRead } from "./use-read";
-import { ManualRecording, ManualRecordingRecovery, useAgendaWork } from "./work-recording";
+import { ManualRecording, ManualRecordingRecovery, useAgendaWork, type SlotRecordingSeed } from "./work-recording";
 import "./agenda-page.css";
 import "./calendar/calendar.css";
 
@@ -34,6 +34,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const [settings] = useState(getUserSettings);
   const slotMinutes = calendarSlotMinutes(settings);
   const [context, setContext] = useState(() => calendarContext(location.search, settings));
+  const [slotRecording, setSlotRecording] = useState<{ day: string; slot: SlotRecordingSeed }>();
   const [version, setVersion] = useState(0);
   const work = useAgendaWork(context.date);
   const recordingSaved: typeof work.recordingSaved = row => {
@@ -54,6 +55,12 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const entry = exact.read.status === "ready" ? exact.read.data : null;
   const selectedWork = entry?.kind === "recorded_work" ? entry : null;
   const legacy = entry?.kind === "legacy_uncertain" ? entry : null;
+  useEffect(() => {
+    if (mode !== "calendar") return;
+    const restore = () => setContext(calendarContext(location.search, getUserSettings()));
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [mode]);
   useEffect(() => {
     const refreshWork = () => setVersion(value => value + 1);
     window.addEventListener("timetrace:timer-mutated", refreshWork);
@@ -83,40 +90,43 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     });
   }
   const isCalendar = mode === "calendar";
+  function update(next: typeof context) {
+    history.pushState(null, "", calendarHref(previewRoutes.calendar.preview, next));
+    setContext(next);
+  }
+  const controls = <>
+    <button ref={launcher} type="button" disabled={blocked} onClick={event => {
+      setIntent({ action: "create", launcher: event.currentTarget });
+    }}>Plan session</button>
+    <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
+    <button type="button" onClick={() => refresh()}>Refresh plans</button>
+  </>;
+  const rangeTools = <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>;
   return <main className={isCalendar ? "calendar-page hosted-calendar-page" : "agenda-page"}
     style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
     {isCalendar && <CalendarTimers hosted holdPlanActions={blocked} changed={() => refresh()} />}
-    <section className={isCalendar ? "calendar-controls hosted-calendar-controls" : "panel"} aria-label="Native planning">
-      {!isCalendar && <p>Local PostgreSQL qualification: native plans, recurring occurrence edits, date-only events and reviewed manual recording. Set up native task recurrence in Tasks. Google is unavailable. Reviewed Stop records actual timer work.</p>}
-      <label>Local date<input type="date" value={context.date} onChange={event => {
-        const date = parseLocalDay(event.currentTarget.value);
-        if (date) {
-          setContext(current => ({ ...current, date, entry: null }));
-          history.replaceState(null, "", pageHref(previewRoutes[mode].preview, { date, view: context.view }));
-        }
-      }} /></label>
-      {mode === "calendar" && <label>Calendar view<select value={context.view} onChange={event => {
-        const view = event.currentTarget.value as CalendarView;
-        try { saveUserSettings({ ...getUserSettings(), lastSelectedView: view }); } catch { /* The URL still owns the view. */ }
-        setContext(current => ({ ...current, view }));
-        const url = new URL(location.href); url.searchParams.set("view", view); history.replaceState(null, "", url);
-      }}>{Object.entries(viewLabels).map(([view, label]) => <option key={view} value={view}>{label}</option>)}</select></label>}
-      <button ref={launcher} type="button" disabled={blocked} onClick={event => {
-        setIntent({ action: "create", launcher: event.currentTarget });
-      }}>Plan session</button>
-      <button type="button" disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
-      <button type="button" onClick={() => refresh()}>Refresh plans</button>
-      {mode === "calendar" && <CalendarMarkdownExport />}
+    <HostedPlanningLayout calendar={isCalendar} {...{ context, settings, update, version, rangeTools }} saved={refresh}
+      recordingBlocked={work.recordingBlocked} record={slot => setSlotRecording({ day: context.date, slot })}
+      controls={isCalendar ? controls : <section className="panel" aria-label="Native planning">
+        <p>Local PostgreSQL qualification: native plans, recurring occurrence edits, date-only events and reviewed manual recording. Set up native task recurrence in Tasks. Google is unavailable. Reviewed Stop records actual timer work.</p>
+        <label>Local date<input type="date" value={context.date} onChange={event => {
+          const date = parseLocalDay(event.currentTarget.value);
+          if (date) {
+            setContext(current => ({ ...current, date, entry: null }));
+            history.replaceState(null, "", pageHref(previewRoutes[mode].preview, { date, view: context.view }));
+          }
+        }} /></label>
+        {controls}
+        {rangeTools}
+      </section>}>
       <SavedWorkRecovery />
       <ManualRecordingRecovery changed={work.journalChanged} onSaved={recordingSaved} />
       {work.update && <p role="status">{work.update.message} {work.update.id && <code>{work.update.id}</code>}</p>}
-      <button type="button" onClick={event => local.create(event.currentTarget, context.date)}>Add all-day event</button>
       <PlanRecovery {...hold} acknowledge={result => {
         if (result.removedId === context.entry) select(null);
         refresh(result.saved);
       }} />
-    </section>
     {!isCalendar && <>
       <TaskToTime shortcuts={null} idleValue={timerIdle} />
       <ActiveTimers shortcuts={null} holdPlanActions={false} onTimerPlanChanged={() => refresh()} />
@@ -168,11 +178,14 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       </>}
       {!context.entry && <p>Select a native plan, recorded interval or uncertain legacy entry to inspect it.</p>}
     </section>}
+    </HostedPlanningLayout>
     {workIntent && <WorkInspectorEditor intent={workIntent} onClose={() => setWorkIntent(undefined)} onChanged={(_message, id) => {
       if (id) select(id); setVersion(value => value + 1);
     }} />}
     {local.dialog}
-    {work.recording && <ManualRecording {...work.recording} onClose={work.closeRecording} onSaved={recordingSaved}
+    {(work.recording || slotRecording) && <ManualRecording {...(work.recording || slotRecording)!} onClose={() => {
+      work.closeRecording(); setSlotRecording(undefined);
+    }} onSaved={recordingSaved}
       journalChanged={work.journalChanged} />}
     {intent?.action === "create" && <PlanCreate defaultMinutes={slotMinutes} day={context.date} launcher={intent.launcher} close={() => setIntent(undefined)} acknowledge={refresh} />}
     {intent?.action === "edit" && intent.plan && <PlanEdit plan={intent.plan} title={title} launcher={intent.launcher}

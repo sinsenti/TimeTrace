@@ -1,15 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { hostedNativePlanning } from "../hosted-workspace";
 import { HostedPlanning } from "../hosted-planning";
-import { PlanDialog } from "../plan-shared";
-import { dayWindow, localDay, parseLocalDay, shiftDay } from "../local-day";
+import { dayWindow, localDay } from "../local-day";
 import { PreviewNavigation } from "../preview-navigation";
 import { previewLinks, previewRoutes } from "../preview-routes";
 import { useRead } from "../use-read";
 import { locationContext, taskDetailHref } from "../task-detail/context";
 import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, calendarTags, matchesCalendarFilter,
-  moveCalendarDate, viewLabels, type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
+  type CalendarContext, type CalendarFilter, type CalendarView } from "./context";
 import { calendarReadKey, entryKind, entryTitle, readCalendar, type CalendarEntry, type CalendarTitles } from "./data";
 import { CalendarGrid, CalendarList, type CalendarEventGestures } from "./schedule";
 import { useAIOverlay } from "./ai-overlay";
@@ -19,7 +18,7 @@ import { CalendarTotals } from "./totals";
 import { useCalendarLive } from "./live";
 import { agendaHandoff } from "./handoff";
 import { useCalendarActions, type CalendarChange } from "./actions";
-import { CalendarMarkdownExport } from "./markdown-export";
+import { CalendarToolbar, useCalendarPhone } from "./toolbar";
 import { CalendarTimers } from "./timers";
 import { CalendarPlanning, type PlanningDrop } from "./planning";
 import { usePlanningResize } from "./planning-resize";
@@ -36,42 +35,11 @@ import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
 
-const rangeDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const monthDate = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
-const phoneDayDate = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
-const phoneRangeDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const detailedTime = new Intl.DateTimeFormat(undefined, {
   year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
 });
 const calendarPath = previewRoutes.calendar.preview;
-const noon = (day: string) => new Date(`${day}T12:00:00`);
 const interval = calendarIntervalFormatter();
-const phoneQuery = "(max-width: 44rem)";
-const phoneMatches = () => matchMedia(phoneQuery).matches;
-function subscribePhone(change: () => void) {
-  const media = matchMedia(phoneQuery);
-  media.addEventListener("change", change);
-  return () => media.removeEventListener("change", change);
-}
-
-function GoToDate({ date, launcher, close, go, jumpToday, fallbackFocus }: {
-  date: string; launcher: HTMLElement; close: () => void; go: (date: string) => void;
-  jumpToday: () => void; fallbackFocus: () => HTMLElement | null;
-}) {
-  const [value, setValue] = useState(date);
-  const day = parseLocalDay(value);
-  return <PlanDialog title="Go to date" launcher={launcher} cancel={close} className="calendar-date-dialog" fallbackFocus={fallbackFocus}>
-    <form onSubmit={event => {
-      event.preventDefault();
-      if (day) { go(day); close(); }
-    }}>
-      <label>Local date <input type="date" required value={value} onChange={event => setValue(event.currentTarget.value)} /></label>
-      <div className="plan-actions"><button type="submit" disabled={!day}>Go to date</button>
-        <button type="button" onClick={() => { jumpToday(); close(); }}>Today</button>
-        <button type="button" onClick={close}>Cancel</button></div>
-    </form>
-  </PlanDialog>;
-}
 
 function CalendarFilters({ rows, titles, filter, change }: {
   rows: CalendarEntry[]; titles: CalendarTitles; filter: CalendarFilter | null; change: (filter: CalendarFilter | null) => void;
@@ -300,10 +268,9 @@ function CalendarWorkspace() {
   const [context, setContext] = useState(() => calendarContext(location.search, getUserSettings()));
   const dateField = useRef<HTMLInputElement>(null);
   const dateButton = useRef<HTMLButtonElement>(null);
-  const mobile = useSyncExternalStore(subscribePhone, phoneMatches);
+  const mobile = useCalendarPhone();
   const [options, setOptions] = useState<HTMLElement>();
   const [optionsBody, setOptionsBody] = useState<HTMLDivElement | null>(null);
-  const [datePicker, setDatePicker] = useState<HTMLElement>();
   const dateControl = useCallback(() => dateButton.current ?? dateField.current, []);
   const [listLayout, setListLayout] = useState(false);
   const [scrollNow, recenter] = useState(0);
@@ -391,11 +358,6 @@ function CalendarWorkspace() {
   }
   function today() { showDate(localDay()); recenter(value => value + 1); }
   const range = calendarRange(context.date, context.view, firstDay);
-  const lastDay = noon(shiftDay(range.end, -1));
-  const monthView = context.view === "dayGridMonth";
-  const rangeLabel = monthView ? monthDate.format(noon(context.date)) : rangeDate.formatRange(noon(range.start), lastDay);
-  const phoneDateLabel = monthView ? rangeLabel : context.view === "timeGridDay" ? phoneDayDate.format(noon(context.date))
-    : phoneRangeDate.formatRange(noon(range.start), lastDay);
   return <main className="calendar-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page="calendar"
       links={previewLinks("calendar", context.date)} />
@@ -411,52 +373,7 @@ function CalendarWorkspace() {
         tasksChanged={() => committed({})} />
       {planningResize.separator}
       <section className="calendar-range" aria-labelledby="calendar-range">
-        {mobile ? <div className="calendar-phone-toolbar" role="group" aria-label="Calendar controls">
-          <button type="button" aria-label="Previous" onClick={() => showDate(moveCalendarDate(context.date, context.view, -1, firstDay))}>‹</button>
-          <button ref={dateButton} type="button" className="calendar-phone-date" aria-haspopup="dialog"
-            aria-label={`Go to date: ${phoneDateLabel}`} onClick={event => setDatePicker(event.currentTarget)}>
-            <span>{phoneDateLabel}</span><span aria-hidden="true">▾</span>
-          </button>
-          <button type="button" aria-label="Next" onClick={() => showDate(moveCalendarDate(context.date, context.view, 1, firstDay))}>›</button>
-          <button type="button" aria-label="Calendar options" aria-haspopup="dialog"
-            onClick={event => setOptions(event.currentTarget)}>···</button>
-        </div> : <div className="calendar-controls" role="group" aria-label="Calendar controls">
-          <div className="calendar-view-switch" role="group" aria-label="Calendar view">
-            {(Object.entries(viewLabels) as [CalendarView, string][]).map(([view, label]) =>
-              <button key={view} type="button" aria-pressed={context.view === view} onClick={() => showView(view)}>{label}</button>)}
-          </div>
-          <div className="calendar-date-switch" role="group" aria-label="Calendar date">
-            <button type="button" onClick={() => showDate(moveCalendarDate(context.date, context.view, -1, firstDay))}>Previous</button>
-            <button type="button" onClick={() => showDate(moveCalendarDate(context.date, context.view, 1, firstDay))}>Next</button>
-            <input type="date" aria-label="Local date" ref={dateField} value={context.date} onChange={event => {
-              const day = parseLocalDay(event.currentTarget.value);
-              if (day) showDate(day);
-            }} />
-          </div>
-          <button type="button" onClick={today}>Today</button>
-          <h2 id="calendar-range" className={context.view === "timeGridDay" ? "preview-visually-hidden" : undefined}>{rangeLabel}</h2>
-          <div className="calendar-primary-actions">
-            {!options && actions.createControls}
-            <details className="calendar-more">
-              <summary>More</summary>
-              <div className="calendar-more-actions"><CalendarMarkdownExport /></div>
-            </details>
-          </div>
-        </div>}
-        {mobile && <h2 id="calendar-range" className="preview-visually-hidden">{rangeLabel}</h2>}
-        {datePicker && <GoToDate date={context.date} launcher={datePicker} close={() => setDatePicker(undefined)}
-          go={showDate} jumpToday={today} fallbackFocus={dateControl} />}
-        {options && <PlanDialog title="Calendar options" launcher={options} cancel={() => setOptions(undefined)}
-          className="calendar-options-sheet" fallbackFocus={dateControl}>
-          <button type="button" className="calendar-options-close" aria-label="Close Calendar options" onClick={() => setOptions(undefined)}>×</button>
-          <div className="calendar-options-views" role="group" aria-label="Calendar view">
-            {(Object.entries(viewLabels) as [CalendarView, string][]).map(([view, label]) =>
-              <button key={view} type="button" aria-pressed={context.view === view} onClick={() => { showView(view); setOptions(undefined); }}>{label}</button>)}
-          </div>
-          {actions.createControls}
-          <div className="calendar-options-range" ref={setOptionsBody} />
-          <CalendarMarkdownExport />
-        </PlanDialog>}
+        <CalendarToolbar {...{ context, firstDay, showDate, showView, today, dateField, dateButton, dateControl, mobile, options, setOptions, setOptionsBody }} createControls={actions.createControls} />
         {actions.recoveries}
         {notice?.message && <p role="status">{notice.message}{notice.saved && <> {" "}
           <a href={calendarHref(calendarPath, { date: localDay(new Date(notice.saved.start_time)), view: context.view,

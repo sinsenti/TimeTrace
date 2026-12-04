@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type RefObject } from "react";
+import { hostedNativePlanning } from "../hosted-workspace";
 import { Draggable } from "@fullcalendar/interaction";
 import { PlanPublicationNotice } from "../google/plan-notice";
 import { useGoogle } from "../google/state";
@@ -375,7 +376,7 @@ export function CalendarPlanning({ context, colors, tasksRead, updateFilters, re
     }} create={create}
       editTask={(taskId, launcher) => setIntent({ launcher, owner: context, mode: "task", taskId })}
       choose={choose}
-      dialog={statuses => intent?.mode === "task" ? intent.recover
+      dialog={statuses => intent?.mode === "task" ? (intent.recover || hostedNativePlanning)
         ? <CalendarTaskCreator launcher={intent.launcher} close={close} statuses={statuses} returnTo={returnTo}
             created={() => { setVersion(n => n + 1); tasksChanged(); }} />
         : <TaskEditor id={intent.taskId} statuses={statuses.map(name => ({ name }))} guardDraft create={createPlanningTask} finish={taskChanged} />
@@ -504,9 +505,11 @@ function PlanningCards({ filter, version, returnTo, colors, tasksRead, refresh, 
           {task.category && <span className="calendar-task-chip">{task.category}</span>}
           <span className="calendar-task-chip">{task.status}</span>
           {task.priority !== "-" && <span className="calendar-task-chip">{task.priority}</span>}
-          <button type="button" aria-label={`Schedule ${task.title}`} data-calendar-schedule disabled={!fresh}
+          <button type="button" aria-label={`Schedule ${task.title}`} data-calendar-schedule disabled={!fresh || (hostedNativePlanning && task.is_recurring)}
             onClick={event => choose(task, event.currentTarget)}>Schedule</button>
-          <button type="button" aria-label={`Edit ${task.title}`} disabled={!fresh} onClick={event => editTask(task.id, event.currentTarget)}>Edit</button>
+          {hostedNativePlanning ? <a href={taskDetailHref(task.id, returnTo)} aria-label={`Edit ${task.title}`}>Edit</a>
+            : <button type="button" aria-label={`Edit ${task.title}`} disabled={!fresh} onClick={event => editTask(task.id, event.currentTarget)}>Edit</button>}
+          {hostedNativePlanning && task.is_recurring && <span className="calendar-task-caption">Edit recurring occurrences in the schedule; new standalone slots for recurring tasks are unavailable.</span>}
         </div>
       </li>;
     })}</ul>
