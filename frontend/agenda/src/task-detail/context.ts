@@ -32,7 +32,7 @@ export function taskDetailContext(href: string) {
   if (requested?.startsWith("/") && !requested.startsWith("//") && !requested.startsWith("/\\")) {
     const source = new URL(requested, url);
     if (source.origin === url.origin && sourcePaths.has(source.pathname) &&
-      (!hostedTaskWorkspace || [previewRoutes.tasks.preview, taskBoard, previewRoutes.revision.preview, previewRoutes.revision.current,
+      (!hostedTaskWorkspace || [previewRoutes.calendar.preview, previewRoutes.tasks.preview, taskBoard, previewRoutes.revision.preview, previewRoutes.revision.current,
         previewRoutes.weekly.preview, previewRoutes.weekly.current].some(path => path === source.pathname))) {
       returnTo = `${source.pathname}${source.search}${source.hash}`;
     }
