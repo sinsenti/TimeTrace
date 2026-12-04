@@ -518,7 +518,10 @@ def main():
     parser.add_argument("--timezone", type=ZoneInfo, default=ZoneInfo("UTC"))
     parser.add_argument("--busy", action="store_true", help="seed the larger fictional Preview fixture instead")
     parser.add_argument("--neon-preview-endpoint", help="Manually verify and supply the dedicated direct Neon hostname")
+    parser.add_argument("--full-preview", action="store_true", help="Require the separate full Preview database")
     args = parser.parse_args()
+    if args.full_preview and not args.neon_preview_endpoint:
+        parser.error("--full-preview requires --neon-preview-endpoint.")
     today = datetime.now(args.timezone).date()
     day = args.day or today - timedelta(days=1)
     if day >= today:
@@ -529,7 +532,11 @@ def main():
 
     try:
         if args.neon_preview_endpoint:
-            url = neon_preview_direct_url(os.getenv("TIMETRACE_HOSTED_MIGRATION_URL", ""), args.neon_preview_endpoint)
+            url = neon_preview_direct_url(
+                os.getenv("TIMETRACE_HOSTED_MIGRATION_URL", ""),
+                args.neon_preview_endpoint,
+                full_preview=args.full_preview,
+            )
             tasks, entries = _seed_postgres(url, day, args.timezone, busy=args.busy)
         else:
             url = os.getenv("TIMETRACE_SPIKE_POSTGRES_URL")

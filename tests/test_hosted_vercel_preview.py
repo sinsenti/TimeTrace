@@ -1,15 +1,25 @@
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from runpy import run_path
 from unittest.mock import Mock
 
 import pytest
 from certifi import where
 from fastapi.testclient import TestClient
+from test_postgres_spike import pg_engine as pg_engine
 
 import timetrace.hosted_preview as entrypoint
-from timetrace.db.hosted import neon_preview_direct_url
+from timetrace.db.hosted import hosted_engine, neon_preview_direct_url
+from timetrace.db.hosted_migrate import migrate_hosted
+from timetrace.hosted import create_hosted_app
 
 HOST = "timetrace-synthetic.vercel.app"
 ORIGIN = f"https://{HOST}"
 DIRECT = "ep-synthetic.us-east-2.aws.neon.tech"
+ROOT = Path(__file__).resolve().parents[1]
+GIT_APP = ROOT / "deploy/vercel/git_app.py"
 RUNTIME_URL = (
     "postgresql://timetrace_runtime:fake@ep-synthetic-pooler.us-east-2.aws.neon.tech/"
     "timetrace_preview?sslmode=verify-full&channel_binding=require"
@@ -29,6 +39,53 @@ def preview_settings(monkeypatch):
         "TIMETRACE_HOSTED_DATABASE_URL": RUNTIME_URL,
     }.items():
         monkeypatch.setenv(key, value)
+
+
+@pytest.fixture
+def full_preview_settings(monkeypatch):
+    monkeypatch.delenv("TIMETRACE_HOSTED_MIGRATION_URL", raising=False)
+    for key, value in {
+        "VERCEL_GIT_PROVIDER": "github",
+        "VERCEL_GIT_REPO_OWNER": "sinsenti",
+        "VERCEL_GIT_REPO_SLUG": "TimeTrace",
+        "VERCEL_GIT_COMMIT_REF": "dev",
+        "VERCEL_GIT_COMMIT_SHA": "a" * 40,
+        "TIMETRACE_FULL_PREVIEW_ENABLED": "1",
+        "TIMETRACE_HOSTED_CORRECTION_SECRET": "synthetic-test-signing-secret-not-for-deploy",
+        "TIMETRACE_FULL_PREVIEW_DATABASE_URL": RUNTIME_URL.replace(
+            "timetrace_preview", "timetrace_full_preview"
+        ).replace("timetrace_runtime", "timetrace_full_runtime"),
+    }.items():
+        monkeypatch.setenv(key, value)
+
+
+@pytest.fixture
+def assets(tmp_path):
+    # Put the Git entry alongside a small stand-in for Vite's output. Run the real packager;
+    # the opt-in Chromium probe covers the actual Vite output and its lazy chunks.
+    shutil.copyfile(GIT_APP, tmp_path / "git_app.py")
+    root = tmp_path / "workspace-assets"
+    chunks = root / "react-agenda/assets"
+    chunks.mkdir(parents=True)
+    (chunks / "entry.js").write_text("export {};", encoding="utf-8")
+    (chunks / "lazy.js").write_text("export const loaded = true;", encoding="utf-8")
+    (chunks / "entry.css").write_text("body {}", encoding="utf-8")
+    (chunks.parent / "index.html").write_text(
+        '<head><script src="/static/react-agenda/assets/entry.js"></script>'
+        '<link href="/static/react-agenda/assets/entry.css" rel="stylesheet"></head>',
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            "-P",
+            str(ROOT / "src/timetrace/preview_assets.py"),
+            str(ROOT / "src/timetrace/interfaces/api/static"),
+            str(root),
+        ],
+        check=True,
+    )
+    return root
 
 
 @pytest.mark.parametrize(
@@ -92,6 +149,106 @@ def test_preview_schema_checked_before_first_request_without_lifespan_and_after_
         assert check.call_count == 2
 
 
+@pytest.mark.usefixtures("full_preview_settings")
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("VERCEL", ""),
+        ("VERCEL_ENV", "production"),
+        ("VERCEL_TARGET_ENV", "staging"),
+        ("VERCEL_URL", "timetrace.vercel.app.other.invalid"),
+        ("VERCEL_GIT_PROVIDER", ""),
+        ("VERCEL_GIT_REPO_OWNER", "fork"),
+        ("VERCEL_GIT_REPO_SLUG", "other"),
+        ("VERCEL_GIT_COMMIT_REF", ""),
+        ("VERCEL_GIT_COMMIT_REF", "main"),
+        ("VERCEL_GIT_COMMIT_SHA", ""),
+        ("TIMETRACE_FULL_PREVIEW_ENABLED", ""),
+        ("TIMETRACE_FULL_PREVIEW_DATABASE_URL", ""),
+        ("TIMETRACE_FULL_PREVIEW_DATABASE_URL", RUNTIME_URL),
+        ("TIMETRACE_FULL_PREVIEW_DATABASE_URL", RUNTIME_URL.replace("-pooler", "")),
+        ("TIMETRACE_HOSTED_CORRECTION_SECRET", ""),
+        ("TIMETRACE_HOSTED_MIGRATION_URL", ""),
+    ],
+)
+def test_git_full_preview_requires_trusted_metadata_and_separate_settings(monkeypatch, assets, key, value):
+    monkeypatch.setenv(key, value)
+    check = Mock()
+    monkeypatch.setattr("timetrace.hosted.require_hosted_schema", check)
+    with TestClient(run_path(str(assets.parent / "git_app.py"))["app"]) as client:
+        assert client.get("/health").status_code == 503
+        assert client.get("/timers").status_code == 404
+        assert client.get("/tasks").status_code == 404
+        check.assert_not_called()
+
+
+@pytest.mark.usefixtures("full_preview_settings")
+@pytest.mark.parametrize("missing", ["workspace-manifest.json", "js/task_launcher.js", "react-agenda/assets/lazy.js"])
+def test_git_full_preview_refuses_incomplete_artifact(assets, missing):
+    (assets / missing).unlink()
+    with TestClient(run_path(str(assets.parent / "git_app.py"))["app"]) as client:
+        assert client.get("/health").status_code == 503
+        assert client.get("/tasks").status_code == 404
+        assert client.get("/api/tasks").status_code == 404
+
+
+@pytest.mark.usefixtures("full_preview_settings")
+@pytest.mark.parametrize("schema", ["missing", "wrong revision", "matching"])
+def test_git_artifact_checks_real_schema_before_serving_workspace(pg_engine, assets, monkeypatch, schema):
+    if schema != "missing":
+        migrate_hosted(pg_engine.url)
+        if schema == "wrong revision":
+            with pg_engine.begin() as conn:
+                conn.exec_driver_sql("UPDATE timetrace_hosted_version SET version_num = 'wrong'")
+    # Replace only the Neon connection boundary with our real disposable PostgreSQL fixture.
+    monkeypatch.setattr("timetrace.hosted.hosted_engine", lambda _url: hosted_engine(pg_engine.url))
+    app = run_path(str(assets.parent / "git_app.py"))["app"]
+    with TestClient(app, base_url=ORIGIN) as client:
+        if schema != "matching":
+            for path in ("/health", "/agenda-preview", "/static/react-agenda/assets/lazy.js", "/api/tasks"):
+                response = client.get(path)
+                assert response.status_code == 503
+                assert response.json() == {"detail": "Preview unavailable."}
+                assert response.headers["cache-control"] == "no-store"
+            return
+        assert client.get("/", follow_redirects=False).headers["location"] == "/agenda-preview"
+        shell = client.get("/agenda-preview")
+        assert shell.status_code == 200 and 'content="hosted-native-plans"' in shell.text
+        chunk = client.get("/static/react-agenda/assets/lazy.js")
+        assert chunk.text == "export const loaded = true;"
+        assert chunk.headers["cache-control"] == "no-store"
+        assert client.get("/static/workspace-manifest.json").status_code == 404
+        for path in ("/google-calendar/status", "/api/ai/status", "/analytics/sql", "/docs", "/idle/status"):
+            assert client.get(path).status_code == 404
+
+
+def test_full_preview_allows_same_origin_bodyless_delete_without_loosening_writes(pg_engine, tmp_path):
+    migrate_hosted(pg_engine.url)
+    app = create_hosted_app(pg_engine.url, preview_origin=ORIGIN, workspace_ui=True, workspace_assets=tmp_path)
+    same_origin = {"origin": ORIGIN, "sec-fetch-site": "same-origin"}
+    with TestClient(app, base_url=ORIGIN) as client:
+        created = client.post("/api/tasks", headers=same_origin, json={"title": "Synthetic disposable task"})
+        assert created.status_code == 201
+        url = f"/api/tasks/{created.json()['id']}"
+        condition = {"if-match": client.get(url).headers["etag"]}
+        for headers, kwargs in (
+            ({}, {}),
+            ({"origin": "https://other.invalid"}, {}),
+            ({**same_origin, "sec-fetch-site": "cross-site"}, {}),
+            (same_origin, {"content": b"not empty"}),
+            ({**same_origin, "content-type": "text/plain"}, {}),
+        ):
+            refused = client.request("DELETE", url, headers={**condition, **headers}, **kwargs)
+            assert refused.status_code == 403
+            assert refused.headers["cache-control"] == "no-store"
+        assert client.put(url, headers={**condition, **same_origin}).status_code == 403
+        assert client.post("/api/tasks", json={"title": "Not accepted without origin"}).status_code == 403
+        assert client.get(url).status_code == 200
+        assert client.delete(url, headers=same_origin).status_code == 409  # Still requires If-Match.
+        assert client.delete(url, headers={**same_origin, **condition}).status_code == 204
+        assert client.get(url).status_code == 404
+
+
 def test_neon_operator_url_requires_matching_dedicated_direct_endpoint():
     raw = f"postgresql://preview_owner:fake@{DIRECT}/timetrace_preview?sslmode=require"
     url = neon_preview_direct_url(raw, DIRECT)
@@ -104,6 +261,14 @@ def test_neon_operator_url_requires_matching_dedicated_direct_endpoint():
     ):
         with pytest.raises(RuntimeError, match="dedicated Neon preview"):
             neon_preview_direct_url(wrong, DIRECT)
+    full = raw.replace("timetrace_preview", "timetrace_full_preview")
+    with pytest.raises(RuntimeError, match="dedicated Neon preview"):
+        neon_preview_direct_url(full, DIRECT)
+    with pytest.raises(RuntimeError, match="dedicated Neon preview"):
+        neon_preview_direct_url(raw, DIRECT, full_preview=True)
+    assert neon_preview_direct_url(full, DIRECT, full_preview=True).query["sslmode"] == "verify-full"
+    with pytest.raises(RuntimeError, match="dedicated Neon preview"):
+        neon_preview_direct_url(full.replace("preview_owner", "timetrace_full_runtime"), DIRECT, full_preview=True)
     pooled = DIRECT.replace("synthetic", "synthetic-pooler")
     with pytest.raises(RuntimeError, match="dedicated Neon preview"):
         neon_preview_direct_url(raw.replace(DIRECT, pooled), pooled)

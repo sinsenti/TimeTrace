@@ -13,6 +13,9 @@ from sqlmodel import Session, create_engine
 from timetrace.core.exceptions import ConflictError
 from timetrace.db.postgres_timer_store import PostgresTimerStore
 
+FULL_PREVIEW_DATABASE = "timetrace_full_preview"
+FULL_PREVIEW_ROLE = "timetrace_full_runtime"
+
 HOSTED_REVISION = "0008_dashboard_starters"
 HOSTED_VERSION_TABLE = "timetrace_hosted_version"
 HOSTED_TABLES = frozenset(
@@ -53,7 +56,7 @@ def postgres_url(env: str, supplied: str | URL | None = None) -> URL:
         raise RuntimeError(f"Set {env} to an explicit PostgreSQL connection URL.")
     try:
         url = make_url(raw)
-    except ArgumentError:
+    except ArgumentError, ValueError:
         raise RuntimeError(f"Invalid PostgreSQL connection URL in {env}.") from None
     if url.drivername not in {"postgres", "postgresql", "postgresql+psycopg"} or not url.host or not url.database:
         raise RuntimeError(f"Set {env} to an explicit PostgreSQL connection URL.")
@@ -65,15 +68,15 @@ def with_verified_tls(url: URL) -> URL:
     return url.update_query_dict({"sslmode": "verify-full", "sslrootcert": where()})
 
 
-def neon_preview_direct_url(raw_url: str | None, endpoint: str) -> URL:
+def neon_preview_direct_url(raw_url: str | None, endpoint: str, *, full_preview: bool = False) -> URL:
     """Require explicit identity of a dedicated Neon preview before touching it."""
     url = postgres_url("TIMETRACE_HOSTED_MIGRATION_URL", raw_url)
     if (
         not re.fullmatch(r"ep-(?![a-z0-9-]*-pooler\.)[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech", endpoint)
         or url.host != endpoint
-        or url.database != "timetrace_preview"
+        or url.database != (FULL_PREVIEW_DATABASE if full_preview else "timetrace_preview")
         or not url.username
-        or url.username == "timetrace_runtime"
+        or url.username in {FULL_PREVIEW_ROLE, "timetrace_runtime"}
         or not url.password
         or url.port not in {None, 5432}
         or url.query.keys() - {"sslmode", "sslrootcert", "channel_binding"}
