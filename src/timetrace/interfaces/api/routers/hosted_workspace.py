@@ -17,6 +17,7 @@ _SHARED_ASSETS = frozenset(
         "js/personal_goals.js",
         "js/app_dialogs.js",
         "js/workspace_history.js",
+        "js/workspace_pins.js",
         "js/plan_create_safety.js",
         "css/appearance.css",
         "css/app_dialogs.css",

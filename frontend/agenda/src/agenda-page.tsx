@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { hostedNativePlanning } from "./hosted-workspace";
-import { HostedPlanning } from "./hosted-planning";
+import { readHostedEntry } from "./hosted-entry";
+import { WorkInterval } from "./work-fields";
 import { AgendaDialogHost, AgendaDialogPortal } from "./agenda-dialog-host";
 import { aiAppliedChanged } from "./assistant/review-events";
 import { localDay, shiftDay } from "./local-day";
@@ -58,26 +59,35 @@ function Inspector({ row, title, taskAvailable, returnTo, goBack, onRecordPlan, 
     <h3>{title}</h3>
     <dl>
       <dt>{row.kind === "scheduled_session" ? "Current schedule" : "Full interval"}</dt>
-      <dd>{interval(row.start_time, row.end_time)}</dd>
+      <dd>{hostedNativePlanning ? <WorkInterval start={row.start_time} end={row.end_time} /> : interval(row.start_time, row.end_time)}</dd>
       {row.kind === "scheduled_session" && !isProviderPlan(row) && <>
-        <dt>{row.is_virtual ? "Original schedule (provisional)" : "Original schedule"}</dt><dd>{interval(row.original_start, row.original_end)}</dd>
+        <dt>{hostedNativePlanning ? (row.is_virtual ? "Original plan (provisional)" : "Original plan") : (row.is_virtual ? "Original schedule (provisional)" : "Original schedule")}</dt>
+        <dd>{hostedNativePlanning ? <WorkInterval start={row.original_start} end={row.original_end} /> : interval(row.original_start, row.original_end)}</dd>
       </>}
       {row.kind !== "recorded_work" && row.tags && <><dt>Tags</dt><dd>{row.tags}</dd></>}
       {row.kind === "recorded_work" && <>
         <dt>Source</dt><dd>{row.provenance === "timer" ? "Timer" : "Manual recording"}</dd>
-        <dt>Plan link</dt><dd>{row.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</dd>
+        <dt>Plan link</dt><dd>{hostedNativePlanning ? `Linked scheduled session: ${row.scheduled_session_id ?? "None"}`
+          : row.scheduled_session_id ? "Linked to a scheduled plan" : "No linked plan"}</dd>
       </>}
       {row.notes && <><dt>Notes</dt><dd className="notes">{row.notes}</dd></>}
     </dl>
-    {row.kind === "scheduled_session" && <GooglePlanControls row={row} disabled={holdPlanActions} changed={id => { if (id) selectCaptured(id); refresh(); }} />}
+    {hostedNativePlanning && <p>{row.id}{"revision" in row && ` · ${row.kind === "recorded_work" ? "Saved interval · " : ""}Revision ${row.revision}`}</p>}
+    {!hostedNativePlanning && row.kind === "scheduled_session" && <GooglePlanControls row={row} disabled={holdPlanActions} changed={id => { if (id) selectCaptured(id); refresh(); }} />}
     {row.kind === "scheduled_session" && !isProviderPlan(row) && <div className="plan-actions">
-      <StartWorking plan={row} blocked={holdPlanActions} refresh={refresh} />
+      {!hostedNativePlanning && <StartWorking plan={row} blocked={holdPlanActions} refresh={refresh} />}
       <button type="button" disabled={!onRecordPlan}
         onClick={() => onRecordPlan?.(row, title)}>Record work from this plan</button>
     </div>}
-    {row.kind === "recorded_work" && <><WorkInspectorActions row={row} title={title} onIntent={onWorkIntent} />
-      <GoogleWorkControls row={row} title={title} changed={onWorkChanged} /></>}
-    {row.kind === "legacy_uncertain" && <p className="muted">This entry is not confirmed recorded work.</p>}
+    {row.kind === "recorded_work" && <><WorkInspectorActions hosted={hostedNativePlanning} row={row} title={title} onIntent={onWorkIntent} />
+      {!hostedNativePlanning && <GoogleWorkControls row={row} title={title} changed={onWorkChanged} />}</>}
+    {row.kind === "legacy_uncertain" && <>
+      <p className="muted">{hostedNativePlanning ? "Read-only imported history · Uncertain legacy is not performed work." : "This entry is not confirmed recorded work."}</p>
+      {hostedNativePlanning && row.series_task_id && <p>Series task: {row.series_task_id} · Original occurrence: {row.occurrence_start}</p>}
+    </>}
+    {hostedNativePlanning && row.kind !== "scheduled_session" && <p><a href={pageHref(previewRoutes.calendar.preview, {
+      date: localDay(new Date(row.start_time)), view: "timeGridDay", entry: row.id,
+    })}>Open this entry in Calendar</a></p>}
     <LedgerActions row={row} taskAvailable={taskAvailable} returnTo={returnTo} />
     <button type="button" onClick={goBack}>Back to selected entry</button>
   </>;
@@ -112,6 +122,7 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
         retry();
         return;
       }
+      if (hostedNativePlanning) { setExportRevision(n => n + 1); retry(); }
       if (result?.selected_existing || !result?.plan_revision || !result.timer?.scheduled_session_id) return;
       const { requested_scheduled_session_id: requested, captured_plan_id: captured } = result;
       if (requested && captured === result.timer.scheduled_session_id) {
@@ -147,7 +158,13 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
       requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
     }
   }, [workUpdate, retry]);
-  const selected = read.status === "ready" ? read.data.items.find((row) => row.id === selection) : undefined;
+  const visibleSelected = read.status === "ready" ? read.data.items.find((row) => row.id === selection) : undefined;
+  // Hosted range rows are discovery only. Corrections and receipts retain the exact saved revision.
+  const exact = useRead(readHostedEntry, JSON.stringify([
+    hostedNativePlanning && read.status === "ready" ? selection : null,
+    visibleSelected?.kind ?? (workUpdate?.id === selection && selection ? "recorded_work" : undefined), exportRevision,
+  ]));
+  const selected = hostedNativePlanning ? (exact.read.status === "ready" ? exact.read.data ?? undefined : undefined) : visibleSelected;
   const filterFields = useRef<HTMLDivElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters = Object.values(filters).filter(value => value.trim()).length;
@@ -158,7 +175,8 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
         <div className="agenda-ledger-tools">
           <button className="agenda-record-launch" type="button" hidden={!mobile} disabled={recordingBlocked} onClick={openRecording}>Record actual work</button>
           <span className="agenda-classification">Local time</span>
-          <LedgerExport day={day} filters={filters} revision={exportRevision} /></div>
+          {hostedNativePlanning ? <button type="button" disabled title="Saved-history export is not available on hosted. Use Weekly review or Calendar Markdown export.">Export saved history</button>
+            : <LedgerExport day={day} filters={filters} revision={exportRevision} />}</div>
       </div>
       <details className="agenda-history-filters" open={!mobile || filtersOpen}
         onToggle={event => { if (mobile) setFiltersOpen(event.currentTarget.open); }}>
@@ -178,8 +196,12 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
           }} />
       </>}
     </div>
-    <aside id="entry-details" className="panel" aria-labelledby="details-title">
+    <aside id="entry-details" className="panel" role={hostedNativePlanning ? "region" : undefined}
+      aria-label={hostedNativePlanning ? selected?.kind === "recorded_work" ? "Recorded work details"
+        : selected?.kind === "legacy_uncertain" ? "Uncertain legacy details" : "Native plan details" : undefined}
+      aria-labelledby={hostedNativePlanning ? undefined : "details-title"}>
       <h2 id="details-title" tabIndex={-1} ref={heading}>Entry details</h2>
+      {hostedNativePlanning && selection && exact.read.status === "failed" && <Retry noun="exact entry" action={exact.retry} />}
       {read.status === "ready" && selected ?
         <Inspector row={selected} title={rowTitle(selected, read.data.task_titles)}
           returnTo={pageHref(previewRoutes.agenda.preview, { date: day, entry: selected.id })}
@@ -192,12 +214,13 @@ function History({ day, dayRead, planUpdate, holdPlanActions, workUpdate, onWork
             if (!button) setFiltersOpen(true);
             requestAnimationFrame(() => (button ?? filterFields.current?.querySelector("input"))?.focus());
           }} /> :
-        <p className="muted">{selection ? (read.status === "ready" ? "This entry is not available in the selected Agenda day."
+        <p className="muted">{selection ? (hostedNativePlanning && exact.read.status === "loading" ? "Reading exact entry…"
+          : read.status === "ready" ? "This entry is not available in the selected Agenda day."
           : read.status === "loading" ? "Looking for this entry in the selected day…" : "Could not check this entry. Retry the day read.")
           : "Select an entry to inspect it."}</p>}
       <PlanInspectorActions plan={selected?.kind === "scheduled_session" && !("provider_backed" in selected) ? selected : undefined}
         title={read.status === "ready" && selected ? rowTitle(selected, read.data.task_titles) : ""}
-        blocked={holdPlanActions} acknowledge={refreshPlans} />
+        hosted={hostedNativePlanning} blocked={holdPlanActions} acknowledge={refreshPlans} />
     </aside>
     {/* A recovery-triggered ledger read must not replace another editor's captured draft. */}
     {workIntent && <WorkInspectorEditor intent={workIntent} onChanged={onWorkChanged} onClose={() => setWorkIntent(undefined)} />}
@@ -214,6 +237,14 @@ function App() {
   const [entry] = useState(() => agendaEntry(location.search));
   const [day, setDay] = useState(entry.day);
   const [selection, setSelection] = useState(entry.entry);
+  useEffect(() => {
+    if (!hostedNativePlanning) return;
+    const url = new URL(location.href);
+    url.searchParams.set("date", day);
+    if (selection) url.searchParams.set("entry", selection);
+    else url.searchParams.delete("entry");
+    history.replaceState(null, "", url);
+  }, [day, selection]);
   const [mobile, setMobile] = useState(() => matchMedia(mobileAgenda).matches);
   useEffect(() => {
     const media = matchMedia(mobileAgenda);
@@ -245,7 +276,7 @@ function App() {
   const holdPlanActions = Boolean(planHold.operation || planHold.error);
   const timerShortcuts = useRef<TimerShortcuts>(null);
   const launcherShortcuts = useRef<LauncherShortcuts>(null);
-  const launchIdle = useRef(true);
+  const launchIdle = useRef(!hostedNativePlanning);
   useEffect(() => bindAgendaShortcuts(document, {
     select: index => timerShortcuts.current?.select(index),
     toggle: () => timerShortcuts.current?.toggle(),
@@ -268,8 +299,8 @@ function App() {
     </div>
   </div>;
   const dayActions = <div key="actions" className="agenda-activity-actions">
-    <button type="button" key="plan" className="agenda-plan-launch" onClick={event => {
-      if (!planCreatePending()) setCreateFrom(event.currentTarget);
+    <button type="button" key="plan" className="agenda-plan-launch" disabled={hostedNativePlanning && holdPlanActions} onClick={event => {
+      if (!(hostedNativePlanning && holdPlanActions) && !planCreatePending()) setCreateFrom(event.currentTarget);
     }}>Plan session</button>
     <button className="agenda-record-launch" type="button" key="record" hidden={mobile} disabled={work.recordingBlocked} onClick={work.openRecording}>Record actual work</button>
     <button type="button" key="help" className="agenda-help-launch" onClick={event => {
@@ -283,7 +314,7 @@ function App() {
     timers: <ActiveTimers key="timers" shortcuts={timerShortcuts} holdPlanActions={holdPlanActions} adjustmentsByClock mobileDock={mobile}
       onTimerPlanChanged={() => setPlanUpdate({ day, change: {} })} />,
     focus: <AgendaFocus key="focus" />,
-    assignment: <AgendaAssignment key="assignment" />,
+    assignment: !hostedNativePlanning && <AgendaAssignment key="assignment" />,
     launcher: <TaskToTime key="launcher" shortcuts={launcherShortcuts} idleValue={launchIdle} compact />,
     day: <section key="day" className="agenda-day-controls" aria-labelledby={mobile ? "planner-day-title" : "day-title"}>
         <div className="agenda-activity-toolbar">
@@ -297,8 +328,9 @@ function App() {
         <SavedWorkRecovery />
         {work.update && <p role="status" className="work-notice">{work.update.message}</p>}
       </section>,
-    progress: read.status === "ready" && <LedgerProgress key="progress" day={day} items={read.data.items}
-      selected={read.data.items.find(row => row.id === selection)} />,
+    progress: hostedNativePlanning ? <p key="progress" className="muted">Hosted: day progress, saved-history export, batch work assignment, Start from plan, plan extension, fit/delete-linked-work and Google Calendar are unavailable here. Recorded totals remain available in Statistics; native plans and saved-work corrections stay separate.</p>
+      : read.status === "ready" && <LedgerProgress key="progress" day={day} items={read.data.items}
+        selected={read.data.items.find(row => row.id === selection)} />,
     activities: <details key="activities" className="agenda-activity-options" open={!mobile || activitiesOpen}
         onToggle={event => { if (mobile) setActivitiesOpen(event.currentTarget.open); }}>
         <summary>Activities &amp; pins{historyFilters.tag.trim() ? ` · Task tag: ${historyFilters.tag}` : ""}</summary>
@@ -337,5 +369,5 @@ function App() {
 }
 
 export default function AgendaPage() {
-  return hostedNativePlanning ? <HostedPlanning mode="agenda" /> : <App />;
+  return <App />;
 }

@@ -33,6 +33,8 @@ Current entry points and implementations include:
   with generated PostgreSQL search caches and explicit storage/latency qualification limits.
 - [Hosted Calendar shell](hosted-calendar-shell-162.md) reuses the shipped desktop Planning rail and
   desktop/phone date-view toolbar; its bounded action evidence and remaining capability gaps are explicit.
+- [Hosted Agenda layout](hosted-agenda-layout-163.md) reuses the regular responsive Agenda App with
+  exact hosted inspection, existing qualified writers/recovery and individual capability gates.
 - [Local hosted Focus & goals](research/hosted-focus-goals-150.md) qualifies goals/caps and
   explicit focus actions with open-page in-app notices on disposable PostgreSQL. No OS-idle,
   automatic-break, browser/native delivery or closed-page behavior is enabled.

@@ -15,7 +15,9 @@ expect = pytest.importorskip("playwright.sync_api").expect
 def plan_entries(page, view, title):
     if view == "calendar":
         return page.get_by_role("region", name="Calendar grid", exact=True).get_by_role("link", name=re.compile(title))
-    return page.get_by_role("list", name="Day timeline", exact=True).get_by_role("button", name=re.compile(title))
+    return page.get_by_role("list", name=re.compile("^Day (timeline|entries)$")).get_by_role(
+        "button", name=re.compile(title)
+    )
 
 
 @pytest.mark.parametrize("width", [1440, 390])
@@ -221,7 +223,9 @@ def test_rule_revision_and_restore_preserve_moved_skip_and_linked_history_after_
             page.goto(origin + f"/{view}-preview?date=2090-05-05&view=timeGridDay")
             assert "entry=" not in page.url
             expect(inspector).to_be_visible()
-            expect(inspector.get_by_role("heading")).to_have_text(["Native plan details"])
+            expect(inspector.get_by_role("heading")).to_have_text(
+                ["Entry details" if view == "agenda" else "Native plan details"]
+            )
             expect(inspector.get_by_role("button")).to_have_count(0)
             expect(plan_entries(page, view, "Anchors159")).to_have_count(0)
         assert page.request.get(work_path).json() == before_work
