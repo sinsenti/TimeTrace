@@ -22,16 +22,17 @@ function manifestInterval(start: string, end: string) {
   return planInterval(manifestUtc(start), manifestUtc(end));
 }
 
-export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh, onlySchedule = false, autoFailure, validateDrop, fallbackFocus }: {
+export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh, onlySchedule = false, autoFailure, targetGuard, fallbackFocus }: {
   plan: Plan; title: string; launcher: HTMLElement; close: () => void; acknowledge: (result: PlanOperationResult) => void; refresh: () => void;
   onlySchedule?: boolean; autoFailure?: (message: string) => void;
-  validateDrop?: (preview?: RemovalPreview) => string | undefined; fallbackFocus?: () => HTMLElement | null;
+  targetGuard?: { validate: (preview?: RemovalPreview) => string | undefined; reject: (message: string) => void };
+  fallbackFocus?: () => HTMLElement | null;
 }) {
   const load = useCallback((_: string, signal: AbortSignal) => previewRemoval(plan, signal), [plan]);
   const { read, retry } = useRead(load, plan.id);
   const confirmation = usePlanConfirmation(acknowledge);
   const [requireReview, setRequireReview] = useState(false);
-  const invalidDrop = !confirmation.attempted && validateDrop?.(read.status === "ready" ? read.data : undefined);
+  const invalidTarget = !confirmation.attempted && targetGuard?.validate(read.status === "ready" ? read.data : undefined);
   const automatic = Boolean(autoFailure && !requireReview && read.status === "ready" && canAutoRemoveDroppedPlan(plan, read.data));
   usePlanDepartureGuard(Boolean(autoFailure && (read.status === "loading" || confirmation.pending)));
   function cancel() {
@@ -41,7 +42,7 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
   }
 
   function apply(action: PlanRemovalAction) {
-    if (read.status !== "ready" || validateDrop?.(read.data) ||
+    if (read.status !== "ready" || targetGuard?.validate(read.data) ||
         (onlySchedule && action !== "remove_schedule") || read.data.blocked[action].length) return;
     const payload = { action, consent_token: read.data.consent_token, operation_id: crypto.randomUUID() };
     const operation: PlanOperation = { kind: "remove", plan_id: plan.id, ...payload };
@@ -49,14 +50,14 @@ export function PlanRemoval({ plan, title, launcher, close, acknowledge, refresh
   }
 
   useEffect(() => {
-    if (invalidDrop) { autoFailure?.(invalidDrop); return; }
+    if (invalidTarget) { targetGuard?.reject(invalidTarget); return; }
     if (!automatic) return;
     if (confirmation.result) close();
     else if (confirmation.error) autoFailure?.(confirmation.error);
     else if (!confirmation.attempted) apply("remove_schedule");
   });
 
-  if (invalidDrop) return null;
+  if (invalidTarget) return null;
   if (automatic || (autoFailure && read.status === "loading" && !requireReview)) {
     return <p role="status">{automatic ? "Removing scheduled time…" : "Checking scheduled time…"}</p>;
   }

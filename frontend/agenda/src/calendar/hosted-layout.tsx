@@ -12,7 +12,8 @@ import type { SlotRecordingSeed } from "../work-recording";
 type Props = {
   calendar: boolean; context: CalendarContext; settings: ReturnType<typeof getUserSettings>;
   update: (context: CalendarContext, replace?: boolean) => void; controls: ReactNode; children: ReactNode;
-  today: () => void; version: number; saved: (plan?: SavedPlan, outcome?: string, owner?: CalendarContext) => void;
+  today: () => void; showDate: (date: string) => void; showView: (view: CalendarView) => void;
+  version: number; newTaskRequest: number; saved: (plan?: SavedPlan, outcome?: string, owner?: CalendarContext) => void;
   recordingBlocked: boolean; canDrop: boolean; drop: RefObject<PlanningDrop | null>;
   totals: { readKey: string; titles: CalendarTitles };
   record: (seed: SlotRecordingSeed, launcher: HTMLButtonElement, dropped?: true) => void;
@@ -25,7 +26,7 @@ export function HostedPlanningLayout({ calendar, controls, children, ...props }:
     : <>{controls}{children}</>;
 }
 
-function HostedCalendarLayout({ context, settings, update, controls, children, today, version, saved, recordingBlocked, record, rangeTools, rangeElement, totals, canDrop, drop }: Omit<Props, "calendar">) {
+function HostedCalendarLayout({ context, settings, update, controls, children, today, showDate, showView, version, newTaskRequest, saved, recordingBlocked, record, rangeTools, rangeElement, totals, canDrop, drop }: Omit<Props, "calendar">) {
   const resize = usePlanningResize();
   const totalsResize = usePlanningResize("right");
   const [totalsVisible, setTotalsVisible] = useState(settings.totalsVisible);
@@ -35,15 +36,10 @@ function HostedCalendarLayout({ context, settings, update, controls, children, t
   const [options, setOptions] = useState<HTMLElement>();
   const [optionsBody, setOptionsBody] = useState<HTMLDivElement | null>(null);
   const tasksRead = useCallback(() => {}, []);
-  const showDate = (date: string) => { if (date !== context.date) update({ ...context, date, entry: null }); };
-  function showView(view: CalendarView) {
-    try { saveUserSettings({ ...getUserSettings(), lastSelectedView: view }); } catch { /* URL owns the view. */ }
-    update({ ...context, view });
-  }
   return <div className="calendar-workspace" ref={resize.workspace}
     style={{ "--planning-rail-width": `${resize.width}px` } as CSSProperties}>
     <CalendarPlanning context={context} colors={settings} settings={settings} tasksRead={tasksRead}
-      taskVersion={version} newTaskRequest={0} canDrop={canDrop} drop={drop}
+      taskVersion={version} newTaskRequest={newTaskRequest} canDrop={canDrop} drop={drop}
       updateFilters={planning => update({ ...context, planning }, true)} recordingBlocked={recordingBlocked}
       record={({ launcher, dropped }, seed) => record(seed, launcher, dropped)} planSaved={(owner, plan, outcome) => saved(plan, outcome, owner)} tasksChanged={() => saved()} />
     {resize.separator}

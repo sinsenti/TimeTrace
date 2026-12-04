@@ -80,14 +80,37 @@ remaining gaps below.
 
 [Native grid move and resize](research/hosted-recurring-plans.md#native-calendar-move-and-resize-173)
 are covered by #173; [drop-to-unschedule](#native-drop-to-unschedule-176) is covered by #176.
-Vim editing remains missing from the hosted adapter. Plan session, Schedule and exact-entry
-Edit/Remove do not substitute for keyboard workflows.
+[Calendar keyboard and Vim actions](#calendar-keyboard-and-vim-177) are covered by #177.
 Physical touch, other engines and whole-app acceptance remain unproved.
 
 Google, Assistant, raw SQL and OS idle behavior remain unavailable. Local Timer-strip
 Focus/assignment extras are still excluded individually; this repair does not activate them.
 
 No cloud publication, providers, personal storage or SQLite schema changes are involved.
+
+## Calendar keyboard and Vim (#177)
+
+**Preferences → Calendar browser preferences** uses the same browser-owned Vim setting as the
+SQLite app. Hosted Workspace Preferences, reporting timezone and the database schema are unchanged.
+Turning Vim off does not remove ordinary Tab/Enter access to date and view controls, plan links,
+or their editors. On desktop, Tab to the grid when Vim is enabled. Typing, focused controls
+(including the resize separators) and open dialogs keep their own keys.
+
+- `h` / `l` move a day. `j` / `k` move a time slot (a week in Month). `v` toggles the visual
+  range; Escape leaves Visual mode or clears the cursor. The grid highlights the range and the
+  live status reports its mode and cursor time. `i`, `s` and Enter draft the range; `o` / `O`
+  draft one slot after/before an entry. Drafts are not saved until explicitly submitted.
+- `e` / `c` open the exact native schedule editor. `x` previews and requires confirmation for
+  schedule-only removal (including an exact occurrence skip), preserving linked work and the task.
+  Keyboard actions use the same revision checks, removal consent and receipt recovery as other
+  Calendar entry points; there is no shortcut-only writer.
+- `a` opens the Planning task creator. `t` goes to Today; `d`, `w`, `m` switch views; `gt` and
+  `gT` open Habits and Statistics for the current date. The list still has ordinary link access.
+
+Built Chromium regression: opt in with `TIMETRACE_TASK_BROWSER=1` and run
+`tests/test_hosted_calendar_keyboard_177_browser.py` against disposable PostgreSQL and SQLite
+using the existing Calendar browser setup. These are browser-automated key events, not physical
+keyboard, native Vim, or assistive-technology qualification.
 
 ## Planning card drop (#175)
 

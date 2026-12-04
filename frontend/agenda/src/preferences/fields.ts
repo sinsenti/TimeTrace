@@ -5,6 +5,7 @@ export const totalsSelectField = ["hideRightSidebar", "Range Totals sidebar", [
   ["auto", "Use remembered Totals visibility"], ["false", "Always show"], ["true", "Always hide"],
 ]] as const;
 export const totalsCheckField = ["totalsVisible", "Remember Totals as visible"] as const;
+export const vimCheckField = ["enableVimMotions", "Enable Vim keyboard shortcuts"] as const;
 
 export const selectFields = [
   ["appearance", "Appearance", [["light", "Light"], ["dark", "Dark"]]],
@@ -29,7 +30,7 @@ export const hostedSelectFields = selectFields.filter(([key]) =>
   ["appearance", "lightTheme", "theme", "defaultView", "firstDayOfWeek", "slotDuration", "calendarDensity"].includes(key));
 
 export const checkFields = [
-  ["enableVimMotions", "Enable Vim keyboard shortcuts"],
+  vimCheckField,
   ["enableSessionReview", "Show Session Review in Revision"],
   ["idleDetectorEnabled", "Enable inactivity detection (also updates this daemon)"],
   ["autoScrollNow", "Scroll Calendar to the current hour on load"],

@@ -74,7 +74,7 @@ type CreateOptions = {
 };
 
 export function PlanCreate({ day, launcher, close, acknowledge, options, defaultMinutes, interval, createDraftTask, fallbackFocus }: {
-  day: string; launcher: HTMLButtonElement; close: () => void; acknowledge: (saved?: SavedPlan) => void;
+  day: string; launcher: HTMLElement; close: () => void; acknowledge: (saved?: SavedPlan) => void;
   options?: CreateOptions;
   defaultMinutes?: number;
   interval?: { start: string; end: string };
