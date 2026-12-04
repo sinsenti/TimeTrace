@@ -17,7 +17,11 @@ def assert_visible_recorded_work(page, row):
     # FullCalendar permits side-by-side overlap: the center may be covered by
     # the next event, while each entry's leading edge remains pointer-accessible.
     event.click(position={"x": 5, "y": 10})
+    dialog = page.get_by_role("dialog", name="Entry details", exact=True)
+    expect(dialog).to_be_in_viewport()
     assert_exact_recorded_work(page, row)
+    dialog.get_by_role("button", name="Close details", exact=True).click()
+    expect(event).to_be_focused()
 
 
 def assert_exact_recorded_work(page, row):
@@ -102,6 +106,9 @@ def test_calendar_manual_recording_lost_ack_recovers_without_replay(recording_ru
         save.click()
         expect(dialog.get_by_role("alert")).to_contain_text("Recording not confirmed")
         dialog.get_by_role("button", name="Close to check recording", exact=True).click()
+        details = page.get_by_role("dialog", name="Entry details", exact=True)
+        expect(details.get_by_role("button", name="Record work from this plan", exact=True)).to_be_disabled()
+        details.get_by_role("button", name="Close details", exact=True).click()
         expect(page.get_by_role("button", name="Record actual work", exact=True)).to_be_disabled()
         assert captured["start_time"] == "2025-01-02T08:59:37Z"
         assert captured["end_time"] == "2025-01-02T10:02:43Z"
@@ -182,9 +189,8 @@ def test_calendar_records_unassigned_and_completed_task_without_inferred_links(r
             page.goto(origin + f"/{mode}-preview?date=2025-01-03&view=timeGridDay&entry={saved[0]['id']}")
             assert_exact_recorded_work(page, saved[0])
             if mode == "calendar":
-                expect(
-                    page.get_by_role("region", name="Calendar grid").locator(".calendar-event-recorded_work")
-                ).to_have_count(0)
+                expect(page.get_by_role("dialog", name="Entry details", exact=True)).to_be_in_viewport()
+                expect(page.locator(".calendar-grid .calendar-event-recorded_work")).to_have_count(0)
             page.reload()
             assert_exact_recorded_work(page, saved[0])
         page.goto(origin + f"/calendar-preview?date=2025-01-03&entry={uuid4()}")

@@ -135,6 +135,10 @@ def test_calendar_shared_shell_controls(request, tmp_path, backend, width):
         assert read["original_start"] == plan["original_start"]
         assert page.request.get(origin + "/api/tasks/" + task.json()["id"]).json()["status"] == "Scheduled"
         page.reload()
+        if backend == "postgres":
+            details = page.get_by_role("dialog", name="Entry details", exact=True)
+            pw.expect(details).to_contain_text(plan["id"])
+            details.get_by_role("button", name="Close details", exact=True).click()
         pw.expect(grid).to_be_visible()
         if width == 390:
             page.get_by_role("button", name="Calendar options", exact=True).click()

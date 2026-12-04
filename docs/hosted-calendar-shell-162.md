@@ -83,11 +83,35 @@ Calendar grid range creation, drag/resize/drop-to-unschedule and Vim editing rem
 the hosted adapter. Plan session, Schedule and exact-entry Edit/Remove are working alternatives,
 not completion of those gesture gaps. Compatibility-row Totals remain absent because their legacy
 `/sessions` accounting API is not a hosted capability; this is still a UI/accounting parity gap.
-Exact-entry panels retain the qualified hosted editors, but the local details-dialog presentation
-is still missing. None of these differences is a parity pass, an accepted omission or waived by
-this bounded shell repair. Physical touch, other engines and whole-app acceptance remain unproved.
+None of these differences is a parity pass, an accepted omission or waived by this bounded shell
+repair. Physical touch, other engines and whole-app acceptance remain unproved.
 
 Google, Assistant, raw SQL and OS idle behavior remain unavailable. Local Timer-strip
 Focus/assignment extras are still excluded individually; this repair does not activate them.
 
 No cloud publication, providers, personal storage or SQLite schema changes are involved.
+
+## Visible hosted Calendar Entry details (#169)
+
+Hosted Calendar uses the regular Calendar’s native dialog shell for grid and list selections and
+exact links. The dialog opens while the exact entry loads; unavailable reads can be retried without
+replaying a write. Closing clears only `entry` and returns focus to the entry link when available,
+or the Calendar date control when it is not. Back/Forward restores the URL’s selection. The underlying
+range stays mounted across successful editor refreshes so the dialog need not move the grid.
+
+The hosted composition still owns exact reads, original plans, saved revisions and the existing
+plan, recording and work-review actions. Uncertain history remains read-only. Agenda keeps its
+responsive inspector and the regular SQLite Calendar retains its existing details and editors.
+
+Build React and run `tests/test_hosted_calendar_entry_169_browser.py` with
+`TIMETRACE_TASK_BROWSER=1`, Chromium/Playwright and a disposable loopback PostgreSQL URL as
+in [the existing hosted setup](research/vercel-neon-preview-runbook.md#optional-busy-fixture-165).
+The probe covers desktop and phone viewports on PostgreSQL and SQLite, with emulated taps on hosted
+phone. It checks visible loading and read-only retry, exact URLs, focus, scroll and no click writes.
+The phone recording case
+uses the actual reviewed mutation and public receipt; native-plan, imported-history and recovery
+probes cover the other existing hosted action boundaries. The PostgreSQL desktop and phone probes
+failed against the built `64be5ae2` baseline (no dialog) and passed with the fix. On the independent
+busy fixture, the dialog for **Morning illustration block** opened fully inside both the 1440×979
+and 390×844 Chromium viewports; closing restored focus and retained grid scroll without a write.
+This does not qualify physical devices, other browser engines, or cloud deployments.

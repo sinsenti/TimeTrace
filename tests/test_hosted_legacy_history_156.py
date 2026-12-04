@@ -174,7 +174,7 @@ def test_built_imported_uncertain_history_exact_links_survive_process_replacemen
     from hosted_task_browser_support import hosted_task_browser
 
     url, values = imported_legacy
-    with hosted_task_browser(url, tmp_path, width=width) as (page, origin, restart):
+    with hosted_task_browser(url, tmp_path, width=width, has_touch=width == 390) as (page, origin, restart):
         from playwright.sync_api import expect
 
         errors, writes = [], []
@@ -197,7 +197,17 @@ def test_built_imported_uncertain_history_exact_links_survive_process_replacemen
                     events = page.locator(".history").get_by_role("button", name=re.compile("Uncertain legacy"))
                     expect(events).to_have_count(2)
                     event = events.nth(0 if name == "ordinary" else 1)
-                event.click()
+                if mode == "calendar" and width == 390:
+                    event.tap()
+                else:
+                    event.click()
+                dialog = page.get_by_role("dialog", name="Entry details", exact=True)
+                if mode == "calendar":
+                    expect(
+                        dialog.get_by_role("region", name="Uncertain legacy details", exact=True)
+                    ).to_be_in_viewport()
+                else:
+                    expect(dialog).to_have_count(0)
                 details = page.get_by_role("region", name="Uncertain legacy details", exact=True)
                 expect(details).to_contain_text(values[name])
                 expect(details).to_contain_text("Read-only")
@@ -214,6 +224,9 @@ def test_built_imported_uncertain_history_exact_links_survive_process_replacemen
                 expect(details).to_contain_text(values[name])
                 page.goto(origin + f"/{mode}-preview?date=2025-05-04&view=timeGridDay&entry={values[name]}")
                 expect(details).to_contain_text(values[name])
+                if mode == "calendar":
+                    dialog.get_by_role("button", name="Close details", exact=True).click()
+                    expect(event).to_be_focused()
             for entry in (values["ordinary"], values["override"], values["occurrence"]):
                 page.goto(origin + f"/{mode}-preview?date=2025-06-01&view=timeGridDay&entry={entry}")
                 details = page.get_by_role("region", name="Uncertain legacy details", exact=True)
@@ -221,6 +234,8 @@ def test_built_imported_uncertain_history_exact_links_survive_process_replacemen
                     values["ordinary"] if entry == values["ordinary"] else values["override"]
                 )
                 page.reload()
+                if mode == "calendar":
+                    expect(dialog).to_be_in_viewport()
                 expect(details).to_contain_text("Read-only")
                 restart()
                 page.reload()

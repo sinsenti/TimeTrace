@@ -36,7 +36,7 @@ def assert_hosted_navigation(page, current):
 
 
 @contextmanager
-def hosted_task_browser(url, tmp_path, *, width=1440):
+def hosted_task_browser(url, tmp_path, *, width=1440, has_touch=False):
     if os.getenv("TIMETRACE_TASK_BROWSER") != "1":
         pytest.skip("set TIMETRACE_TASK_BROWSER=1 for the built React browser workflow")
     playwright = pytest.importorskip("playwright.sync_api")
@@ -85,7 +85,9 @@ def hosted_task_browser(url, tmp_path, *, width=1440):
                 browser = pw.chromium.launch(
                     executable_path=os.getenv("TIMETRACE_TEST_CHROME", "/opt/google/chrome/chrome")
                 )
-                context = browser.new_context(timezone_id="UTC", viewport={"width": width, "height": 1000})
+                context = browser.new_context(
+                    timezone_id="UTC", viewport={"width": width, "height": 1000}, has_touch=has_touch
+                )
                 page = context.new_page()
 
                 def only_local(route):

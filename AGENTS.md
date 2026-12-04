@@ -37,10 +37,12 @@ Shared working instructions for coding assistants in this repository.
 2. Trace the affected slice: JS/template or CLI → router/schema → service → core/model. Check other
    callers before changing a shared contract. Keep fixes scoped; do not bundle unrelated cleanup.
 3. Add regression tests for behavior changes unless the user explicitly requests a manual-only
-   change. Run focused tests during implementation. Run the full suite on the final revision before
-   merge, not after every implementation pass or ticket handoff. Run it earlier for shared code or
-   migration changes. This timing also applies when a skill asks for an end-of-implementation run.
-   Report what passed, failed, or was not run; distinguish pre-existing failures from new ones.
+   change. Run focused tests during implementation, before checkpoint commits, and before pushes to
+   non-deploying feature branches. Run the full suite on the final candidate before merging to a
+   shared branch or pushing to a branch that triggers deployment. Run it earlier if focused checks
+   cannot cover a shared-code or migration change. Reuse a full run for the same unchanged candidate.
+   This timing also applies when a skill asks for an end-of-implementation run. Report passes,
+   failures, and unrun checks; distinguish pre-existing failures from new ones.
 4. Update the relevant documentation when behavior, commands, or architectural constraints change.
    Keep this file short and durable; put detailed maps/runbooks in `docs/`, not another history here.
 5. Execute the invoked skill's normal commit, branch/worktree, delegation, merge, publication and

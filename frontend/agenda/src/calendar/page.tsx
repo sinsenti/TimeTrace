@@ -32,6 +32,7 @@ import { useGoogle } from "../google/state";
 import { isProviderPlan } from "../google/plan-types";
 import { calendarIntervalFormatter } from "./interval-display";
 import { PlanDetailsEditor } from "./plan-details-editor";
+import { EntryDetailsDialog } from "./entry-details-dialog";
 import "./calendar.css";
 
 declare function saveUserSettings(settings: ReturnType<typeof getUserSettings>): void;
@@ -46,7 +47,6 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
   row?: CalendarEntry; titles: CalendarTitles; close: () => void; heading: React.RefObject<HTMLHeadingElement | null>;
   entryControls: ReturnType<typeof useCalendarActions>["entryControls"];
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const agenda = row && agendaHandoff(row);
   const taskLink = row?.task_id ? <a className="calendar-open-task" href={taskDetailHref(row.task_id, locationContext())}
     target="_blank" rel="noopener" aria-label="Open task (saved assignment, new tab)">Open task <span aria-hidden="true">↗</span></a> : null;
@@ -64,26 +64,7 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
     </div>
     {controls?.editTime}
   </div>;
-  useEffect(() => {
-    const node = dialog.current;
-    if (node && !node.open) node.showModal();
-    return () => { if (node?.open) node.close(); };
-  }, []);
-  return <dialog ref={dialog} className="panel calendar-details" id="calendar-entry" aria-labelledby="calendar-entry-title"
-    onCancel={event => { event.preventDefault(); if (!controls?.detailsBusy) close(); }}
-    onKeyDown={event => {
-      const enterOnDetails = event.key === "Enter" &&
-        (event.target === heading.current || event.target === event.currentTarget) &&
-        !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
-      if ((!enterOnDetails && event.key !== "Escape") || event.defaultPrevented || event.nativeEvent.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (!event.repeat && !controls?.detailsBusy) close();
-    }}>
-    <div className="section-heading">
-      <h3 id="calendar-entry-title" ref={heading} tabIndex={-1} autoFocus>Entry details</h3>
-      <button type="button" disabled={controls?.detailsBusy} onClick={close}>Close details</button>
-    </div>
+  return <EntryDetailsDialog close={close} busy={controls?.detailsBusy} heading={heading}>
     {!row ? <p role="status">This entry is not visible in the current range and filter.</p> : <>
       <p className="calendar-entry-title-line">
         {controls?.details ? original?.title && original.title !== taskTitle && <strong>{original.title}</strong> : <strong>{title}</strong>}
@@ -122,7 +103,7 @@ function EntryDetails({ row, titles, close, heading, entryControls }: {
         </>}
       </details>}
     </>}
-  </dialog>;
+  </EntryDetailsDialog>;
 }
 
 function CalendarResults({ range, context, firstDay, slotMinutes, autoScroll, update, dateControl, mobile, optionsBody, listLayout, toggleLayout, readVersion, entryControls, taskPaints, dropTask, selectRange, canGesture, editGesture, canDropToRemove, removeFromRail, railRemovalId, scrollNow, totalsVisible, totalsChanged, keys }: {

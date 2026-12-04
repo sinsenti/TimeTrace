@@ -156,21 +156,36 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             assert replacement.pid != first.pid
             page.reload()
             pw.expect(inspector).to_contain_text("Revision 1")
-            # Both page compositions retain the all-day event and exact native-plan inspector.
+            # The Calendar details modal must dismiss before using an unrelated all-day control.
+            details = page.get_by_role("dialog", name="Entry details", exact=True)
+            edit_context = page.url
+            if creation_mode == "agenda":
+                pw.expect(details).to_be_in_viewport()
+                details.get_by_role("button", name="Close details", exact=True).click()
             page.get_by_role(
                 "button" if creation_mode == "calendar" else "link", name=re.compile("Coastal all-day briefing")
             ).click()
             briefing = page.get_by_role("dialog", name="Coastal all-day briefing", exact=True)
             pw.expect(briefing).to_contain_text("2090-05-04")
             briefing.get_by_role("button", name="Close", exact=True).click()
+            if creation_mode == "agenda":
+                page.goto(edit_context)
             assert page.request.get(origin + f"/scheduled-sessions/{plan['id']}").json() == plan
             page.get_by_role("button", name="Edit current schedule", exact=True).click()
             edit = page.get_by_role("dialog", name="Edit current schedule", exact=True)
+            if creation_mode == "agenda":
+                page.keyboard.press("Escape")
+                pw.expect(edit).not_to_be_visible()
+                pw.expect(details).to_be_in_viewport()
+                action = details.get_by_role("button", name="Edit current schedule", exact=True)
+                pw.expect(action).to_be_focused()
+                action.click()
             edit.get_by_label("Start", exact=True).fill("2090-05-04T11:00:00")
             edit.get_by_label("End", exact=True).fill("2090-05-04T12:15:00")
             with page.expect_response(lambda response: response.request.method == "PUT") as edited:
                 edit.get_by_role("button", name="Save current schedule", exact=True).click()
             assert edited.value.status == 200
+            assert edited.value.request.post_data_json["expected_revision"] == plan["revision"]
             current = edited.value.json()
             assert current["revision"] == 2
             assert current["original_start"] == plan["original_start"]
@@ -178,12 +193,14 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             edit.get_by_role("button", name="Done", exact=True).click()
             page.goto(calendar_link)
             pw.expect(inspector).to_contain_text("Revision 2")
+            details.get_by_role("button", name="Close details", exact=True).click()
             page.get_by_role("link", name=re.compile("Coastal all-day briefing")).click()
             briefing = page.get_by_role("dialog", name="Coastal all-day briefing", exact=True)
             pw.expect(briefing).to_contain_text("does not count as recorded work")
             briefing.get_by_role("button", name="Close", exact=True).click()
             assert page.request.get(origin + f"/scheduled-sessions/{plan['id']}").json() == current
             # A second public client wins revision 2 while this editor retains its attempt.
+            page.goto(calendar_link)
             page.get_by_role("button", name="Edit current schedule", exact=True).click()
             edit = page.get_by_role("dialog", name="Edit current schedule", exact=True)
             edit.get_by_label("End", exact=True).fill("2090-05-04T13:00:00")
