@@ -1,6 +1,11 @@
 // The legacy settings script remains the source of defaults, validation and storage.
 export const storageKey = "timetrace_user_settings";
 
+export const totalsSelectField = ["hideRightSidebar", "Range Totals sidebar", [
+  ["auto", "Use remembered Totals visibility"], ["false", "Always show"], ["true", "Always hide"],
+]] as const;
+export const totalsCheckField = ["totalsVisible", "Remember Totals as visible"] as const;
+
 export const selectFields = [
   ["appearance", "Appearance", [["light", "Light"], ["dark", "Dark"]]],
   ["lightTheme", "Light treatment", [["refined", "Refined Archive"], ["stone", "Soft Stone"], ["porcelain", "Porcelain"]]],
@@ -17,7 +22,7 @@ export const selectFields = [
   ]],
   ["calendarDensity", "Calendar density", [[56, "Compact — 56 px/hour"], [72, "Comfortable — 72 px/hour"], [88, "Spacious — 88 px/hour"]]],
   ["hideLeftSidebar", "Tasks sidebar", [["auto", "Remember last visibility"], ["false", "Always show"], ["true", "Always hide"]]],
-  ["hideRightSidebar", "Range Totals sidebar", [["auto", "Use remembered Totals visibility"], ["false", "Always show"], ["true", "Always hide"]]],
+  totalsSelectField,
 ] as const;
 
 export const hostedSelectFields = selectFields.filter(([key]) =>
@@ -28,7 +33,7 @@ export const checkFields = [
   ["enableSessionReview", "Show Session Review in Revision"],
   ["idleDetectorEnabled", "Enable inactivity detection (also updates this daemon)"],
   ["autoScrollNow", "Scroll Calendar to the current hour on load"],
-  ["totalsVisible", "Remember Totals as visible"],
+  totalsCheckField,
 ] as const;
 
 type SelectKey = (typeof selectFields)[number][0];

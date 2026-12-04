@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { hostedNativePlanning } from "../hosted-workspace";
 import { readSessionRows } from "../legacy-session-rows";
+import { client } from "../reads";
 import { dayWindow } from "../local-day";
 import { useRead } from "../use-read";
 import { calendarTags, viewLabels, type CalendarContext, type CalendarFilter } from "./context";
@@ -8,7 +10,9 @@ import { type CalendarTitles } from "./data";
 async function readTotals(key: string, signal: AbortSignal) {
   const [first, next] = JSON.parse(key) as [string, string];
   const start = dayWindow(first).start, end = dayWindow(next).start;
-  const rows = await readSessionRows(signal, { start, end });
+  const rows = hostedNativePlanning
+    ? await readHostedCompatibilityRows(signal, start, end)
+    : await readSessionRows(signal, { start, end });
   let total = 0;
   const tags = new Map<string, number>();
   const tasks = new Map<string, number>();
@@ -21,6 +25,14 @@ async function readTotals(key: string, signal: AbortSignal) {
   }
   return { total, tags, tasks };
 }
+async function readHostedCompatibilityRows(signal: AbortSignal, start: string, end: string) {
+  const { data, response } = await client.GET("/calendar/compatibility-rows", {
+    signal, cache: "no-store", params: { query: { start, end } },
+  });
+  if (!response.ok || !Array.isArray(data)) throw Error("Calendar compatibility read unavailable.");
+  return data;
+}
+
 const hours = (seconds: number) => `${(seconds / 3600).toFixed(1)}h`;
 const accounting = "Current Calendar accounting · full durations of compatibility rows that start in this range, including uncertain legacy rows and projected occurrences returned by this read. Not performed-work-only. The schedule filter does not change totals. Typed schedules and unsaved live time are not added to this total.";
 
