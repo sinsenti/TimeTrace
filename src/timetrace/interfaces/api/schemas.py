@@ -282,6 +282,16 @@ class LegacySessionRead(BaseModel):
     extended_properties_json: str
 
 
+class CalendarCompatibilityRow(BaseModel):
+    """The bounded compatibility accounting cohort, not a session edit DTO."""
+
+    id: str
+    task_id: str | None
+    start_time: datetime
+    duration_seconds: int | None
+    tags: str
+
+
 class AgendaLegacyRead(LegacySessionRead):
     kind: Literal["legacy_uncertain"] = "legacy_uncertain"
     is_virtual: Literal[False] = False

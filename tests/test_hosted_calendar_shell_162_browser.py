@@ -17,7 +17,7 @@ from test_postgres_spike import pg_engine as pg_engine
 
 
 @contextmanager
-def sqlite_calendar_browser(tmp_path, width):
+def sqlite_calendar_browser(tmp_path, width, *, timezone_id="UTC"):
     pw = pytest.importorskip("playwright.sync_api")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -48,7 +48,7 @@ def sqlite_calendar_browser(tmp_path, width):
                 pytest.fail("own SQLite daemon did not become ready")
             with pw.sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path="/opt/google/chrome/chrome")
-                context = browser.new_context(timezone_id="UTC", viewport={"width": width, "height": 1000})
+                context = browser.new_context(timezone_id=timezone_id, viewport={"width": width, "height": 1000})
                 page = context.new_page()
                 page.route(
                     "**/*",

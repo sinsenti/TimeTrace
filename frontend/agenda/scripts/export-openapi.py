@@ -17,6 +17,7 @@ def export():
 
     from fastapi import FastAPI
 
+    from timetrace.interfaces.api.routers.hosted_calendar import router as calendar_router
     from timetrace.interfaces.api.routers.workspace_preferences import router as preferences_router
 
     # Export the actual hosted handlers without constructing an engine or requiring the hosted extra.
@@ -24,6 +25,7 @@ def export():
     from timetrace.interfaces.api.routers.hosted_statistics import router as statistics_router
 
     hosted_contract.include_router(statistics_router)
+    hosted_contract.include_router(calendar_router)
     hosted_contract.include_router(preferences_router)
     hosted_schema = hosted_contract.openapi()
     for path in (
@@ -31,6 +33,7 @@ def export():
         "/api/workspace/preferences",
         "/analytics/query/export",
         "/analytics/inspection",
+        "/calendar/compatibility-rows",
     ):
         schema["paths"][path] = hosted_schema["paths"][path]
     schema["components"]["schemas"].update(hosted_schema["components"]["schemas"])
@@ -40,6 +43,7 @@ def export():
         "/api/workspace/capabilities": ("get",),
         "/api/workspace/preferences": ("get", "put"),
         "/agenda": ("get",),
+        "/calendar/compatibility-rows": ("get",),
         "/agenda/legacy/{session_id}": ("get",),
         "/all-day-events": ("get", "post"),
         "/all-day-events/{occurrence_id}/change": ("post",),

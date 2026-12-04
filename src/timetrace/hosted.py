@@ -188,6 +188,7 @@ def create_hosted_app(
         from timetrace.interfaces.api.routers.goals import change_reporting_context, reporting_context, weekly_review
         from timetrace.interfaces.api.routers.goals import router as goals_router
         from timetrace.interfaces.api.routers.habits import router as habits_router
+        from timetrace.interfaces.api.routers.hosted_calendar import router as calendar_router
         from timetrace.interfaces.api.routers.hosted_reviews import router as reviews_router
         from timetrace.interfaces.api.routers.hosted_statistics import router as statistics_router
         from timetrace.interfaces.api.routers.hosted_tasks import install_hosted_tasks
@@ -237,6 +238,7 @@ def create_hosted_app(
         app.add_api_route("/timers/{timer_id}/stop-preview", stop_preview, methods=["POST"])
         app.add_api_route("/timers/{timer_id}/stop-commit", stop_commit, methods=["POST"])
         app.include_router(workspace_router)
+        app.include_router(calendar_router)
         app.add_api_route(
             "/agenda/legacy/{session_id}", get_legacy_agenda_entry, methods=["GET"], response_model=AgendaLegacyRead
         )

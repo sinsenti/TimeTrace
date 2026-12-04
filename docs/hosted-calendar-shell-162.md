@@ -20,11 +20,10 @@ planning-task filtering and Schedule, verifies persisted plan originals and Sche
 reloads the grid, and actually filters and switches grid/list.
 The first hosted run failed because the Planning rail was absent; the implementation passes all
 four cells. No successful domain response is faked. Browser output includes screenshots and request
-observations. Desktop grid geometry is identical in width/left edge (1177px at x=263); hosted starts
-at y=205 versus SQLite y=238 because compatibility Totals are excluded. Both phone grids fill
-390px; hosted starts at y=191.75 versus SQLite y=293.56 with local-only chrome/Totals. These are
-observed differences, not pixel-parity claims. This is functional shell evidence, not full
-visual/accessibility or all-action parity.
+observations. At the #162 checkpoint, desktop grids measured 1177px at x=263 on both backends and
+phone grids filled 390px. Hosted started higher because it lacked Totals and other local chrome.
+Those measurements predate #174 and are not pixel-parity claims. This is functional shell evidence,
+not full visual/accessibility or all-action parity.
 
 Initial implementation focused checks: four shell browser cells passed; 22 selected workflow/exclusion checks passed
 (native create/edit/removal, date-only Calendar interaction, recurring move/resize/skip, reviewed
@@ -81,15 +80,39 @@ remaining gaps below.
 
 Calendar grid range creation, drag/resize/drop-to-unschedule and Vim editing remain missing from
 the hosted adapter. Plan session, Schedule and exact-entry Edit/Remove are working alternatives,
-not completion of those gesture gaps. Compatibility-row Totals remain absent because their legacy
-`/sessions` accounting API is not a hosted capability; this is still a UI/accounting parity gap.
-None of these differences is a parity pass, an accepted omission or waived by this bounded shell
-repair. Physical touch, other engines and whole-app acceptance remain unproved.
+not completion of those gesture gaps. None of those gesture differences is a parity pass,
+an accepted omission or waived by the bounded shell repair. Physical touch, other engines and
+whole-app acceptance remain unproved.
 
 Google, Assistant, raw SQL and OS idle behavior remain unavailable. Local Timer-strip
 Focus/assignment extras are still excluded individually; this repair does not activate them.
 
 No cloud publication, providers, personal storage or SQLite schema changes are involved.
+
+## Compatibility Totals (#174)
+
+Hosted Calendar uses the shared Totals disclosure and desktop width control. Task and tag
+breakdown buttons change the schedule filter, not the Totals read. Visibility and width are
+browser-local (including the Totals controls in hosted Preferences); workspace Preferences
+continue to use their separate revision-checked PostgreSQL save.
+
+Only the full hosted workspace mounts `GET /calendar/compatibility-rows`. It requires an ordered
+start/end range no longer than the shared 400-day projection window, uses the same start-inclusive,
+end-exclusive cohort as SQLite's bounded `GET /sessions`, and keeps saved rows and recurrence
+exceptions in one read snapshot. The route returns accounting fields only; no legacy sessions
+router or writers are mounted. Each row contributes its full stored duration, with full credit
+under each tag for multi-tag rows and taskless/default-tag breakdowns. This includes uncertain
+history and returned native projections; typed plans, date-only events and unpublished timer time
+are not added. The Calendar range uses browser-local midnight boundaries, not the hosted reporting
+zone or the overlapping Agenda cohort.
+
+`tests/test_hosted_calendar_totals.py` compares the two API cohorts around a DST change, including
+carry-in/out, overlapping rows, a skipped occurrence and an occurrence moved into a typed plan.
+`tests/test_hosted_calendar_totals_browser.py` exercises the built UI on both databases at 1440px
+and 390px: independent tag/task filtering, disclosure and width persistence, restart (PostgreSQL),
+failed-read retry, DST boundaries, and all-day/live exclusions. It also checks that the hosted
+Totals preferences do not change the workspace preference revision. This covers #174 only, not the
+remaining native Calendar workflows or #156 qualification.
 
 ## Visible hosted Calendar Entry details (#169)
 

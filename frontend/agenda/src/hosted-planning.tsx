@@ -209,7 +209,8 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)}
       timers={<CalendarTimers holdPlanActions={blocked} changed={() => refresh()} />} />
-    <HostedPlanningLayout calendar={isCalendar} rangeElement={calendarRangeElement} {...{ context, settings, update, today, version, rangeTools }} saved={(saved, outcome) => {
+    <HostedPlanningLayout calendar={isCalendar} rangeElement={calendarRangeElement}
+      totals={{ readKey: calendarReadKey(range, version), titles: data?.task_titles }} {...{ context, settings, update, today, version, rangeTools }} saved={(saved, outcome) => {
       refresh(saved);
       if (outcome) setScheduleNotice(`Scheduled session saved. ${outcome}`);
     }}

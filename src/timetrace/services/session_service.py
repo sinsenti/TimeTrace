@@ -27,6 +27,7 @@ from timetrace.interfaces.api.schemas import (
     AgendaProviderPlanRead,
     AgendaRead,
     AgendaRecordedWorkRead,
+    CalendarCompatibilityRow,
     LegacySessionRead,
     RecordedWorkCreate,
     RecordedWorkCreated,
@@ -1093,6 +1094,16 @@ class SessionService:
         self.db.refresh(db_session)
         return self._read_legacy_session(db_session)
 
+    def calendar_compatibility_rows(self, start: datetime, end: datetime) -> list[CalendarCompatibilityRow]:
+        """The bounded legacy Totals cohort, read together with its recurrence exceptions."""
+        start, end = ensure_utc(start), ensure_utc(end)
+        if end <= start:
+            raise ValidationError("end must be strictly after start")
+        with planning_read_snapshot(self.db) as reader:
+            return [
+                CalendarCompatibilityRow.model_validate(row) for row in SessionService(reader).list_sessions(start, end)
+            ]
+
     def list_sessions(
         self,
         start: datetime | None = None,
@@ -1105,6 +1116,13 @@ class SessionService:
         meaningless, and the unbounded callers (`session_review.js`, `stats.js`,
         `timer_control.js`) are logged-work surfaces.
         """
+        if (
+            start
+            and end
+            and include_virtual
+            and (ensure_utc(end) - ensure_utc(start)) > timedelta(days=MAX_WINDOW_DAYS)
+        ):
+            raise ValidationError(f"Requested range exceeds the maximum of {MAX_WINDOW_DAYS} days.")
         query = select(SessionModel)
         if start:
             naive_start = ensure_utc(start).replace(tzinfo=None)
@@ -1116,8 +1134,6 @@ class SessionService:
         result = [self._legacy_session_dict(row, list_item=True) for row in self.db.exec(query)]
 
         if start and end and include_virtual:
-            if (ensure_utc(end) - ensure_utc(start)) > timedelta(days=MAX_WINDOW_DAYS):
-                raise ValidationError(f"Requested range exceeds the maximum of {MAX_WINDOW_DAYS} days.")
             result.extend(occ.to_dict() for occ in self.recurrence.project_range(start, end))
             result.sort(key=lambda item: item.get("start_time") or "")
 
