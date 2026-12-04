@@ -20,7 +20,7 @@ import { readDay } from "./reads";
 import { readHostedEntry } from "./hosted-entry";
 import { type Plan } from "./plan-api";
 import { PlanCreate, planCreatePending, type CreateDraftTask } from "./plan-create";
-import { CalendarTaskCreator } from "./calendar/planning";
+import { CalendarTaskCreator, type PlanningDrop } from "./calendar/planning";
 import { planningStatuses } from "./calendar/planning-api";
 import { PlanEdit } from "./plan-edit";
 import { PlanRemoval } from "./plan-removal";
@@ -53,7 +53,10 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const [listLayout, setListLayout] = useState(false);
   const [scrollNow, recenter] = useState(0);
   const [scheduleNotice, setScheduleNotice] = useState("");
-  const [slotRecording, setSlotRecording] = useState<{ day: string; slot: SlotRecordingSeed; range?: true }>();
+  const [slotRecording, setSlotRecording] = useState<{
+    day: string; slot: SlotRecordingSeed; range?: true; dropped?: true; launcher?: HTMLButtonElement;
+  }>();
+  const planningDrop = useRef<PlanningDrop>(null);
   const [version, setVersion] = useState(0);
   const work = useAgendaWork(context.date);
   const recordingSaved: typeof work.recordingSaved = row => {
@@ -75,6 +78,9 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const rangeFocus = useCallback(() => calendarRangeElement.current?.querySelector<HTMLElement>(
     ".calendar-phone-date, .calendar-date-switch input",
   ) ?? calendarRangeElement.current, []);
+  const slotLauncher = slotRecording?.launcher;
+  const slotFocus = useCallback(() => slotLauncher?.isConnected && !slotLauncher.disabled &&
+    slotLauncher.getClientRects().length ? slotLauncher : rangeFocus(), [slotLauncher, rangeFocus]);
   const entryLauncher = useRef<{ id: string; node: HTMLElement }>(null);
   const previousEntry = useRef(context.entry);
   const closedEntry = useRef<string>(null);
@@ -252,12 +258,18 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)}
       timers={<CalendarTimers holdPlanActions={blocked} changed={() => refresh()} />} />
-    <HostedPlanningLayout calendar={isCalendar} rangeElement={calendarRangeElement}
-      totals={{ readKey: calendarReadKey(range, version), titles: data?.task_titles }} {...{ context, settings, update, today, version, rangeTools }} saved={(saved, outcome) => {
-      refresh(saved);
+    <HostedPlanningLayout calendar={isCalendar} rangeElement={calendarRangeElement} canDrop={!listLayout} drop={planningDrop}
+      totals={{ readKey: calendarReadKey(range, version), titles: data?.task_titles }} {...{ context, settings, update, today, version, rangeTools }} saved={(saved, outcome, owner) => {
+      // A late drop acknowledgement can refresh, but not select on another viewport.
+      const path = previewRoutes.calendar.preview;
+      const current = calendarContext(location.search, getUserSettings());
+      refresh(!owner || calendarHref(path, owner) === calendarHref(path, current) ? saved : undefined);
       if (outcome) setScheduleNotice(`Scheduled session saved. ${outcome}`);
     }}
-      recordingBlocked={work.recordingBlocked} record={slot => setSlotRecording({ day: context.date, slot })}
+      recordingBlocked={work.recordingBlocked} record={(slot, launcher, dropped) => {
+        if (dropped) launcher.focus({ preventScroll: true });
+        setSlotRecording({ day: localDay(new Date(slot.start)), slot, launcher, dropped });
+      }}
       controls={isCalendar ? controls : <section className="panel" aria-label="Native planning">
         <p>Local PostgreSQL qualification: native plans, recurring occurrence edits, date-only events and reviewed manual recording. Set up native task recurrence in Tasks. Google is unavailable. Reviewed Stop records actual timer work.</p>
         <label>Local date<input type="date" value={context.date} onChange={event => {
@@ -291,6 +303,11 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       ? <CalendarList {...scheduleProps} mobile={matchMedia("(max-width: 44rem)").matches} />
       : <CalendarGrid {...scheduleProps} taskPaints={new Map()} scrollNow={context.date === localDay() ? scrollNow : 0} keyboard={false}
         gestures={gesture.gestures} selectRange={selectRange}
+        dropTask={(card, date) => {
+          if (!intent && !work.recording && !slotRecording && !document.querySelector("dialog:modal")) {
+            planningDrop.current?.(card, date);
+          }
+        }}
         mobile={matchMedia("(max-width: 44rem)").matches} /> : <LedgerEntries items={rows} titles={data.task_titles} day={context.date}
         selection={context.entry} selectedButton={selectedButton} onSelect={select} chronological
         filters={{ title: "", tag: "", note: "" }} />)}
@@ -312,9 +329,9 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
     {local.dialog}
     {(work.recording || slotRecording) && <ManualRecording {...(work.recording || slotRecording)!} onClose={() => {
       work.closeRecording(); setSlotRecording(undefined);
-    }} onSaved={recordingSaved} createDraftTask={slotRecording?.range ? createDraftTask : undefined}
-      suggestTasksOnOpen={slotRecording?.range} requirePreview={slotRecording?.range}
-      fallbackFocus={slotRecording?.range ? rangeFocus : isCalendar ? entryHeading : undefined} journalChanged={work.journalChanged} />}
+    }} onSaved={recordingSaved} createDraftTask={slotRecording?.range || slotRecording?.dropped ? createDraftTask : undefined}
+      suggestTasksOnOpen={slotRecording?.range} requirePreview={slotRecording?.range || slotRecording?.dropped}
+      fallbackFocus={slotRecording ? slotFocus : isCalendar ? entryHeading : undefined} journalChanged={work.journalChanged} />}
     {intent?.action === "create" && <PlanCreate defaultMinutes={slotMinutes} day={context.date} launcher={intent.launcher}
       interval={intent.range?.interval} createDraftTask={intent.range ? createDraftTask : undefined}
       fallbackFocus={intent.range ? rangeFocus : undefined} close={() => setIntent(undefined)}

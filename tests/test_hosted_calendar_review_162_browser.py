@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 
 import pytest
 from hosted_task_browser_support import hosted_task_browser
+from test_hosted_calendar_range_172_browser import drag
+from test_hosted_calendar_range_172_browser import slot as time_slot
 from test_hosted_calendar_shell_162_browser import sqlite_calendar_browser
 from test_hosted_native_plans import plan_runtime_url as plan_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
@@ -93,9 +95,18 @@ def test_today_recenters_even_on_current_date(calendar_browser, tmp_path, width)
     )
 
 
-@pytest.mark.parametrize("width", [1440, 390])
+def drop_on_time(page, title, time):
+    planning = page.locator("#calendar-planning")
+    target = time_slot(page, time)
+    target.scroll_into_view_if_needed()
+    drag(page, planning.get_by_role("link", name=title, exact=True), target)
+
+
+@pytest.mark.parametrize(("width", "gesture"), [(1440, False), (390, False), (1440, True)])
 @pytest.mark.parametrize("fault", ["missing-revision", "stale", "unconfirmed"])
-def test_saved_schedule_status_warning_is_visible_without_replay(plan_runtime_url, pg_engine, tmp_path, width, fault):
+def test_saved_schedule_status_warning_is_visible_without_replay(
+    plan_runtime_url, pg_engine, tmp_path, width, gesture, fault
+):
     with pg_engine.begin() as conn:
         conn.exec_driver_sql(f"GRANT UPDATE ON task TO {plan_runtime_url.username}")
     expect = pytest.importorskip("playwright.sync_api").expect
@@ -109,7 +120,8 @@ def test_saved_schedule_status_warning_is_visible_without_replay(plan_runtime_ur
         expect(page.locator(".calendar-grid .fc")).to_be_visible()
         if width == 390:
             planning.locator(":scope > summary").click()
-        planning.get_by_role("button", name="Schedule Review coast", exact=True).click()
+        if not gesture:
+            planning.get_by_role("button", name="Schedule Review coast", exact=True).click()
         slot = page.get_by_role("dialog", name="Choose Calendar slot", exact=True)
         writes, errors, status_results = [], [], []
         page.on("request", lambda req: writes.append([req.method, req.url]) if req.method in {"POST", "PUT"} else None)
@@ -150,7 +162,10 @@ def test_saved_schedule_status_warning_is_visible_without_replay(plan_runtime_ur
         with page.expect_response(
             lambda response: response.request.method == "POST" and response.url.endswith("/scheduled-sessions")
         ) as created:
-            slot.get_by_role("button", name="Schedule task in this slot", exact=True).click()
+            if gesture:
+                drop_on_time(page, "Review coast", "10:00")
+            else:
+                slot.get_by_role("button", name="Schedule task in this slot", exact=True).click()
         assert created.value.status == 201
         saved = created.value.json()
         expect(slot).not_to_be_visible()
@@ -192,6 +207,7 @@ def test_saved_schedule_status_warning_is_visible_without_replay(plan_runtime_ur
             json.dumps(
                 {
                     "width": width,
+                    "gesture": gesture,
                     "fault": fault,
                     "warning": warning,
                     "writes": writes,
