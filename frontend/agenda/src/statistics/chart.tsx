@@ -113,8 +113,8 @@ export function ReportChart({ rows, title, kind, baseline, twoDimensions, inspec
   if (!rows.length) return <p>No data</p>;
   return <>
     {collision && <p>Repeated group keys: showing each result row as separate bars instead of stacking. Values are unchanged.</p>}
-    <div className="statistics-chart" hidden={failed}><canvas ref={canvas} role="img" aria-label={`${title} chart. Values are available under View data.`} /></div>
-    {failed && <p role="status">Could not display this chart. Its values are still available below.</p>}
+    <div className="statistics-chart" hidden={failed}><canvas ref={canvas} role="img" aria-label={`${title} chart. Values are available under Details.`} /></div>
+    {failed && <p role="status">Could not display this chart. Its values are still available under Details.</p>}
   </>;
 }
 

@@ -18,6 +18,11 @@
         return [...within.querySelectorAll('button')].find(b => b.getClientRects().length &&
             (b.getAttribute('aria-label') || b.textContent.trim()) === (widgetNames[name] ?? name));
     };
+    const widgetAction = (name, within) => {
+        const actions = within.querySelector('.statistics-widget-menu');
+        if (!actions.open) actions.querySelector('summary').click();
+        return button(name, within);
+    };
     const activeDialog = () => document.querySelector('dialog[open]');
     const open = async (name) => {
         (await until(() => { const control = button(name); return control && !control.disabled && control; })).click();
@@ -71,7 +76,7 @@
         preset.spec.query.filters[0].values[0] === 'past', 'Wrong saved preset');
 
     const card = (name) => [...document.querySelectorAll('article')].find(article => article.querySelector('h3')?.textContent === name);
-    button('Edit', await until(() => card(preset.title))).click();
+    widgetAction('Edit', await until(() => card(preset.title))).click();
     dialog = await until(activeDialog);
     edit(await until(() => field('Title', dialog)), 'Synthetic custom baseline');
     edit(field('Card width', dialog), 'full');
@@ -109,7 +114,7 @@
     const savedCells = [...showing.querySelectorAll('td')].map(td => td.textContent);
     assert(savedCells.join('|') === 'Nov 24|1|0.5|+0.5|+100%', `Wrong saved cells: ${savedCells}`);
 
-    const launcher = button('Edit', card(edited.title));
+    const launcher = widgetAction('Edit', card(edited.title));
     launcher.click();
     dialog = await until(activeDialog);
     edit(await until(() => field('Title', dialog)), 'Draft not saved');
@@ -174,7 +179,7 @@
     } finally { window.fetch = realFetch; }
     const after = await api(path);
     assert(after.widgets.length === 2 && after.widgets[1].id === acknowledgedId && after.widgets[1].spec.sql.value_column === 'value', 'Wrong SQL readback');
-    const reorder = button('Move earlier', await until(() => card(after.widgets[1].title)));
+    const reorder = widgetAction('Move earlier', await until(() => card(after.widgets[1].title)));
     reorder.focus(); reorder.click();
     await until(() => document.querySelector('.statistics-grid article')?.id === `widget_${acknowledgedId}`);
     const reordered = (await api(path)).widgets.map(row => row.id);
@@ -188,12 +193,12 @@
     await until(() => !activeDialog());
     const tempPath = `/api/dashboards/${temporary}`;
     const [tempWidget] = (await api(tempPath)).widgets;
-    button('Remove', await until(() => card(tempWidget.title))).click();
+    widgetAction('Remove', await until(() => card(tempWidget.title))).click();
     dialog = await until(activeDialog);
     button('Cancel', dialog).click();
     await until(() => !activeDialog());
     assert((await api(tempPath)).widgets[0].id === tempWidget.id, 'Cancel removed the widget');
-    button('Remove', card(tempWidget.title)).click();
+    widgetAction('Remove', card(tempWidget.title)).click();
     dialog = await until(activeDialog);
     button('Remove widget', dialog).click();
     await until(() => !activeDialog());

@@ -127,10 +127,17 @@ def test_fresh_canvas_edits_reorders_deletes_last_and_restores(canvas):
     actions.wait_for()
     assert title.inner_text() == "Overview"
     assert board_tabs.get_by_role("link").all_text_contents() == NAMES
+    page.get_by_label("More actions for Elapsed recorded time today", exact=True).click()
     page.get_by_role("button", name="Edit Elapsed recorded time today", exact=True).click()
     page.get_by_label("Title", exact=True).fill("Coastal minutes today")
     page.get_by_role("button", name="Save widget", exact=True).click()
-    page.get_by_role("button", name="Move Coastal minutes today later", exact=True).click()
+    move_later = page.get_by_role("button", name="Move Coastal minutes today later", exact=True)
+    menu = page.get_by_label("More actions for Coastal minutes today", exact=True)
+    menu.wait_for()
+    # The editor restores focus to its launcher if the saved card is still mounted.
+    if not move_later.is_visible():
+        menu.click()
+    move_later.click()
     page.get_by_role("button", name="Move Coastal minutes today earlier", exact=True).wait_for()
     board_tabs.get_by_role("link", name="Focus & Activity", exact=True).click()
     actions.click()
@@ -149,6 +156,7 @@ def test_fresh_canvas_edits_reorders_deletes_last_and_restores(canvas):
         .inner_text()
         == "Coastal minutes today"
     )
+    page.get_by_label("More actions for Coastal minutes today", exact=True).click()
     page.get_by_role("button", name="Remove Coastal minutes today", exact=True).click()
     page.get_by_role("button", name="Remove widget", exact=True).click()
     page.get_by_role("heading", name="Coastal minutes today", exact=True).wait_for(state="detached")
@@ -167,6 +175,45 @@ def test_fresh_canvas_edits_reorders_deletes_last_and_restores(canvas):
     page.get_by_role("heading", name="Overview", exact=True).wait_for()
     assert board_tabs.get_by_role("link").all_text_contents() == NAMES
     assert page.get_by_role("button", name="Add starter dashboards", exact=True).count() == 0
+
+
+@pytest.mark.parametrize("built_workspace", [("sqlite", False), ("postgres", False)], indirect=True)
+@pytest.mark.parametrize("width", [1440, 390])
+def test_quiet_cards_disclose_accounting_and_saved_definition_independently(built_workspace, browser, width):
+    phone = width == 390
+    with browser.new_context(timezone_id="UTC", viewport={"width": width, "height": 950}, has_touch=phone) as context:
+        page = context.new_page()
+        page.goto(built_workspace + "/stats")
+        chart = page.get_by_role("article", name="Daily elapsed recorded time", exact=True)
+        other = page.get_by_role("article", name="Elapsed recorded time by tag (overlapping)", exact=True)
+        details = chart.get_by_text("Details", exact=True)
+        definition = chart.get_by_text("Saved definition", exact=True)
+        accounting = chart.get_by_text("Elapsed recorded time (clock coverage).", exact=False)
+        source = chart.get_by_text("recorded_work / elapsed_recorded_time", exact=True)
+        chart.get_by_role("img", name="Daily elapsed recorded time chart.", exact=False).wait_for()
+        chart.get_by_text("1.8h", exact=True).wait_for()
+        other.get_by_text("Totals overlap.", exact=False).wait_for()
+        assert not accounting.is_visible()
+        assert not definition.is_visible()
+        assert not chart.get_by_role("table").is_visible()
+        if phone:
+            details.tap()
+        else:
+            details.focus()
+            page.keyboard.press("Enter")
+        accounting.wait_for()
+        chart.get_by_role("cell", name="1.75", exact=True).wait_for()
+        definition.wait_for()
+        assert not source.is_visible()
+        assert not other.get_by_text("Saved definition", exact=True).is_visible()
+        if phone:
+            definition.tap()
+        else:
+            definition.focus()
+            page.keyboard.press("Space")
+        source.wait_for()
+        chart.get_by_text("Resolved range (UTC, end exclusive)", exact=True).wait_for()
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
 @pytest.mark.parametrize("built_workspace", [("sqlite", True), ("postgres", True)], indirect=True)

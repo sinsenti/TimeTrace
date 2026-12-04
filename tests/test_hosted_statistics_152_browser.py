@@ -80,6 +80,7 @@ def test_statistics_saved_widget_export_reload_and_restart(browser, workspace_pr
     page.get_by_role("heading", name="Saved performed comparison", exact=True).wait_for()
     if width == 390:
         page.get_by_text("Actions", exact=True).click()
+    page.get_by_label("More actions for Saved performed comparison", exact=True).click()
     page.get_by_role("button", name="Edit Saved performed comparison", exact=True).click()
     page.get_by_label("Title", exact=True).fill("Reopened comparison")
     page.get_by_role("button", name="Save widget", exact=True).click()
@@ -95,6 +96,24 @@ def test_statistics_saved_widget_export_reload_and_restart(browser, workspace_pr
             exact=True,
         ).wait_for()
         assert page.url == saved_url
+    report = page.get_by_role("article", name="Reopened comparison", exact=True)
+    report.get_by_role("img").wait_for()
+    report.get_by_text(re.compile(r"vs Previous period.*Jan 3, 2000")).wait_for()
+    report.get_by_text("Details", exact=True).click()
+    assert not report.get_by_text("Baseline range (UTC, end exclusive)", exact=True).is_visible()
+    report.get_by_text("Saved definition", exact=True).click()
+    report.get_by_text("America/Los_Angeles; week starts Sunday", exact=True).wait_for()
+    report.get_by_text(re.compile(r"2000-01-03T08:00:00.*2000-01-04T08:00:00")).wait_for()
+    actions = page.get_by_label("More actions for Reopened comparison", exact=True)
+    export = page.get_by_role("button", name="Export complete Reopened comparison", exact=True)
+    assert not export.is_visible()
+    if width == 390:
+        actions.click()
+    else:
+        actions.focus()
+        page.keyboard.press("Enter")
+        page.keyboard.press("Tab")
+        assert export.evaluate("element => element === document.activeElement")
     with page.expect_download() as downloaded:
         page.get_by_role("button", name="Export complete Reopened comparison", exact=True).click()
     target = tmp_path / "report.json"
@@ -168,11 +187,14 @@ def test_oversized_export_and_retained_sql_do_not_download_or_execute(browser, w
     assert widget.status == 201, widget.text()
     page.goto(origin + f"/stats-preview?dashboard={board['id']}")
     page.get_by_text("Showing the first 1 rows.", exact=True).wait_for()
+    page.get_by_label("More actions for Oversized categories", exact=True).click()
     page.get_by_role("button", name="Export complete Oversized categories", exact=True).click()
     page.get_by_role("alert").filter(has_text="Complete export exceeds 2000 rows").wait_for()
     assert downloads == []
     page.goto(origin + f"/stats-preview?dashboard={retained_id}")
     page.get_by_text("This saved SQL widget is retained, but raw SQL is unavailable on hosted.", exact=True).wait_for()
+    page.get_by_label("More actions for Retained SQL", exact=True).click()
+    assert not page.get_by_role("button", name="Export complete Retained SQL", exact=True).is_visible()
     page.get_by_role("button", name="Edit Retained SQL", exact=True).click()
     page.get_by_text(
         "This saved SQL widget is retained, but SQL widgets are unavailable in this workspace.", exact=True
@@ -248,6 +270,15 @@ def test_overview_inspection_clicks_use_chart_zone_and_read_only_evidence(browse
     inspection_start = len(requests)
     page.goto(origin + f"/stats-preview?dashboard={board['id']}")
     page.get_by_role("heading", name="Overview", exact=True).wait_for()
+    trend = page.locator(f"#widget_{daily['id']}").get_by_role("img")
+    trend.wait_for()
+    bounds = trend.bounding_box()
+    # The first of the two fixed-range bars (Mar 9) is two hours high; click its interior.
+    position = {"x": bounds["width"] * 0.30, "y": bounds["height"] * 0.70}
+    trend.click(position=position)
+    page.get_by_role("heading", name="Report inspection", exact=True).wait_for()
+    page.get_by_text("1 matching stored sessions totaling 2 hours", exact=True).wait_for()
+    page.get_by_role("link", name="Close inspection", exact=True).click()
     for seed, label, expected in [
         ("tags_breakdown", "#fieldwork", "1 matching stored sessions"),
         ("estimation_breakdown", "accurate", "1 matching tasks"),
@@ -255,7 +286,7 @@ def test_overview_inspection_clicks_use_chart_zone_and_read_only_evidence(browse
         ("daily_trend", "Mar 10", "2 matching stored sessions totaling 3 hours"),
     ]:
         card = page.locator(f"#widget_{widgets[seed]['id']}")
-        card.locator("summary").filter(has_text="View data").click()
+        card.get_by_text("Details", exact=True).click()
         # Label spelling is supplied by the existing chart, not a synthetic target URL.
         link = card.get_by_role("link", name=re.compile("^Inspect " + re.escape(label)))
         link.click()

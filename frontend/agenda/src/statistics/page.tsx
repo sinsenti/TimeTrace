@@ -194,12 +194,12 @@ export default function StatisticsPage() {
         {!board && (detailFailed === active.id ? <p role="alert">Could not load this dashboard. <button disabled={busy} onClick={() => void reload()}>Retry dashboard</button></p> : <p role="status">Loading dashboard…</p>)}
         {board && <DashboardWidgets key={`${board.id}:${JSON.stringify(context)}`} widgets={board.widgets ?? []} context={context} day={dayParam}
           inspection={requested && board.id === requested ? inspection : inspection && { widget: null, target: null }}
-          controls={(widget, i, count) => <div className="report-actions statistics-widget-actions" role="group" aria-label={`Manage ${widgetTitle(widget)}`}>
-            <button type="button" aria-disabled={blocked || i === 0} aria-label={`Move ${widgetTitle(widget)} earlier`} title="Move earlier" onClick={() => move(widget, -1)}><span aria-hidden="true">↑</span></button>
-            <button type="button" aria-disabled={blocked || i === count - 1} aria-label={`Move ${widgetTitle(widget)} later`} title="Move later" onClick={() => move(widget, 1)}><span aria-hidden="true">↓</span></button>
+          controls={(widget, i, count) => <>
+            <button type="button" aria-disabled={blocked || i === 0} aria-label={`Move ${widgetTitle(widget)} earlier`} onClick={() => move(widget, -1)}>Move earlier</button>
+            <button type="button" aria-disabled={blocked || i === count - 1} aria-label={`Move ${widgetTitle(widget)} later`} onClick={() => move(widget, 1)}>Move later</button>
             <button type="button" disabled={blocked} aria-label={`Edit ${widgetTitle(widget)}`} onClick={event => openEditor(event.currentTarget, "update-widget", widget)}>Edit</button>
-            <button type="button" className="statistics-danger" disabled={blocked} aria-label={`Remove ${widgetTitle(widget)}`} title="Remove widget" onClick={event => openEditor(event.currentTarget, "remove-widget", widget)}><span aria-hidden="true">×</span></button>
-          </div>} />}
+            <button type="button" className="statistics-danger" disabled={blocked} aria-label={`Remove ${widgetTitle(widget)}`} onClick={event => openEditor(event.currentTarget, "remove-widget", widget)}>Remove</button>
+          </>} />}
       </section>}
     </main>
     {intent && ((intent.kind === "create-widget" || intent.kind === "update-widget") ?

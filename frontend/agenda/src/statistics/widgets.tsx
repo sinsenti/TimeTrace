@@ -17,15 +17,7 @@ export function widgetTitle(widget: Widget) {
 }
 
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-// Presentation roles from the current canvas, not saved widget properties.
-const seededTiles: Record<string, { label: string; tone: string }> = {
-  total_time: { label: "Stored", tone: "recorded" },
-  total_sessions: { label: "Sessions", tone: "sessions" },
-  total_tasks: { label: "Tasks", tone: "tasks" },
-  estimation_score: { label: "Accuracy", tone: "estimate" },
-  est_total_hours: { label: "Estimate", tone: "estimate" },
-};
+const exportLimitNote = "Complete current and baseline results; up to 2000 rows per period. Oversized exports are refused, not clipped.";
 
 export function DashboardWidgets({ widgets, context, controls, inspection, day }: { widgets: Widget[]; context: ReturnType<typeof getContext>;
   controls: (widget: Widget, index: number, count: number) => ReactNode;
@@ -76,21 +68,31 @@ function WidgetCard({ widget, context, onSibling, subtitle, controls, target, da
   const title = widgetTitle(widget);
   const tileResult = tile && result?.mode === "structured" ? result.data : undefined;
   const tileUnit = tileResult && measureUnit(tileResult);
-  const tileRole = (widget.seed_key && seededTiles[widget.seed_key]) || { label: tileUnit ?? "Value", tone: "estimate" };
-  const heading = <h3 id={`report_${widget.id}`}>{title}</h3>;
+  const completeExport = useCompleteExport(widget, context);
   return <article ref={article} id={`widget_${widget.id}`} tabIndex={-1} aria-labelledby={`report_${widget.id}`}
     aria-busy={read.status === "loading"} className={`statistics-widget statistics-span-${span}`}>
-    <div className={`statistics-widget-header${tile ? " statistics-tile-header" : ""}`}>
-      {!tile && heading}
-      {controls}
-    </div>
-    {tile && <div className="statistics-tile" data-tone={tileRole.tone}>
-      <span className="statistics-tile-label" aria-hidden="true">{tileRole.label}</span>
-      <div>{heading}{tileResult && <p className="statistics-value">{formatTileValue(tileResult.total, tileUnit)}</p>}</div>
-    </div>}
+    <header className="statistics-widget-header">
+      <h3 id={`report_${widget.id}`}>{title}</h3>
+      <details className="statistics-widget-menu" onKeyDown={event => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        event.preventDefault();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}>
+        <summary aria-label={`More actions for ${title}`}>More</summary>
+        <div className="statistics-widget-actions" role="group" aria-label={`Manage ${title}`}>
+          {completeExport.button}
+          {controls}
+        </div>
+      </details>
+    </header>
+    {tileResult && <p className="statistics-value">{formatTileValue(tileResult.total, tileUnit)}</p>}
     {read.status === "loading" && <p role="status">Loading report…</p>}
-    {hostedWorkspace && spec?.mode === "structured" && <CompleteExport widget={widget} context={context} />}
-    {error && <div><p role="alert">{error}</p><button aria-label={`Retry ${title}`} onClick={() => { article.current?.focus(); retry(); }}>Retry</button></div>}
+    {completeExport.error && <p role="alert">{completeExport.error}</p>}
+    {error && <>
+      <div><p role="alert">{error}</p><button aria-label={`Retry ${title}`} onClick={() => { article.current?.focus(); retry(); }}>Retry</button></div>
+      {spec?.mode === "structured" && <ReportDetails><StructuredDefinition query={spec.query} /></ReportDetails>}
+    </>}
     {result?.mode === "structured" && <StructuredReport widget={widget} result={result.data} subtitle={subtitle} title={title} day={day} />}
     {result?.mode === "sql" && <SqlReport widget={widget} result={result.data} title={title} />}
     {target && read.status !== "loading" && <ReportInspection widget={widget} rows={result?.mode === "structured" ? result.data.rows : undefined}
@@ -98,7 +100,7 @@ function WidgetCard({ widget, context, onSibling, subtitle, controls, target, da
   </article>;
 }
 
-function CompleteExport({ widget, context }: { widget: Widget; context: ReturnType<typeof getContext> }) {
+function useCompleteExport(widget: Widget, context: ReturnType<typeof getContext>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
@@ -120,10 +122,10 @@ function CompleteExport({ widget, context }: { widget: Widget; context: ReturnTy
     } catch (error) { setError(error instanceof Error ? error.message : "Complete export failed."); }
     finally { pending.current = false; setBusy(false); }
   }
-  return <div><button type="button" disabled={busy} aria-label={`Export complete ${widgetTitle(widget)}`} onClick={() => void download()}>
-    {busy ? "Preparing complete export…" : "Export complete JSON"}
-  </button><p className="statistics-note">Complete current and baseline results; up to 2000 rows per period. Oversized exports are refused, not clipped.</p>
-    {error && <p role="alert">{error}</p>}</div>;
+  return { error, button: hostedWorkspace && widget.spec?.mode === "structured" &&
+    <button type="button" aria-disabled={busy} aria-label={`Export complete ${widgetTitle(widget)}`} onClick={() => void download()}>
+      {busy ? "Preparing complete export…" : "Export complete JSON"}
+    </button> };
 }
 
 function StructuredReport({ widget, result, title, subtitle, day }: {
@@ -142,52 +144,96 @@ function StructuredReport({ widget, result, title, subtitle, day }: {
   const summaryRow = result.rows[0]; // Tile comparisons use the server's scalar row, never a sum of groups.
   const tileDelta = formatTileValue(summaryRow?.delta, unit, true);
   const tileChange = formatTileValue(summaryRow?.delta_pct, "percent", true);
+  const comparisonName = comparison?.label.split(" (")[0];
+  const ended = query.filters?.some(filter => filter.field === "session_time_relative" &&
+    !!filter.values?.length && filter.values.every(value => value === "past"));
+  const warnings = [...meta.warnings];
+  if (!tile && meta.totals_overlap) warnings.unshift("Totals overlap. The full-range scalar is independent of overlapping groups.");
+  if (comparison && comparison.dropped_keys > 0) warnings.push(`${comparison.dropped_keys} baseline-only groups are not plotted.`);
+  if (query.source === "sessions") warnings.unshift(ended
+    ? "Ended stored sessions may include uncertain legacy history; not recorded work only."
+    : "Stored sessions may include uncertain or future legacy rows; not recorded work only.");
+  if (meta.basis === "unassigned_recorded_sum" || meta.basis === "summed_recorded_work") {
+    warnings.unshift("Sums count overlapping intervals in full.");
+  }
+  const table = <ReportData title={title} headings={[...dimensions.map(column => column.label), result.columns.at(-1)?.label ?? "Value",
+    ...(comparison ? [comparison.label, "Change", ...(hasPercentChange ? ["Change %"] : [])] : []), "Contributing count",
+    ...(canInspect ? ["Inspect"] : [])]} numericStart={dimensions.length} hasInspection={canInspect}
+    rows={result.rows.map(row => [...row.labels, formatReportCell(row.value),
+      ...(comparison ? [formatReportCell(row.comparison_value), formatReportCell(row.delta, "delta"),
+        ...(hasPercentChange ? [formatReportCell(row.delta_pct, "percent")] : [])] : []), formatReportCell(row.count),
+      ...(canInspect ? [canInspectGroup(widget, row) ? <a href={inspectHref(row)}>Inspect {row.labels.join(" / ")}</a> : "Unavailable"] : [])])} />;
   return <>
-    {!tile && <>
-      {query.chart !== "table" && <ReportChart rows={result.rows} title={title} kind={query.chart}
-        baseline={comparison?.label} twoDimensions={dimensions.length === 2} inspect={canInspect ? inspect : undefined} />}
-      {result.total != null && <p className="statistics-note">Full-range total: <strong>{formatTileValue(result.total, unit)}</strong></p>}
-    </>}
-    {subtitle && <p className="statistics-note">{subtitle}</p>}
-    {comparison && <div className="statistics-comparison">
-      <strong>{comparison.label}</strong>
-      {result.comparison_total != null && <p>Baseline total: {formatTileValue(result.comparison_total, unit)}</p>}
-      {tile && <p>{tileDelta === "n/a" ? `No baseline for ${comparison.label}` :
-        `${tileDelta}${tileChange === "n/a" ? "" : ` (${tileChange})`} vs ${comparison.label}`}</p>}
-      {comparison.dropped_keys > 0 && <p>{comparison.dropped_keys} baseline-only groups are not plotted.</p>}
-    </div>}
-    {meta.totals_overlap && <p className="statistics-warning">Totals overlap. The full-range scalar is independent of overlapping groups.</p>}
-    <AccountingNote result={result} query={query} />
-    <Warnings warnings={meta.warnings} truncated={meta.truncated} count={result.row_count} />
-    {!tile && <ReportData title={title} headings={[...dimensions.map(column => column.label), result.columns.at(-1)?.label ?? "Value",
-      ...(comparison ? [comparison.label, "Change", ...(hasPercentChange ? ["Change %"] : [])] : []),
-      ...(canInspect ? ["Inspect"] : [])]} expanded={query.chart === "table"} numericStart={dimensions.length} hasInspection={canInspect}
-      rows={result.rows.map(row => [...row.labels, formatReportCell(row.value),
-        ...(comparison ? [formatReportCell(row.comparison_value), formatReportCell(row.delta, "delta"),
-          ...(hasPercentChange ? [formatReportCell(row.delta_pct, "percent")] : [])] : []),
-        ...(canInspect ? [canInspectGroup(widget, row) ? <a href={inspectHref(row)}>Inspect {row.labels.join(" / ")}</a> : "Unavailable"] : [])])} />}
-    <details>
-      <summary>Saved query and context</summary>
-      <dl className="statistics-definition">
-        <dt>Source / measure</dt><dd>{query.source} / {query.measure}</dd>
-        <dt>Grouping</dt><dd>{query.group_by?.join(", ") || "None"}</dd>
-        <dt>Saved range</dt><dd>{query.date_range?.preset ?? "all_time"}{query.date_range?.start_date && ` · ${query.date_range.start_date} to ${query.date_range.end_date}`}</dd>
-        <dt>Filters</dt><dd>{query.filters?.length ? <ul>{query.filters.map((filter, i) => <li key={i}>{filter.field} {filter.op} {JSON.stringify(filter.values ?? [])}</li>)}</ul> : "None"}</dd>
-        <dt>Tag attribution</dt><dd>{meta.tag_attribution === "split_evenly" ? "Split evenly" : "Fan-out (full credit to each tag)"}</dd>
+    <p className="statistics-note statistics-report-context">
+      {compactRange(meta.range_start_utc, meta.range_end_utc, meta.timezone)}
+      {!tile && result.total != null && <> · Full-range total: <strong>{formatTileValue(result.total, unit)}</strong></>}
+      {comparison && <> · {tile && (tileDelta === "n/a" ? "No baseline " : `${tileDelta}${tileChange === "n/a" ? "" : ` (${tileChange})`} `)}
+        vs {comparisonName} · {compactRange(comparison.range_start_utc, comparison.range_end_utc, meta.timezone)}</>}
+    </p>
+    {!tile && (query.chart === "table" ? table : <ReportChart rows={result.rows} title={title} kind={query.chart}
+      baseline={comparison?.label} twoDimensions={dimensions.length === 2} inspect={canInspect ? inspect : undefined} />)}
+    <Warnings warnings={warnings} truncated={meta.truncated} count={result.row_count} />
+    <ReportDetails>
+      <h4>Accounting &amp; cohort</h4>
+      <AccountingNote result={result} query={query} />
+      {subtitle && <p className="statistics-note">{subtitle}</p>}
+      <p className="statistics-note">{result.row_count} result {result.row_count === 1 ? "row" : "rows"} returned.</p>
+      {result.comparison_total != null && <p className="statistics-note">Baseline total: {formatTileValue(result.comparison_total, unit)}</p>}
+      {query.chart !== "table" && table}
+      {hostedWorkspace && <p className="statistics-note">{exportLimitNote}</p>}
+      <StructuredDefinition query={query} result={result} />
+    </ReportDetails>
+  </>;
+}
+
+type SavedQuery = Extract<Widget["spec"], { mode: "structured" }>["query"];
+
+function StructuredDefinition({ query, result }: { query: SavedQuery; result?: StructuredResult }) {
+  const { meta, comparison } = result ?? {};
+  const usesTags = query.group_by?.includes("tag") || query.filters?.some(filter => filter.field === "tag");
+  return <SavedDefinition>
+    <dl className="statistics-definition">
+      <dt>Source / measure</dt><dd>{query.source} / {query.measure}</dd>
+      <dt>Grouping</dt><dd>{query.group_by?.join(", ") || "None"}</dd>
+      <dt>Saved range</dt><dd>{query.date_range?.preset ?? "all_time"}{query.date_range?.start_date && ` · ${query.date_range.start_date} to ${query.date_range.end_date}`}</dd>
+      <dt>Filters</dt><dd>{query.filters?.length ? <ul>{query.filters.map((filter, i) => <li key={i}>{filter.field} {filter.op} {JSON.stringify(filter.values ?? [])}</li>)}</ul> : "None"}</dd>
+      {usesTags && <><dt>Tag attribution</dt><dd>{(meta?.tag_attribution ?? query.tag_attribution) === "split_evenly" ? "Split evenly" : "Fan-out (full credit to each tag)"}</dd></>}
+      <dt>Saved row limit</dt><dd>{query.limit ?? 200}</dd>
+      {meta && <>
         <dt>Effective context</dt><dd>{meta.timezone}; week starts {weekdays[meta.first_day_of_week]}</dd>
         <dt>Resolved range (UTC, end exclusive)</dt><dd>{windowRange(meta.range_start_utc, meta.range_end_utc)}</dd>
-        {comparison && <><dt>Baseline range (UTC, end exclusive)</dt><dd>{windowRange(comparison.range_start_utc, comparison.range_end_utc)} · {comparison.alignment}</dd></>}
-      </dl>
-    </details>
-  </>;
+      </>}
+      {comparison && <><dt>Baseline range (UTC, end exclusive)</dt><dd>{windowRange(comparison.range_start_utc, comparison.range_end_utc)} · {comparison.alignment}</dd></>}
+    </dl>
+  </SavedDefinition>;
+}
+
+function ReportDetails({ children }: { children: ReactNode }) {
+  return <details className="statistics-report-details"><summary>Details</summary>
+    <div className="statistics-report-evidence">{children}</div>
+  </details>;
+}
+
+function SavedDefinition({ children }: { children: ReactNode }) {
+  return <details className="statistics-saved-definition"><summary>Saved definition</summary>{children}</details>;
+}
+
+function compactRange(start: string | null, end: string | null, timezone: string) {
+  if (!start || !end) return start || end ? windowRange(start, end) : "All time";
+  const parseUtc = (value: string) => Date.parse(/(?:Z|[+-]\d\d:\d\d)$/i.test(value) ? value : `${value}Z`);
+  const first = parseUtc(start);
+  const last = parseUtc(end) - 1; // An exclusive midnight belongs to the next local date.
+  if (!Number.isFinite(first) || !Number.isFinite(last) || last < first) return windowRange(start, end);
+  const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: timezone });
+  return date.formatRange(first, last);
 }
 
 function windowRange(start: string | null, end: string | null) {
   return start || end ? `${start ?? "Unbounded"} → ${end ?? "Unbounded"}` : "Unbounded";
 }
 
-function AccountingNote({ result: { meta }, query }: { result: StructuredResult; query: Extract<Widget["spec"], { mode: "structured" }>["query"] }) {
-  if (!meta.basis) return query.source === "sessions" ? <p className="statistics-note">Legacy-inclusive stored sessions: explicit recorded intervals and uncertain legacy rows, potentially including future legacy rows if in scope. This is not a performed-work-only cohort.</p> : null;
+function AccountingNote({ result: { meta }, query }: { result: StructuredResult; query: SavedQuery }) {
+  if (!meta.basis) return query.source === "sessions" ? <p className="statistics-note">Legacy-inclusive stored sessions can include both explicit recorded intervals and uncertain legacy rows.</p> : null;
   const unassigned = meta.basis === "unassigned_recorded_sum";
   const basis = unassigned ? "Unassigned recorded time sum (overlaps count in full)"
     : meta.basis === "original" ? "Original plan"
@@ -197,7 +243,7 @@ function AccountingNote({ result: { meta }, query }: { result: StructuredResult;
     : query.measure === "recorded_task_time" ? "Recorded task time (union per task)" : "Recorded work union";
   return <div className="statistics-note">
     <p>{basis}. Values in hours. {meta.cohort}</p>
-    {meta.totals_overlap && <p>{unassigned ? "Non-additive fan-out tag totals may overlap; the full-range scalar counts each matching record once." : "Non-additive grouped/day/plan totals may overlap; the full-range scalar is independent. Plan fills have no additive scalar."}</p>}
+    {meta.totals_overlap && !!query.group_by?.length && <p>{unassigned ? "Non-additive fan-out tag totals may overlap; the full-range scalar counts each matching record once." : "Non-additive grouped/day/plan totals may overlap; the full-range scalar is independent. Plan fills have no additive scalar."}</p>}
     {meta.physical_cohort_seconds != null && <p>Attributed {meta.attributed_total_seconds} seconds; {unassigned ? "matching record durations" : "physical cohort"} {meta.physical_cohort_seconds} seconds; {meta.cohort_count} records. {unassigned ? "Unassigned sums are not elapsed clock coverage or task credit." : "Taskless/unassigned work is not task credit."}</p>}
   </div>;
 }
@@ -209,30 +255,35 @@ function Warnings({ warnings, truncated, count }: { warnings?: string[]; truncat
 
 function SqlReport({ widget, result, title }: { widget: Widget; result: SqlResult; title: string }) {
   if (widget.spec?.mode !== "sql") return null;
-  const { label_column, value_column, chart } = widget.spec.sql;
+  const { label_column, value_column, chart, sql } = widget.spec.sql;
   const label = result.columns.indexOf(label_column ?? "");
   const value = result.columns.indexOf(value_column ?? "");
   const hasChart = chart !== "table" && label >= 0 && value >= 0;
+  const table = <ReportData title={title} headings={result.columns}
+    rows={result.rows.map(row => row.map(cell => cell == null ? "" : String(cell)))} />;
   return <>
     <p className="statistics-note">SQL · Read-only</p>
     {hasChart && <ReportChart title={title} kind={chart} rows={result.rows.map(row => ({
       keys: [String(row[label])], labels: [String(row[label] ?? "")], value: Number(row[value]) || 0,
     }))} />}
     <Warnings warnings={result.warnings} truncated={result.truncated} count={result.row_count} />
-    <ReportData title={title} headings={result.columns} expanded={!hasChart}
-      rows={result.rows.map(row => row.map(cell => cell == null ? "" : String(cell)))} />
+    {!hasChart && table}
+    <ReportDetails>
+      <p className="statistics-note">{result.row_count} result {result.row_count === 1 ? "row" : "rows"} returned.</p>
+      {hasChart && table}
+      <SavedDefinition><pre className="statistics-sql-definition">{sql}</pre></SavedDefinition>
+    </ReportDetails>
   </>;
 }
 
-function ReportData({ title, headings, rows, expanded, numericStart, hasInspection }: {
-  title: string; headings: string[]; rows: ReactNode[][]; expanded: boolean; numericStart?: number; hasInspection?: boolean;
+function ReportData({ title, headings, rows, numericStart, hasInspection }: {
+  title: string; headings: string[]; rows: ReactNode[][]; numericStart?: number; hasInspection?: boolean;
 }) {
   const alignment = (i: number) => numericStart !== undefined && i >= numericStart && !(hasInspection && i === headings.length - 1)
     ? "statistics-number" : undefined;
-  const table = rows.length ? <div className="statistics-table" tabIndex={0} role="region" aria-label={`${title} values`}>
+  return rows.length ? <div className="statistics-table" tabIndex={0} role="region" aria-label={`${title} values`}>
     <table aria-label={`${title} data`}><thead><tr>{headings.map((label, i) => <th key={i} scope="col" className={alignment(i)}>{label}</th>)}</tr></thead>
       <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className={alignment(j)}>{cell}</td>)}</tr>)}</tbody>
     </table>
   </div> : <p>No data</p>;
-  return expanded ? table : <details className="statistics-chart-data"><summary>View data ({rows.length} rows)</summary>{table}</details>;
 }
