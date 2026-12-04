@@ -164,6 +164,12 @@ ordering after the frozen integrated schema merge head.
 
 ## Native plans (#141, local qualification only)
 
+Hosted Calendar uses the shared collapsed **Timers** panel and a compact planning toolbar above
+its full-width grid. Opening the panel reveals the hosted timer and task launcher; unresolved timer
+review can still reveal it. Daemon-only assignment and Focus controls are not mounted here. Hosted
+Agenda retains its inline timer workspace. The native plan browser test checks desktop grid geometry
+and opening and closing the timer panel alongside the existing scheduling round trip.
+
 The opt-in workspace now adds native Calendar/Agenda scheduling, exact-link reopening,
 revision-checked current-schedule edits and consented **Remove schedule** with linked work kept.
 See [the capability boundary, migration order and focused evidence](hosted-native-plans.md).

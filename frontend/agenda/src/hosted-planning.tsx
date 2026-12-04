@@ -6,6 +6,7 @@ import { TaskToTime } from "./task-to-time";
 import { LocalEventList, useLocalEvents } from "./all-day-events";
 import { CalendarMarkdownExport } from "./calendar/markdown-export";
 import { CalendarGrid } from "./calendar/schedule";
+import { CalendarTimers } from "./calendar/timers";
 import { calendarReadKey, readCalendar } from "./calendar/data";
 import { calendarContext, calendarRange, calendarSlotMinutes, viewLabels, type CalendarView } from "./calendar/context";
 import { localDay, parseLocalDay } from "./local-day";
@@ -81,10 +82,13 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       view: "timeGridDay", ...(context.entry ? { entry: context.entry } : {}),
     });
   }
-  return <main className="agenda-page" style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
+  const isCalendar = mode === "calendar";
+  return <main className={isCalendar ? "calendar-page hosted-calendar-page" : "agenda-page"}
+    style={{ "--preview-slot-height": `${settings.calendarDensity * slotMinutes / 60}px` } as CSSProperties}>
     <PreviewNavigation page={mode} links={previewLinks(mode, context.date)} />
-    <section className="panel" aria-label="Native planning">
-      <p>Local PostgreSQL qualification: native plans, recurring occurrence edits, date-only events and reviewed manual recording. Set up native task recurrence in Tasks. Google is unavailable. Reviewed Stop records actual timer work.</p>
+    {isCalendar && <CalendarTimers hosted holdPlanActions={blocked} changed={() => refresh()} />}
+    <section className={isCalendar ? "calendar-controls hosted-calendar-controls" : "panel"} aria-label="Native planning">
+      {!isCalendar && <p>Local PostgreSQL qualification: native plans, recurring occurrence edits, date-only events and reviewed manual recording. Set up native task recurrence in Tasks. Google is unavailable. Reviewed Stop records actual timer work.</p>}
       <label>Local date<input type="date" value={context.date} onChange={event => {
         const date = parseLocalDay(event.currentTarget.value);
         if (date) {
@@ -113,8 +117,10 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
         refresh(result.saved);
       }} />
     </section>
-    <TaskToTime shortcuts={null} idleValue={timerIdle} />
-    <ActiveTimers shortcuts={null} holdPlanActions={false} onTimerPlanChanged={() => refresh()} />
+    {!isCalendar && <>
+      <TaskToTime shortcuts={null} idleValue={timerIdle} />
+      <ActiveTimers shortcuts={null} holdPlanActions={false} onTimerPlanChanged={() => refresh()} />
+    </>}
     {local.error}
     {mode === "agenda" && <section aria-label="All day"><h2>All day</h2>
       <LocalEventList events={local.events} inspect={local.inspect} /></section>}

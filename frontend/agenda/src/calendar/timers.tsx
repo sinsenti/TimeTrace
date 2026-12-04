@@ -5,9 +5,11 @@ import { AgendaFocus } from "../agenda-focus";
 import { TaskToTime } from "../task-to-time";
 import { useTimerWorkspace } from "../timer-workspace";
 
-export function CalendarTimers({ holdPlanActions, changed, openRequest }: { holdPlanActions: boolean; changed: () => void; openRequest: number }) {
+export function CalendarTimers({ holdPlanActions, changed, openRequest = 0, hosted = false }: {
+  holdPlanActions: boolean; changed: () => void; openRequest?: number; hosted?: boolean;
+}) {
   const { state } = useTimerWorkspace();
-  const idle = useRef(true);
+  const idle = useRef(!hosted);
   const [open, setOpen] = useState(false);
   const [assignmentNeedsReview, setAssignmentNeedsReview] = useState(false);
   const summary = useRef<HTMLElement>(null);
@@ -22,8 +24,8 @@ export function CalendarTimers({ holdPlanActions, changed, openRequest }: { hold
         {needsReview && " · Review needed"}{assignmentNeedsReview && " · Assignment needs review"}</summary>
       <ActiveTimers shortcuts={null} holdPlanActions={holdPlanActions} onTimerPlanChanged={changed} />
       <TaskToTime shortcuts={null} idleValue={idle} />
-      <AgendaAssignment onRecoveryChange={setAssignmentNeedsReview} />
+      {!hosted && <AgendaAssignment onRecoveryChange={setAssignmentNeedsReview} />}
     </details>
-    <AgendaFocus />
+    {!hosted && <AgendaFocus />}
   </div>;
 }

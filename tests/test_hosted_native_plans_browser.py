@@ -90,6 +90,26 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             page.get_by_role("button", name="Save task", exact=True).click()
             page.get_by_role("button", name="Edit Observe coast", exact=True).wait_for()
             page.goto(origin + f"/{creation_mode}-preview?date=2090-05-04&view=timeGridDay")
+            timers = page.get_by_role("heading", name="Active timers", exact=True)
+            if creation_mode == "calendar":
+                grid = page.locator(".calendar-grid .fc")
+                pw.expect(grid).to_be_visible()
+                bounds = grid.bounding_box()
+                assert bounds is not None
+                viewport = page.viewport_size
+                assert viewport is not None
+                assert bounds["width"] >= viewport["width"] * 0.9
+                assert bounds["y"] < viewport["height"] * 0.3
+                summary = page.locator(".calendar-timer-panel > summary")
+                pw.expect(summary).to_have_text("Timers")
+                pw.expect(timers).not_to_be_visible()
+                summary.click()
+                pw.expect(timers).to_be_visible()
+                summary.click()
+                pw.expect(timers).not_to_be_visible()
+                pw.expect(grid).to_be_visible()
+            else:
+                pw.expect(timers).to_be_visible()
             page.get_by_role("button", name="Add all-day event", exact=True).click()
             event_dialog = page.get_by_role("dialog", name="New all-day event", exact=True)
             event_dialog.get_by_label("Title", exact=True).fill("Coastal all-day briefing")
@@ -223,6 +243,7 @@ def test_built_calendar_agenda_native_plan_roundtrip(plan_runtime_url, pg_engine
             assert failed == [
                 (409, origin + f"/scheduled-sessions/{plan['id']}?scope=only_this"),
                 (404, origin + f"/scheduled-sessions/{plan['id']}"),
+                (404, origin + f"/agenda/legacy/{plan['id']}"),
                 (404, origin + f"/recorded-work/{plan['id']}"),
             ]
             assert writes == [
