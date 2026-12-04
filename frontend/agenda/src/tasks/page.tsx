@@ -269,7 +269,7 @@ export default function TasksPage() {
     <PreviewNavigation page="tasks" links={previewLinks("tasks", localDay())} />
     <section className="tasks-toolbar" aria-label="Task controls">
       <div className="tasks-toolbar-row">
-        <p className="tasks-toolbar-hint">{hostedTaskWorkspace ? taskManagementAvailable ? "Local PostgreSQL qualification: manage tasks, subtasks, tags and statuses. Deletion of tasks with saved history or unfinished work is unavailable. Native plans, reviews and supported Preferences are available in Calendar, Agenda, Revision and Preferences; recurrence edits remain unavailable." : "Local PostgreSQL qualification: create tasks and reopen saved values. Task management is unavailable." : "Plan work, then open a task for details."}</p>
+        <p className="tasks-toolbar-hint">{hostedTaskWorkspace ? taskManagementAvailable ? "Local PostgreSQL qualification: manage tasks, subtasks, tags and statuses. Deletion of tasks with saved history or unfinished work is unavailable. Manage recurrence in the task editor and edit occurrences in Calendar or Agenda." : "Local PostgreSQL qualification: create tasks and reopen saved values. Task management is unavailable." : "Plan work, then open a task for details."}</p>
         {compact ? [management, filters] : [filters, management]}
       </div>
       {(warning || prefWarning) && <p role="status">{[warning, prefWarning].filter(Boolean).join(" ")}</p>}
