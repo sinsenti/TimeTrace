@@ -38,6 +38,7 @@ def migrate_hosted(url: str | URL | None = None) -> None:
                 ):
                     raise RuntimeError("Refusing to migrate a nonempty unversioned PostgreSQL schema.")
             config.attributes["connection"] = conn
+            config.attributes["fresh_install"] = not tables
             command.upgrade(config, HOSTED_REVISION)
     except SQLAlchemyError, CommandError:
         raise RuntimeError("Hosted PostgreSQL migration failed; check the target, privileges and revision.") from None

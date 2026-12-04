@@ -621,6 +621,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboards/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reorder Dashboards */
+        post: operations["reorder_dashboards_api_dashboards_reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install Starters */
+        post: operations["install_starters_api_dashboards_starters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboards/{dashboard_id}": {
         parameters: {
             query?: never;
@@ -3237,6 +3271,13 @@ export interface components {
              */
             widgets: components["schemas"]["WidgetRead"][];
         };
+        /** DashboardListResponse */
+        DashboardListResponse: {
+            /** Can Add Starters */
+            can_add_starters: boolean;
+            /** Dashboards */
+            dashboards: components["schemas"]["DashboardRead"][];
+        };
         /** DashboardRead */
         DashboardRead: {
             /**
@@ -3264,6 +3305,19 @@ export interface components {
              * @default 0
              */
             widget_count: number;
+        };
+        /** DashboardReorderRequest */
+        DashboardReorderRequest: {
+            /** Dashboard Ids */
+            dashboard_ids: string[];
+        };
+        /** DashboardStarterRequest */
+        DashboardStarterRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "add" | "restore";
         };
         /** DashboardUpdate */
         DashboardUpdate: {
@@ -6747,6 +6801,7 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    "X-TimeTrace-Can-Add-Starters"?: boolean;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6775,6 +6830,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardDetailRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_dashboards_api_dashboards_reorder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardReorderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_starters_api_dashboards_starters_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardStarterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardListResponse"];
                 };
             };
             /** @description Validation Error */

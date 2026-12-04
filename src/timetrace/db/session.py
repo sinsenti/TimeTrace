@@ -12,7 +12,7 @@ from sqlmodel import Session, create_engine, text
 from timetrace.config import settings
 
 # The models depend on this schema even if an incomplete installation reports an older head.
-MINIMUM_SCHEMA_REVISION = "0034_local_all_day_events"
+MINIMUM_SCHEMA_REVISION = "0035_dashboard_starters"
 
 sqlite_url = f"sqlite:///{settings.db_file}"
 engine = create_engine(sqlite_url, connect_args={"check_same_thread": False})

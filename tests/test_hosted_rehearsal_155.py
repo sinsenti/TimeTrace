@@ -31,11 +31,11 @@ def read_only_runtime(engine):
             conn.exec_driver_sql(f"DROP ROLE {role}")
 
 
-def sqlite_source(tmp_path):
+def sqlite_source(tmp_path, revision="head"):
     path = tmp_path / "source.db"
     cfg = Config("alembic.ini")
     cfg.set_main_option("sqlalchemy.url", f"sqlite:///{path}")
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, revision)
     timer = tmp_path / "active_timer.json"
     timer.write_text(
         json.dumps(
@@ -56,7 +56,7 @@ def test_snapshot_requires_explicit_stopped_synthetic_source_and_is_read_only(tm
     assert (source.read_bytes(), timer.read_bytes()) == original
     assert (snapshot / "source.db").is_file()
     assert (snapshot / "active_timer.json").read_bytes() == original[1]
-    assert json.loads((snapshot / "manifest.json").read_text())["source_revision"] == "0034_local_all_day_events"
+    assert json.loads((snapshot / "manifest.json").read_text())["source_revision"] == "0035_dashboard_starters"
 
 
 def test_import_preserves_workspace_timer_and_receipt_readback(pg_engine, tmp_path):
@@ -228,6 +228,51 @@ def test_encrypted_restore_accounts_for_new_accepted_work_without_sqlite_fork(
         assert corrected.status_code == 200, corrected.text
         monkeypatch.setenv("TIMETRACE_HOSTED_CORRECTION_SECRET", "different-synthetic-signing-key-155-only")
         assert restored.get(work_receipt_path).json() == work_receipt
+
+
+@pytest.mark.parametrize("source_revision", ["0034_local_all_day_events", "head"])
+def test_empty_dashboards_stay_empty_through_import_and_encrypted_restore(
+    pg_engine, replacement, tmp_path, source_revision
+):
+    from cryptography.fernet import Fernet
+    from fastapi.testclient import TestClient
+    from test_dashboard_starters import ADD_HEADER, daemon_client
+
+    from timetrace.db.hosted_migrate import migrate_hosted
+    from timetrace.db.hosted_rehearsal import backup_postgres, import_snapshot, restore_postgres, snapshot_sqlite
+    from timetrace.hosted import create_hosted_app
+
+    source, timer = sqlite_source(tmp_path, source_revision)
+    if source_revision == "head":
+        from sqlmodel import create_engine
+
+        engine = create_engine(f"sqlite:///{source}")
+        try:
+            with daemon_client(engine) as app:
+                for board in app.get("/api/dashboards").json():
+                    assert app.delete(f"/api/dashboards/{board['id']}").status_code == 204
+        finally:
+            engine.dispose()
+    snapshot = snapshot_sqlite(source, timer, tmp_path / "archive", stopped_synthetic=True)
+    migrate_hosted(pg_engine.url)
+    migrate_hosted(replacement.url)
+    prefs = {
+        "appearance": "light", "lightTheme": "refined", "theme": "nord",
+        "defaultView": "timeGridWeek", "firstDayOfWeek": 1, "slotDuration": 30,
+        "calendarDensity": 88, "autoScrollNow": False, "reportingTimezone": "UTC",
+    }
+    import_snapshot(snapshot, pg_engine.url, preferences=prefs, stopped_synthetic=True)
+    key, backup = tmp_path / "backup.key", tmp_path / "backup.enc"
+    key.write_bytes(Fernet.generate_key())
+    key.chmod(0o600)
+    backup_postgres(pg_engine.url, backup, key, stopped_synthetic=True)
+    restore_postgres(backup, replacement.url, key, stopped_synthetic=True)
+    expected_flag = "false" if source_revision == "head" else "true"
+    for engine in (pg_engine, replacement):
+        with TestClient(create_hosted_app(engine.url, workspace_ui=True)) as app:
+            saved = app.get("/api/dashboards")
+            assert saved.json() == []
+            assert saved.headers[ADD_HEADER] == expected_flag
 
 
 @pytest.mark.parametrize("fault", ["pending", "unfinished", "idle"])

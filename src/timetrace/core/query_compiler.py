@@ -638,8 +638,8 @@ est AS (
 ),
 base AS (
     SELECT *, CASE
-        WHEN act_secs * 1.0 / est_secs BETWEEN 0.85 AND 1.15 THEN 'accurate'
-        WHEN act_secs * 1.0 / est_secs > 1.15 THEN 'underestimated'
+        WHEN act_secs * 1.0 / NULLIF(est_secs, 0) BETWEEN 0.85 AND 1.15 THEN 'accurate'
+        WHEN act_secs * 1.0 / NULLIF(est_secs, 0) > 1.15 THEN 'underestimated'
         ELSE 'overestimated' END AS estimation_bucket
     FROM est
     WHERE act_secs > 0

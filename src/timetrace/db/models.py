@@ -669,6 +669,17 @@ class AIAudit(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utc_now, index=True)
 
 
+class DashboardStarterState(SQLModel, table=True):
+    """Independent of dashboard rows so deleting the last board never restarts seeding."""
+
+    __tablename__ = "dashboard_starter_state"
+
+    id: int = Field(default=1, primary_key=True)
+    installed: bool = Field(default=False)
+    # No foreign key: deleting Overview must not change the installation decision.
+    overview_id: str | None = Field(default=None)
+
+
 class Dashboard(SQLModel, table=True):
     """A named, ordered collection of statistics widgets.
 

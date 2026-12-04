@@ -16,6 +16,9 @@ def statistics_url(pg_engine, task_runtime_url):
             f"GRANT INSERT, UPDATE, DELETE ON {schema}.dashboard, {schema}.dashboardwidget "
             f"TO {task_runtime_url.username}"
         )
+        conn.exec_driver_sql(
+            f"GRANT INSERT, UPDATE ON {schema}.dashboard_starter_state TO {task_runtime_url.username}"
+        )
     return task_runtime_url
 
 
@@ -399,9 +402,9 @@ def test_forward_statistics_upgrade_preserves_existing_workspace(pg_engine):
     migration.migrate_hosted(pg_engine.url)
     with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
         assert app.get("/api/tasks/statistics-preserved-task").json()["title"] == "Preserve pre-Statistics history"
-        overview = app.get("/api/dashboards").json()
-        assert len(overview) == 1
-        assert overview[0]["slug"] == "overview"
+        dashboards = app.get("/api/dashboards")
+        assert dashboards.json() == []
+        assert dashboards.headers["X-TimeTrace-Can-Add-Starters"] == "true"
         assert app.get("/api/workspace/preferences").json()["revision"] == 1
 
 

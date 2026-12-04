@@ -8,6 +8,7 @@ type Notice = { kind: "saved" | "rejected" | "uncertain" | "read-failed" | "revi
 
 export function useReportManagement({ requested, remembered, adopt }: BoardSelection, disconnectEditor: () => void) {
   const [list, setList] = useState<BoardSummary[]>();
+  const [canAddStarters, setCanAddStarters] = useState(false);
   const active = list?.find(row => row.id === (requested ?? remembered)) ?? (!requested ? list?.[0] : undefined);
   const activeId = active?.id;
   const [listFailed, setListFailed] = useState(false);
@@ -22,7 +23,12 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
 
   useEffect(() => {
     const abort = new AbortController();
-    void readDashboards("", abort.signal).then(data => { if (!abort.signal.aborted) setList(data); }, () => {
+    void readDashboards("", abort.signal).then(data => {
+      if (!abort.signal.aborted) {
+        setList(data.dashboards);
+        setCanAddStarters(data.can_add_starters);
+      }
+    }, () => {
       if (!abort.signal.aborted) setListFailed(true);
     });
     return () => abort.abort();
@@ -43,8 +49,9 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
 
   async function refresh(owner = activeId, afterSave = false, afterRecovery = false) {
     const signal = new AbortController().signal;
-    const fresh = await readDashboards("", signal);
+    const { dashboards: fresh, can_add_starters } = await readDashboards("", signal);
     setList(fresh);
+    setCanAddStarters(can_add_starters);
     setListFailed(false);
     const selected = selection.current;
     const target = afterSave && !fresh.some(row => row.id === selected) ? fresh[0]?.id : undefined;
@@ -77,6 +84,13 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
   }
 
   function apply(receipt: ReportReceipt, change: ReportChange) {
+    if ("dashboards" in receipt) {
+      setList(receipt.dashboards);
+      if (receipt.can_add_starters !== undefined) setCanAddStarters(receipt.can_add_starters);
+      setBoards(previous => Object.fromEntries(Object.entries(previous)
+        .filter(([id]) => receipt.dashboards.some(row => row.id === id))));
+      return;
+    }
     const owner = "board" in receipt ? receipt.board.id : "removedBoard" in receipt ? receipt.removedBoard : receipt.boardId;
     if (detailRead.current?.id === owner) detailRead.current.abort.abort();
     if ("board" in receipt) {
@@ -129,6 +143,8 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
     if (closeEditor) disconnectEditor();
     setNotice({ kind: "saved", text: "Saved." });
     if (change.kind === "create-board" && "board" in receipt && location.href === url && selection.current === captured) adopt(receipt.board.id);
+    if (change.kind === "starters" && change.action === "restore" && "dashboards" in receipt &&
+        !captured && receipt.dashboards.length && location.href === url) adopt(receipt.dashboards[0].id);
     if (change.kind === "remove-board") {
       try { await refresh(change.board, location.href === url && selection.current === captured); }
       catch { setNotice({ kind: "read-failed", text: "Saved. Could not refresh saved reports. Retry the read; do not repeat the removal." }); }
@@ -142,7 +158,7 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
     if (id === selection.current || operation.current) return;
     setBoards(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id)));
   }, []);
-  return { active, board, list, listFailed, detailFailed, notice, phase, reload, write, beginEditor, forget,
+  return { active, board, list, canAddStarters, listFailed, detailFailed, notice, phase, reload, write, beginEditor, forget,
     uncertain: notice?.kind === "uncertain", blocked: !!phase || notice?.kind === "uncertain" || notice?.kind === "read-failed" };
 }
 

@@ -50,6 +50,8 @@ export async function readSqlSchema(_key: string, signal: AbortSignal) {
 
 export type ReportChange =
   | { kind: "create-board"; name: string }
+  | { kind: "starters"; action: "add" | "restore" }
+  | { kind: "reorder-boards"; order: string[] }
   | { kind: "rename-board"; board: string; name: string }
   | { kind: "remove-board" | "reset-board"; board: string }
   | { kind: "create-widget"; board: string; input: ReportInput }
@@ -58,10 +60,25 @@ export type ReportChange =
   | { kind: "reorder"; board: string; order: string[] };
 
 export type ReportReceipt = { board: Board } | { removedBoard: string } |
+  { dashboards: BoardSummary[]; can_add_starters?: boolean } |
   { boardId: string; widget: Widget } | { boardId: string; removedWidget: string } | { boardId: string; order: Widget[] };
 
-// Do not retry here: no dashboard write has a receipt lookup or idempotency key.
+// Do not retry here; recover an uncertain response by reading saved state.
 export async function changeReport(change: ReportChange): Promise<ReportReceipt> {
+  if (change.kind === "starters") {
+    const saved = acknowledged(await client.POST("/api/dashboards/starters", { body: { action: change.action } }));
+    if (!Array.isArray(saved.dashboards) || typeof saved.can_add_starters !== "boolean") {
+      throw new Error("Unexpected starter dashboard acknowledgement.");
+    }
+    return saved;
+  }
+  if (change.kind === "reorder-boards") {
+    const order = acknowledged(await client.POST("/api/dashboards/reorder", { body: { dashboard_ids: change.order } }));
+    if (order?.length !== change.order.length || order.some((row, i) => row.id !== change.order[i])) {
+      throw new Error("Unexpected dashboard order acknowledgement.");
+    }
+    return { dashboards: order };
+  }
   if (change.kind === "create-board") {
     const board = acknowledged(await client.POST("/api/dashboards", { body: { name: change.name } }));
     if (!board?.id) throw new Error("Missing saved dashboard identity.");

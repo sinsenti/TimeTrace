@@ -16,9 +16,9 @@ export function getContext(): Omit<Schemas["AnalyticsQueryRequest"], "query"> {
 }
 
 export async function readDashboards(_key: string, signal: AbortSignal) {
-  const { data } = await client.GET("/api/dashboards", { signal, cache: "no-store" });
+  const { data, response } = await client.GET("/api/dashboards", { signal, cache: "no-store" });
   if (!data) throw new Error("Could not load dashboards.");
-  return data;
+  return { dashboards: data, can_add_starters: response.headers.get("X-TimeTrace-Can-Add-Starters") === "true" };
 }
 
 export async function readDashboard(dashboard_id: string, signal: AbortSignal) {

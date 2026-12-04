@@ -18,7 +18,10 @@ from timetrace.interfaces.api.schemas import (
     DashboardCreate,
     DashboardDataResponse,
     DashboardDetailRead,
+    DashboardListResponse,
     DashboardRead,
+    DashboardReorderRequest,
+    DashboardStarterRequest,
     DashboardUpdate,
     QueryContextRequest,
     WidgetCreate,
@@ -31,9 +34,26 @@ from timetrace.services import DashboardService
 router = APIRouter(prefix="/api/dashboards", tags=["Statistics Dashboards"])
 
 
-@router.get("", response_model=list[DashboardRead])
-def list_dashboards(db: DBSession = Depends(get_session)):
-    return DashboardService(db).list_dashboards()
+@router.get(
+    "",
+    response_model=list[DashboardRead],
+    responses={200: {"headers": {"X-TimeTrace-Can-Add-Starters": {"schema": {"type": "boolean"}}}}},
+)
+def list_dashboards(response: Response, db: DBSession = Depends(get_session)):
+    dashboards, can_add = DashboardService(db).list_dashboards()
+    response.headers["X-TimeTrace-Can-Add-Starters"] = "true" if can_add else "false"
+    return dashboards
+
+
+@router.post("/starters", response_model=DashboardListResponse)
+def install_starters(payload: DashboardStarterRequest, db: DBSession = Depends(get_session)):
+    dashboards, can_add = DashboardService(db).install_starters(restore=payload.action == "restore")
+    return DashboardListResponse(dashboards=dashboards, can_add_starters=can_add)
+
+
+@router.post("/reorder", response_model=list[DashboardRead])
+def reorder_dashboards(payload: DashboardReorderRequest, db: DBSession = Depends(get_session)):
+    return DashboardService(db).reorder_dashboards(payload.dashboard_ids)
 
 
 @router.post("", response_model=DashboardDetailRead, status_code=status.HTTP_201_CREATED)

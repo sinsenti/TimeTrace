@@ -806,6 +806,19 @@ class DashboardUpdate(BaseModel):
     position: int | None = None
 
 
+class DashboardStarterRequest(BaseModel):
+    action: Literal["add", "restore"]
+
+
+class DashboardListResponse(BaseModel):
+    dashboards: list[DashboardRead]
+    can_add_starters: bool
+
+
+class DashboardReorderRequest(BaseModel):
+    dashboard_ids: list[str]
+
+
 class DashboardDataResponse(BaseModel):
     """One round trip renders a whole dashboard.
 

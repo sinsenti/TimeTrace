@@ -190,11 +190,14 @@ def test_overview_inspection_clicks_use_chart_zone_and_read_only_evidence(browse
 
     from sqlmodel import Session
 
+    from timetrace.db.models import Dashboard, DashboardStarterState, Task
     from timetrace.db.models import Session as StoredSession
-    from timetrace.db.models import Task
 
     origin, _ = workspace_process
     with Session(pg_engine) as db:
+        board = Dashboard(name="Overview", slug="overview", is_seeded=True)
+        board_id = board.id
+        db.add_all([board, DashboardStarterState()])
         task = Task(title="Inspection fieldwork", estimated_minutes=60)
         db.add(task)
         db.flush()
@@ -232,9 +235,9 @@ def test_overview_inspection_clicks_use_chart_zone_and_read_only_evidence(browse
     page.get_by_label("Reporting timezone (IANA)", exact=True).fill("America/Los_Angeles")
     page.get_by_role("button", name="Save workspace Preferences", exact=True).click()
     page.get_by_text("Workspace Preferences saved.", exact=True).wait_for()
-    boards = page.request.get(origin + "/api/dashboards").json()
-    board = next(board for board in boards if board["slug"] == "overview")
-    saved = page.request.get(origin + f"/api/dashboards/{board['id']}").json()
+    # These inspection cases belong to the legacy default widgets, retained on upgraded workspaces.
+    saved = page.request.post(origin + f"/api/dashboards/{board_id}/reset").json()
+    board = saved
     widgets = {widget["seed_key"]: widget for widget in saved["widgets"]}
     daily = widgets["daily_trend"]
     daily["spec"]["query"]["date_range"] = {"preset": "custom", "start_date": "2024-03-09", "end_date": "2024-03-10"}

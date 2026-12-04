@@ -9,7 +9,7 @@ def test_canvas_existing_customized_and_deleted_seeds_are_not_reinserted(client)
     assert client.delete(f"{path}/widgets/{removed['id']}").status_code == 204
     assert client.put(f"{path}/widgets/{renamed['id']}", json={"title": "My unchanged custom name"}).status_code == 200
     for _ in range(2):
-        assert client.get("/api/dashboards").json()[0]["widget_count"] == 9
+        assert client.get("/api/dashboards").json()[0]["widget_count"] == len(original) - 1
         detail = client.get(path).json()
         assert removed["id"] not in [widget["id"] for widget in detail["widgets"]]
         assert (
@@ -20,25 +20,30 @@ def test_canvas_existing_customized_and_deleted_seeds_are_not_reinserted(client)
 
     reset = client.post(f"{path}/reset")
     assert reset.status_code == 200
-    assert len(reset.json()["widgets"]) == 10
-    assert set(widget["id"] for widget in reset.json()["widgets"]).isdisjoint(widget["id"] for widget in original)
+    defaults = reset.json()["widgets"]
+    assert [(widget["title"], widget["spec"]) for widget in defaults] == [
+        (widget["title"], widget["spec"]) for widget in original
+    ]
+    assert {widget["id"] for widget in defaults}.isdisjoint(widget["id"] for widget in original)
 
 
-def test_canvas_empty_named_dashboard_survives_overview_deletion_and_last_delete_seeds(client):
-    overview = client.get("/api/dashboards").json()[0]
+def test_canvas_empty_named_dashboard_survives_starter_deletion_and_last_delete_stays_empty(client):
+    overview, *other_starters = client.get("/api/dashboards").json()
     custom = client.post("/api/dashboards", json={"name": "Empty named canvas"}).json()
     path = f"/api/dashboards/{custom['id']}"
     assert client.post(f"{path}/reset").status_code == 400
     assert client.delete(f"/api/dashboards/{overview['id']}").status_code == 204
+    assert [row["id"] for row in client.get("/api/dashboards").json()] == [
+        *(row["id"] for row in other_starters),
+        custom["id"],
+    ]
+    for row in other_starters:
+        assert client.delete(f"/api/dashboards/{row['id']}").status_code == 204
     for _ in range(2):
         assert [row["id"] for row in client.get("/api/dashboards").json()] == [custom["id"]]
         assert client.get(path).json()["widgets"] == []
     assert client.delete(path).status_code == 204
-    seeded = client.get("/api/dashboards").json()
-    assert len(seeded) == 1
-    assert seeded[0]["slug"] == "overview"
-    assert seeded[0]["widget_count"] == 10
-    assert seeded[0]["id"] != overview["id"]
+    assert client.get("/api/dashboards").json() == []
 
 
 def test_canvas_individual_queries_preserve_aggregate_context_comparison_contract(client):
@@ -70,9 +75,12 @@ def test_canvas_individual_queries_preserve_aggregate_context_comparison_contrac
         assert individual.status_code == 200
         independent = individual.json()
         aggregate = combined["results"][widget["id"]]
-        # Each read measures its own execution time; all semantic metadata must match.
+        # Execution time and the recorded-work measurement instant are per request.
         assert independent["meta"].pop("elapsed_ms") >= 0
         assert aggregate["meta"].pop("elapsed_ms") >= 0
+        assert bool(independent["meta"].pop("measurement_at", None)) == bool(
+            aggregate["meta"].pop("measurement_at", None)
+        )
         assert independent == aggregate
     compared = combined["results"][created.json()["id"]]
     assert compared["comparison"]["alignment"] == "positional"

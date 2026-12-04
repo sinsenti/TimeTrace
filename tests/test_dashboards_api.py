@@ -1,23 +1,20 @@
-def test_overview_dashboard_is_seeded_and_runnable(client):
+def test_starter_dashboards_are_seeded_and_runnable(client):
     response = client.get("/api/dashboards")
 
     assert response.status_code == 200
     dashboards = response.json()
-    assert len(dashboards) == 1
-    assert dashboards[0]["slug"] == "overview"
-    assert dashboards[0]["widget_count"] == 10
-
-    dashboard_id = dashboards[0]["id"]
-    data = client.post(
-        f"/api/dashboards/{dashboard_id}/data",
-        json={"timezone": "UTC", "first_day_of_week": 1},
-    )
-
-    assert data.status_code == 200
-    payload = data.json()
-    assert len(payload["widgets"]) == 10
-    assert len(payload["results"]) == 10
-    assert payload["errors"] == {}
+    assert [board["name"] for board in dashboards] == [
+        "Overview",
+        "Focus & Activity",
+        "Planning & Estimates",
+        "Habits & Reviews",
+    ]
+    for board in dashboards:
+        data = client.post(f"/api/dashboards/{board['id']}/data", json={"timezone": "UTC", "first_day_of_week": 1})
+        assert data.status_code == 200
+        payload = data.json()
+        assert len(payload["widgets"]) == len(payload["results"]) == board["widget_count"] > 0
+        assert payload["errors"] == {}
 
 
 def test_dashboard_widget_crud_and_reorder(client):

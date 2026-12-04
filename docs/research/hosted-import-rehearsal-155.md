@@ -45,7 +45,8 @@ keys, signed approvals or receipts to shared logs. Keep returned manifests priva
 1. With the synthetic source stopped, call
    `snapshot_sqlite(source_db, timer_file, new_archive_dir, stopped_synthetic=True)`.
    Supply the timer file separately; no sibling key path is guessed. SQLite's backup API
-   opens the source read-only, verifies revision `0034_local_all_day_events` and foreign keys,
+   opens the source read-only, verifies a supported revision and foreign keys (see
+   [Statistics starter migration](../statistics-starters.md) for `0034` and `0035` compatibility),
    and writes an exclusive private archive plus exact SHA-256 manifest. The source is not
    upgraded or modified. Preserve any additional recovery artifacts explicitly.
 2. Export the **supported** browser Preferences subset explicitly (the

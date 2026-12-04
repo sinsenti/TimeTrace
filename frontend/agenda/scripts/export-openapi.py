@@ -49,6 +49,8 @@ def export():
         "/habits/{habit_id}/stats": ("get",),
         "/weekly-review": ("get",),
         "/api/dashboards": ("get", "post"),
+        "/api/dashboards/starters": ("post",),
+        "/api/dashboards/reorder": ("post",),
         "/api/dashboards/{dashboard_id}": ("get", "put", "delete"),
         "/api/dashboards/{dashboard_id}/reset": ("post",),
         "/api/dashboards/{dashboard_id}/widgets": ("post",),

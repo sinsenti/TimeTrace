@@ -6,7 +6,7 @@ from contextlib import closing
 import pytest
 from test_agenda_migration import END, TASK, WHEN, run_on, seed_old
 
-HEAD = "0034_local_all_day_events"
+HEAD = "0035_dashboard_starters"
 
 BOOT = """
 from fastapi.testclient import TestClient

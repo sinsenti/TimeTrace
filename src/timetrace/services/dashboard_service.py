@@ -5,12 +5,8 @@ running a whole dashboard in one pass. The router is a thin delegation layer ove
 
 Two rules worth stating up front, because both are easy to "fix" into a bug:
 
-  * **Seeding is keyed on "zero dashboards exist", not on "the Overview widgets are all
-    present".** Deleting a seeded widget must not resurrect it on the next page load. The
-    only way Overview comes back is an empty dashboard table -- which does mean deleting your
-    single last dashboard recreates Overview on the next list call. That is deliberate: the
-    page always has something on it, and nothing is silently resurrected while any dashboard
-    still exists.
+  * **Starter installation is independent of the dashboard rows.** Deleting a seeded
+    widget or dashboard never makes it eligible for automatic reinstallation.
   * **Every write validates the spec by running it.** `spec_json` is opaque to the DB, so a
     spec that cannot compile would otherwise persist happily and fail forever at render time.
 """
@@ -22,12 +18,11 @@ from datetime import UTC, datetime
 from pydantic import TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
-from timetrace.core.dashboard_seeds import OVERVIEW_NAME, OVERVIEW_SEED, OVERVIEW_SLUG
+from timetrace.core.dashboard_seeds import OVERVIEW_SEED, STARTER_DASHBOARDS, STARTER_OVERVIEW, SeedWidget
 from timetrace.core.exceptions import EntityNotFoundError, ValidationError
-from timetrace.db.models import Dashboard, DashboardWidget
+from timetrace.db.models import Dashboard, DashboardStarterState, DashboardWidget
 from timetrace.db.session import planning_read_snapshot
 from timetrace.interfaces.api.schemas import (
     AnalyticsQueryResponse,
@@ -65,6 +60,9 @@ class DashboardService:
         if self.db.get_bind().dialect.name == "postgresql":
             # Dashboard ordering/slug selection is one aggregate, separate from timer/plans.
             self.db.execute(text("SELECT pg_advisory_xact_lock(607431449218813752)"))
+        else:
+            # SQLite has no row lock. Reserve its writer before reading positions or starter state.
+            self.db.execute(text("UPDATE dashboard SET position = position WHERE 0"))
 
     def _require_sql(self) -> None:
         if self.db.get_bind().dialect.name == "postgresql":
@@ -72,31 +70,68 @@ class DashboardService:
 
     # -- seeding ----------------------------------------------------------------------
 
-    def ensure_seeded(self) -> None:
-        """Create the Overview dashboard iff the dashboard table is completely empty.
-
-        Called from `list_dashboards()` rather than a lifespan hook, so a fresh database
-        self-heals on the first `/stats` visit and the daemon has no boot-time DB write. Two
-        concurrent first-loads can both see a zero count before either commits; the loser's
-        `ix_dashboard_slug` UNIQUE insert then fails, which is fine -- the winner already
-        seeded it, so this just rolls back and moves on rather than surfacing a 500.
-        """
+    def ensure_seeded(self) -> bool:
+        """Stage first-open installation in the caller's transaction; true if it changed."""
+        if self.db.get(DashboardStarterState, 1) is not None:
+            return False
         self._lock_writer()
-        count = self.db.exec(select(func.count()).select_from(Dashboard)).one()
-        if count:
-            return
+        if self.db.get(DashboardStarterState, 1) is not None:
+            return False
+        self._install_starters(DashboardStarterState(), prepend=True)
+        return True
 
-        dashboard = Dashboard(name=OVERVIEW_NAME, slug=OVERVIEW_SLUG, is_seeded=True, position=0)
-        self.db.add(dashboard)
-        try:
-            self.db.flush()
-            self._add_seed_widgets(dashboard)
-            self.db.commit()
-        except IntegrityError:
-            self.db.rollback()
+    def install_starters(self, *, restore: bool) -> tuple[list[DashboardRead], bool]:
+        """Opt in once on upgrade, or restore only when there are no saved boards."""
+        self.stage_starter_installation(restore=restore)
+        self.db.commit()
+        return self._read_dashboards()
 
-    def _add_seed_widgets(self, dashboard: Dashboard) -> None:
-        for i, seed in enumerate(OVERVIEW_SEED):
+    def stage_starter_installation(self, *, restore: bool) -> None:
+        """Stage explicit add/restore alongside the caller's other transactional writes."""
+        self._lock_writer()
+        state = self.db.get(DashboardStarterState, 1)
+        has_boards = self.db.exec(select(Dashboard.id).limit(1)).first() is not None
+        if (restore and not has_boards) or (not restore and has_boards and state and not state.installed):
+            self._install_starters(state or DashboardStarterState())
+
+    def _install_starters(self, state: DashboardStarterState, *, prepend: bool = False) -> None:
+        existing = self.db.exec(select(Dashboard)).all()
+        # A renamed legacy Overview still owns its original reset behavior. Do not copy over it.
+        templates = [
+            seed
+            for seed in STARTER_DASHBOARDS
+            if seed is not STARTER_OVERVIEW or not any(board.is_seeded for board in existing)
+        ]
+        if not existing:
+            position = 0
+        elif prepend:
+            position = min(board.position for board in existing) - len(templates)
+        else:
+            position = max(board.position for board in existing) + 1
+        names = {board.name.casefold() for board in existing}
+        for i, seed in enumerate(templates):
+            name = seed.name
+            if name.casefold() in names:
+                name = f"{seed.name} (starter)"
+                n = 2
+                while name.casefold() in names:
+                    name = f"{seed.name} (starter {n})"
+                    n += 1
+            names.add(name.casefold())
+            is_overview = seed is STARTER_OVERVIEW
+            dashboard = Dashboard(
+                name=name, slug=self._unique_slug(_slugify(seed.name)), is_seeded=is_overview, position=position + i
+            )
+            self.db.add(dashboard)
+            self._add_seed_widgets(dashboard, seed.widgets)
+            if is_overview:
+                state.overview_id = dashboard.id
+        state.installed = True
+        self.db.add(state)
+        self.db.flush()
+
+    def _add_seed_widgets(self, dashboard: Dashboard, seeds: tuple[SeedWidget, ...]) -> None:
+        for i, seed in enumerate(seeds):
             self.db.add(
                 DashboardWidget(
                     dashboard_id=dashboard.id,
@@ -110,10 +145,25 @@ class DashboardService:
 
     # -- dashboards -------------------------------------------------------------------
 
-    def list_dashboards(self) -> list[DashboardRead]:
-        self.ensure_seeded()
+    def list_dashboards(self) -> tuple[list[DashboardRead], bool]:
+        if self.ensure_seeded():
+            self.db.commit()
+        return self._read_dashboards()
+
+    def _read_dashboards(self) -> tuple[list[DashboardRead], bool]:
         dashboards = self.db.exec(select(Dashboard).order_by(Dashboard.position, Dashboard.created_at)).all()
-        return [self._to_read(d) for d in dashboards]
+        state = self.db.get(DashboardStarterState, 1)
+        return [self._to_read(d) for d in dashboards], bool(state and not state.installed)
+
+    def reorder_dashboards(self, ids: list[str]) -> list[DashboardRead]:
+        self._lock_writer()
+        boards = {board.id: board for board in self.db.exec(select(Dashboard)).all()}
+        if len(ids) != len(boards) or set(ids) != set(boards):
+            raise ValidationError("Dashboard order must contain exactly the saved dashboards.")
+        for position, dashboard_id in enumerate(ids):
+            boards[dashboard_id].position = position
+        self.db.commit()
+        return [self._to_read(boards[dashboard_id]) for dashboard_id in ids]
 
     def get_dashboard(self, dashboard_id: str) -> Dashboard:
         dashboard = self.db.get(Dashboard, dashboard_id)
@@ -179,13 +229,13 @@ class DashboardService:
         return self._to_detail(dashboard)
 
     def delete_dashboard(self, dashboard_id: str) -> None:
-        """Delete any dashboard, Overview included.
-
-        Overview is not special-cased: it comes back only if this leaves the table empty
-        (see `ensure_seeded`). Deleting it while other dashboards exist just deletes it.
-        """
+        """Delete any dashboard, Overview included, without changing installation state."""
         self._lock_writer()
         dashboard = self.get_dashboard(dashboard_id)
+        if self.db.get(DashboardStarterState, 1) is None:
+            # API callers can delete manually created boards before the first list read.
+            # Honor that deletion rather than treating the resulting canvas as new.
+            self.db.add(DashboardStarterState())
         self.db.delete(dashboard)
         self.db.commit()
 
@@ -198,7 +248,9 @@ class DashboardService:
         for widget in self._widgets_of(dashboard_id):
             self.db.delete(widget)
         self.db.flush()
-        self._add_seed_widgets(dashboard)
+        state = self.db.get(DashboardStarterState, 1)
+        seeds = STARTER_OVERVIEW.widgets if state and state.overview_id == dashboard.id else OVERVIEW_SEED
+        self._add_seed_widgets(dashboard, seeds)
         dashboard.updated_at = _now()
         self.db.add(dashboard)
         self.db.commit()

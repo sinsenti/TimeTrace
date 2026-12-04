@@ -10,7 +10,8 @@ import os
 import sqlite3
 from pathlib import Path
 
-SOURCE_REVISION = "0034_local_all_day_events"
+SOURCE_REVISION = "0035_dashboard_starters"
+_PRE_STARTER_SOURCE_REVISION = "0034_local_all_day_events"
 
 
 def _json(value):
@@ -36,13 +37,15 @@ def snapshot_sqlite(source, timer, destination, *, stopped_synthetic=False):
     destination.mkdir(mode=0o700)
     with sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True) as db:
         revision = db.execute("SELECT version_num FROM alembic_version").fetchall()
-        if revision != [(SOURCE_REVISION,)] or db.execute("PRAGMA foreign_key_check").fetchall():
+        if revision not in ([(SOURCE_REVISION,)], [(_PRE_STARTER_SOURCE_REVISION,)]) or db.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall():
             raise RuntimeError("Source revision/foreign keys require operator recovery; never stamp.")
         with sqlite3.connect(destination / "source.db") as backup:
             db.backup(backup)
     os.chmod(destination / "source.db", 0o600)
     _private_write(destination / "active_timer.json", timer.read_bytes())
-    manifest = {"synthetic": True, "source_revision": SOURCE_REVISION, "files": {}}
+    manifest = {"synthetic": True, "source_revision": revision[0][0], "files": {}}
     for name in ("source.db", "active_timer.json"):
         manifest["files"][name] = _digest((destination / name).read_bytes())
     _private_write(destination / "manifest.json", _json(manifest).encode())
@@ -283,7 +286,8 @@ def import_snapshot(snapshot, url, *, preferences, stopped_synthetic=False):
         raise RuntimeError("An explicitly stopped synthetic source and target are required.")
     snapshot = Path(snapshot)
     manifest = json.loads((snapshot / "manifest.json").read_text())
-    if manifest.get("synthetic") is not True or manifest.get("source_revision") != SOURCE_REVISION:
+    revision = manifest.get("source_revision")
+    if manifest.get("synthetic") is not True or revision not in (SOURCE_REVISION, _PRE_STARTER_SOURCE_REVISION):
         raise RuntimeError("Invalid synthetic snapshot manifest.")
     for name in ("source.db", "active_timer.json"):
         if _digest((snapshot / name).read_bytes()) != manifest["files"][name]:
@@ -295,6 +299,8 @@ def import_snapshot(snapshot, url, *, preferences, stopped_synthetic=False):
     try:
         require_hosted_schema(target)
         with source.connect() as local, target.begin() as remote:
+            if local.exec_driver_sql("SELECT version_num FROM alembic_version").all() != [(revision,)]:
+                raise RuntimeError("Snapshot revision mismatch.")
             local_metadata = MetaData()
             local_metadata.reflect(local)
             metadata = _tables(remote)
@@ -304,11 +310,18 @@ def import_snapshot(snapshot, url, *, preferences, stopped_synthetic=False):
                     rows[table.name] = [{"singleton": True, "revision": 1, "preferences": preferences}]
                 elif table.name == "hosted_timer_state":
                     rows[table.name] = [{"id": 1, "state": state}]
+                elif table.name == "dashboard_starter_state" and revision == _PRE_STARTER_SOURCE_REVISION:
+                    if table.name in local_metadata.tables:
+                        raise RuntimeError("Unexpected starter state in the pre-starter snapshot.")
+                    rows[table.name] = [{"id": 1, "installed": False, "overview_id": None}]
                 else:
                     source_table = local_metadata.tables[table.name]
                     if set(source_table.c.keys()) != set(table.c.keys()):
                         raise RuntimeError("Native schema mismatch; no columns may be discarded.")
                     rows[table.name] = _rows(local, source_table)
+                    if table.name == "dashboard_starter_state" and not rows[table.name]:
+                        # A transferred workspace is existing, even if Statistics was never opened.
+                        rows[table.name] = [{"id": 1, "installed": False, "overview_id": None}]
             _gate(state, rows["mutation_operation"])
             archived = {
                 name: _inventory(_rows(local, table))

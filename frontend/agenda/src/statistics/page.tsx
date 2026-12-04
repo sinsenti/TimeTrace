@@ -33,7 +33,7 @@ export default function StatisticsPage() {
   const day = dayParam ?? localDay();
 
   const manager = useReportManagement({ requested, remembered, adopt }, closeEditor);
-  const { active, board, list, listFailed, detailFailed, notice, phase, reload, write, blocked, uncertain, forget } = manager;
+  const { active, board, list, canAddStarters, listFailed, detailFailed, notice, phase, reload, write, blocked, uncertain, forget } = manager;
 
   useEffect(() => {
     const onPop = () => {
@@ -106,6 +106,15 @@ export default function StatisticsPage() {
     ids.splice(to, 0, widget.id);
     void write({ kind: "reorder", board: board.id, order: ids });
   }
+  const activePosition = list?.findIndex(row => row.id === active?.id) ?? -1;
+  function moveDashboard(step: number) {
+    if (!list || blocked || intent || activePosition < 0) return;
+    const target = activePosition + step;
+    if (target < 0 || target >= list.length) return;
+    const order = list.map(row => row.id);
+    [order[activePosition], order[target]] = [order[target], order[activePosition]];
+    void write({ kind: "reorder-boards", order });
+  }
   const feedback = <>
     {phase && <p role="status">{phase === "saving" ? "Saving report change…" : "Reading saved reports…"}</p>}
     {notice && <p role={["rejected", "uncertain", "read-failed"].includes(notice.kind) ? "alert" : "status"}>{notice.text}
@@ -122,6 +131,10 @@ export default function StatisticsPage() {
       <button type="button" className="statistics-builder-action" disabled={blocked} onClick={start("create-widget", true)}>Performed time preset</button>
       <button type="button" className="statistics-builder-action" aria-label="Add widget" disabled={blocked} onClick={start("create-widget")}><span aria-hidden="true">+ </span>Add widget</button>
       <button type="button" aria-label="Rename dashboard" disabled={blocked} onClick={start("rename-board")}>Rename</button>
+      {!!list && list.length > 1 && <>
+        <button type="button" aria-label="Move dashboard earlier" disabled={blocked || activePosition <= 0} onClick={() => moveDashboard(-1)}>Move earlier</button>
+        <button type="button" aria-label="Move dashboard later" disabled={blocked || activePosition >= list.length - 1} onClick={() => moveDashboard(1)}>Move later</button>
+      </>}
       {board.is_seeded && <button type="button" disabled={blocked} onClick={start("reset-board")}>Reset Overview</button>}
       <button type="button" className="statistics-danger" aria-label="Delete dashboard" disabled={blocked} onClick={start("remove-board")}>Delete</button>
     </>}
@@ -167,8 +180,13 @@ export default function StatisticsPage() {
         <button type="button" id="statistics-new-dashboard" aria-label="New dashboard" disabled={blocked} onClick={start("create-board")}>+ Dashboard</button>
       </div>}
       {!intent && feedback}
-      {list && !active && <p role="status">
-        {requested ? "That saved dashboard is no longer available. Choose another dashboard." : "No saved dashboards."}
+      {list?.length === 0 && <div>
+        <p role="status">No saved dashboards.</p>
+        <button type="button" disabled={blocked || !!intent} onClick={() => void write({ kind: "starters", action: "restore" })}>Restore starter dashboards</button>
+      </div>}
+      {!!list?.length && canAddStarters && <button type="button" disabled={blocked || !!intent} onClick={() => void write({ kind: "starters", action: "add" })}>Add starter dashboards</button>}
+      {!!list?.length && !active && <p role="status">
+        That saved dashboard is no longer available. Choose another dashboard.
         {" "}<button disabled={busy} onClick={() => void reload()}>Refresh dashboard list</button>
       </p>}
       {active && <section aria-labelledby="statistics-dashboard-title">

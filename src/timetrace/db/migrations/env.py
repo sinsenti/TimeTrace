@@ -71,6 +71,7 @@ def run_migrations_online() -> None:
         )
 
         with context.begin_transaction():
+            config.attributes["fresh_install"] = not context.get_context().get_current_heads()
             context.run_migrations()
 
 

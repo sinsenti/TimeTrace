@@ -1,13 +1,24 @@
-"""Ticket14: fresh adoption and recreation through public dashboard/query interfaces."""
+"""Legacy Overview reset and the performed-time preset remain supported after #164."""
 
 import pytest
 
+from timetrace.db.models import Dashboard, DashboardStarterState
 
-def test_fresh_overview_has_performed_time_without_narrowing_recorded_totals(client):
-    dashboard = client.get("/api/dashboards").json()[0]
+
+@pytest.fixture
+def legacy_overview_id(client, db):
+    dashboard = Dashboard(name="Overview", slug="overview", is_seeded=True)
+    db.add_all([dashboard, DashboardStarterState()])
+    db.commit()
+    assert client.post(f"/api/dashboards/{dashboard.id}/reset").is_success
+    return dashboard.id
+
+
+def test_legacy_overview_reset_keeps_performed_time_without_narrowing_recorded_totals(client, legacy_overview_id):
+    dashboard = client.get(f"/api/dashboards/{legacy_overview_id}").json()
     widgets = client.get(f"/api/dashboards/{dashboard['id']}").json()["widgets"]
     performed = next((w for w in widgets if w["seed_key"] == "performed_time_by_day"), None)
-    assert performed is not None, "Fresh Overview must contain the performed-time preset"
+    assert performed is not None, "Legacy reset must contain the performed-time preset"
     assert performed["title"] == "Performed time by day"
     q = performed["spec"]["query"]
     assert (q["source"], q["measure"], q["group_by"], q["chart"]) == ("sessions", "sum_duration", ["day"], "line")
@@ -27,10 +38,8 @@ def test_fresh_overview_has_performed_time_without_narrowing_recorded_totals(cli
         assert widget["spec"]["query"]["measure"] == measure
 
 
-def test_existing_dashboard_and_deleted_performed_widget_are_never_backfilled(client):
-    # Simulate an existing nine-widget Overview by deleting the new seed, then saving old titles.
-    board = client.get("/api/dashboards").json()[0]
-    path = f"/api/dashboards/{board['id']}"
+def test_existing_dashboard_and_deleted_performed_widget_are_never_backfilled(client, legacy_overview_id):
+    path = f"/api/dashboards/{legacy_overview_id}"
     widgets = client.get(path).json()["widgets"]
     performed = next(w for w in widgets if w["seed_key"] == "performed_time_by_day")
     assert client.delete(f"{path}/widgets/{performed['id']}").status_code == 204

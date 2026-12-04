@@ -220,15 +220,16 @@ separate.
 The [current-status precedence](#current-status-precedence) above supersedes unfinished-ticket wording
 in these retained adoption notes; implementation details and original evidence limits still apply.
 
-- **Statistics:** `/stats` renders the Widget canvas with a seeded Overview plus persisted named
-  dashboards and editable/reorderable/removable widgets. `dashboards.js` loads saved dashboard detail,
+- **Statistics:** `/stats` renders the Widget canvas with [four editable starters](statistics-starters.md)
+  for new workspaces and opt-in installation for existing workspaces. The canvas loads saved dashboard detail,
   then independent `/analytics/query` or `/analytics/sql` card reads with per-card loading/error/retry
   and stale-selection protection. Structured reads execute through `QueryService`; optional SQL widgets
   remain disabled by default and use the isolated read-only `SqlQueryService` sandbox when enabled.
-  The aggregate `POST /api/dashboards/{id}/data` endpoint remains available for other callers; no API
-  or schema change. Legacy browser-widget handoff journals acknowledged/uncertain imports and retains
+  The aggregate `POST /api/dashboards/{id}/data` endpoint remains available for other callers.
+  The legacy browser-widget handoff journals acknowledged/uncertain imports and retains
   source until safely archived; uncertain writes require explicit user reconciliation, not automatic
-  replay or a transport-idempotency guarantee. Existing seed/reset rules and builder entry paths remain.
+  replay or a transport-idempotency guarantee. Overview reset remains explicit and scoped; deleting
+  the last dashboard does not reinstall starters.
   Per-widget comparisons support previous period, same period last year, and custom ranges.
   `AnalyticsService.get_summary` delegates to `QueryService`; `core/analytics.py` retains legacy
   aggregation behavior/tests, not the current dashboard execution path. Query capabilities come from

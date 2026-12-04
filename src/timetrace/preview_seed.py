@@ -7,10 +7,25 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 TASKS = (
-    ("outline", "Outline the coastal field guide", "writing,field-guide", "high"),
-    ("catalog", "Catalog tide-pool observations", "research,field-guide", "medium"),
-    ("edit", "Edit sample photographs", "editing,field-guide", "low"),
+    ("outline", "Outline the coastal field guide", "#writing,#field-guide", "high"),
+    ("catalog", "Catalog tide-pool observations", "#research,#field-guide", "medium"),
+    ("edit", "Edit sample photographs", "#editing,#field-guide", "low"),
 )
+ESTIMATES = {"outline": 120, "catalog": 90, "edit": 45}
+SAMPLE_BOARD = "Fictional field guide"
+SAMPLE_WIDGET = {
+    "title": "Elapsed work in the last 7 days",
+    "width": "full",
+    "spec": {
+        "mode": "structured",
+        "query": {
+            "source": "recorded_work",
+            "measure": "elapsed_recorded_time",
+            "chart": "tile",
+            "date_range": {"preset": "last_7_days"},
+        },
+    },
+}
 
 
 def intervals(day: date, tz: ZoneInfo):
@@ -33,7 +48,9 @@ def seed_full_reference(api, day: date, tz: ZoneInfo, today: date):
     """Populate the full SQLite daemon over its public API. The CLI guards the target first."""
     tasks = {}
     for key, title, tags, priority in TASKS:
-        tasks[key] = api("/api/tasks", {"title": title, "tags": tags, "priority": priority})["id"]
+        tasks[key] = api(
+            "/api/tasks", {"title": title, "tags": tags, "priority": priority, "estimated_minutes": ESTIMATES[key]}
+        )["id"]
     tomorrow = today + timedelta(days=1)
     api(
         "/api/tasks",
@@ -56,6 +73,7 @@ def seed_full_reference(api, day: date, tz: ZoneInfo, today: date):
                 "start_time": start.isoformat(),
                 "end_time": end.isoformat(),
                 "notes": "Fictional field guide work.",
+                "tags": next((tags for task_key, _, tags, _ in TASKS if task_key == key), ""),
             },
         )
     planned = datetime.combine(tomorrow, time(13), tz)
@@ -132,23 +150,9 @@ def seed_full_reference(api, day: date, tz: ZoneInfo, today: date):
             "score": 4,
         },
     )
-    dashboard = api("/api/dashboards", {"name": "Fictional field guide"})["id"]
-    api(
-        f"/api/dashboards/{dashboard}/widgets",
-        {
-            "title": "Elapsed work this week",
-            "width": "full",
-            "spec": {
-                "mode": "structured",
-                "query": {
-                    "source": "recorded_work",
-                    "measure": "elapsed_recorded_time",
-                    "chart": "tile",
-                    "date_range": {"preset": "last_7_days"},
-                },
-            },
-        },
-    )
+    api("/api/dashboards/starters", {"action": "restore"})
+    dashboard = api("/api/dashboards", {"name": SAMPLE_BOARD})["id"]
+    api(f"/api/dashboards/{dashboard}/widgets", SAMPLE_WIDGET)
     api("/timers", {"task_id": tasks["outline"], "operation_id": str(uuid4())})
     timer = api("/timers", {"task_id": tasks["edit"], "operation_id": str(uuid4())})["timer"]
     api(f"/timers/{timer['id']}/pause", {"operation_id": str(uuid4()), "expected_revision": timer["revision"]})
@@ -174,9 +178,21 @@ def _seed_postgres(url, day: date, tz: ZoneInfo):
     from sqlmodel import Session, select, text
 
     from timetrace.db.hosted import hosted_engine, require_hosted_schema
-    from timetrace.db.models import MutationOperation, ScheduledSession, Task
+    from timetrace.db.models import (
+        Dashboard,
+        DashboardStarterState,
+        DashboardWidget,
+        DayReview,
+        Habit,
+        HabitLog,
+        MutationOperation,
+        ScheduledSession,
+        Task,
+    )
     from timetrace.db.models import Session as RecordedSession
     from timetrace.db.postgres_timer_store import PostgresTimerStore
+    from timetrace.interfaces.api.schemas import StructuredWidgetSpec
+    from timetrace.services import DashboardService
 
     engine = hosted_engine(url)
     try:
@@ -185,22 +201,37 @@ def _seed_postgres(url, day: date, tz: ZoneInfo):
             db.execute(text("SET LOCAL statement_timeout = '10s'"))
             store = PostgresTimerStore(db)
             store.reserve()
-            if store.read()["revision"] or any(
-                db.exec(select(model.id).limit(1)).first() is not None
-                for model in (Task, RecordedSession, ScheduledSession, MutationOperation)
+            starter_state = db.get(DashboardStarterState, 1)
+            if (
+                store.read()["revision"]
+                or (starter_state and starter_state.installed)
+                or any(
+                    db.exec(select(model.id).limit(1)).first() is not None
+                    for model in (
+                        Task,
+                        RecordedSession,
+                        ScheduledSession,
+                        MutationOperation,
+                        Dashboard,
+                        Habit,
+                        DayReview,
+                    )
+                )
             ):
                 raise ValueError("Seed only a fresh hosted schema; existing rows were not changed.")
+            DashboardService(db).stage_starter_installation(restore=True)
             tasks = {}
             for key, title, tags, priority in TASKS:
-                task = Task(title=title, tags=tags, priority=priority)
+                task = Task(title=title, tags=tags, priority=priority, estimated_minutes=ESTIMATES[key])
                 db.add(task)
-                tasks[key] = task.id
+                tasks[key] = task
             db.flush()
             count = 0
             for key, start, end, kind in intervals(day, tz):
                 db.add(
                     RecordedSession(
-                        task_id=tasks[key] if key else None,
+                        task_id=tasks[key].id if key else None,
+                        tags=tasks[key].tags if key else "",
                         start_time=start.astimezone(UTC).replace(tzinfo=None),
                         end_time=end.astimezone(UTC).replace(tzinfo=None),
                         duration_seconds=int((end - start).total_seconds()),
@@ -210,6 +241,43 @@ def _seed_postgres(url, day: date, tz: ZoneInfo):
                     )
                 )
                 count += 1
+            plan_start = datetime.combine(day, time(9), tz).astimezone(UTC).replace(tzinfo=None)
+            plan_end = plan_start + timedelta(minutes=45)
+            db.add(
+                ScheduledSession(
+                    task_id=tasks["outline"].id,
+                    title="Draft the illustrated chapter",
+                    start_time=plan_start,
+                    end_time=plan_end,
+                    original_start=plan_start,
+                    original_end=plan_end,
+                )
+            )
+            habits = [Habit(name="Take a coastal walk"), Habit(name="Sketch a shell")]
+            db.add_all(habits)
+            db.flush()
+            for index in range(7):
+                day_str = (day - timedelta(days=index)).isoformat()
+                for habit in habits:
+                    db.add(
+                        HabitLog(habit_id=habit.id, date_str=day_str, status="skipped" if index == 1 else "completed")
+                    )
+                if index % 2 == 0:
+                    db.add(
+                        DayReview(date_str=day_str, rating=3 + index % 3, highlights="Organized fictional field notes.")
+                    )
+            dashboard = Dashboard(name=SAMPLE_BOARD, slug="fictional-field-guide", position=4)
+            db.add(dashboard)
+            db.flush()
+            db.add(
+                DashboardWidget(
+                    dashboard_id=dashboard.id,
+                    title=SAMPLE_WIDGET["title"],
+                    width=SAMPLE_WIDGET["width"],
+                    position=0,
+                    spec_json=StructuredWidgetSpec.model_validate(SAMPLE_WIDGET["spec"]).model_dump_json(),
+                )
+            )
     finally:
         engine.dispose()
     return len(tasks), count
@@ -241,7 +309,7 @@ def main():
     except RuntimeError, ValueError, SQLAlchemyError:
         parser.error("Use a freshly migrated disposable PostgreSQL database and valid settings.")
     print(f"Seeded {tasks} fictional tasks and {entries} history entries through {day}.")
-    print("Goals, habits, reviews, calendars and dashboards remain in the full SQLite reference fixture.")
+    print("Seeded fictional plan, habit and review evidence, four starter dashboards and the field guide dashboard.")
 
 
 if __name__ == "__main__":
