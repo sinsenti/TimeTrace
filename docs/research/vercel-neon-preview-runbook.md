@@ -89,8 +89,11 @@ The Git entrypoint refuses untrusted or missing project metadata (`VERCEL=1`, bo
 variables `preview`, generated `VERCEL_URL`, GitHub `sinsenti/TimeTrace`, Git ref `dev`, commit SHA).
 It also requires the full Preview variables below. Missing configuration/assets gives a health-only
 503 app; with config present but an incompatible/unavailable PostgreSQL schema, health, pages,
-assets and data requests fail closed. There is no runtime migration or SQLite fallback. Every write
-requires the **exact generated deployment origin** (not a branch alias). Non-DELETE writes require
+assets and data requests fail closed. The full Preview also remains unavailable until its
+starter installation decision is committed by the explicit synthetic provisioning step below.
+Readiness and dashboard GETs do not install starters; deleting the last board leaves the installed
+workspace ready and empty, even after restart. There is no runtime migration or SQLite fallback.
+Every write requires the **exact generated deployment origin** (not a branch alias). Non-DELETE writes require
 JSON; bodyless DELETE requires that same Origin, no `Content-Type`, and an empty body. Cross-site
 requests are refused and existing per-operation preconditions still apply. The existing hosted
 capabilities govern unavailable Google Calendar, Assistant, raw SQL, daemon/OS-only behavior, and
@@ -119,8 +122,10 @@ in-app-only notices; see [release dispositions](hosted-release-dispositions.md).
    ```
 
    Optionally add `--busy --timezone America/Los_Angeles` to the seed command, but only on the fresh
-   target. Re-run neither seeder against a populated target. Both commands require the exact verified
-   direct endpoint and the separate database name; neither accepts the runtime role.
+   target. Do not skip the seed step for a full Preview or its disposable loopback package check:
+   migrations alone intentionally leave the workspace unavailable. Re-run neither seeder against a
+   populated target. Both commands require the exact verified direct endpoint and the separate
+   database name; neither accepts the runtime role.
 3. **Grant only runtime access.** In `psql` as the migration role on the verified database, create a
    new plain SQL login (`CREATE ROLE timetrace_full_runtime LOGIN`) and set its password with
    `\password timetrace_full_runtime`. Apply `deploy/vercel/full-preview-runtime-grants.sql` to that
