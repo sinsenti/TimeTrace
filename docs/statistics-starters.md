@@ -1,8 +1,10 @@
 # Statistics starter dashboards (#164)
 
-A newly migrated workspace installs **Overview**, **Focus & Activity**, **Planning & Estimates**,
-and **Habits & Reviews** the first time its dashboard list is read. It opens Overview unless
-there is a valid saved or explicit selection. Dashboard and widget edits, positions and deletions
+A newly migrated local workspace installs **Overview**, **Focus & Activity**, **Planning & Estimates**,
+and **Habits & Reviews** the first time its dashboard list is read. The full hosted Preview instead
+requires explicit synthetic provisioning: it stays unavailable until the operator's seeder has
+committed the starter installation decision. Preview dashboard reads never install starters.
+Statistics opens Overview unless there is a valid saved or explicit selection. Dashboard and widget edits, positions and deletions
 are normal persisted changes. **Reset Overview** replaces only that board's widgets with its own
 original defaults; it does not rename, move or recreate boards. An upgraded legacy Overview keeps
 its original reset template, including the performed-time preset.
@@ -53,6 +55,9 @@ PostgreSQL backup includes the decision even when there are no boards. Older enc
 backups remain release-pinned: restore with the matching release first, then migrate forward.
 The disposable fixture seeder installs the starters and a separate fictional field guide dashboard
 with synthetic activity, plans, habits and reviews; no deployment or personal storage is required.
+Follow the [Preview runbook](research/vercel-neon-preview-runbook.md#later-operator-checkpoints-157-separate-authorization)
+for explicit full Preview provisioning. An installed workspace with zero boards remains ready and
+empty, including after process restart.
 
 With isolated SQLite and the dedicated loopback PostgreSQL fixture configured (see
 [hosted Statistics](research/hosted-statistics-152.md)), run:

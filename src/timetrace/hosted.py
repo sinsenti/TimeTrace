@@ -91,7 +91,10 @@ def create_hosted_app(
         nonlocal schema_ready
         with schema_lock:
             if not schema_ready:
-                require_hosted_schema(engine)
+                if workspace_ui:
+                    require_hosted_schema(engine, require_starters=True)
+                else:
+                    require_hosted_schema(engine)
                 schema_ready = True
 
     @asynccontextmanager
@@ -219,6 +222,7 @@ def create_hosted_app(
         from timetrace.services.timer_focus_service import FocusEvaluator, TimerNotificationService
 
         app.include_router(statistics_router)
+        app.state.dashboard_list_read_only = preview_origin is not None
         app.include_router(dashboards_router)
         app.add_api_route("/analytics/capabilities", get_analytics_capabilities, methods=["GET"])
         app.add_api_route("/analytics/query/batch", run_analytics_query_batch, methods=["POST"])

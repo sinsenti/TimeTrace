@@ -145,8 +145,8 @@ class DashboardService:
 
     # -- dashboards -------------------------------------------------------------------
 
-    def list_dashboards(self) -> tuple[list[DashboardRead], bool]:
-        if self.ensure_seeded():
+    def list_dashboards(self, *, install_on_first_read: bool = True) -> tuple[list[DashboardRead], bool]:
+        if install_on_first_read and self.ensure_seeded():
             self.db.commit()
         return self._read_dashboards()
 

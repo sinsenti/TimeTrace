@@ -23,6 +23,11 @@ Calendar controls, see [React web UI](react-web-preview.md#calendar-read-slice-1
 | Start from a selected plan | **Start working on this plan in Agenda** carries the exact plan and its start day into an ordinary new tab. Opening the link does not start a timer, select a different association or replay a write. **Start working** and the **Timers** disclosure also use the shared timer writer on Calendar, including reviewed Stop and recovery. |
 | Navigation, local range and same-data fallback | Filter, date, view and selection remain URL state. Edits can update the exact selection without adding a history entry. Creating a schedule refreshes the grid and offers a start-date link without opening Entry details. Current Calendar receives the same date/view/filter and opens `entry` read-only when that ID belongs to the visible typed range. Missing or filtered-out entries are announced without modifying the scope. Range reads are bounded and perform no writes. |
 
+Hosted drop compares the status-definition and exact-task workspace revisions before sending
+`Scheduled` with that same revision. If those reads disagree, the plan stays saved and no task
+update is sent. Plan creation and schedule-edit acknowledgements compare full timestamp precision,
+accepting equivalent offsets without treating distinct PostgreSQL microseconds as equal.
+
 `frontend/agenda/src/calendar/actions.tsx` owns captured editor intents and acknowledgement;
 `entry-editor.tsx` and `mutations.ts` own Calendar-only edits, scoped legacy actions and exact
 read-back. Reuse the existing Agenda create, extension, removal and manual-recording components

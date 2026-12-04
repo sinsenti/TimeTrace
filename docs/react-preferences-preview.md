@@ -122,3 +122,7 @@ Google, Assistant, raw SQL and daemon-only settings stay unavailable even throug
 stale browser storage. The ordinary local daemon behavior above is unchanged. See the
 [hosted Preferences contract and bounded evidence](research/hosted-preferences-151.md) for defaults,
 revision conflicts, migration order, exact checks and remaining Calendar/report page/release gates.
+The Calendar browser preferences subsection is separate: its Totals visibility controls and Vim
+checkbox save immediately in the current browser, not to the PostgreSQL workspace Preferences.
+The Totals controls share the Calendar disclosure's visibility rules; they do not change totals
+accounting or make filters affect its range.

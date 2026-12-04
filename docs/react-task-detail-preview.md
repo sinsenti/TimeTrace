@@ -43,6 +43,11 @@ an unconfirmed property write reached the server. Task review refresh updates cl
 retains dirty drafts; discard restores the latest published review and ratings. An exact readback
 after a missing acknowledgement can reconcile captured values without replay. Review saves check for
 observed changes first; the review endpoints do not provide atomic cross-tab conflict protection.
+An exact task deletion is acknowledged by HTTP 204 (with the workspace revision on PostgreSQL).
+If that response is lost, the board editor and Task Details check that exact task without repeating
+DELETE. An exact 404 clears that task's selection; an unavailable read preserves the current view
+and keeps deletion blocked. A 404 establishes absence, not which request caused it. PostgreSQL
+still refuses deletion of tasks with protected plans or work.
 
 ## Phone task details (#134)
 

@@ -1,9 +1,11 @@
 import shutil
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 from runpy import run_path
 from unittest.mock import Mock
+from zoneinfo import ZoneInfo
 
 import pytest
 from certifi import where
@@ -14,6 +16,7 @@ import timetrace.hosted_preview as entrypoint
 from timetrace.db.hosted import hosted_engine, neon_preview_direct_url
 from timetrace.db.hosted_migrate import migrate_hosted
 from timetrace.hosted import create_hosted_app
+from timetrace.preview_seed import _seed_postgres
 
 HOST = "timetrace-synthetic.vercel.app"
 ORIGIN = f"https://{HOST}"
@@ -203,6 +206,8 @@ def test_git_artifact_checks_real_schema_before_serving_workspace(pg_engine, ass
         if schema == "wrong revision":
             with pg_engine.begin() as conn:
                 conn.exec_driver_sql("UPDATE timetrace_hosted_version SET version_num = 'wrong'")
+    if schema == "matching":
+        _seed_postgres(pg_engine.url, date(2025, 1, 2), ZoneInfo("UTC"))
     # Replace only the Neon connection boundary with our real disposable PostgreSQL fixture.
     monkeypatch.setattr("timetrace.hosted.hosted_engine", lambda _url: hosted_engine(pg_engine.url))
     app = run_path(str(assets.parent / "git_app.py"))["app"]
@@ -234,8 +239,41 @@ def test_git_artifact_checks_real_schema_before_serving_workspace(pg_engine, ass
             assert client.get(path).status_code == 404
 
 
+@pytest.mark.usefixtures("full_preview_settings")
+def test_full_preview_waits_for_explicit_starters_and_never_resurrects_deleted_boards(pg_engine, assets, monkeypatch):
+    migrate_hosted(pg_engine.url)
+    monkeypatch.setattr("timetrace.hosted.hosted_engine", lambda _url: hosted_engine(pg_engine.url))
+
+    def opening():
+        return TestClient(run_path(str(assets.parent / "git_app.py"))["app"], base_url=ORIGIN)
+
+    with opening() as client:
+        for path in ("/health", "/stats-preview", "/static/react-agenda/assets/lazy.js", "/api/dashboards"):
+            refused = client.get(path)
+            assert refused.status_code == 503
+            assert refused.headers["cache-control"] == "no-store"
+        assert client.post("/api/tasks", headers={"origin": ORIGIN}, json={"title": "Too early"}).status_code == 503
+        # Operator provisioning succeeds on the same fresh target: denied requests wrote nothing.
+        _seed_postgres(pg_engine.url, date(2025, 1, 2), ZoneInfo("UTC"))
+        assert client.get("/health").status_code == 200
+        boards = client.get("/api/dashboards").json()
+        assert {board["name"] for board in boards} >= {
+            "Overview",
+            "Focus & Activity",
+            "Planning & Estimates",
+            "Habits & Reviews",
+        }
+        for board in boards:
+            deleted = client.delete(f"/api/dashboards/{board['id']}", headers={"origin": ORIGIN})
+            assert deleted.status_code == 204, deleted.text
+    with opening() as client:
+        assert client.get("/health").status_code == 200
+        assert client.get("/api/dashboards").json() == []
+
+
 def test_full_preview_allows_same_origin_bodyless_delete_without_loosening_writes(pg_engine, tmp_path):
     migrate_hosted(pg_engine.url)
+    _seed_postgres(pg_engine.url, date(2025, 1, 2), ZoneInfo("UTC"))
     app = create_hosted_app(pg_engine.url, preview_origin=ORIGIN, workspace_ui=True, workspace_assets=tmp_path)
     same_origin = {"origin": ORIGIN, "sec-fetch-site": "same-origin"}
     with TestClient(app, base_url=ORIGIN) as client:

@@ -10,7 +10,7 @@ All path params are `str`: ids are UUIDv7 strings.
 (timezone, first day of week) in its body, matching `POST /analytics/query/batch`.
 """
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlmodel import Session as DBSession
 
 from timetrace.db.session import get_session
@@ -39,8 +39,10 @@ router = APIRouter(prefix="/api/dashboards", tags=["Statistics Dashboards"])
     response_model=list[DashboardRead],
     responses={200: {"headers": {"X-TimeTrace-Can-Add-Starters": {"schema": {"type": "boolean"}}}}},
 )
-def list_dashboards(response: Response, db: DBSession = Depends(get_session)):
-    dashboards, can_add = DashboardService(db).list_dashboards()
+def list_dashboards(request: Request, response: Response, db: DBSession = Depends(get_session)):
+    dashboards, can_add = DashboardService(db).list_dashboards(
+        install_on_first_read=not getattr(request.app.state, "dashboard_list_read_only", False)
+    )
     response.headers["X-TimeTrace-Can-Add-Starters"] = "true" if can_add else "false"
     return dashboards
 
