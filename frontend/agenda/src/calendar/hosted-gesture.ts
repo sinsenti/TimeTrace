@@ -20,14 +20,14 @@ function samePlan(seen: Plan, exact: Plan) {
       : !exact.is_virtual && exact.revision === seen.revision);
 }
 
-export type HostedGestureDraft = {
-  plan: Plan; launcher: HTMLElement; title: string; proposal: PlanEditProposal;
-};
+export type HostedGestureTarget = { plan: Plan; launcher: HTMLElement; title: string; owner: string };
+export type HostedGestureDraft = HostedGestureTarget & { proposal: PlanEditProposal };
 
 // Grid rows identify what the pointer saw; only the exact read can authorize an intent.
-export function useHostedCalendarGesture({ blocked, owner, titles, open, refresh, notify }: {
+export function useHostedCalendarGesture({ blocked, owner, titles, open, openRemoval, refresh, notify }: {
   blocked: boolean; owner: string; titles: CalendarTitles;
-  open: (draft: HostedGestureDraft) => void; refresh: () => void; notify: (message: string) => void;
+  open: (draft: HostedGestureDraft) => void; openRemoval: (target: HostedGestureTarget) => void;
+  refresh: () => void; notify: (message: string) => void;
 }) {
   const read = useRef<AbortController | null>(null);
   const [reading, setReading] = useState(false);
@@ -50,38 +50,43 @@ export function useHostedCalendarGesture({ blocked, owner, titles, open, refresh
       } else notify((failure as Error).message);
     } finally { setWriting(undefined); }
   }
-  const gestures: CalendarEventGestures = {
-    allows: row => !blocked && !reading && !writing && !review && nativePlan(row),
-    canRemove: () => false,
-    remove: () => {},
-    async edit(row, launcher, proposal, gesture) {
-      if (read.current || blocked || writing || review || !nativePlan(row) || !proposal.end) return;
-      if (gesture === "resize" && proposal.start !== row.start_time) return;
-      const target = location.href;
-      const controller = read.current = new AbortController();
-      const ownsEditor = () => !controller.signal.aborted && target === location.href && !document.querySelector("dialog:modal");
-      setReading(true);
-      try {
-        const exact = await readHostedEntry(JSON.stringify([row.id, row.kind]), controller.signal);
-        if (!ownsEditor()) return;
-        if (!nativePlan(exact) || !samePlan(row, exact)) {
-          notify("The selected schedule changed. Nothing was saved. Review the current block before trying again.");
-          refresh();
-          return;
-        }
-        if (gesture === "resize" && !exact.is_virtual && !exact.series_task_id) {
-          await resize(exact, proposal.end);
-          return;
-        }
-        open({ plan: exact, launcher, title: entryTitle(exact, titles),
-          proposal: { start: proposal.start, end: proposal.end, requireResizeScope: gesture === "resize" } });
-      } catch {
-        if (!ownsEditor()) return;
-        notify("Could not verify the exact schedule. Nothing was saved. Refresh plans and try again.");
-      } finally {
-        read.current = null;
-        setReading(false);
+  const allows = (row: CalendarEntry) => !blocked && !reading && !writing && !review && nativePlan(row);
+  async function capture(row: CalendarEntry, launcher: HTMLElement, accept: (target: HostedGestureTarget) => void | Promise<void>) {
+    if (read.current || !allows(row) || !nativePlan(row) || document.querySelector("dialog:modal")) return;
+    const target = location.href;
+    const controller = read.current = new AbortController();
+    const ownsEditor = () => !controller.signal.aborted && target === location.href && !document.querySelector("dialog:modal");
+    setReading(true);
+    try {
+      const exact = await readHostedEntry(JSON.stringify([row.id, row.kind]), controller.signal);
+      if (!ownsEditor()) return;
+      if (!nativePlan(exact) || !samePlan(row, exact)) {
+        notify("The selected schedule changed. Nothing was saved. Review the current block before trying again.");
+        refresh();
+        return;
       }
+      await accept({ plan: exact, launcher, title: entryTitle(exact, titles), owner: target });
+    } catch {
+      if (!ownsEditor()) return;
+      notify("Could not verify the exact schedule. Nothing was saved. Refresh plans and try again.");
+    } finally {
+      read.current = null;
+      setReading(false);
+    }
+  }
+  const gestures: CalendarEventGestures = {
+    allows,
+    canRemove: allows,
+    remove: (row, launcher) => { void capture(row, launcher, openRemoval); },
+    edit(row, launcher, proposal, gesture) {
+      const { start, end } = proposal;
+      if (!end || (gesture === "resize" && start !== row.start_time)) return;
+      void capture(row, launcher, draft => {
+        if (gesture === "resize" && !draft.plan.is_virtual && !draft.plan.series_task_id) {
+          return resize(draft.plan, end);
+        }
+        open({ ...draft, proposal: { start, end, requireResizeScope: gesture === "resize" } });
+      });
     },
   };
   return { gestures, review, reviewed: () => { setReview(undefined); refresh(); },

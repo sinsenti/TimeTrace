@@ -10,7 +10,7 @@ import { EntryDetailsDialog } from "./calendar/entry-details-dialog";
 import { CalendarGrid, CalendarList } from "./calendar/schedule";
 import { calendarDraftForRange } from "./calendar/selection";
 import { CalendarTimers } from "./calendar/timers";
-import { useHostedCalendarGesture, type HostedGestureDraft } from "./calendar/hosted-gesture";
+import { useHostedCalendarGesture, type HostedGestureDraft, type HostedGestureTarget } from "./calendar/hosted-gesture";
 import { ReviewAttempt } from "./calendar/review-attempt";
 import { calendarReadKey, readCalendar } from "./calendar/data";
 import { calendarContext, calendarHref, calendarRange, calendarSlotMinutes, matchesCalendarFilter } from "./calendar/context";
@@ -66,7 +66,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const [intent, setIntent] = useState<
     { action: "create"; launcher: HTMLButtonElement; range?: { interval: { start: string; end: string }; owner: string } } |
     { action: "edit" | "remove"; launcher: HTMLButtonElement; plan: Plan; title: string } |
-    ({ action: "gesture-edit" } & HostedGestureDraft)
+    ({ action: "gesture-edit" } & HostedGestureDraft) | ({ action: "drop-remove" } & HostedGestureTarget)
   >();
   const [nestedTask, setNestedTask] = useState<Parameters<CreateDraftTask>>();
   const launcher = useRef<HTMLButtonElement>(null);
@@ -127,7 +127,9 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
   const gesture = useHostedCalendarGesture({
     blocked: blocked || Boolean(intent || context.entry || workIntent || work.recording || slotRecording || local.dialog || listLayout),
     owner: location.href, titles: data?.task_titles,
-    open: draft => setIntent({ action: "gesture-edit", ...draft }), refresh: () => refresh(), notify: setScheduleNotice,
+    open: draft => setIntent({ action: "gesture-edit", ...draft }),
+    openRemoval: target => { setScheduleNotice(""); setIntent({ action: "drop-remove", ...target }); },
+    refresh: () => refresh(), notify: setScheduleNotice,
   });
   function href(mode: Mode) {
     return pageHref(previewRoutes[mode].preview, {
@@ -303,6 +305,7 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       ? <CalendarList {...scheduleProps} mobile={matchMedia("(max-width: 44rem)").matches} />
       : <CalendarGrid {...scheduleProps} taskPaints={new Map()} scrollNow={context.date === localDay() ? scrollNow : 0} keyboard={false}
         gestures={gesture.gestures} selectRange={selectRange}
+        railRemovalId={intent?.action === "drop-remove" ? intent.plan.id : undefined}
         dropTask={(card, date) => {
           if (!intent && !work.recording && !slotRecording && !document.querySelector("dialog:modal")) {
             planningDrop.current?.(card, date);
@@ -341,6 +344,24 @@ export function HostedPlanning({ mode }: { mode: Mode }) {
       close={() => setIntent(undefined)} acknowledge={saved => refresh(saved, intent.plan.id)} />}
     {intent?.action === "gesture-edit" && <PlanEdit plan={intent.plan} title={intent.title} launcher={intent.launcher}
       proposal={intent.proposal} fallbackFocus={rangeFocus} close={() => setIntent(undefined)} acknowledge={() => refresh()} />}
+    {intent?.action === "drop-remove" && <PlanRemoval plan={intent.plan} title={intent.title} launcher={intent.launcher}
+      onlySchedule fallbackFocus={rangeFocus} close={() => setIntent(undefined)} refresh={refresh}
+      validateDrop={preview => {
+        if (intent.owner !== location.href) return "The Calendar selection changed. Nothing was removed.";
+        if (!preview) return;
+        const captured = intent.plan;
+        const current = preview.manifest.plan;
+        if (captured.is_virtual ? current.projection_revision !== captured.projection_revision : current.revision !== captured.revision) {
+          return "The selected schedule changed before removal. Nothing was removed. Review the current block before trying again.";
+        }
+      }} autoFailure={message => {
+        setScheduleNotice(message);
+        setIntent(undefined);
+        refresh();
+      }} acknowledge={result => {
+        setScheduleNotice(result.message);
+        refresh();
+      }} />}
     {intent?.action === "remove" && <PlanRemoval plan={intent.plan} title={intent.title} launcher={intent.launcher}
       onlySchedule close={() => setIntent(undefined)} refresh={refresh} acknowledge={result => {
         const selectedId = isCalendar ? new URLSearchParams(location.search).get("entry") : context.entry;
