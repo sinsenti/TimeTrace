@@ -126,6 +126,7 @@ def test_closed_focus_page_and_replacement_process_never_replay_retained_pause(p
     # Only the wall-clock boundary is controlled. HTTP, processes, React and PostgreSQL are real.
     script = f"""
 from datetime import datetime
+from os import getpid
 from pathlib import Path
 import uvicorn
 from timetrace.services import multiple_timer_service, timer_focus_service
@@ -136,24 +137,38 @@ class Clock(datetime):
         value = datetime.fromisoformat(Path({str(clock_file)!r}).read_text())
         return value.astimezone(tz) if tz else value.replace(tzinfo=None)
 multiple_timer_service.datetime = timer_focus_service.datetime = Clock
+print(f"Receipt server imports complete: {{getpid()}}", flush=True)
 uvicorn.run(create_hosted_app(workspace_ui=True), host='127.0.0.1', port={port})
 """
     processes = []
     log_path = tmp_path / "receipt-server.log"
     with log_path.open("w") as log:
 
+        def await_stage(process, stage, budget, ready):
+            deadline = time.monotonic() + budget
+            while time.monotonic() < deadline:
+                assert process.poll() is None, f"Receipt server exited during {stage}:\n{log_path.read_text()}"
+                if ready():
+                    return
+                time.sleep(0.1)
+            pytest.fail(f"Receipt server timed out during {stage} (PID {process.pid}):\n{log_path.read_text()}")
+
+        def healthy(readiness):
+            try:
+                return readiness.get("/health").status_code == 200
+            except httpx.ConnectError:
+                return False
+
         def launch():
             process = subprocess.Popen([sys.executable, "-P", "-c", script], env=env, stdout=log, stderr=log)
             processes.append(process)
-            for _ in range(100):
-                assert process.poll() is None, log_path.read_text()
-                try:
-                    if httpx.get(origin + "/health", timeout=1).status_code == 200:
-                        return process
-                except httpx.ConnectError:
-                    pass
-                time.sleep(0.1)
-            pytest.fail("own receipt-safety server did not become ready")
+            # Cold imports can finish after the HTTP readiness budget. Keep a separate,
+            # bounded bootstrap phase and then require health from the real service.
+            marker = f"Receipt server imports complete: {process.pid}"
+            await_stage(process, "cold imports", 30, lambda: marker in log_path.read_text().splitlines())
+            with httpx.Client(base_url=origin, timeout=1, trust_env=False) as readiness:
+                await_stage(process, "HTTP readiness", 10, lambda: healthy(readiness))
+            return process
 
         def replace():
             previous = processes[-1]
