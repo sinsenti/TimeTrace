@@ -3,15 +3,11 @@
 import json
 import os
 import re
-import socket
-import subprocess
-import sys
-import time
 from contextlib import contextmanager
 
-import httpx
 import pytest
 from hosted_task_browser_support import hosted_task_browser
+from sqlite_daemon_browser_support import sqlite_browser_daemon
 from test_hosted_native_plans import plan_runtime_url as plan_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
 
@@ -19,46 +15,18 @@ from test_postgres_spike import pg_engine as pg_engine
 @contextmanager
 def sqlite_calendar_browser(tmp_path, width, *, timezone_id="UTC"):
     pw = pytest.importorskip("playwright.sync_api")
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        port = listener.getsockname()[1]
-    origin = f"http://127.0.0.1:{port}"
-    env = {
-        **os.environ,
-        "TIMETRACE_DB_FILE": str(tmp_path / "calendar.sqlite"),
-        "TIMETRACE_IDLE_DETECTION_ENABLED": "false",
-        "TIMETRACE_NATIVE_NOTIFICATIONS_ENABLED": "false",
-    }
-    script = (
-        "import uvicorn; from timetrace.main import create_daemon_app; "
-        f"uvicorn.run(create_daemon_app(), host='127.0.0.1', port={port})"
-    )
-    with (tmp_path / "sqlite-server.log").open("w") as log:
-        process = subprocess.Popen([sys.executable, "-P", "-c", script], env=env, stdout=log, stderr=log)
+    with sqlite_browser_daemon(tmp_path / "calendar.sqlite") as origin, pw.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path="/opt/google/chrome/chrome")
         try:
-            for _ in range(150):
-                assert process.poll() is None
-                try:
-                    if httpx.get(origin + "/health").status_code == 200:
-                        break
-                except httpx.ConnectError:
-                    pass
-                time.sleep(0.1)
-            else:
-                pytest.fail("own SQLite daemon did not become ready")
-            with pw.sync_playwright() as playwright:
-                browser = playwright.chromium.launch(executable_path="/opt/google/chrome/chrome")
-                context = browser.new_context(timezone_id=timezone_id, viewport={"width": width, "height": 1000})
-                page = context.new_page()
-                page.route(
-                    "**/*",
-                    lambda route: route.continue_() if route.request.url.startswith(origin + "/") else route.abort(),
-                )
-                yield page, origin, None
-                browser.close()
+            context = browser.new_context(timezone_id=timezone_id, viewport={"width": width, "height": 1000})
+            page = context.new_page()
+            page.route(
+                "**/*",
+                lambda route: route.continue_() if route.request.url.startswith(origin + "/") else route.abort(),
+            )
+            yield page, origin, None
         finally:
-            process.terminate()
-            process.wait(timeout=15)
+            browser.close()
 
 
 @pytest.mark.parametrize("backend", ["sqlite", "postgres"])
