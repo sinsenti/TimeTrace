@@ -27,7 +27,10 @@ from timetrace.main import create_daemon_app
 @pytest.fixture
 def pg_engine():
     value = os.getenv("TIMETRACE_SPIKE_POSTGRES_URL")
+    worker_ports = os.getenv("TIMETRACE_SPIKE_POSTGRES_WORKER_PORTS")
     if not value:
+        if worker_ports is not None:
+            pytest.fail("PostgreSQL worker ports require the dedicated loopback spike URL")
         pytest.skip("set TIMETRACE_SPIKE_POSTGRES_URL to the disposable Docker database")
     url = make_url(value)
     if (
@@ -37,6 +40,24 @@ def pg_engine():
         or url.query
     ):
         pytest.fail("PostgreSQL spike requires the dedicated loopback Docker database")
+    worker = os.getenv("PYTEST_XDIST_WORKER")
+    if worker_ports is not None and worker is not None:
+        # An advisory migration lock is database-wide, not search_path-specific.
+        # Give each worker a dedicated cluster while keeping the guarded URL shape.
+        try:
+            ports = [int(port) for port in worker_ports.split(",")]
+            index = int(worker.removeprefix("gw"))
+            count = int(os.environ["PYTEST_XDIST_WORKER_COUNT"])
+        except ValueError, KeyError:
+            pytest.fail("Invalid PostgreSQL worker port list or xdist worker identity")
+        if not (
+            len(ports) == count == len(set(ports))
+            and all(0 < port < 65536 for port in ports)
+            and worker == f"gw{index}"
+            and 0 <= index < count
+        ):
+            pytest.fail("Supply one distinct disposable PostgreSQL port per worker in gw order")
+        url = url.set(port=ports[index])
     admin = create_engine(url)
     schema = f"spike_{uuid4().hex}"
     with admin.begin() as conn:

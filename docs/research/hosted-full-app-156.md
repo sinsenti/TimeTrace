@@ -92,6 +92,12 @@ lock timeouts. Accordingly the same frozen candidate runs three non-overlapping 
    intervals, one current plan, repeated public ranking queries, actual candidate EXPLAIN and storage.
 3. `python-rest`: full `tests/` with **two workers**, ignoring only those two already-executed files.
    All remaining launcher/import/migration/browser regressions and SQLite/hosted workflows run here.
+   For parallel qualification, use an independent disposable `tt_spike` PostgreSQL server per
+   xdist worker: set `TIMETRACE_SPIKE_POSTGRES_WORKER_PORTS=<gw0-port>,<gw1-port>` in `python-rest`,
+   alongside the usual guarded `TIMETRACE_SPIKE_POSTGRES_URL`. Each server must use the same
+   synthetic `tt_test` credentials. Separate schemas on one server still share the database-wide
+   migration lock. Use the base URL for serial phases and keep the restore server independent.
+   Record and stop each owned worker container just like the primary and restore servers.
 
 Every invocation uses `python -P`; full/browser output is unbuffered. Heavy phases have 30-minute
 outer limits and the remainder two hours, with durable terminal exit capture. No suite blocks a
