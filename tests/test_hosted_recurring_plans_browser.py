@@ -25,13 +25,30 @@ from test_postgres_spike import pg_engine as pg_engine
 from timetrace.db.models import Session as Work
 
 
-def pointer_delta(page, source, dx, dy):
+def drag_time_grid_hours(page, block, hours, *, resize=False):
+    # Hover alone can leave the block at the viewport edge; the initial grid scroll
+    # also varies with the current hour. Make room for the drop before pressing.
+    block.evaluate('el => el.scrollIntoView({block: "center", behavior: "instant"})')
+    block.hover()
+    source = block.locator(".fc-event-resizer-end") if resize else block
+    if resize:
+        source.hover()
+    dy = hours * hour_height(page)
     box = source.bounding_box()
     assert box is not None
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    hits = source.evaluate(
+        """(el, [x, y, endY]) => {
+            const grid = el.closest('.fc-timegrid-body');
+            return [el.contains(document.elementFromPoint(x, y)),
+                    !!grid && grid.contains(document.elementFromPoint(x, endY))];
+        }""",
+        [x, y, y + dy],
+    )
+    assert hits == [True, True], f"Calendar gesture misses source or time grid: {hits}, {(x, y, y + dy)}"
     page.mouse.move(x, y)
     page.mouse.down()
-    page.mouse.move(x + dx, y + dy, steps=12)
+    page.mouse.move(x, y + dy, steps=12)
     page.mouse.up()
 
 
@@ -154,9 +171,8 @@ def test_built_local_calendar_accepts_detached_google_originals_following_resize
         block = page.get_by_role("region", name="Calendar grid", exact=True).get_by_role(
             "link", name=re.compile("Google plan")
         )
-        block.hover()
         with page.expect_response(lambda response: response.request.method == "PUT" and path in response.url) as edited:
-            pointer_delta(page, block.locator(".fc-event-resizer-end"), 0, hour_height(page))
+            drag_time_grid_hours(page, block, 1, resize=True)
         assert edited.value.status == 200
         saved = edited.value.json()
         assert saved["original_start"] == saved["start_time"] == before["start_time"]
@@ -196,11 +212,10 @@ def test_built_calendar_end_resize_saves_directly(request, tmp_path, backend):
         block = page.get_by_role("region", name="Calendar grid", exact=True).get_by_role(
             "link", name=re.compile("Resize native plan")
         )
-        block.hover()
         with page.expect_response(
             lambda response: response.request.method == "PUT" and response.url.startswith(path), timeout=6000
         ) as resize:
-            pointer_delta(page, block.locator(".fc-event-resizer-end"), 0, hour_height(page))
+            drag_time_grid_hours(page, block, 1, resize=True)
         assert resize.value.status == 200
         pw.expect(page.get_by_role("dialog")).to_have_count(0)
         saved = page.request.get(path).json()
@@ -300,7 +315,7 @@ def test_built_calendar_resize_never_retargets_or_replays(plan_runtime_url, pg_e
         page.route(re.compile(re.escape(path) + r"(?:\?.*)?$"), boundary)
         if fault == "changed-before-read":
             competing_edit()
-        pointer_delta(page, block.locator(".fc-event-resizer-end"), 0, hour_height(page))
+        drag_time_grid_hours(page, block, 1, resize=True)
         if fault in {"changed-selection", "lost-ack"}:
             pw.expect(details).to_contain_text(other["id"])
             pw.expect(page).to_have_url(re.compile("entry=" + other["id"]))
@@ -394,7 +409,7 @@ def test_built_calendar_gestures_leave_work_and_nonnative_entries_read_only(even
             pw.expect(block).not_to_have_class(re.compile("fc-event-draggable"))
             pw.expect(block.locator(".fc-event-resizer")).to_have_count(0)
             if name != "Date-only notice":
-                pointer_delta(page, block, 0, hour_height(page))
+                drag_time_grid_hours(page, block, 1)
                 pw.expect(page.get_by_role("dialog")).to_have_count(0)
         assert writes == []
 
@@ -481,8 +496,7 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
             edit = page.get_by_role("dialog", name="Edit current schedule", exact=True)
             if mode == "calendar":
                 block = plan_entries(mode)
-                block.hover()
-                pointer_delta(page, block, 0, 2 * hour_height(page))
+                drag_time_grid_hours(page, block, 2)
                 pw.expect(edit.get_by_label("Start", exact=True)).to_have_value("2090-05-04T11:00")
                 pw.expect(edit.get_by_label("End", exact=True)).to_have_value("2090-05-04T12:00")
                 assert page.request.get(origin + "/agenda/occurrences/" + first["id"]).json() == first
@@ -510,8 +524,7 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
             if mode == "calendar":
                 details.get_by_role("button", name="Close details", exact=True).click()
                 block = plan_entries(mode)
-                block.hover()
-                pointer_delta(page, block.locator(".fc-event-resizer-end"), 0, 0.5 * hour_height(page))
+                drag_time_grid_hours(page, block, 0.5, resize=True)
                 pw.expect(edit.get_by_label("End", exact=True)).to_have_value("2090-05-05T10:30")
                 pw.expect(edit.get_by_role("button", name="Save current schedule", exact=True)).to_be_disabled()
                 pw.expect(edit.get_by_label("This occurrence", exact=True)).not_to_be_checked()
@@ -533,8 +546,7 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
                 open_plan(fifth, "2090-05-08")
                 details.get_by_role("button", name="Close details", exact=True).click()
                 block = plan_entries(mode)
-                block.hover()
-                pointer_delta(page, block.locator(".fc-event-resizer-end"), 0, 0.5 * hour_height(page))
+                drag_time_grid_hours(page, block, 0.5, resize=True)
                 edit.get_by_label("This occurrence", exact=True).check()
                 edit.get_by_role("button", name="Save current schedule", exact=True).click()
                 edit.get_by_role("button", name="Done", exact=True).click()
@@ -565,8 +577,7 @@ def test_built_recurring_occurrence_move_resize_skip_and_reload(recurring_runtim
             if mode == "calendar":
                 details.get_by_role("button", name="Close details", exact=True).click()
                 block = plan_entries(mode)
-                block.hover()
-                pointer_delta(page, block.locator(".fc-event-resizer-end"), 0, 0.5 * hour_height(page))
+                drag_time_grid_hours(page, block, 0.5, resize=True)
                 pw.expect(edit.get_by_label("End", exact=True)).to_have_value("2090-05-07T11:00")
                 edit.get_by_label("This occurrence", exact=True).check()
             else:
