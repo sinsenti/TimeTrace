@@ -113,6 +113,10 @@ def test_existing_agenda_hierarchy_and_supported_controls(request, tmp_path, bac
         page.goto(origin + "/agenda-preview?date=2025-01-02")
         body = page.locator(".agenda-preview-body")
         expect(body).to_be_visible()
+        content_box = body.bounding_box()
+        navigation_box = page.locator(".preview-app-bar").bounding_box()
+        assert abs(2 * content_box["x"] + content_box["width"] - width) < 2
+        assert abs(navigation_box["x"]) < 1 and abs(navigation_box["width"] - width) < 2
         expect(body.get_by_role("heading", name="Active timers", exact=True)).to_have_count(1)
         launcher = body.get_by_role("region", name="Task to time", exact=True)
         expect(launcher).to_be_visible()
