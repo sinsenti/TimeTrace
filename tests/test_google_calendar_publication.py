@@ -259,6 +259,7 @@ sys.path.insert(0, 'tests')
 import json
 import httpx
 from datetime import timedelta
+from threading import Event
 from fastapi.testclient import TestClient
 from test_google_calendar_api import FakeGoogle, QuietRuntime, connect
 from test_google_calendar_publication import create_plan, enable, write_consent, writable_google
@@ -273,6 +274,23 @@ app.state.google_calendar_provider = GoogleCalendarProvider(
     redirect_uri='http://127.0.0.1:18797/google-calendar/oauth/callback',
     http=httpx.Client(transport=httpx.MockTransport(fake.handle)))
 app.state.google_calendar_clock = lambda: fake.now
+# Keep the real startup sync; periodic polls are not part of this restart scenario.
+app.state.google_calendar_poll_interval = 60
+startup_finished = Event()
+startup_result = {}
+runtime = app.state.google_calendar_runtime
+sync = runtime.sync
+def observe_sync(google, **options):
+    startup = options.get('automatic') and options.get('startup')
+    try:
+        result = sync(google, **options)
+        if startup:
+            startup_result.update(result)
+        return result
+    finally:
+        if startup:
+            startup_finished.set()
+runtime.sync = observe_sync
 """
     run_on(
         database,
@@ -280,6 +298,7 @@ app.state.google_calendar_clock = lambda: fake.now
         setup
         + """
 with TestClient(app) as client:
+    assert startup_finished.wait(10), 'Initial unconnected sync did not finish'
     connect(client)
     source = client.get('/google-calendar/calendars').json()['calendars'][1]
     fake.events[source['calendar_id']] = []
@@ -294,7 +313,8 @@ with TestClient(app) as client:
         return response
     app.state.google_calendar_provider.http = httpx.Client(transport=httpx.MockTransport(lost_ack))
     plan = create_plan(client)
-    assert client.post('/google-calendar/sync').status_code == 200
+    sent = client.post('/google-calendar/sync')
+    assert sent.status_code == 200 and sent.json()['in_flight'] is False
     links = client.get('/google-calendar/publications').json()['publications']
     assert len(saved) == len(links) == 1 and links[0]['state'] == 'uncertain'
     assert client.get('/sessions').json() == []
@@ -313,8 +333,11 @@ fake.window = ("2026-02-06T12:02:00Z", "2026-06-06T12:02:00Z")
 events = json.loads((settings.db_file.parent / 'provider.json').read_text())
 fake.events['shared@example.test'] = events
 original = fake.handle
+lookup_started, release_lookup = Event(), Event()
 def restarted_provider(request):
     if '/events/' in request.url.path:
+        lookup_started.set()
+        assert release_lookup.wait(10), 'Restarted provider lookup was not released'
         fake.traffic.append(request)
         assert request.method == 'GET'
         assert request.url.path.endswith(events[0]['id'])
@@ -323,7 +346,16 @@ def restarted_provider(request):
     return original(request)
 app.state.google_calendar_provider.http = httpx.Client(transport=httpx.MockTransport(restarted_provider))
 with TestClient(app) as client:
-    assert client.post('/google-calendar/sync').status_code == 200
+    try:
+        assert lookup_started.wait(10), 'Startup did not look up the uncertain insert'
+        coalesced = client.post('/google-calendar/sync')
+        assert coalesced.status_code == 200 and coalesced.json()['in_flight'] is True
+        pending = client.get('/google-calendar/publications').json()['publications']
+        assert len(pending) == 1 and pending[0]['state'] == 'uncertain'
+    finally:
+        release_lookup.set()
+    assert startup_finished.wait(10), 'Startup sync did not finish after the lookup was released'
+    assert startup_result['in_flight'] is False and startup_result['run_id'] == coalesced.json()['run_id']
     links = client.get('/google-calendar/publications').json()['publications']
     previous = json.loads((settings.db_file.parent / 'link.json').read_text())
     assert len(links) == 1 and links[0]['state'] == 'saved'
