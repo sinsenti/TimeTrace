@@ -76,7 +76,7 @@ def test_shared_timer_entry_and_responsive_content(request, tmp_path, backend, w
             ("Weekly review", "/weekly-review-preview", ".weekly-reader", 1180),
             ("Task details", f"/task-detail-preview?task={task_id}", ".td-summary", 1104),
             ("Calendar", "/calendar-preview", ".calendar-workspace", None),
-            ("Agenda", "/agenda-preview", ".agenda-preview-body", None),
+            ("Agenda", "/agenda-preview", ".agenda-preview-body", 1024),
         ]
         for label, path, selector, desktop_content_width in destinations:
             if label in {"Tasks", "Task details"}:
