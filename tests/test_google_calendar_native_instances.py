@@ -352,8 +352,13 @@ def test_native_instance_after_accepted_master_move_maps_back_to_raw_native_anch
 )
 def test_native_master_malformed_consent_keeps_operation_specific_error(google_daemon, operation, expected_error):
     client, google = google_daemon
-    native_instances(client, google)
-    link = client.get("/google-calendar/publications").json()["publications"][0]
+    source = prepare(client, google)
+    task = create_series(client)
+    confirm_series(client, source, [task["id"]])
+    # Malformed consent must fail before master/instance lookup. Use the actual
+    # publication identity without assuming an HTTP 200 sync has finished publishing.
+    (link,) = client.get("/google-calendar/publications").json()["publications"]
+    assert link["series_task_id"] == task["id"]
     payload = {"consent_token": "not-a-digest-and-cutoff", "consent": True}
     if operation == "edit":
         payload.update(scope="all", propagation="both", changes={"title": "Not consented"})
