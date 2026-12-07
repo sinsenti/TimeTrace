@@ -1,5 +1,5 @@
 /** Focus is server-authoritative; this controller only edits drafts and claims delivery. */
-function createFocusController({control,api,notifications=typeof Notification==='undefined'?null:Notification,operationId=()=>crypto.randomUUID()}) {
+function createFocusController({control,api,inAppOnly=false,notifications=typeof Notification==='undefined'?null:Notification,operationId=()=>crypto.randomUUID()}) {
     const drafts=new Map(),defaultsKey=Symbol('focus defaults'); let notices=[],capability=null,busy=false,deliveryMessage='';
     const timer=id=>control.snapshot().timers.find(t=>t.id===id);
     const selected=()=>timer(control.snapshot().selectedTimerId);
@@ -41,6 +41,12 @@ function createFocusController({control,api,notifications=typeof Notification===
         async acknowledge(id){await api.post(`/timer-notifications/${encodeURIComponent(id)}/ack`,{});},
         async refreshNotices(){if(busy)return;busy=true;
             try {
+                if(inAppOnly){
+                    // Hosted GET still runs the authoritative evaluator; there is no delivery to configure.
+                    notices=(await api.get('/timer-notifications')).notices;
+                    deliveryMessage='';
+                    return;
+                }
                 const [events,cap,defaults]=await Promise.all([api.get('/timer-notifications'),api.get('/timer-notifications/capability'),api.get('/timer-focus/defaults')]);
                 notices=events.notices;capability=cap;
                 if(defaults.sound_enabled&&cap.available&&!cap.sound_supported)deliveryMessage='This desktop server does not advertise sound support; visible notification only.';

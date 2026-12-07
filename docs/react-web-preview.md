@@ -46,6 +46,14 @@ goals keeps its settings, notices and shortcuts, including exact timer-scoped se
 capability exclusions still apply; the shared navigation is not an entitlement to Assistant, Google,
 raw SQL, or OS-only features.
 
+On hosted Agenda and Focus & goals, passive Focus notices make only the authoritative
+`GET /timer-notifications` at visible startup and on the existing three-second visible poll.
+That read still runs the hosted evaluator. The independent timer poll and Focus editor's capability
+and defaults reads are unchanged. Hosted in-app cards don't claim desktop/browser delivery;
+unmarked SQLite/daemon pages keep their existing notice and delivery path. See
+`tests/test_hosted_focus_polling_194_browser.py` for built-browser request counts, visibility,
+and dismissal recovery on disposable databases.
+
 Use `preview-page-frame` on a top-level content surface to share its responsive horizontal edges,
 including left/right safe areas. The [#170 comparison](https://github.com/sinsenti/TimeTrace/issues/170)
 uses `preview-centered-content` on a reading or form surface and `--tt-reading-cap` on its shared
