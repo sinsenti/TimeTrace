@@ -4,7 +4,8 @@ import { changeReport, RejectedReportChange, type Board, type BoardSummary, type
 import { ReportDialog } from "./report-dialog";
 
 type BoardSelection = { requested: string | null; remembered: string | null; adopt: (id: string) => void };
-type Notice = { kind: "saved" | "rejected" | "uncertain" | "read-failed" | "refresh-failed" | "review"; text: string; owner?: string };
+type Notice = { kind: "saved" | "rejected" | "uncertain" | "read-failed" | "review"; text: string; owner?: string };
+type Selection = { id?: string };
 type CanvasRefresh = { begin: () => void; accept: (id?: string) => void };
 
 export function useReportManagement({ requested, remembered, adopt }: BoardSelection, disconnectEditor: () => void) {
@@ -16,11 +17,14 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
   const [boards, setBoards] = useState<Record<string, Board>>({});
   const [detailFailed, setDetailFailed] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
+  const [failedRefresh, setFailedRefresh] = useState<Selection>();
   const [phase, setPhase] = useState<"saving" | "reading">();
   const operation = useRef<"saving" | "reading" | "refreshing" | undefined>(undefined);
   const unresolved = useRef(false);
-  const selection = useRef({ id: activeId });
+  const selection = useRef<Selection>({ id: activeId });
   if (selection.current.id !== activeId) selection.current = { id: activeId };
+  // Ownership is this visit to the dashboard, not its persistent id.
+  const refreshFailed = failedRefresh === selection.current;
 
   useEffect(() => {
     const abort = new AbortController();
@@ -84,6 +88,7 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
     const owner = selection.current;
     const exact = canvas && owner.id && !uncertain && !wasSaved ? owner.id : undefined;
     operation.current = exact ? "refreshing" : "reading";
+    setFailedRefresh(undefined);
     setPhase("reading");
     canvas?.begin();
     try {
@@ -106,12 +111,16 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
       setNotice(uncertain ? { kind: "review", text: "Saved reports refreshed. Review the saved dashboard and widgets before starting another change. Nothing was replayed." }
         : wasSaved ? { kind: "saved", text: "Saved reports refreshed. Nothing was replayed." } : undefined);
     } catch {
-      // An obsolete canvas read must not block editing on the new selection.
-      // Failed write verification still protects every selection.
-      if (exact && selection.current !== owner) return;
-      if (exact && !board) setDetailFailed(exact);
-      setNotice(uncertain ? { kind: "uncertain", owner: notice?.owner, text: "Could not check saved state. The change may already be saved; retry the read before making another change." }
-        : { kind: exact ? "refresh-failed" : "read-failed", owner: notice?.owner, text: `${wasSaved ? "Saved. " : ""}Could not refresh saved reports. Retry the read.` });
+      if (exact) {
+        if (selection.current === owner) {
+          if (!board) setDetailFailed(exact);
+          setFailedRefresh(owner);
+        }
+      } else {
+        // Failed write verification still protects every selection.
+        setNotice(uncertain ? { kind: "uncertain", owner: notice?.owner, text: "Could not check saved state. The change may already be saved; retry the read before making another change." }
+          : { kind: "read-failed", owner: notice?.owner, text: `${wasSaved ? "Saved. " : ""}Could not refresh saved reports. Retry the read.` });
+      }
     } finally { operation.current = undefined; setPhase(undefined); }
   }
 
@@ -190,8 +199,9 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
     if (id === selection.current.id || (operation.current && operation.current !== "refreshing")) return;
     setBoards(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id)));
   }, []);
-  return { active, board, list, canAddStarters, listFailed, detailFailed, notice, phase, reload, write, beginEditor, forget,
-    uncertain: notice?.kind === "uncertain", blocked: !!phase || notice?.kind === "uncertain" || notice?.kind === "read-failed" || notice?.kind === "refresh-failed" };
+  return { active, board, list, canAddStarters, listFailed, detailFailed, phase, reload, write, beginEditor, forget,
+    notice: refreshFailed ? { kind: "refresh-failed" as const, text: "Could not refresh saved reports. Retry the read." } : notice,
+    uncertain: notice?.kind === "uncertain", blocked: !!phase || refreshFailed || notice?.kind === "uncertain" || notice?.kind === "read-failed" };
 }
 
 export type ReportIntent = { launcher: HTMLElement; selected?: string } & (

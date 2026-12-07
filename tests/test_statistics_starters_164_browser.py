@@ -263,8 +263,14 @@ def test_refresh_failure_retains_the_old_context_and_retry_uses_the_latest(canva
     expect(settled).to_have_count(7)
     assert requests == []
 
-    page.unroute(origin + "/api/dashboards/*")
-    page.get_by_role("button", name="Refresh saved reports", exact=True).click()
+    with page.expect_request(lambda req: req.url.startswith(origin + "/api/dashboards/")):
+        page.get_by_role("button", name="Refresh saved reports", exact=True).click()
+    expect(page.get_by_text("Reading saved reports…", exact=True)).to_be_visible()
+    expect(page.get_by_role("alert").filter(has_text="Could not refresh saved reports.")).to_have_count(0)
+    assert len(held) == 1
+    route, detail = held.pop()
+    assert detail.ok
+    route.fulfill(response=detail)
     expect(page.get_by_text("Week starts Sunday.", exact=False).first).to_be_visible()
     expect(settled).to_have_count(7)
     page.wait_for_load_state("networkidle")
@@ -273,12 +279,14 @@ def test_refresh_failure_retains_the_old_context_and_retry_uses_the_latest(canva
 
 
 @pytest.mark.parametrize("built_workspace", [("sqlite", False), ("postgres", False)], indirect=True)
-def test_failed_refresh_from_previous_dashboard_does_not_block_current_editor(canvas):
+@pytest.mark.parametrize("fail_first", [False, True], ids=["switch-then-fail", "fail-then-switch"])
+def test_failed_refresh_from_previous_dashboard_does_not_block_current_editor(canvas, fail_first):
     from playwright.sync_api import expect
 
     page, origin = canvas
     board_tabs = page.get_by_role("navigation", name="Saved dashboards", exact=True)
-    board_id = board_tabs.get_by_role("link", name="Overview", exact=True).get_attribute("href").split("dashboard=")[1]
+    overview = board_tabs.get_by_role("link", name="Overview", exact=True)
+    board_id = overview.get_attribute("href").split("dashboard=")[1]
     url = f"{origin}/api/dashboards/{board_id}"
     settled = page.locator('.statistics-grid article[aria-busy="false"]')
     expect(settled).to_have_count(7)
@@ -287,22 +295,74 @@ def test_failed_refresh_from_previous_dashboard_does_not_block_current_editor(ca
     refresh = page.get_by_role("button", name="Refresh", exact=True)
     with page.expect_request(url):
         refresh.click()
+    for _ in range(50):
+        if held:
+            break
+        page.wait_for_timeout(20)
+    failure = page.get_by_role("alert").filter(has_text="Could not refresh saved reports.")
+    rename = page.get_by_role("button", name="Rename dashboard", exact=True)
+
+    def fail_overview_read():
+        assert len(held) == 1
+        route, response = held[0]
+        assert response.ok
+        route.abort()
+
+    if fail_first:
+        fail_overview_read()
+        expect(failure).to_be_visible()
+        expect(page.get_by_role("button", name="Refresh saved reports", exact=True)).to_be_enabled()
     board_tabs.get_by_role("link", name="Focus & Activity", exact=True).click()
     expect(page.get_by_role("heading", name="Focus & Activity", exact=True)).to_be_visible()
     expect(settled).to_have_count(5)
-    expect(refresh).to_be_disabled()
-    assert len(held) == 1
-    route, response = held[0]
-    assert response.ok
-    route.abort()
+    if not fail_first:
+        expect(refresh).to_be_disabled()
+        fail_overview_read()
 
     expect(refresh).to_be_enabled()
-    expect(page.get_by_text("Could not refresh saved reports.", exact=False)).to_have_count(0)
-    rename = page.get_by_role("button", name="Rename dashboard", exact=True)
+    expect(failure).to_have_count(0)
     expect(rename).to_be_enabled()
     rename.click()
     expect(page.get_by_label("Dashboard name", exact=True)).to_have_value("Focus & Activity")
     page.get_by_role("button", name="Cancel", exact=True).click()
+
+    page.unroute(url)
+    overview.click()
+    expect(settled).to_have_count(7)
+    expect(failure).to_have_count(0)
+    expect(rename).to_be_enabled()
+
+
+@pytest.mark.parametrize("built_workspace", [("sqlite", False), ("postgres", False)], indirect=True)
+def test_unconfirmed_write_keeps_its_recovery_lock_after_selection_changes(canvas):
+    from playwright.sync_api import expect
+
+    page, origin = canvas
+    board_tabs = page.get_by_role("navigation", name="Saved dashboards", exact=True)
+    settled = page.locator('.statistics-grid article[aria-busy="false"]')
+    expect(settled).to_have_count(7)
+    writes = []
+
+    def lose_write_response(route):
+        writes.append(route.request.method)
+        route.abort()
+
+    # The browser cannot infer whether a dropped response means the write ran.
+    # Abort at the boundary here so the fixture does not need a real mutation.
+    page.route(origin + "/api/dashboards/reorder", lose_write_response)
+    page.get_by_role("button", name="Move dashboard later", exact=True).click()
+    uncertain = page.get_by_role("alert").filter(has_text="Change not acknowledged.")
+    expect(uncertain).to_be_visible()
+    board_tabs.get_by_role("link", name="Focus & Activity", exact=True).click()
+    expect(page.get_by_role("heading", name="Focus & Activity", exact=True)).to_be_visible()
+    expect(settled).to_have_count(5)
+    expect(uncertain).to_be_visible()
+    rename = page.get_by_role("button", name="Rename dashboard", exact=True)
+    expect(rename).to_be_disabled()
+    page.get_by_role("button", name="Refresh saved reports", exact=True).click()
+    expect(page.get_by_text("Saved reports refreshed. Review the saved dashboard", exact=False)).to_be_visible()
+    expect(rename).to_be_enabled()
+    assert writes == ["POST"]
 
 
 @pytest.mark.parametrize("built_workspace", [("postgres", False)], indirect=True)
