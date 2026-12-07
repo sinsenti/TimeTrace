@@ -272,6 +272,39 @@ def test_refresh_failure_retains_the_old_context_and_retry_uses_the_latest(canva
     assert {body["first_day_of_week"] for body in requests} == {0}
 
 
+@pytest.mark.parametrize("built_workspace", [("sqlite", False), ("postgres", False)], indirect=True)
+def test_failed_refresh_from_previous_dashboard_does_not_block_current_editor(canvas):
+    from playwright.sync_api import expect
+
+    page, origin = canvas
+    board_tabs = page.get_by_role("navigation", name="Saved dashboards", exact=True)
+    board_id = board_tabs.get_by_role("link", name="Overview", exact=True).get_attribute("href").split("dashboard=")[1]
+    url = f"{origin}/api/dashboards/{board_id}"
+    settled = page.locator('.statistics-grid article[aria-busy="false"]')
+    expect(settled).to_have_count(7)
+    held = []
+    page.route(url, lambda route: held.append((route, route.fetch())))
+    refresh = page.get_by_role("button", name="Refresh", exact=True)
+    with page.expect_request(url):
+        refresh.click()
+    board_tabs.get_by_role("link", name="Focus & Activity", exact=True).click()
+    expect(page.get_by_role("heading", name="Focus & Activity", exact=True)).to_be_visible()
+    expect(settled).to_have_count(5)
+    expect(refresh).to_be_disabled()
+    assert len(held) == 1
+    route, response = held[0]
+    assert response.ok
+    route.abort()
+
+    expect(refresh).to_be_enabled()
+    expect(page.get_by_text("Could not refresh saved reports.", exact=False)).to_have_count(0)
+    rename = page.get_by_role("button", name="Rename dashboard", exact=True)
+    expect(rename).to_be_enabled()
+    rename.click()
+    expect(page.get_by_label("Dashboard name", exact=True)).to_have_value("Focus & Activity")
+    page.get_by_role("button", name="Cancel", exact=True).click()
+
+
 @pytest.mark.parametrize("built_workspace", [("postgres", False)], indirect=True)
 def test_refresh_reads_saved_changes_and_cannot_replace_a_newer_selection(canvas):
     from playwright.sync_api import expect

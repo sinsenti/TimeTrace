@@ -106,7 +106,10 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
       setNotice(uncertain ? { kind: "review", text: "Saved reports refreshed. Review the saved dashboard and widgets before starting another change. Nothing was replayed." }
         : wasSaved ? { kind: "saved", text: "Saved reports refreshed. Nothing was replayed." } : undefined);
     } catch {
-      if (exact && selection.current === owner && !board) setDetailFailed(exact);
+      // An obsolete canvas read must not block editing on the new selection.
+      // Failed write verification still protects every selection.
+      if (exact && selection.current !== owner) return;
+      if (exact && !board) setDetailFailed(exact);
       setNotice(uncertain ? { kind: "uncertain", owner: notice?.owner, text: "Could not check saved state. The change may already be saved; retry the read before making another change." }
         : { kind: exact ? "refresh-failed" : "read-failed", owner: notice?.owner, text: `${wasSaved ? "Saved. " : ""}Could not refresh saved reports. Retry the read.` });
     } finally { operation.current = undefined; setPhase(undefined); }
