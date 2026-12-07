@@ -103,9 +103,9 @@ capabilities govern unavailable Google Calendar, Assistant, raw SQL, daemon/OS-o
 in-app-only notices; see [release dispositions](hosted-release-dispositions.md).
 
 Task workspace reads may receive the same app revision as a strong `ETag` on an uncompressed
-response and prefixed with `W/` on a compressed response. The React client recognizes the weak
-form only for the app's quoted SHA-256 revision, then compares the full hash and sends the original
-strong form in `If-Match`. Missing or different revisions still block editing. A 200 on task reads
+response and prefixed with `W/` on a compressed response. The React client accepts either form
+only for the app's full quoted SHA-256 revision, compares the full hash and sends the strong form
+in `If-Match`. Missing, malformed or different revisions block revisioned changes. A 200 on task reads
 is not proof of readiness: verify the exact task's visible title, properties and own history.
 The packaged browser regression replays the observed header rewrite over real PostgreSQL reads
 and also checks genuine 404 and revision mismatch behavior.

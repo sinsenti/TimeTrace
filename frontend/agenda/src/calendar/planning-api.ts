@@ -2,6 +2,7 @@ import { hostedNativePlanning } from "../hosted-workspace";
 import type { components } from "../api.generated";
 import { createPlan, PlanRequestError, type PlanDraft } from "../plan-api";
 import { client } from "../reads";
+import { readWorkspaceRevision } from "../tasks/api";
 
 export type PlanningTask = components["schemas"]["TaskReadResponse"];
 type TaskCreate = components["schemas"]["TaskCreate"];
@@ -108,7 +109,7 @@ async function markScheduled(task: PlanningTask) {
   if (task.status.toLowerCase() === "ongoing") return "Ongoing status was kept.";
   const path = { task_id: task.id };
   let latest;
-  let workspaceRevision: string | null = null;
+  let workspaceRevision: string | undefined;
   try {
     const statusRead = await client.GET("/api/tasks/statuses", { cache: "no-store" });
     const scheduled = requireData(statusRead).find(item => item.name === "Scheduled");
@@ -117,9 +118,9 @@ async function markScheduled(task: PlanningTask) {
     }
     const read = await client.GET("/api/tasks/{task_id}", { cache: "no-store", params: { path } });
     latest = requireData(read);
-    workspaceRevision = read.response.headers.get("ETag");
     if (hostedNativePlanning) {
-      const statusRevision = statusRead.response.headers.get("ETag");
+      workspaceRevision = readWorkspaceRevision(read.response);
+      const statusRevision = readWorkspaceRevision(statusRead.response);
       if (!workspaceRevision || !statusRevision) return "Task status was not updated. The workspace revision is unavailable.";
       if (workspaceRevision !== statusRevision) return "Task status was not updated. The workspace changed while checking Scheduled. The plan remains saved.";
       if (scheduled?.is_completed !== false) return "Task status was not updated. Scheduled is unavailable.";
