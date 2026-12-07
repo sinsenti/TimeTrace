@@ -1,7 +1,9 @@
 """Opt-in built, committed Preview stage -> real ASGI -> restricted loopback PostgreSQL."""
 
 import os
+import re
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
@@ -11,11 +13,18 @@ from test_hosted_exclusion_guards_154_browser import assert_deferred_controls_ab
 from test_hosted_full_app_156 import destinations
 
 
-@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "phone-layout"])
-def test_private_preview_package_routes_writes_and_receipt_after_restart(tmp_path, width):
+@pytest.fixture
+def full_preview_stage():
     if os.getenv("TIMETRACE_TASK_BROWSER") != "1" or not os.getenv("TIMETRACE_FULL_PREVIEW_LOCAL_STAGE"):
         pytest.skip("set TIMETRACE_TASK_BROWSER=1 and TIMETRACE_FULL_PREVIEW_LOCAL_STAGE to a built stage")
     stage = Path(os.environ["TIMETRACE_FULL_PREVIEW_LOCAL_STAGE"]).resolve()
+    assert (stage / ".venv/bin/python").is_file()
+    assert (stage / "deploy/vercel/workspace-assets/workspace-manifest.json").is_file()
+    return stage
+
+
+@pytest.fixture
+def full_preview_runtime():
     runtime = make_url(os.environ["TIMETRACE_FULL_PREVIEW_LOCAL_TEST_URL"])
     assert (runtime.drivername, runtime.host, runtime.database, runtime.username) == (
         "postgresql+psycopg",
@@ -24,10 +33,17 @@ def test_private_preview_package_routes_writes_and_receipt_after_restart(tmp_pat
         "timetrace_full_runtime",
     )
     assert runtime.port and not runtime.query
-    assert (stage / ".venv/bin/python").is_file()
-    assert (stage / "deploy/vercel/workspace-assets/workspace-manifest.json").is_file()
+    return runtime
+
+
+@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "phone-layout"])
+def test_private_preview_package_routes_writes_and_receipt_after_restart(
+    full_preview_stage, full_preview_runtime, tmp_path, width
+):
     expect = pytest.importorskip("playwright.sync_api").expect
-    with hosted_task_browser(runtime, tmp_path, width=width, has_touch=width == 390, preview_stage=stage) as (
+    with hosted_task_browser(
+        full_preview_runtime, tmp_path, width=width, has_touch=width == 390, preview_stage=full_preview_stage
+    ) as (
         page,
         origin,
         restart,
@@ -107,3 +123,124 @@ def test_private_preview_package_routes_writes_and_receipt_after_restart(tmp_pat
         assert page.request.get(origin + f"/api/tasks/{task_id}").status == 404
         assert not [url for url in requests if excluded_request(url)]
         assert errors == failures == [], (errors, failures)
+
+
+def test_exact_task_details_with_mixed_preview_etags(full_preview_stage, full_preview_runtime, tmp_path):
+    expect = pytest.importorskip("playwright.sync_api").expect
+    with hosted_task_browser(full_preview_runtime, tmp_path, preview_stage=full_preview_stage) as (
+        page,
+        origin,
+        _restart,
+    ):
+        title = f"Synthetic mixed revisions {uuid4().hex[:8]}"
+        created = page.request.post(
+            origin + "/api/tasks", data={"title": title, "description": "Before"}, headers={"Origin": origin}
+        )
+        assert created.status == 201
+        task_id = created.json()["id"]
+        exact = f"{origin}/api/tasks/{task_id}"
+        revision = created.headers["etag"]
+        assert re.fullmatch(r'"[a-f0-9]{64}"', revision)
+        catalog = {"/api/tasks/statuses", "/api/tasks"}
+        reads = set()
+        weaken_exact = False
+        diverge = False
+
+        def preview_etag(route):
+            path = urlsplit(route.request.url).path
+            if route.request.method != "GET" or (path not in catalog and not weaken_exact):
+                route.fallback()
+                return
+            response = route.fetch()
+            assert response.status == 200
+            headers = response.headers
+            assert not headers["etag"].startswith("W/")
+            reads.add(path)
+            # Replay the edge rewrite over real ASGI/PostgreSQL payloads.
+            # A different (valid-shaped) revision must still block the workspace.
+            if diverge and path in catalog:
+                headers["etag"] = 'W/"' + "0" * 64 + '"'
+            else:
+                headers["etag"] = "W/" + headers["etag"]
+            route.fulfill(response=response, headers=headers)
+
+        page.route(lambda url: urlsplit(url).path in catalog or url == exact, preview_etag)
+        page.goto(origin + "/tasks-preview")
+        page.get_by_role("link", name=title, exact=True).click()
+        unavailable = page.get_by_role("alert").filter(has_text="This exact task is unavailable or was deleted.")
+        summary = page.get_by_role("heading", name=title, exact=True)
+        properties = page.get_by_role("region", name="Edit task properties", exact=True)
+        description = properties.get_by_role("textbox", name="Description", exact=True)
+        expect(summary).to_be_visible(timeout=5000)
+        assert reads == catalog and parse_qs(urlsplit(page.url).query)["task"] == [task_id]
+        expect(page.get_by_role("heading", name="Own session history", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Task post-mortem", exact=True)).to_be_visible()
+        # Also cover a compressed exact read: an edit may only send the original strong token.
+        weaken_exact = True
+        page.reload()
+        expect(description).to_have_value("Before")
+        assert urlsplit(exact).path in reads
+        description.fill("Saved with a strong precondition")
+        with page.expect_response(lambda res: res.url == exact and res.request.method == "PUT") as saved:
+            properties.get_by_role("button", name="Save task changes", exact=True).click()
+        assert saved.value.status == 200 and saved.value.request.headers["if-match"] == revision
+        assert page.request.get(exact).json()["description"] == "Saved with a strong precondition"
+
+        diverge = True
+        page.reload()
+        expect(unavailable).to_be_visible()
+        expect(properties).to_have_count(0)
+        diverge = False
+        missing_id = uuid4()
+        with page.expect_response(lambda res: res.url == f"{origin}/api/tasks/{missing_id}") as missing:
+            page.goto(f"{origin}/task-detail-preview?task={missing_id}")
+        assert missing.value.status == 404
+        expect(unavailable).to_be_visible()
+        expect(properties).to_have_count(0)
+
+
+@pytest.mark.parametrize(
+    "etag",
+    ['"not-a-workspace-digest"', '"' + "a" * 63 + '"', 'W/"not-a-workspace-digest"', None],
+    ids=["opaque-strong", "truncated-digest", "opaque-weak", "absent"],
+)
+def test_exact_task_details_reject_unrecognized_revision_metadata(
+    full_preview_stage, full_preview_runtime, tmp_path, etag
+):
+    expect = pytest.importorskip("playwright.sync_api").expect
+    with hosted_task_browser(full_preview_runtime, tmp_path, preview_stage=full_preview_stage) as (
+        page,
+        origin,
+        _restart,
+    ):
+        title = f"Synthetic revision metadata {uuid4().hex[:8]}"
+        created = page.request.post(origin + "/api/tasks", data={"title": title}, headers={"Origin": origin})
+        assert created.status == 201
+        task_id = created.json()["id"]
+        task_path = f"/api/tasks/{task_id}"
+        reads = {task_path, "/api/tasks", "/api/tasks/statuses"}
+        writes = []
+        page.on(
+            "request", lambda req: writes.append(req.method) if req.method not in {"GET", "HEAD", "OPTIONS"} else None
+        )
+
+        def replace_revision(route):
+            if route.request.method != "GET":
+                route.fallback()
+                return
+            response = route.fetch()
+            assert response.status == 200
+            headers = response.headers
+            del headers["etag"]
+            if etag is not None:
+                headers["etag"] = etag
+            route.fulfill(response=response, headers=headers)
+
+        # All three successful reads can carry the same invalid revision. Agreement alone is insufficient.
+        page.route(lambda url: urlsplit(url).path in reads, replace_revision)
+        page.goto(f"{origin}/task-detail-preview?task={task_id}")
+        unavailable = page.get_by_role("alert").filter(has_text="This exact task is unavailable or was deleted.")
+        expect(unavailable).to_be_visible(timeout=5000)
+        expect(page.get_by_role("region", name="Edit task properties", exact=True)).to_have_count(0)
+        expect(page.get_by_role("button", name="Save task changes", exact=True)).to_have_count(0)
+        assert not writes

@@ -24,12 +24,18 @@ class Rejected extends Error {
   }
 }
 
+export function readWorkspaceRevision(response: Response) {
+  // Preview compression can prefix the app-owned SHA-256 revision with W/.
+  // Accept only the complete server digest, returning the strong form required for If-Match.
+  return /^(?:W\/)?("[a-f0-9]{64}")$/.exec(response.headers.get("ETag") ?? "")?.[1];
+}
+
 async function checked<T>(request: Promise<{ response: Response; data?: T; error?: unknown }>, expectedStatus?: number) {
   const { response, data, error } = await request;
   if (!response.ok) throw new Rejected(response.status, error);
   if (expectedStatus !== undefined && response.status !== expectedStatus) throw new Error("Unrecognized response status");
-  const workspaceRevision = hostedTaskManagement ? response.headers.get("ETag") ?? undefined : undefined;
-  if (hostedTaskManagement && !workspaceRevision) throw new Error("Response missing a saved workspace revision");
+  const workspaceRevision = hostedTaskManagement ? readWorkspaceRevision(response) : undefined;
+  if (hostedTaskManagement && !workspaceRevision) throw new Error("Response is missing a valid saved workspace revision");
   return (hostedTaskManagement ? Object.assign(data ?? {}, { workspaceRevision }) : data) as T & WorkspaceRevision;
 }
 

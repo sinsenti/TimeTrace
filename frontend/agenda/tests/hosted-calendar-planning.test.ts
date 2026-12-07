@@ -16,18 +16,25 @@ const interval = { start_time: "2090-05-04T09:00:00Z", end_time: "2090-05-04T09:
 const plan = { ...interval, original_start: interval.start_time, original_end: interval.end_time,
   id: "plan-1", kind: "scheduled_session", is_virtual: false, revision: 1 };
 
-for (const mode of ["acknowledged", "missing-revision", "missing-status-revision", "stale", "changed-task"] as const) {
+const revision = `"${"a".repeat(64)}"`;
+for (const mode of ["acknowledged", "missing-revision", "missing-status-revision", "unrecognized-revision",
+  "different-revision", "failed-read", "stale", "changed-task"] as const) {
   test(`hosted planning slot preserves its saved plan with ${mode} status update`, async () => {
     const writes: Request[] = [];
     respond = request => {
       const path = new URL(request.url).pathname;
       if (request.method !== "GET") writes.push(request);
       if (path === "/scheduled-sessions") return Response.json(plan, { status: 201 });
+      const supplied = mode === "unrecognized-revision" ? '"opaque"' : revision;
       if (path === "/api/tasks/statuses") return Response.json([{ name: "Scheduled", is_completed: false }],
-        { headers: mode === "missing-status-revision" ? {} : { ETag: '"workspace-2"' } });
-      if (request.method === "GET") return Response.json(mode === "changed-task" ? { ...task, status: "Investigate" } : task,
-        { headers: mode === "missing-revision" ? {} : { ETag: '"workspace-2"' } });
-      assert.equal(request.headers.get("if-match"), '"workspace-2"');
+        { headers: mode === "missing-status-revision" ? {} : { ETag: mode === "acknowledged" ? `W/${supplied}` : supplied } });
+      if (request.method === "GET") {
+        if (mode === "failed-read") throw Error("Synthetic interrupted task read");
+        const exact = mode === "different-revision" ? `"${"b".repeat(64)}"` : supplied;
+        return Response.json(mode === "changed-task" ? { ...task, status: "Investigate" } : task,
+          { headers: mode === "missing-revision" ? {} : { ETag: exact } });
+      }
+      assert.equal(request.headers.get("if-match"), revision);
       return mode === "stale" ? Response.json({ detail: "Changed workspace" }, { status: 409 })
         : Response.json({ ...task, status: "Scheduled" });
     };
