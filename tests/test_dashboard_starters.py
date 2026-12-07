@@ -11,6 +11,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 from sqlmodel import Session, create_engine
 from test_hosted_statistics_152 import statistics_url as statistics_url
 from test_hosted_task_create import task_runtime_url as task_runtime_url
@@ -105,6 +107,92 @@ def test_concurrent_first_open_installs_one_editable_set_and_deletion_persists(w
         first = client.post("/api/dashboards/starters", json={"action": "restore"}).json()
         assert [row["name"] for row in first["dashboards"]] == NAMES
         assert first == client.post("/api/dashboards/starters", json={"action": "restore"}).json()
+
+
+@pytest.fixture(params=["sqlite", "postgres"], ids=["sqlite-daemon", "postgres-preview"])
+def roster_clients(request, tmp_path):
+    if request.param == "sqlite":
+        engine = sqlite_database(tmp_path / "roster.db")
+        try:
+            with daemon_client(engine) as client:
+                yield client, client
+        finally:
+            engine.dispose()
+        return
+
+    # Exercise full Preview with a role that cannot write dashboards or starter
+    # state. Use a separate client for explicit fixture setup.
+    runtime = request.getfixturevalue("task_runtime_url")
+    engine = request.getfixturevalue("pg_engine")
+    preview = create_hosted_app(
+        runtime, workspace_ui=True, preview_origin="http://testserver", workspace_assets=tmp_path
+    )
+    with TestClient(preview) as reader, TestClient(create_hosted_app(engine.url, workspace_ui=True)) as writer:
+        yield reader, writer
+
+
+def test_roster_counts_follow_saved_widgets_without_more_selects_per_board(roster_clients):
+    reader, writer = roster_clients
+    first = reader.get("/api/dashboards")
+    if reader is writer:
+        assert first.is_success, first.text
+        assert first.headers[ADD_HEADER] == "false"
+        assert [row["name"] for row in first.json()] == NAMES
+    else:
+        assert first.status_code == 503  # Full Preview requires provisioning, not lazy seeding.
+        assert reader.get("/api/dashboards").status_code == 503
+        restored = writer.post("/api/dashboards/starters", json={"action": "restore"})
+        assert restored.is_success, restored.text
+        assert [row["name"] for row in restored.json()["dashboards"]] == NAMES
+        assert reader.get("/api/dashboards").json() == restored.json()["dashboards"]
+
+    def read_roster():
+        statements = []
+
+        def observe(_conn, _cursor, statement, _params, _context, _executemany):
+            statements.append(statement)
+
+        event.listen(Engine, "before_cursor_execute", observe)
+        try:
+            response = reader.get("/api/dashboards")
+        finally:
+            event.remove(Engine, "before_cursor_execute", observe)
+        assert response.is_success, response.text
+        assert response.headers[ADD_HEADER] == "false"
+        assert all(sql.lstrip().upper().startswith("SELECT ") for sql in statements), statements
+        return response.json(), statements
+
+    starters, small = read_roster()
+    ids = []
+    for i in range(32):
+        created = writer.post("/api/dashboards", json={"name": f"Fixture board {i}"})
+        assert created.status_code == 201, created.text
+        ids.append(created.json()["id"])
+    spec = {"mode": "structured", "query": {"source": "tasks", "measure": "task_count"}}
+    saved_widgets = []
+    for board_id, count in [(ids[-1], 3), (ids[0], 1)]:
+        for i in range(count):
+            widget = writer.post(f"/api/dashboards/{board_id}/widgets", json={"title": f"Count {i}", "spec": spec})
+            assert widget.status_code == 201, widget.text
+            saved_widgets.append(widget.json())
+    order = [*reversed(ids), *(row["id"] for row in starters)]
+    ordered = writer.post("/api/dashboards/reorder", json={"dashboard_ids": order})
+    assert ordered.is_success, ordered.text
+    # Two positions can tie after an ordinary position edit. The older board still comes first.
+    moved = writer.put(f"/api/dashboards/{ids[-2]}", json={"position": 0})
+    assert moved.is_success, moved.text
+    expected_order = [order[1], order[0], *order[2:]]
+    large_roster, large = read_roster()
+    assert [row["id"] for row in large_roster] == expected_order
+    assert [row["widget_count"] for row in large_roster[:32]] == [0, 3, *([0] * 29), 1]
+    assert [row["widget_count"] for row in large_roster[32:]] == [row["widget_count"] for row in starters]
+
+    removed = saved_widgets[0]
+    assert writer.delete(f"/api/dashboards/{removed['dashboard_id']}/widgets/{removed['id']}").status_code == 204
+    after, _ = read_roster()
+    assert after[1]["widget_count"] == 2
+    assert after[2:] == large_roster[2:]
+    assert len(large) == len(small) <= 3, f"roster SELECTs grew: {len(small)} to {len(large)}"
 
 
 def test_delete_before_first_view_does_not_trigger_starters(workspace):
