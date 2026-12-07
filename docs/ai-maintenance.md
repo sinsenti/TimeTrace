@@ -81,7 +81,9 @@ Preserve `message_start` before batch/model setup, assistant-only text tokens an
 ordering. Empty batches are deleted on success or handled failure; batches with draft items survive
 provider/tool failure, while remembered-instruction proposals are marked failed. Initialization
 failures leave only the user message; invocation failures also persist a sanitized assistant error.
-The gateway still receives the original user text for intent gating and opens its own tool sessions.
+An `ImportError` from either deferred graph import is an initialization failure; keep this catch
+at the import sites so unrelated runtime errors are not reclassified. The gateway still receives
+the original user text for intent gating and opens its own tool sessions.
 
 ## Model-facing read context
 

@@ -1,9 +1,11 @@
 """Characterize the JSON/SSE chat contracts using fake agents and real draft gateways."""
 
+import builtins
 import json
 from datetime import datetime
 
 import pytest
+from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, SystemMessage, ToolMessage
 
 import timetrace.services.ai_chat_service as chat_module
@@ -318,3 +320,38 @@ def test_chat_initialization_failure_cleans_batch_without_persisting_assistant_e
     assert client.get("/api/ai/drafts/batches").json() == []
     assert agent.calls == []
     assert "SECRET" not in caplog.text + response.text
+
+
+@pytest.mark.parametrize("stream", [False, True], ids=["json", "sse"])
+@pytest.mark.parametrize("module", ["timetrace.core.ai.tools", "timetrace.core.ai.agent"], ids=["tools", "agent"])
+def test_chat_graph_import_failure_cleans_batch(client, db, monkeypatch, caplog, stream, module):
+    db.add(AIProviderConfig(name="fake", provider="ollama", model="fake-model", is_active=True))
+    db.commit()
+    monkeypatch.setattr(chat_module, "get_chat_model", lambda **kwargs: object())
+    client = TestClient(client.app, raise_server_exceptions=False)
+    conversation = client.post("/api/ai/conversations", json={}).json()["id"]
+    path = f"/api/ai/conversations/{conversation}"
+    real_import = builtins.__import__
+    diagnostic = "private synthetic dependency diagnostic"
+
+    def unavailable_import(name, *args, **kwargs):
+        if name == module:
+            raise ImportError(diagnostic)
+        return real_import(name, *args, **kwargs)
+
+    with monkeypatch.context() as imports:
+        imports.setattr(builtins, "__import__", unavailable_import)
+        response = client.post(f"{path}/messages", json={"text": "Hello", "stream": stream})
+
+    assert (response.status_code, client.get("/api/ai/drafts/batches").json()) == (200 if stream else 502, [])
+    (user_message,) = client.get(path).json()["messages"]
+    assert (user_message["role"], user_message["content"]) == ("user", "Hello")
+    message = "Failed to initialize the AI provider."
+    if stream:
+        assert _events(response) == [
+            ("message_start", {"conversation_id": conversation, "user_message_id": user_message["id"]}),
+            ("error", {"message": message}),
+        ]
+    else:
+        assert response.json() == {"detail": message}
+    assert diagnostic not in caplog.text + response.text

@@ -80,7 +80,10 @@ _HISTORY_LIMIT = 20
 
 def build_agent(model: Any, **kwargs: Any) -> Any:
     # Keep the fake-agent seam without importing LangGraph on Preview startup.
-    from timetrace.core.ai.agent import build_agent as build_graph
+    try:
+        from timetrace.core.ai.agent import build_agent as build_graph
+    except ImportError as exc:
+        raise AIProviderError("Failed to initialize the AI provider.") from exc
 
     return build_graph(model, **kwargs)
 
@@ -426,7 +429,10 @@ class AIChatService:
 
         try:
             model = self._build_model(provider_config)
-            from timetrace.core.ai.tools import AIAgentContext
+            try:
+                from timetrace.core.ai.tools import AIAgentContext
+            except ImportError as exc:
+                raise AIProviderError("Failed to initialize the AI provider.") from exc
 
             agent = build_agent(
                 model,
