@@ -5,7 +5,9 @@ import socket
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -175,6 +177,181 @@ def test_fresh_canvas_edits_reorders_deletes_last_and_restores(canvas):
     page.get_by_role("heading", name="Overview", exact=True).wait_for()
     assert board_tabs.get_by_role("link").all_text_contents() == NAMES
     assert page.get_by_role("button", name="Add starter dashboards", exact=True).count() == 0
+
+
+@pytest.mark.parametrize("built_workspace", [("sqlite", False), ("postgres", False)], indirect=True)
+def test_explicit_refresh_reads_each_saved_report_once(canvas):
+    page, origin = canvas
+    report_url = origin + "/analytics/query"
+    from playwright.sync_api import expect
+
+    settled = page.locator('.statistics-grid article[aria-busy="false"]')
+    expect(settled).to_have_count(7)
+    report_posts, responses, held, metadata, non_reads = [], [], [], [], []
+
+    def observe(request):
+        if (request.method, request.url) == ("POST", report_url):
+            report_posts.append(request.post_data)
+        elif request.method != "GET":
+            non_reads.append((request.method, request.url))
+
+    page.on("request", observe)
+    page.on("response", lambda res: responses.append(res.status) if res.url == report_url else None)
+    # Observe the initial wave from the same built app, not an inferred API request count.
+    page.reload()
+    expect(settled).to_have_count(7)
+    page.wait_for_load_state("networkidle")
+    initial = Counter(report_posts)
+    assert len(report_posts) == len(initial) == 7
+    report_posts.clear()
+    responses.clear()
+    page.route(origin + "/api/dashboards/*", lambda route: held.append((route, route.fetch())))
+    page.on("request", lambda req: metadata.append(req.url) if req.url.startswith(origin + "/api/dashboards") else None)
+    click = page.get_by_role("button", name="Refresh", exact=True)
+    click.click()
+    expect(page.get_by_text("Reading saved reports…", exact=True)).to_be_visible()
+    expect(click).to_be_disabled()
+    click.evaluate("element => element.click()")
+    # Inject a metadata delay at the HTTP boundary to expose a speculative wave,
+    # even with a fast local DB. The assertions are on requests, not elapsed time.
+    page.wait_for_timeout(700)
+    assert len(held) == 1
+    early = len(report_posts)
+    route, detail = held.pop()
+    assert detail.ok
+    route.fulfill(response=detail)
+    expect(click).to_be_enabled()
+    expect(settled).to_have_count(7)
+    page.wait_for_load_state("networkidle")
+    assert len(report_posts) == 7
+    assert early == 0
+    assert Counter(report_posts) == initial
+    assert responses == [200] * 7
+    assert metadata == [origin + "/api/dashboards", route.request.url]
+    assert non_reads == []
+
+
+@pytest.mark.parametrize("built_workspace", [("sqlite", False)], indirect=True)
+def test_refresh_failure_retains_the_old_context_and_retry_uses_the_latest(canvas):
+    from playwright.sync_api import expect
+
+    page, origin = canvas
+    requests, held = [], []
+    page.on(
+        "request", lambda req: requests.append(req.post_data_json) if req.url == origin + "/analytics/query" else None
+    )
+    settled = page.locator('.statistics-grid article[aria-busy="false"]')
+    expect(settled).to_have_count(7)
+    requests.clear()
+    page.route(origin + "/api/dashboards/*", lambda route: held.append((route, route.fetch())))
+    page.get_by_role("button", name="Refresh", exact=True).click()
+    expect(page.get_by_text("Reading saved reports…", exact=True)).to_be_visible()
+    # Model the settings event another daemon tab sends while detail is pending.
+    page.evaluate("""() => {
+      const key = 'timetrace_user_settings';
+      const current = JSON.parse(localStorage.getItem(key) || '{}');
+      localStorage.setItem(key, JSON.stringify({...current, firstDayOfWeek: 0}));
+      dispatchEvent(new StorageEvent('storage', {key}));
+    }""")
+    page.wait_for_timeout(300)
+    assert len(held) == 1
+    route, detail = held.pop()
+    assert detail.ok
+    route.abort()
+    expect(page.get_by_role("alert").filter(has_text="Could not refresh saved reports.")).to_be_visible()
+    expect(page.get_by_text("Week starts Monday.", exact=False).first).to_be_visible()
+    expect(settled).to_have_count(7)
+    assert requests == []
+
+    page.unroute(origin + "/api/dashboards/*")
+    page.get_by_role("button", name="Refresh saved reports", exact=True).click()
+    expect(page.get_by_text("Week starts Sunday.", exact=False).first).to_be_visible()
+    expect(settled).to_have_count(7)
+    page.wait_for_load_state("networkidle")
+    assert len(requests) == 7
+    assert {body["first_day_of_week"] for body in requests} == {0}
+
+
+@pytest.mark.parametrize("built_workspace", [("postgres", False)], indirect=True)
+def test_refresh_reads_saved_changes_and_cannot_replace_a_newer_selection(canvas):
+    from playwright.sync_api import expect
+
+    page, origin = canvas
+    board_tabs = page.get_by_role("navigation", name="Saved dashboards", exact=True)
+    overview = board_tabs.get_by_role("link", name="Overview", exact=True)
+    focus = board_tabs.get_by_role("link", name="Focus & Activity", exact=True)
+    board_id = overview.get_attribute("href").split("dashboard=")[1]
+    url = f"{origin}/api/dashboards/{board_id}"
+    settled = page.locator('.statistics-grid article[aria-busy="false"]')
+    expect(settled).to_have_count(7)
+    old_widget = page.request.get(url).json()["widgets"][0]
+    widget_url = f"{url}/widgets/{old_widget['id']}"
+    new_title = "Newly saved unassigned time"
+    new_query = {**old_widget["spec"]["query"], "measure": "unassigned_recorded_time"}
+
+    def external_save(title, query):
+        assert page.request.put(widget_url, data={"title": title, "spec": {"mode": "structured", "query": query}}).ok
+
+    # Only another client's explicit save changes the fixture. The browser's
+    # automatic refresh must read that definition and never replay a write.
+    external_save(new_title, new_query)
+    failed = []
+    requests = []
+    page.on("request", lambda req: requests.append((req.method, urlsplit(req.url).path, req.post_data_json)))
+
+    def drop_one_report_response(route):
+        query = route.request.post_data_json["query"]
+        if query == new_query and not failed:
+            assert route.fetch().ok
+            failed.append(query)
+            route.abort()
+        else:
+            route.continue_()
+
+    page.route(origin + "/analytics/query", drop_one_report_response)
+    refresh = page.get_by_role("button", name="Refresh", exact=True)
+    refresh.click()
+    error = page.get_by_role("button", name=f"Retry {new_title}", exact=True)
+    expect(error).to_be_visible()
+    expect(settled).to_have_count(7)
+    assert len(failed) == 1
+    assert Counter(method for method, path, _ in requests if path == "/analytics/query") == {"POST": 7}
+    assert [body["query"] for _, path, body in requests if path == "/analytics/query"].count(new_query) == 1
+    requests.clear()
+    error.click()
+    expect(error).to_have_count(0)
+    expect(settled).to_have_count(7)
+    assert [body["query"] for _, path, body in requests if path == "/analytics/query"] == [new_query]
+    page.unroute(origin + "/analytics/query")
+
+    # Hold a real response with that saved definition while the user leaves
+    # and returns to Overview. The new selection reads a newer saved definition.
+    late = []
+    page.route(url, lambda route: late.append((route, route.fetch())) if not late else route.continue_())
+    refresh.click()
+    expect(page.get_by_text("Reading saved reports…", exact=True)).to_be_visible()
+    # Wait until the exact response has actually been captured, rather than
+    # racing the external edit with its snapshot.
+    for _ in range(50):
+        if late:
+            break
+        page.wait_for_timeout(20)
+    assert len(late) == 1
+    focus.click()
+    expect(page.get_by_role("article", name="Elapsed recorded time by start hour")).to_be_visible()
+    latest_title = "Latest saved elapsed time"
+    external_save(latest_title, old_widget["spec"]["query"])
+    overview.click()
+    expect(page.get_by_role("article", name=latest_title)).to_be_visible()
+    expect(settled).to_have_count(7)
+    route, response = late[0]
+    assert response.json()["widgets"][0]["title"] == new_title
+    requests.clear()
+    route.fulfill(response=response)
+    expect(refresh).to_be_enabled()
+    expect(page.get_by_role("article", name=latest_title)).to_be_visible()
+    page.wait_for_load_state("networkidle")
+    assert all(method == "GET" for method, _, _ in requests)
 
 
 @pytest.mark.parametrize("built_workspace", [("sqlite", False), ("postgres", False)], indirect=True)

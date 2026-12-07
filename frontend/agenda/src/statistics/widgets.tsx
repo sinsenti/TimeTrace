@@ -19,14 +19,18 @@ export function widgetTitle(widget: Widget) {
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const exportLimitNote = "Complete current and baseline results; up to 2000 rows per period. Oversized exports are refused, not clipped.";
 
-export function DashboardWidgets({ widgets, context, controls, inspection, day }: { widgets: Widget[]; context: ReturnType<typeof getContext>;
-  controls: (widget: Widget, index: number, count: number) => ReactNode;
+export function DashboardWidgets({ widgets, context, refreshVersion, controls, inspection, day }: { widgets: Widget[]; context: ReturnType<typeof getContext>;
+  refreshVersion: number; controls: (widget: Widget, index: number, count: number) => ReactNode;
   inspection?: { widget: string | null; target: string | null }; day: string | null;
 }) {
-  const [siblings, setSiblings] = useState<Record<string, number | null>>({});
+  const [siblingTotals, setSiblingTotals] = useState<{ version: number; values: Record<string, number | null> }>();
+  const siblings = siblingTotals?.version === refreshVersion ? siblingTotals.values : {};
   const onSibling = useCallback((key: string, total: number | null) => {
-    setSiblings(old => old[key] === total ? old : { ...old, [key]: total });
-  }, []);
+    setSiblingTotals(old => {
+      const values = old?.version === refreshVersion ? old.values : {};
+      return values[key] === total ? old : { version: refreshVersion, values: { ...values, [key]: total } };
+    });
+  }, [refreshVersion]);
   const tracked = widgets.some(widget => widget.seed_key === "total_time") ? siblings.total_time : undefined;
   const estimated = widgets.some(widget => widget.seed_key === "est_total_hours") ? siblings.est_total_hours : undefined;
   const subtitle = tracked != null || estimated != null ? `Stored sessions: ${formatTileValue(tracked, "hours")} / Est: ${formatTileValue(estimated, "hours")}` : null;
@@ -35,15 +39,16 @@ export function DashboardWidgets({ widgets, context, controls, inspection, day }
     {missing && <p role="status">The exact report widget or group is no longer available for inspection.</p>}
     {!widgets.length && <p>This dashboard has no saved widgets.</p>}
     <div className="statistics-grid" aria-label="Dashboard widgets">
-    {widgets.map((widget, index) => <WidgetCard key={widget.id} widget={widget} context={context} day={day}
+    {widgets.map((widget, index) => <WidgetCard key={widget.id} widget={widget} context={context} refreshVersion={refreshVersion} day={day}
       target={inspection?.widget === widget.id ? inspection.target : null}
       controls={controls(widget, index, widgets.length)} onSibling={onSibling} subtitle={widget.seed_key === "estimation_score" ? subtitle : null} />)}
     </div>
   </>;
 }
 
-function WidgetCard({ widget, context, onSibling, subtitle, controls, target, day }: {
-  widget: Widget; context: ReturnType<typeof getContext>; onSibling: (key: string, total: number | null) => void; subtitle: string | null; controls: ReactNode;
+function WidgetCard({ widget, context, refreshVersion, onSibling, subtitle, controls, target, day }: {
+  widget: Widget; context: ReturnType<typeof getContext>; refreshVersion: number;
+  onSibling: (key: string, total: number | null) => void; subtitle: string | null; controls: ReactNode;
   target: string | null; day: string | null;
 }) {
   const article = useRef<HTMLElement>(null);
@@ -56,7 +61,8 @@ function WidgetCard({ widget, context, onSibling, subtitle, controls, target, da
       return { error: error instanceof Error ? error.message : "Could not load this widget." };
     }
   }, [spec, context]);
-  const { read, retry } = useRead(load, JSON.stringify(spec ?? null));
+  // Equal saved specs still need new results once authoritative detail is refreshed.
+  const { read, retry } = useRead(load, JSON.stringify([refreshVersion, spec ?? null]));
   const result = read.status === "ready" ? read.data.result : undefined;
   const total = result?.mode === "structured" ? result.data.total : null;
   useEffect(() => {
