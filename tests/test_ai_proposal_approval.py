@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
 
 import timetrace.services.ai_chat_service as chat_module
@@ -35,25 +36,26 @@ def test_legacy_ai_undo_cannot_detach_a_new_scheduled_session(client, db):
 
 @pytest.mark.parametrize("stream", [False, True], ids=["json", "sse"])
 def test_proposals_are_draft_only_until_selected_acceptance(client, db, monkeypatch, stream):
-    class FakeAgent:
-        def _message(self, context):
-            context.gateway.propose_create_task(title="First approved task")
-            context.gateway.propose_create_task(title="Still pending task")
-            context.gateway.propose_remembered_instruction("Keep planning summaries concise.")
-            return AIMessage(content="Two tasks are proposed.")
+    class FakeToolCallingModel(FakeMessagesListChatModel):
+        def bind_tools(self, tools, **kwargs):
+            return self
 
-        async def ainvoke(self, payload, *, context):
-            return {"messages": [*payload["messages"], self._message(context)]}
-
-        async def astream(self, payload, *, context, **_kwargs):
-            message = self._message(context)
-            yield {"type": "messages", "data": (AIMessageChunk(content=message.content), {})}
-            yield {"type": "updates", "data": {"model": {"messages": [message]}}}
-
+    # Fake only the provider. Exercise construction of the real graph and tool context on the
+    # first turn, in both delivery modes. Separate tool steps make draft item order deterministic.
+    responses = [
+        AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"tool-{i}"}])
+        for i, (name, args) in enumerate(
+            [
+                ("propose_create_task", {"title": "First approved task"}),
+                ("propose_create_task", {"title": "Still pending task"}),
+                ("propose_remembered_instruction", {"instruction": "Keep planning summaries concise."}),
+            ]
+        )
+    ]
+    responses.append(AIMessage(content="Two tasks are proposed."))
     db.add(AIProviderConfig(name="Synthetic only", provider="ollama", model="fake", is_active=True))
     db.commit()
-    monkeypatch.setattr(chat_module, "get_chat_model", lambda **_kwargs: object())
-    monkeypatch.setattr(chat_module, "build_agent", lambda *_args, **_kwargs: FakeAgent())
+    monkeypatch.setattr(chat_module, "get_chat_model", lambda **_kwargs: FakeToolCallingModel(responses=responses))
     monkeypatch.setattr(gateway_module, "engine", db.get_bind())
     conversation = client.post("/api/ai/conversations", json={}).json()
     response = client.post(

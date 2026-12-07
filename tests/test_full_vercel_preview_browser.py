@@ -2,6 +2,7 @@
 
 import os
 import re
+import subprocess
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
@@ -34,6 +35,51 @@ def full_preview_runtime():
     )
     assert runtime.port and not runtime.query
     return runtime
+
+
+@pytest.mark.parametrize("trusted", [True, False], ids=["ready", "missing-git-ref"])
+def test_git_preview_starts_without_assistant_graph(full_preview_stage, full_preview_runtime, tmp_path, trusted):
+    # The stage has no editable project or dev/test dependencies. A new interpreter also
+    # avoids pytest collection's local daemon and Assistant imports masking the startup cost.
+    env = {
+        "HOME": str(tmp_path),
+        "PATH": os.environ["PATH"],
+        "PYTHONPATH": str(full_preview_stage / "src"),
+        "TIMETRACE_DB_FILE": str(tmp_path / "unused.sqlite"),
+        "LANGSMITH_TRACING": "false",
+        "VERCEL": "1",
+        "VERCEL_ENV": "preview",
+        "VERCEL_TARGET_ENV": "preview",
+        "VERCEL_URL": "timetrace-synthetic.vercel.app",
+        "VERCEL_GIT_PROVIDER": "github",
+        "VERCEL_GIT_REPO_OWNER": "sinsenti",
+        "VERCEL_GIT_REPO_SLUG": "TimeTrace",
+        "VERCEL_GIT_COMMIT_SHA": "a" * 40,
+        "TIMETRACE_FULL_PREVIEW_ENABLED": "1",
+        "TIMETRACE_FULL_PREVIEW_DATABASE_URL": (
+            "postgresql://timetrace_full_runtime:fake@ep-synthetic-pooler.us-east-2.aws.neon.tech/"
+            "timetrace_full_preview?sslmode=verify-full&channel_binding=require"
+        ),
+        "TIMETRACE_HOSTED_CORRECTION_SECRET": "synthetic-test-signing-secret-not-for-deploy",
+        "TIMETRACE_FULL_PREVIEW_LOCAL_TEST_URL": full_preview_runtime.render_as_string(hide_password=False),
+    }
+    if trusted:
+        env["VERCEL_GIT_COMMIT_REF"] = "dev"
+    result = subprocess.run(
+        [
+            str(full_preview_stage / ".venv/bin/python"),
+            "-P",
+            str(Path(__file__).with_name("preview_git_startup_probe.py")),
+        ],
+        cwd=full_preview_stage,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert not (tmp_path / "unused.sqlite").exists()
 
 
 @pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "phone-layout"])

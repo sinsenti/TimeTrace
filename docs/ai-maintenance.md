@@ -71,6 +71,12 @@ public turn methods. `run_turn` returns the completed response; `run_turn_stream
 status/tokens and the completed draft/instruction/message events. Streaming reconstructs the
 transcript from graph updates in that same execution, never a second model invocation.
 
+Keep LangGraph agent and tool-context imports at first-turn construction, not at router or service
+module import. Preview does not mount the Assistant but shares those imports. LangChain Core
+message types and provider dependencies remain installed; this defers graph loading, not the
+Assistant's availability on the local daemon. Preserve the service's `build_agent` fake seam and
+also exercise the real graph with a fake chat model in JSON and SSE approval tests.
+
 Preserve `message_start` before batch/model setup, assistant-only text tokens and terminal event
 ordering. Empty batches are deleted on success or handled failure; batches with draft items survive
 provider/tool failure, while remembered-instruction proposals are marked failed. Initialization

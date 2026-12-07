@@ -33,12 +33,10 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from sqlmodel import Session, select
 
-from timetrace.core.ai.agent import build_agent
 from timetrace.core.ai.providers import get_chat_model
 from timetrace.core.ai.quick_add_router import route_quick_add
 from timetrace.core.ai.redaction import sanitize_text
 from timetrace.core.ai.secrets import decrypt_secret
-from timetrace.core.ai.tools import AIAgentContext
 from timetrace.core.exceptions import AIProviderError, EntityNotFoundError, TimeTraceError, ValidationError
 from timetrace.core.timezones import daemon_timezone_name, daemon_tzinfo, to_local_naive
 from timetrace.db.models import (
@@ -78,6 +76,13 @@ logger = logging.getLogger("timetrace.ai")
 # 20 rows is generous multi-turn context (a "turn" mints several rows: user + assistant + n tool
 # messages) without unbounded token growth on a long-lived conversation.
 _HISTORY_LIMIT = 20
+
+
+def build_agent(model: Any, **kwargs: Any) -> Any:
+    # Keep the fake-agent seam without importing LangGraph on Preview startup.
+    from timetrace.core.ai.agent import build_agent as build_graph
+
+    return build_graph(model, **kwargs)
 
 
 def _parse_json_field(value: str | None) -> dict[str, Any] | None:
@@ -421,6 +426,8 @@ class AIChatService:
 
         try:
             model = self._build_model(provider_config)
+            from timetrace.core.ai.tools import AIAgentContext
+
             agent = build_agent(
                 model,
                 sanitization_level=provider_config.sanitization_level,
