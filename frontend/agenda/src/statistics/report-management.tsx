@@ -5,6 +5,8 @@ import { ReportDialog } from "./report-dialog";
 
 type BoardSelection = { requested: string | null; remembered: string | null; adopt: (id: string) => void };
 type Notice = { kind: "saved" | "rejected" | "uncertain" | "read-failed" | "review"; text: string; owner?: string };
+type Selection = { id?: string };
+type CanvasRefresh = { begin: () => void; accept: (id?: string) => void };
 
 export function useReportManagement({ requested, remembered, adopt }: BoardSelection, disconnectEditor: () => void) {
   const [list, setList] = useState<BoardSummary[]>();
@@ -15,11 +17,14 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
   const [boards, setBoards] = useState<Record<string, Board>>({});
   const [detailFailed, setDetailFailed] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
+  const [failedRefresh, setFailedRefresh] = useState<Selection>();
   const [phase, setPhase] = useState<"saving" | "reading">();
-  const operation = useRef<"saving" | "reading" | undefined>(undefined);
+  const operation = useRef<"saving" | "reading" | "refreshing" | undefined>(undefined);
   const unresolved = useRef(false);
-  const selection = useRef(activeId);
-  selection.current = activeId;
+  const selection = useRef<Selection>({ id: activeId });
+  if (selection.current.id !== activeId) selection.current = { id: activeId };
+  // Ownership is this visit to the dashboard, not its persistent id.
+  const refreshFailed = failedRefresh === selection.current;
 
   useEffect(() => {
     const abort = new AbortController();
@@ -47,39 +52,75 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
     return () => abort.abort();
   }, [activeId, board]);
 
-  async function refresh(owner = activeId, afterSave = false, afterRecovery = false) {
-    const signal = new AbortController().signal;
-    const { dashboards: fresh, can_add_starters } = await readDashboards("", signal);
-    setList(fresh);
+  function publishRoster({ dashboards, can_add_starters }: Awaited<ReturnType<typeof readDashboards>>) {
+    setList(dashboards);
     setCanAddStarters(can_add_starters);
     setListFailed(false);
-    const selected = selection.current;
+  }
+
+  function publishDetails(fresh: BoardSummary[], details: Board[]) {
+    setBoards(previous => {
+      const retained = Object.fromEntries(Object.entries(previous).filter(([id]) => fresh.some(row => row.id === id)));
+      return { ...retained, ...Object.fromEntries(details.map(data => [data.id, data])) };
+    });
+  }
+
+  async function refresh(owner = activeId, afterSave = false, afterRecovery = false) {
+    const signal = new AbortController().signal;
+    const roster = await readDashboards("", signal);
+    const fresh = roster.dashboards;
+    publishRoster(roster);
+    const selected = selection.current.id;
     const target = afterSave && !fresh.some(row => row.id === selected) ? fresh[0]?.id : undefined;
     if (target) adopt(target);
     const ids = [...new Set([owner, selected, target])].filter((id): id is string => !!id && fresh.some(row => row.id === id));
     if (detailRead.current && ids.includes(detailRead.current.id)) detailRead.current.abort.abort();
     const details = await Promise.all(ids.map(id => readDashboard(id, signal)));
     setDetailFailed(undefined);
-    setBoards(previous => {
-      const retained = Object.fromEntries(Object.entries(previous).filter(([id]) => fresh.some(row => row.id === id)));
-      return { ...retained, ...Object.fromEntries(details.map(data => [data.id, data])) };
-    });
+    publishDetails(fresh, details);
     if (afterRecovery) unresolved.current = false;
   }
 
-  async function reload() {
+  async function reload(canvas?: CanvasRefresh) {
     if (operation.current) return;
-    operation.current = "reading";
-    setPhase("reading");
     const uncertain = unresolved.current;
     const wasSaved = notice?.kind === "read-failed";
+    const owner = selection.current;
+    const exact = canvas && owner.id && !uncertain && !wasSaved ? owner.id : undefined;
+    operation.current = exact ? "refreshing" : "reading";
+    setFailedRefresh(undefined);
+    setPhase("reading");
+    canvas?.begin();
     try {
-      await refresh(notice?.owner ?? activeId, wasSaved, uncertain);
+      if (exact) {
+        // Refresh the roster and the captured exact dashboard together. A selection
+        // made in the meantime owns its own detail read, including a return to this id.
+        if (detailRead.current?.id === exact) detailRead.current.abort.abort();
+        const signal = new AbortController().signal;
+        const fresh = await readDashboards("", signal);
+        const detail = fresh.dashboards.some(row => row.id === exact) ? await readDashboard(exact, signal) : undefined;
+        const accepted = detail && selection.current === owner ? detail : undefined;
+        publishRoster(fresh);
+        if (accepted) setDetailFailed(undefined);
+        publishDetails(fresh.dashboards, accepted ? [accepted] : []);
+        canvas?.accept(accepted?.id);
+      } else {
+        await refresh(notice?.owner ?? activeId, wasSaved, uncertain);
+        canvas?.accept(selection.current === owner ? owner.id : undefined);
+      }
       setNotice(uncertain ? { kind: "review", text: "Saved reports refreshed. Review the saved dashboard and widgets before starting another change. Nothing was replayed." }
         : wasSaved ? { kind: "saved", text: "Saved reports refreshed. Nothing was replayed." } : undefined);
     } catch {
-      setNotice(uncertain ? { kind: "uncertain", owner: notice?.owner, text: "Could not check saved state. The change may already be saved; retry the read before making another change." }
-        : { kind: "read-failed", owner: notice?.owner, text: `${wasSaved ? "Saved. " : ""}Could not refresh saved reports. Retry the read.` });
+      if (exact) {
+        if (selection.current === owner) {
+          if (!board) setDetailFailed(exact);
+          setFailedRefresh(owner);
+        }
+      } else {
+        // Failed write verification still protects every selection.
+        setNotice(uncertain ? { kind: "uncertain", owner: notice?.owner, text: "Could not check saved state. The change may already be saved; retry the read before making another change." }
+          : { kind: "read-failed", owner: notice?.owner, text: `${wasSaved ? "Saved. " : ""}Could not refresh saved reports. Retry the read.` });
+      }
     } finally { operation.current = undefined; setPhase(undefined); }
   }
 
@@ -120,9 +161,9 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
   }
 
   async function write(change: ReportChange, closeEditor = false) {
-    if (operation.current || unresolved.current || ("board" in change && selection.current !== change.board)) return;
+    if (operation.current || unresolved.current || ("board" in change && selection.current.id !== change.board)) return;
     operation.current = "saving";
-    const captured = selection.current;
+    const captured = selection.current.id;
     const url = location.href;
     setPhase("saving");
     setNotice(undefined);
@@ -142,11 +183,11 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
     apply(receipt, change);
     if (closeEditor) disconnectEditor();
     setNotice({ kind: "saved", text: "Saved." });
-    if (change.kind === "create-board" && "board" in receipt && location.href === url && selection.current === captured) adopt(receipt.board.id);
+    if (change.kind === "create-board" && "board" in receipt && location.href === url && selection.current.id === captured) adopt(receipt.board.id);
     if (change.kind === "starters" && change.action === "restore" && "dashboards" in receipt &&
         !captured && receipt.dashboards.length && location.href === url) adopt(receipt.dashboards[0].id);
     if (change.kind === "remove-board") {
-      try { await refresh(change.board, location.href === url && selection.current === captured); }
+      try { await refresh(change.board, location.href === url && selection.current.id === captured); }
       catch { setNotice({ kind: "read-failed", text: "Saved. Could not refresh saved reports. Retry the read; do not repeat the removal." }); }
     }
     operation.current = undefined;
@@ -155,11 +196,12 @@ export function useReportManagement({ requested, remembered, adopt }: BoardSelec
 
   const beginEditor = () => setNotice(previous => previous?.kind === "review" || previous?.kind === "rejected" ? undefined : previous);
   const forget = useCallback((id: string) => {
-    if (id === selection.current || operation.current) return;
+    if (id === selection.current.id || (operation.current && operation.current !== "refreshing")) return;
     setBoards(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id)));
   }, []);
-  return { active, board, list, canAddStarters, listFailed, detailFailed, notice, phase, reload, write, beginEditor, forget,
-    uncertain: notice?.kind === "uncertain", blocked: !!phase || notice?.kind === "uncertain" || notice?.kind === "read-failed" };
+  return { active, board, list, canAddStarters, listFailed, detailFailed, phase, reload, write, beginEditor, forget,
+    notice: refreshFailed ? { kind: "refresh-failed" as const, text: "Could not refresh saved reports. Retry the read." } : notice,
+    uncertain: notice?.kind === "uncertain", blocked: !!phase || refreshFailed || notice?.kind === "uncertain" || notice?.kind === "read-failed" };
 }
 
 export type ReportIntent = { launcher: HTMLElement; selected?: string } & (

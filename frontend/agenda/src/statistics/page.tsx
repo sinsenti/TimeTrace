@@ -5,6 +5,7 @@ import { pageHref, previewLinks, previewRoutes } from "../preview-routes";
 import { localDay, parseLocalDay } from "../local-day";
 import { dashboardPreference, getContext, type Widget } from "./data";
 import { BoardNameEditor, useReportManagement, type ReportIntent } from "./report-management";
+import type { Board } from "./report-api";
 import { ReportDialog } from "./report-dialog";
 import { WidgetEditor } from "./widget-editor";
 import { DashboardWidgets, widgetTitle } from "./widgets";
@@ -15,7 +16,9 @@ const route = previewRoutes.statistics;
 export default function StatisticsPage() {
   const [address, setAddress] = useState(() => location.search);
   const [remembered, setRemembered] = useState(() => localStorage.getItem(dashboardPreference));
-  const [context, setContext] = useState(getContext);
+  const [settingsContext, setSettingsContext] = useState(getContext);
+  const [heldContext, setHeldContext] = useState<{ board: Board; value: typeof settingsContext }>();
+  const [refreshed, setRefreshed] = useState<{ id: string; version: number }>();
   const [intent, setIntent] = useState<ReportIntent>();
   const [dirty, setDirty] = useState(false);
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 767px)").matches);
@@ -34,6 +37,26 @@ export default function StatisticsPage() {
 
   const manager = useReportManagement({ requested, remembered, adopt }, closeEditor);
   const { active, board, list, canAddStarters, listFailed, detailFailed, notice, phase, reload, write, blocked, uncertain, forget } = manager;
+  // Old cards stay readable during a refresh (or its failure), under their old context.
+  const context = heldContext && heldContext.board === board ? heldContext.value : settingsContext;
+  const refreshVersion = refreshed && refreshed.id === board?.id ? refreshed.version : 0;
+
+  function refreshCanvas() {
+    void reload({
+      begin: () => { if (board) setHeldContext({ board, value: context }); },
+      accept: id => {
+        syncContext();
+        setHeldContext(undefined);
+        if (id) setRefreshed(previous => ({ id, version: (previous?.version ?? 0) + 1 }));
+      },
+    });
+  }
+  function syncContext() {
+    setSettingsContext(previous => {
+      const next = getContext();
+      return previous.first_day_of_week === next.first_day_of_week && previous.timezone === next.timezone ? previous : next;
+    });
+  }
 
   useEffect(() => {
     const onPop = () => {
@@ -41,17 +64,13 @@ export default function StatisticsPage() {
       if (id) forget(id);
       setAddress(location.search);
     };
-    const sync = () => setContext(previous => {
-      const next = getContext();
-      return previous.first_day_of_week === next.first_day_of_week && previous.timezone === next.timezone ? previous : next;
-    });
     window.addEventListener("popstate", onPop);
-    window.addEventListener("storage", sync);
-    window.addEventListener("pageshow", sync);
+    window.addEventListener("storage", syncContext);
+    window.addEventListener("pageshow", syncContext);
     return () => {
       window.removeEventListener("popstate", onPop);
-      window.removeEventListener("storage", sync);
-      window.removeEventListener("pageshow", sync);
+      window.removeEventListener("storage", syncContext);
+      window.removeEventListener("pageshow", syncContext);
     };
   }, [forget]);
   useEffect(() => {
@@ -115,10 +134,11 @@ export default function StatisticsPage() {
     [order[activePosition], order[target]] = [order[target], order[activePosition]];
     void write({ kind: "reorder-boards", order });
   }
+  const needsRead = notice && ["rejected", "uncertain", "read-failed", "refresh-failed"].includes(notice.kind);
   const feedback = <>
     {phase && <p role="status">{phase === "saving" ? "Saving report change…" : "Reading saved reports…"}</p>}
-    {notice && <p role={["rejected", "uncertain", "read-failed"].includes(notice.kind) ? "alert" : "status"}>{notice.text}
-      {["rejected", "uncertain", "read-failed"].includes(notice.kind) && <> <button type="button" disabled={!!phase} onClick={() => void reload()}>Refresh saved reports</button></>}</p>}
+    {notice && <p role={needsRead ? "alert" : "status"}>{notice.text}
+      {needsRead && <> <button type="button" disabled={!!phase} onClick={notice.kind === "refresh-failed" ? refreshCanvas : () => void reload()}>Refresh saved reports</button></>}</p>}
   </>;
   const changedSelection = intent && intent.selected !== active?.id;
   const editorStatus = <>{feedback}{changedSelection && <p role="alert">Dashboard selection changed. Return to the original selection or cancel; this draft has not been retargeted.</p>}</>;
@@ -138,7 +158,7 @@ export default function StatisticsPage() {
       {board.is_seeded && <button type="button" disabled={blocked} onClick={start("reset-board")}>Reset Overview</button>}
       <button type="button" className="statistics-danger" aria-label="Delete dashboard" disabled={blocked} onClick={start("remove-board")}>Delete</button>
     </>}
-    {active && <button type="button" className="statistics-primary" disabled={busy} onClick={() => { setContext(getContext()); void reload(); }}>Refresh</button>}
+    {active && <button type="button" className="statistics-primary" disabled={busy} onClick={refreshCanvas}>Refresh</button>}
     {mobile && <button type="button" id="statistics-new-dashboard" aria-label="New dashboard" disabled={blocked} onClick={start("create-board")}>+ Dashboard</button>}
   </>;
   return <>
@@ -192,7 +212,7 @@ export default function StatisticsPage() {
       {active && <section aria-labelledby="statistics-dashboard-title">
         <p className="statistics-note statistics-canvas-context">Requested timezone: {context.timezone}. Week starts {context.first_day_of_week === 0 ? "Sunday" : "Monday"}. Session buckets use the local start day.</p>
         {!board && (detailFailed === active.id ? <p role="alert">Could not load this dashboard. <button disabled={busy} onClick={() => void reload()}>Retry dashboard</button></p> : <p role="status">Loading dashboard…</p>)}
-        {board && <DashboardWidgets key={`${board.id}:${JSON.stringify(context)}`} widgets={board.widgets ?? []} context={context} day={dayParam}
+        {board && <DashboardWidgets key={`${board.id}:${JSON.stringify(context)}`} widgets={board.widgets ?? []} context={context} refreshVersion={refreshVersion} day={dayParam}
           inspection={requested && board.id === requested ? inspection : inspection && { widget: null, target: null }}
           controls={(widget, i, count) => <>
             <button type="button" aria-disabled={blocked || i === 0} aria-label={`Move ${widgetTitle(widget)} earlier`} onClick={() => move(widget, -1)}>Move earlier</button>
