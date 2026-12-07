@@ -59,6 +59,9 @@ event. The starter `today` elapsed tile is intentionally zero: no work is invent
 future day. Compare recent and earlier work on the Overview and inspect estimates, habit logs and
 varied day ratings in the other starters.
 
+For read-only measurements of built-page usability with this fixture, use the
+[ten-page readiness benchmark](../preview-readiness-benchmark.md).
+
 ## Full Preview: build the reviewed Git artifact locally (#138/#156)
 
 From the reviewed checkout, stage an immutable commit in a new private directory. The full staging
