@@ -28,7 +28,12 @@ async function checked<T>(request: Promise<{ response: Response; data?: T; error
   const { response, data, error } = await request;
   if (!response.ok) throw new Rejected(response.status, error);
   if (expectedStatus !== undefined && response.status !== expectedStatus) throw new Error("Unrecognized response status");
-  const workspaceRevision = hostedTaskManagement ? response.headers.get("ETag") ?? undefined : undefined;
+  const etag = hostedTaskManagement ? response.headers.get("ETag") : null;
+  // Preview compression can prefix the same app-owned SHA-256 revision with W/.
+  // Canonicalize only that format; the server still requires the exact strong token for writes.
+  const workspaceRevision = etag?.startsWith("W/")
+    ? /^W\/("[a-f0-9]{64}")$/.exec(etag)?.[1]
+    : etag ?? undefined;
   if (hostedTaskManagement && !workspaceRevision) throw new Error("Response missing a saved workspace revision");
   return (hostedTaskManagement ? Object.assign(data ?? {}, { workspaceRevision }) : data) as T & WorkspaceRevision;
 }
