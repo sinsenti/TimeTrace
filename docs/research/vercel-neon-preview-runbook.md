@@ -1,13 +1,23 @@
 # Protected synthetic Vercel + Neon Preview (#73, #138)
 
-Two separate targets: the existing API-only Preview/database pair is a fallback, and the proposed
-Git-connected `dev` full Preview uses a new synthetic database and runtime role. Neither is
-Production. Vercel Authentication, not the app configuration, authenticates the owner.
+**Current status:** The full Git-connected `dev` Preview runs in Frankfurt against its own
+synthetic-only Neon database and restricted runtime role. Vercel Authentication on all deployments,
+not the app configuration, authenticates the owner. The former API-only Vercel and Neon projects
+were deleted at the owner's request. They are **not a fallback**. Use only a compatible, known-good
+full Preview artifact for Preview rollback, with the matched synthetic database and signing secret;
+verify it remains eligible for trusted Git metadata checks.
+
+`main` and the protected, credential-free Production placeholder are unchanged. The full Git
+entrypoint still refuses Production, and the existing import operator is synthetic/loopback-only.
+[Production and personal-data cutover preparation](https://github.com/sinsenti/TimeTrace/issues/197)
+uses fake data first and does not authorize either Production release or personal-data transfer.
+[Private Preview qualification](https://github.com/sinsenti/TimeTrace/issues/157) records the current
+revision and remaining live checks; do not infer those checks from historical receipts below.
 
 ## API-only fallback: build and fail closed
 
-This target serves unlinked Start/Stop, operation and recorded-work reads, and a bounded report.
-It does not serve React. Keep the existing deployment and database matched and unchanged.
+**Retired procedure, retained for historical evidence only. Do not re-create or deploy this target.**
+It served unlinked Start/Stop, operation and recorded-work reads, and a bounded report, not React.
 
 From the hosting branch, stage a committed revision in a new directory. This uses a Git archive allowlist rather than uploading a working tree. No local SQLite state, keys, `.env`, React build, or local migration chain belong in the Vercel build. Start/Stop and the operation receipt share one PostgreSQL transaction.
 
@@ -18,6 +28,8 @@ From the hosting branch, stage a committed revision in a new directory. This use
 Python 3.14 is required. When running `vercel build` locally, put the Python 3.14 executable directory on `PATH` first (e.g. `export PATH="$(dirname "$(uv python find 3.14)"):$PATH"`). The runtime build must report Python 3.14 rather than defaulting to 3.12. Preview builds do not need a database or any secret. Without approved Preview settings the deployed app has only `GET /health`, which returns 503; there are no data routes. Production and other environments stay disabled even if credentials are present. The enabled preview verifies its schema on its first request, without migrating or starting the SQLite daemon. Enable **Automatically expose System Environment Variables**; the entrypoint requires `VERCEL=1`, `VERCEL_ENV=preview`, `VERCEL_TARGET_ENV=preview`, and the generated `VERCEL_URL`. For browser POSTs use the exact generated deployment URL, not a branch alias; cross-origin and non-JSON writes are rejected.
 
 ## Operator checkpoints
+
+**Historical API-only pilot.** For the full Preview use the later full-Preview checkpoints instead.
 
 1. **Create and verify the gate before credentials.** Use a dedicated standalone project on an owner-only Hobby team. In **Settings → Deployment Protection**, enable **Vercel Authentication → All Deployments**. Check allowed members, external grants, protection exceptions, share links and automation bypass. Do not configure any of those bypasses. If the setting is unavailable or an unrelated account can enter, stop. The [provider docs](https://vercel.com/docs/deployment-protection#all-deployments) list the feature on all plans. Standard Protection is not equivalent.
 2. **Deploy a gate-only placeholder.** Link only the staging directory to the verified standalone project (CLI login is interactive; never paste credentials into chat). Do not set `TIMETRACE_PREVIEW_ENABLED` or any database URL. Vercel requires the first deployment of a new project to be Production; use the protected, credential-free placeholder there and do not deploy Production again for the synthetic pilot. Check the exact generated and any aliased URLs: a signed-out request and an unrelated account should be blocked by Vercel on `/health`, `/timers` and `/analytics/query`; the owner should see the app's 503 on `/health` and 404 for timer routes. Do not use a Vercel CLI authentication bypass to test the signed-out case. Recheck access after the data-enabled deployment; verify protection on all accessible URLs.
@@ -112,8 +124,8 @@ and also checks genuine 404 and revision mismatch behavior.
 
 ### Later operator checkpoints (#157; separate authorization)
 
-1. **Keep the fallback pair and inert Production unchanged.** Do not reuse the API-only project
-   credential, database, signing material or deploy URL for full Preview. Use a separate owner-only
+1. **Keep a compatible full Preview rollback artifact and inert Production unchanged.** The
+   retired API-only project/database is not a fallback. Use a separate owner-only
    protected project; before putting any data or credentials in it, verify **Vercel Authentication →
    All Deployments**, system variables enabled, fork protection on, and no bypass, exceptions,
    share links, external approvals or extra members. If configured with Git, keep new deployments
@@ -159,5 +171,6 @@ and also checks genuine 404 and revision mismatch behavior.
    supported workflows, excluded routes, signed correction, exact Stop receipt/readback after
    a cold process/Neon idle, and timing/quota observability. Local status checks do not prove these
    gates. If protection/privacy fails, disable the full enable flag, revoke the new restricted
-   role and remove the affected full deployment. Leave the existing API-only pair unchanged.
-   Owner acceptance, Production and personal-data import are separate decisions.
+   role and remove the affected full deployment. Retain the compatible known-good full Preview
+   rollback target if it is still protected. Owner acceptance, Production and personal-data import
+   are separate decisions.
