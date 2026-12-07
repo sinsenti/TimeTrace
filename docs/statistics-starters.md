@@ -68,3 +68,31 @@ TIMETRACE_STARTERS_BROWSER=1 uv run --extra hosted --with playwright python -P -
   tests/test_dashboard_starters.py tests/test_statistics_starters_164_browser.py \
   tests/test_hosted_rehearsal_155.py tests/test_preview_seed.py
 ```
+
+### Roster widget-count verification (#195)
+
+`GET /api/dashboards` keeps the same position/creation order and starter header. It now groups
+saved widget rows by dashboard ID and left-joins the counts into the existing roster SELECT
+(`COALESCE` supplies zero). It does not load widget specs or change the list → exact detail →
+report sequence. Starter checks and writes remain separate from the roster query.
+
+Local A/B against `6d203335`: same migrated synthetic fixture per backend, exercised via FastAPI
+TestClient, with PostgreSQL 17 in a disposable loopback container and a Preview reader without
+board/starter write grants. After provisioning and warming, alternate the baseline and aggregate
+roster implementations (four warm-ups, 30 measured GETs per arm and size). Compare complete response
+bodies/headers and capture SQL separately from timing. No timing threshold is used by the tests.
+
+| Backend | Boards | SELECTs A → B | GET median A → B (ms) | Middle 50% A → B (ms) |
+| --- | ---: | ---: | ---: | --- |
+| SQLite daemon | 4 | 7 → 3 | 5.02 → 4.42 | 4.41–5.59 → 3.91–4.98 |
+| SQLite daemon | 36 | 39 → 3 | 11.33 → 4.85 | 10.49–12.46 → 4.37–5.26 |
+| PostgreSQL Preview | 4 | 6 → 2 | 15.64 → 14.95 | 15.06–19.35 → 13.85–17.25 |
+| PostgreSQL Preview | 36 | 38 → 2 | 30.22 → 14.84 | 28.90–32.93 → 14.44–16.00 |
+
+A issued one `COUNT(*) WHERE dashboard_id = …` SELECT per board; B uses one ordered roster
+SELECT including the grouped count. The other SELECTs are unchanged starter checks, including
+the daemon's extra lazy-install check. The new API test reproduces the statement growth on A
+and checks zero/one/many counts, order (including a position tie), and a count after deleting a
+widget on B. The larger fixture demonstrates why the small change is worth keeping; the four-board
+measurements overlap and cannot establish a meaningful user-visible improvement. These timings
+exclude browser readiness, cold starts, and Vercel/Neon latency.

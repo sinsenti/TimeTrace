@@ -129,6 +129,7 @@ def test_fresh_canvas_edits_reorders_deletes_last_and_restores(canvas):
     actions.wait_for()
     assert title.inner_text() == "Overview"
     assert board_tabs.get_by_role("link").all_text_contents() == NAMES
+    original_overview = board_tabs.get_by_role("link", name="Overview", exact=True).get_attribute("href")
     page.get_by_label("More actions for Elapsed recorded time today", exact=True).click()
     page.get_by_role("button", name="Edit Elapsed recorded time today", exact=True).click()
     page.get_by_label("Title", exact=True).fill("Coastal minutes today")
@@ -177,6 +178,14 @@ def test_fresh_canvas_edits_reorders_deletes_last_and_restores(canvas):
     page.get_by_role("heading", name="Overview", exact=True).wait_for()
     assert board_tabs.get_by_role("link").all_text_contents() == NAMES
     assert page.get_by_role("button", name="Add starter dashboards", exact=True).count() == 0
+    page.wait_for_load_state("networkidle")
+    reads = []
+    page.on("request", lambda req: reads.append(urlsplit(req.url).path))
+    page.goto(origin + original_overview)
+    page.get_by_text("That saved dashboard is no longer available.", exact=False).wait_for()
+    page.wait_for_load_state("networkidle")
+    assert page.url == origin + original_overview
+    assert [path for path in reads if path.startswith(("/api/dashboards", "/analytics/query"))] == ["/api/dashboards"]
 
 
 @pytest.mark.parametrize("built_workspace", [("sqlite", False), ("postgres", False)], indirect=True)
@@ -187,7 +196,10 @@ def test_explicit_refresh_reads_each_saved_report_once(canvas):
 
     settled = page.locator('.statistics-grid article[aria-busy="false"]')
     expect(settled).to_have_count(7)
-    report_posts, responses, held, metadata, non_reads = [], [], [], [], []
+    overview = page.get_by_role("navigation", name="Saved dashboards").get_by_role("link", name="Overview", exact=True)
+    page.goto(origin + overview.get_attribute("href"))
+    expect(settled).to_have_count(7)
+    report_posts, responses, held_roster, held_detail, metadata, non_reads = [], [], [], [], [], []
 
     def observe(request):
         if (request.method, request.url) == ("POST", report_url):
@@ -205,29 +217,43 @@ def test_explicit_refresh_reads_each_saved_report_once(canvas):
     assert len(report_posts) == len(initial) == 7
     report_posts.clear()
     responses.clear()
-    page.route(origin + "/api/dashboards/*", lambda route: held.append((route, route.fetch())))
-    page.on("request", lambda req: metadata.append(req.url) if req.url.startswith(origin + "/api/dashboards") else None)
+    roster_url = origin + "/api/dashboards"
+    page.route(roster_url, lambda route: held_roster.append((route, route.fetch())))
+    page.route(roster_url + "/*", lambda route: held_detail.append((route, route.fetch())))
+    page.on("request", lambda req: metadata.append(req.url) if req.url.startswith(roster_url) else None)
     click = page.get_by_role("button", name="Refresh", exact=True)
     click.click()
     expect(page.get_by_text("Reading saved reports…", exact=True)).to_be_visible()
     expect(click).to_be_disabled()
     click.evaluate("element => element.click()")
-    # Inject a metadata delay at the HTTP boundary to expose a speculative wave,
-    # even with a fast local DB. The assertions are on requests, not elapsed time.
-    page.wait_for_timeout(700)
-    assert len(held) == 1
-    early = len(report_posts)
-    route, detail = held.pop()
-    assert detail.ok
-    route.fulfill(response=detail)
+    # Hold the real roster before detail resolution, then hold detail before reports.
+    # Assert request order, not elapsed time.
+    page.wait_for_timeout(300)
+    assert len(held_roster) == 1
+    assert metadata == [roster_url]
+    assert report_posts == []
+    route, roster = held_roster.pop()
+    assert roster.ok
+    exact_url = roster_url + "/" + roster.json()[0]["id"]
+    assert page.url.endswith("dashboard=" + roster.json()[0]["id"])
+    with page.expect_response(exact_url) as received:
+        route.fulfill(response=roster)
+        # The real exact response is held by the second intercept until the assertions finish.
+        page.wait_for_timeout(400)
+        assert len(held_detail) == 1
+        assert metadata == [roster_url, exact_url]
+        assert report_posts == []
+        route, detail = held_detail.pop()
+        assert detail.ok
+        route.fulfill(response=detail)
+    assert received.value.ok
     expect(click).to_be_enabled()
     expect(settled).to_have_count(7)
     page.wait_for_load_state("networkidle")
     assert len(report_posts) == 7
-    assert early == 0
     assert Counter(report_posts) == initial
     assert responses == [200] * 7
-    assert metadata == [origin + "/api/dashboards", route.request.url]
+    assert metadata == [roster_url, exact_url]
     assert non_reads == []
 
 

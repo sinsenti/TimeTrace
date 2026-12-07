@@ -151,9 +151,22 @@ class DashboardService:
         return self._read_dashboards()
 
     def _read_dashboards(self) -> tuple[list[DashboardRead], bool]:
-        dashboards = self.db.exec(select(Dashboard).order_by(Dashboard.position, Dashboard.created_at)).all()
+        # Count saved rows once in the roster SELECT. Keep empty dashboards and the
+        # existing order: the first row can determine the initial selection.
+        widget_counts = (
+            select(DashboardWidget.dashboard_id, func.count().label("widget_count"))
+            .group_by(DashboardWidget.dashboard_id)
+            .subquery()
+        )
+        dashboards = self.db.exec(
+            select(Dashboard, func.coalesce(widget_counts.c.widget_count, 0))
+            .outerjoin(widget_counts, widget_counts.c.dashboard_id == Dashboard.id)
+            .order_by(Dashboard.position, Dashboard.created_at)
+        ).all()
         state = self.db.get(DashboardStarterState, 1)
-        return [self._to_read(d) for d in dashboards], bool(state and not state.installed)
+        return [self._to_read(dashboard, widget_count=count) for dashboard, count in dashboards], bool(
+            state and not state.installed
+        )
 
     def reorder_dashboards(self, ids: list[str]) -> list[DashboardRead]:
         self._lock_writer()
@@ -439,14 +452,14 @@ class DashboardService:
             select(func.count()).select_from(DashboardWidget).where(DashboardWidget.dashboard_id == dashboard_id)
         ).one()
 
-    def _to_read(self, dashboard: Dashboard) -> DashboardRead:
+    def _to_read(self, dashboard: Dashboard, *, widget_count: int | None = None) -> DashboardRead:
         return DashboardRead(
             id=dashboard.id,
             name=dashboard.name,
             slug=dashboard.slug,
             is_seeded=dashboard.is_seeded,
             position=dashboard.position,
-            widget_count=self._widget_count(dashboard.id),
+            widget_count=self._widget_count(dashboard.id) if widget_count is None else widget_count,
             created_at=dashboard.created_at,
             updated_at=dashboard.updated_at,
         )
