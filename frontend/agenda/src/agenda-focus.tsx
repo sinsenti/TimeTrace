@@ -15,7 +15,7 @@ type FocusController = {
 };
 
 declare const api: unknown; // Shared notification and delivery API adapter (not a timer writer).
-declare function createFocusController(options: { control: TimerController; api: unknown }): FocusController;
+declare function createFocusController(options: { control: TimerController; api: unknown; inAppOnly: boolean }): FocusController;
 
 function label(timer: ActiveTimer) {
   return timer.task_title || (timer.task_id ? `Task unavailable · ${timer.task_id.slice(-8)}` : "Unassigned timer");
@@ -26,7 +26,7 @@ declare function timerFocusNoticeTitle(kind: string): string;
 
 export function AgendaFocus() {
   const { control, state, quick } = useTimerWorkspace();
-  const [focus] = useState(() => createFocusController({ control, api }));
+  const [focus] = useState(() => createFocusController({ control, api, inAppOnly: hostedWorkspace }));
   const [read, setRead] = useState(focus.snapshot);
   const [error, setError] = useState("");
   const [dismissing, setDismissing] = useState<string>();
