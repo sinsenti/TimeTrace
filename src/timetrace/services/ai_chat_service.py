@@ -810,11 +810,11 @@ class AIChatService:
         settings = AISettingsService(self.db).get_settings()
         try:
             scheduling_days = json.loads(settings.scheduling_days_json or "[]")
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             scheduling_days = []
         try:
             preferred_tags = json.loads(settings.preferred_tags_json or "[]")
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             preferred_tags = []
         scheduling_days_text = ", ".join(str(item) for item in scheduling_days) or "all days"
         preferred_tags_text = ", ".join(str(item) for item in preferred_tags) or "none"
