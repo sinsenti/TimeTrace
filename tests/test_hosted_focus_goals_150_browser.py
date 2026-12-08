@@ -82,10 +82,30 @@ def test_built_goals_cap_focus_actions_reload_restart(focus_runtime_url, pg_engi
         # Cross a focus boundary through the public HTTP seam using the system clock boundary.
         # The browser stays open; no background evaluator or automatic pause is promised.
         page.get_by_role("button", name="Take break", exact=True).wait_for(timeout=75000)
-        page.get_by_role("button", name="Dismiss notice", exact=True).click()
-        assert all(
-            notice["acknowledged"] for notice in page.request.get(origin + "/timer-notifications").json()["notices"]
+        notices_url = origin + "/timer-notifications"
+        notices = page.request.get(notices_url)
+        assert notices.ok
+        (due,) = (
+            notice
+            for notice in notices.json()["notices"]
+            if notice["timer_id"] == started["id"]
+            and notice["kind"] == "work_due"
+            and notice["status"] != "cancelled"
+            and not notice["acknowledged"]
         )
+        ack_url = f"{notices_url}/{due['id']}/ack"
+        # The click dispatches an asynchronous write; the separate API client must wait for its receipt.
+        with page.expect_response(
+            lambda response: response.url == ack_url and response.request.method == "POST"
+        ) as ack:
+            page.get_by_role("button", name="Dismiss notice", exact=True).click()
+        assert ack.value.ok
+        receipt = ack.value.json()
+        assert (receipt["id"], receipt["acknowledged"]) == (due["id"], True)
+        saved = page.request.get(notices_url)
+        assert saved.ok
+        (acknowledged,) = (notice for notice in saved.json()["notices"] if notice["id"] == due["id"])
+        assert acknowledged["acknowledged"] is True
         page.get_by_role("button", name="Take break", exact=True).click()
         expect(page.get_by_role("button", name="Resume work", exact=True)).to_be_visible()
         timer = page.request.get(origin + f"/timers/{started['id']}").json()
