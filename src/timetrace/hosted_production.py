@@ -76,7 +76,11 @@ def create_production_app(assets: Path) -> FastAPI:
     ):
         return _unavailable()
     app = create_hosted_app(
-        with_verified_tls(url), preview_origin=f"https://{host}", workspace_ui=True, workspace_assets=assets
+        with_verified_tls(url),
+        preview_origin=f"https://{host}",
+        workspace_ui=True,
+        workspace_assets=assets,
+        require_imported_workspace=True,
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[host], www_redirect=False)
     return app

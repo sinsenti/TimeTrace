@@ -102,7 +102,7 @@ def schema_tables(connection) -> set[str]:
     return set(inspect(connection).get_table_names(schema=schema))
 
 
-def require_hosted_schema(engine, *, require_starters: bool = False) -> None:
+def require_hosted_schema(engine, *, require_starters: bool = False, require_workspace_state: bool = False) -> None:
     try:
         with engine.connect() as conn:
             if HOSTED_TABLES <= schema_tables(conn):
@@ -111,11 +111,12 @@ def require_hosted_schema(engine, *, require_starters: bool = False) -> None:
                     with Session(conn) as session:
                         PostgresTimerStore(session).read()
                     # The installation decision survives even when every dashboard is deleted.
-                    if (
-                        require_starters
-                        and conn.scalar(text("SELECT installed FROM dashboard_starter_state WHERE id = 1")) is not True
-                    ):
-                        raise RuntimeError("Run the synthetic full Preview seeder before enabling the workspace.")
+                    if require_starters or require_workspace_state:
+                        installed = conn.scalar(text("SELECT installed FROM dashboard_starter_state WHERE id = 1"))
+                        if require_starters and installed is not True:
+                            raise RuntimeError("Run the synthetic full Preview seeder before enabling the workspace.")
+                        if require_workspace_state and installed is None:
+                            raise RuntimeError("Verify the imported workspace before enabling the Production app.")
                     return
     except SQLAlchemyError, ConflictError:
         pass

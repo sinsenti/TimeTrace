@@ -1,7 +1,9 @@
-"""Synthetic-only, offline operator rehearsal. Never imported by hosted request handlers.
+"""Offline synthetic rehearsal entrypoints and shared archive/transaction primitives.
 
-Callers stop every source/target writer before capture or installation. This module
-never reconciles file intents, migrates/stamps a source, or selects an ambient URL.
+The public rehearsal entrypoints are synthetic-only. The Production operator can
+use the shared primitives only after its separate identity and provenance checks.
+Hosted request handlers must never import this module. Callers stop every writer;
+nothing here reconciles file intents, stamps a source, or selects an ambient URL.
 """
 
 import hashlib

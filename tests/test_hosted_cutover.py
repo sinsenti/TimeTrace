@@ -51,7 +51,8 @@ def test_production_installer_url_accepts_only_the_pinned_direct_target():
         cutover.production_install_url(_URL.replace(_DIRECT, pooler), pooler)
 
 
-def test_import_old_encrypted_archive_checks_live_identity_and_refuses_overwrite(pg_engine, tmp_path, monkeypatch):
+@pytest.fixture
+def fake_frozen_archive(tmp_path):
     source, timer = sqlite_source(tmp_path, revision="0032_google_calendar_actions")
     files = {"source.db": source.read_bytes(), "active_timer.json": timer.read_bytes()}
     manifest = {"source_revision": "0032_google_calendar_actions", "files": {k: _digest(v) for k, v in files.items()}}
@@ -65,6 +66,13 @@ def test_import_old_encrypted_archive_checks_live_identity_and_refuses_overwrite
             z.writestr(name, value)
         z.writestr("manifest.json", json.dumps(manifest))
     archive.write_bytes(Fernet(key).encrypt(plain.getvalue()))
+    return archive, key_file, source, files["source.db"]
+
+
+def test_import_old_encrypted_archive_checks_live_identity_and_refuses_overwrite(
+    pg_engine, tmp_path, monkeypatch, fake_frozen_archive
+):
+    archive, key_file, source, frozen_bytes = fake_frozen_archive
     main = pg_engine.url.set(query={})
     admin = create_engine(main, isolation_level="AUTOCOMMIT")
     roles = ("owner", "installer", "backup", "runtime")
@@ -106,10 +114,10 @@ def test_import_old_encrypted_archive_checks_live_identity_and_refuses_overwrite
                 run()
             archive.write_bytes(valid)
             result = run()
-            assert result["source_revision"] == manifest["source_revision"]
+            assert result["source_revision"] == "0032_google_calendar_actions"
             assert result["imported"]["taskstatus"]["count"] == 5
             assert "aisettings" in result["archived"]
-            assert source.read_bytes() == files["source.db"]
+            assert source.read_bytes() == frozen_bytes
             with pytest.raises(RuntimeError, match="empty"):
                 run()
             backup = create_engine(setup.set(username="timetrace_production_backup"))

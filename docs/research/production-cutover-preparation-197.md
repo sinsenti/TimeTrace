@@ -25,6 +25,11 @@ runtime, offline installer and SELECT-only backup logins separate. Verify there 
 role memberships and that runtime cannot change the schema revision. Provisioned project/database identity and the role's actual grants require provider-side
 verification; host syntax and configuration checks cannot prove project separation or membership.
 
+Production requires the workspace installation record to exist, not the synthetic Preview's
+starter-dashboard flag to be true. An imported workspace with no dashboards must remain empty and
+usable. The sealed entrypoint test proves fresh migrations alone stay unavailable and a fake
+legacy import becomes ready without seeding starters.
+
 The runtime guard is not authentication. Before wiring a reachable Production build, verify the
 Vercel project applies Authentication to **All Deployments**, permits only the owner, has no
 bypass, and denies access to the stable and immutable URLs for signed-out and unrelated signed-in
