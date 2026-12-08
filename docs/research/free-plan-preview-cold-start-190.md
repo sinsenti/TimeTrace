@@ -1,0 +1,77 @@
+# Free-plan cold starts: health pings versus startup work (#190)
+
+**Recommendation:** Keep Vercel Hobby and Neon Free, retain the private access gate, and measure
+startup work before changing code. Don't add scheduled warming. A health ping can check if the
+service answers now; it cannot promise that the next user gets the same Python process or a warm
+database. This is a technical and operational recommendation, not a claim that external pings are
+categorically prohibited by provider terms.
+
+## What providers support
+
+- Vercel [Cron usage and pricing](https://vercel.com/docs/cron-jobs/usage-and-pricing) limits Hobby
+  schedules to once a day. [Cron behavior](https://vercel.com/docs/cron-jobs) targets Production
+  deployments, not the protected synthetic dev Preview. More frequent third-party HTTP pings do
+  not guarantee process reuse or warm capacity. Vercel [Fluid Compute](https://vercel.com/docs/fluid-compute)
+  can reduce cold-start exposure, but paid Production pre-warming is not a Hobby guarantee.
+- Neon [compute lifecycle](https://neon.com/docs/introduction/compute-lifecycle) documents Free-plan
+  scale-to-zero after about five minutes of inactivity. A Vercel hit that does no query doesn't
+  reset that database idle interval. Deliberate database pings would consume compute allowance and
+  still would not pin the Vercel function. At 0.25 CU, continuously active compute for 30 days is
+  about 180 CU-hours before provider-specific metering, versus the published 100 CU-hours/month
+  Free project allowance in [Neon usage metrics](https://neon.com/docs/introduction/usage-metrics).
+  This is arithmetic, not observed usage; [#198](https://github.com/sinsenti/TimeTrace/issues/198#issuecomment-7532269708)
+  records a separate management snapshot with headroom under normal use.
+- The Preview is protected on all deployments. Vercel [Deployment Protection](https://vercel.com/docs/deployment-protection)
+  and [automation bypass](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation)
+  are distinct. A signed-out uptime monitor that gets redirected did not execute the handler;
+  don't add a public exception or bypass credential to make it work.
+- The supported engineering patterns are to reduce startup/dependency work and to pay for warm
+  capacity where strict cold latency justifies it. See [Cloud Run development tips](https://cloud.google.com/run/docs/tips/general),
+  [Cloud Run minimum instances](https://cloud.google.com/run/docs/configuring/min-instances), and
+  [AWS Lambda provisioned concurrency](https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html).
+  These are examples of what other platforms document, not options available on Vercel Hobby.
+  Distinguish readiness from liveness; see [Cloud Run's probe guidance](https://cloud.google.com/run/docs/configuring/healthchecks).
+
+## TimeTrace's exact hosted health route
+
+Trace [`deploy/vercel/git_app.py`](../../deploy/vercel/git_app.py) →
+[`hosted_preview.py`](../../src/timetrace/hosted_preview.py) → [`hosted.py`](../../src/timetrace/hosted.py)
+from `4d6891fa`, **not** the separate local-daemon health route. The hosted app builds a lazy
+`NullPool` engine, then checks the Postgres schema and provisioning before its first otherwise
+allowed request, including `/health`. The successful check is remembered for that process; warm
+`/health` returns `{"status":"ok"}` without another database check or query. A local ASGI probe
+with only the readiness check replaced by a counter observed `[1, 1, 1]` after three health reads
+in one instance. This is neither a live warming test nor evidence that a provider pins instances.
+A healthy instance can therefore coexist with an idle Neon compute.
+
+## Measured next step
+
+A fresh-process replay of the exact archived and sealed `4d6891fa` Git package on the shared local
+host (one discarded primer, five measured samples, fake deployment settings, no database/network)
+constructed the app in median **3,878 ms**, range **3,627–4,337 ms**. The previously deferred
+LangGraph graph stayed absent; the eager local-only Google router still loaded. A separate
+`-X importtime` diagnostic showed ~3.37 s inclusive for `hosted_preview`, ~1.68 s for the router
+package, ~1.37 s for service exports and ~1.16 s for `ai_chat_service`. These are nested timings,
+not additive, and exclude Vercel and Neon. Do not subtract these from provider logs to assign a
+cloud latency budget.
+
+Two additional in-memory counterfactuals used the unchanged sealed package. Fresh process per arm,
+six alternating pairs per comparison after discarded primers, same interpreter and local-only
+fake inputs. Both variants left the hosted and lazily assembled daemon route counts unchanged;
+this is not full functional or security qualification.
+
+| Counterfactual | Median paired change | Observed paired range |
+| --- | ---: | ---: |
+| Defer local daemon router assembly until explicitly requested, vs existing | −107 ms | −138 to +97 ms |
+| Additionally defer the `AIChatService` package re-export, vs router-only | +121 ms | −556 to +989 ms |
+
+The local Google router and, in the second variant, the chat service really did stay unloaded
+until needed. But less code in the import graph is not proof of a meaningful gain: the router-only
+result is small relative to the cold wait, and the extra change is noisy with no consistent win.
+Do not ship either. Only a subsequent controlled candidate and matched repeated **verified-idle**
+Preview comparison can support a cloud speedup claim. If runtime startup remains the limit, a
+protected static document shell can make first paint earlier; authorizing data and writes must
+still wait for the established readiness, capability and Preferences checks. Do not move those
+checks or split packaging until a controlled experiment justifies the additional complexity.
+
+Primary research and local profile only; no warm traffic scheduled or provider settings changed.
