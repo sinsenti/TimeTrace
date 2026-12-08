@@ -241,7 +241,7 @@ export default function TasksPage() {
     <label>View<select id="tasks-view" value={context.view} onChange={event => chooseView(event.target.value as View)}>
       <Options current={context.view} values={[["kanban", "Kanban"], ["grouped", "Grouped list"], ["outline", "Outline"]]} />
     </select></label>
-    <label className="tasks-toolbar-search"><span className="tasks-sr">Search tasks</span><input type="search" value={context.q} placeholder="Search tasks or tags"
+    <label className="tasks-toolbar-search"><span className="tasks-sr">Search tasks</span><input type="search" value={context.q} placeholder={compact ? "Search tasks" : "Search tasks or tags"}
       onChange={event => navigate({ ...context, q: event.target.value }, "replaceState")} /></label>
     <button className={activeFilter(filter) ? "tasks-filter-active" : undefined} onClick={event => open({ kind: "filter" }, event.currentTarget)}>{activeFilter(filter) ? "Filter · ON" : "Filter"}</button>
   </div>;
@@ -262,8 +262,15 @@ export default function TasksPage() {
     <PreviewNavigation page="tasks" links={previewLinks("tasks", localDay())} />
     <section className="tasks-toolbar" aria-label="Task controls">
       <div className="tasks-toolbar-row">
-        <p className="tasks-toolbar-hint">{hostedTaskWorkspace ? taskManagementAvailable ? "Local PostgreSQL qualification: manage tasks, subtasks, tags and statuses. Deletion of tasks with saved history or unfinished work is unavailable. Manage recurrence in the task editor and edit occurrences in Calendar or Agenda." : "Local PostgreSQL qualification: create tasks and reopen saved values. Task management is unavailable." : "Plan work, then open a task for details."}</p>
+        {!hostedTaskWorkspace && <p className="tasks-toolbar-hint">Plan work, then open a task for details.</p>}
         {compact ? [management, filters] : [filters, management]}
+        {hostedTaskWorkspace && <details className="tasks-toolbar-guide">
+          <summary>{taskManagementAvailable ? "Recurrence & deletion" : "About task editing"}</summary>
+          {taskManagementAvailable ? <>
+            <p>Set up recurrence in the task editor. Edit individual occurrences in Calendar or Agenda.</p>
+            <p>Tasks with saved history or unfinished work can’t be deleted.</p>
+          </> : <p>You can create tasks and view saved details. Editing existing tasks is unavailable.</p>}
+        </details>}
       </div>
       {(warning || prefWarning) && <p role="status">{[warning, prefWarning].filter(Boolean).join(" ")}</p>}
       {notice && <p role="status">{notice}</p>}

@@ -1,13 +1,21 @@
 .tasks-page { padding-block: .85rem; }
-.tasks-toolbar, .tasks-workspace { padding-block: .85rem; }
+.tasks-workspace { padding-block: .85rem; }
 .tasks-toolbar {
-  border-block: 1px solid var(--line);
-  background: var(--bg-header, var(--panel));
+  margin-block-start: .55rem;
+  padding: .6rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--panel);
   font-size: .8125rem;
 }
 .tasks-toolbar-row, .tasks-actions { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
-.tasks-toolbar-row { gap: .55rem 1rem; }
-.tasks-toolbar-hint { margin: 0 auto 0 0; color: var(--muted); }
+.tasks-toolbar-row { gap: .45rem .75rem; align-items: start; }
+.tasks-toolbar-hint { align-self: center; margin: 0 auto 0 0; color: var(--muted); }
+.tasks-toolbar-guide { max-inline-size: 30rem; color: var(--muted); }
+.tasks-toolbar-guide > summary {
+  align-content: center; min-height: 34px; padding-inline: .35rem; border-radius: .45rem; cursor: pointer;
+}
+.tasks-toolbar-guide p { margin: .25rem .35rem .45rem; }
 .tasks-toolbar label { display: flex; align-items: center; gap: .4rem; min-width: 0; }
 .tasks-toolbar input { width: 12rem; max-width: 100%; }
 .tasks-toolbar-manage { border-inline-start: 1px solid var(--line); padding-inline-start: .75rem; }
@@ -233,9 +241,9 @@
     cursor: pointer; color: var(--muted); font-weight: 650;
   }
   .tasks-toolbar-option-buttons { margin-top: .35rem; }
-  .tasks-toolbar-filters .tasks-toolbar-search { flex: 1 1 11rem; }
-  .tasks-toolbar-search input { width: 100%; }
-  .tasks-toolbar :is(button, input, select) { min-height: 44px; }
+  .tasks-toolbar-filters .tasks-toolbar-search { flex: 1 1 7rem; }
+  .tasks-toolbar-search input { width: 100%; min-width: 0; }
+  .tasks-toolbar :is(button, input, select), .tasks-toolbar-guide > summary { min-height: 44px; }
 }
 @media (max-width: 32rem) {
   .task-editor-dialog[open] {

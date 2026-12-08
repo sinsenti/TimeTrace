@@ -32,6 +32,10 @@ search, filter, URL or results. Each heading offers a return to the picker. Grou
 with row actions. Outline keeps separate hierarchy and inspector rails on desktop and stacks them on
 narrow screens. Explicit Move and disclosure buttons do not require a drag or horizontal pan.
 
+All three views share a wrapping **Task controls** card, separate from **Timers**. In the hosted
+workspace, **Recurrence & deletion** explains where to edit a series or an individual occurrence
+and why tasks with saved history or unfinished work cannot be deleted.
+
 ### Compact phone Grouped rows (#134)
 
 Below 50rem, Grouped rows show the task title, resolved status, estimate and due/target date under

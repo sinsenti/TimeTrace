@@ -20,6 +20,71 @@ from test_hosted_task_management import (
 expect = pytest.importorskip("playwright.sync_api").expect
 
 
+@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "phone"])
+def test_task_controls_keep_context_and_expose_hosted_guidance(runtime_url, tmp_path, width):
+    with hosted_task_browser(runtime_url, tmp_path, width=width, has_touch=width == 390) as (page, origin, _):
+        page.goto(origin + "/tasks-preview?view=kanban&q=field")
+        toolbar = page.get_by_role("region", name="Task controls", exact=True)
+        timers = page.locator(".calendar-timer-panel")
+        expect(timers.locator("summary")).to_have_text("Timers")
+        expect(timers).not_to_have_attribute("open", "")
+        expect(toolbar.locator("summary").filter(has_text="Timers")).to_have_count(0)
+        card = toolbar.bounding_box()
+        timer_box = timers.bounding_box()
+        board = page.get_by_role("region", name="Kanban board", exact=True)
+        expect(board).to_be_visible()
+        board_box = board.bounding_box()
+        assert card and timer_box and board_box
+        assert card["x"] == timer_box["x"] == board_box["x"] > 0
+        assert card["width"] == timer_box["width"] == board_box["width"]
+        assert card["y"] > timer_box["y"] + timer_box["height"]
+        assert card["y"] + card["height"] < board_box["y"]
+
+        create = toolbar.get_by_role("button", name="Create task", exact=True)
+        view = toolbar.get_by_role("combobox", name="View", exact=True)
+        search = toolbar.get_by_role("searchbox", name="Search tasks", exact=True)
+        filters = toolbar.get_by_role("button", name="Filter", exact=True)
+        statuses = toolbar.get_by_role("button", name="Statuses Config", exact=True)
+        manage = toolbar.get_by_text("Manage tasks", exact=True)
+        guide = toolbar.get_by_text("Recurrence & deletion", exact=True)
+        sequence = (
+            [create, manage, view, search, filters, guide]
+            if width == 390
+            else [view, search, filters, statuses, create, guide]
+        )
+        sequence[0].focus()
+        for control in sequence[1:]:
+            page.keyboard.press("Tab")
+            expect(control).to_be_focused()
+
+        restriction = toolbar.get_by_text("Tasks with saved history or unfinished work can’t be deleted.")
+        expect(restriction).to_be_hidden()
+        guide.press("Enter")
+        expect(restriction).to_be_visible()
+        expect(toolbar.get_by_text("Edit individual occurrences in Calendar or Agenda.", exact=False)).to_be_visible()
+        expect(timers).not_to_have_attribute("open", "")
+        assert "Local PostgreSQL qualification" not in toolbar.inner_text()
+        guide.press("Space")
+        expect(restriction).to_be_hidden()
+
+        if width == 390:
+            manage.click()
+        statuses.click()
+        expect(page.get_by_role("dialog", name="Task statuses", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Close / discard unsaved edits", exact=True).click()
+        filters.click()
+        page.get_by_label("Title, description or tags").fill("coastal")
+        page.get_by_role("button", name="Apply filter", exact=True).click()
+        expect(toolbar.get_by_role("button", name="Filter · ON", exact=True)).to_be_visible()
+        views = [("grouped", "Grouped task list"), ("outline", "Task hierarchy"), ("kanban", "Kanban board")]
+        for mode, region in views:
+            view.select_option(mode)
+            expect(page.get_by_role("region", name=region, exact=True)).to_be_visible()
+            expect(search).to_have_value("field")
+            expect(toolbar.get_by_role("button", name="Filter · ON", exact=True)).to_be_visible()
+            assert toolbar.evaluate("el => el.scrollWidth <= el.clientWidth")
+
+
 @pytest.mark.parametrize("width", [1440, 390])
 def test_manage_tasks_subtasks_statuses_completion_and_recovery(runtime_url, pg_engine, tmp_path, width):
     with hosted_task_browser(runtime_url, tmp_path, width=width) as (page, origin, restart):
