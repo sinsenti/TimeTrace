@@ -1,5 +1,6 @@
 """Production configuration checks with fictional metadata and no database connections."""
 
+import json
 from pathlib import Path
 from runpy import run_path
 
@@ -119,6 +120,12 @@ def test_production_refuses_incomplete_or_mixed_config(gate, monkeypatch, name, 
     assert response.json() == {"detail": "Production unavailable."}
     assert response.headers["cache-control"] == "no-store"
     assert not calls
+
+
+def test_git_function_exclusions_fit_vercel_project_schema():
+    root = Path(__file__).resolve().parents[1]
+    config = json.loads((root / "vercel.json").read_text())
+    assert len(config["functions"]["deploy/vercel/git_app.py"]["excludeFiles"]) <= 256
 
 
 def test_production_refuses_missing_seal(gate):
