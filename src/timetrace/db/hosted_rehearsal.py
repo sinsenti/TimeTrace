@@ -277,11 +277,6 @@ def import_snapshot(snapshot, url, *, preferences, stopped_synthetic=False):
     Preferences are an explicit supported browser export, never inferred from host defaults.
     Signing/encryption keys are NOT read or imported by this operation.
     """
-    from sqlalchemy import MetaData, create_engine
-
-    from timetrace.core.workspace_preferences import WorkspacePreferences
-    from timetrace.db.hosted import require_hosted_schema
-
     if stopped_synthetic is not True:
         raise RuntimeError("An explicitly stopped synthetic source and target are required.")
     snapshot = Path(snapshot)
@@ -292,13 +287,30 @@ def import_snapshot(snapshot, url, *, preferences, stopped_synthetic=False):
     for name in ("source.db", "active_timer.json"):
         if _digest((snapshot / name).read_bytes()) != manifest["files"][name]:
             raise RuntimeError("Snapshot integrity failure.")
-    preferences = WorkspacePreferences.model_validate(preferences).model_dump()
     state = json.loads((snapshot / "active_timer.json").read_text())
-    source = create_engine("sqlite:///file:" + str((snapshot / "source.db").resolve()) + "?mode=ro&uri=true")
     target = _target(url)
+    try:
+        return _install_sqlite_copy(snapshot / "source.db", revision, state, preferences, target)
+    finally:
+        target.dispose()
+
+
+def _install_sqlite_copy(path, revision, state, preferences, target, *, verify_target=None):
+    """Shared transactional installer; only offline callers may supply a prevalidated target."""
+    from sqlalchemy import MetaData, create_engine
+    from sqlalchemy.engine import URL
+
+    from timetrace.core.workspace_preferences import WorkspacePreferences
+    from timetrace.db.hosted import require_hosted_schema
+
+    preferences = WorkspacePreferences.model_validate(preferences).model_dump()
+    source_url = URL.create("sqlite", database=Path(path).resolve().as_uri(), query={"mode": "ro", "uri": "true"})
+    source = create_engine(source_url)
     try:
         require_hosted_schema(target)
         with source.connect() as local, target.begin() as remote:
+            if verify_target is not None:
+                verify_target(remote)
             if local.exec_driver_sql("SELECT version_num FROM alembic_version").all() != [(revision,)]:
                 raise RuntimeError("Snapshot revision mismatch.")
             local_metadata = MetaData()
@@ -332,7 +344,6 @@ def import_snapshot(snapshot, url, *, preferences, stopped_synthetic=False):
             return {"imported": {name: _inventory(batch) for name, batch in rows.items()}, "archived": archived}
     finally:
         source.dispose()
-        target.dispose()
 
 
 def _cipher(key_file):

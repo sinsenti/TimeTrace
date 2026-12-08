@@ -2,7 +2,10 @@
 
 [Decision and readiness tracker](https://github.com/sinsenti/TimeTrace/issues/197). Use a separate
 Frankfurt Neon project for Production. Leave the synthetic `dev` Preview and its credentials
-unchanged. This preparation branch provisions nothing and is not an import or release approval.
+unchanged. The separate Production database is provisioned but empty. Its separate Vercel project
+has a credential-free, inert placeholder behind Authentication on all deployments. Signed-out probes
+on the stable and immutable URLs redirect to sign-in; the owner session sees the placeholder.
+This is not a deployment of the app or proof of unrelated signed-in non-member denial.
 
 ## Production guard (local only)
 
@@ -31,9 +34,12 @@ connecting personal data. Do not select the new factory on current `dev` or in m
   The offline `prepare_sqlite_copy` seam takes authenticated archive bytes and upgrades only a new,
   private SQLite copy to the pinned source revision. It has a fake `0032` fixture, checks SQLite
   integrity before and after the migration, and never opens or changes the live source. It is an
-  operator-only module excluded from the web function. The remaining operator must refuse unresolved
-  timer/receipt state and a nonempty or misidentified destination; never loosen the synthetic loopback
-  rehearsal flags.
+  operator-only module excluded from the web function. `hosted_cutover.import_production_archive`
+  authenticates the archive, pins the explicit direct TLS endpoint and checks the actual SQL session
+  inside the insert/readback transaction. The installer remains separate from the runtime role and
+  refuses unresolved timer/receipt state or a nonempty target. The test drives this operator with a
+  fake archive and real disposable PostgreSQL; the endpoint/TLS guard is tested without cloud access.
+  The existing synthetic loopback rehearsal flags are unchanged.
 - **Data ledger:** verify native records, exact intervals, recurrence anchors/exceptions, linked
   work, Preferences and receipts. Keep unsupported integrations, credentials and Assistant
   records archived; preserve saved SQL definitions without executing them. Protect the full source
@@ -46,5 +52,5 @@ connecting personal data. Do not select the new factory on current `dev` or in m
 See the [existing fake-data rehearsal](hosted-import-rehearsal-155.md) for lower-level evidence.
 The local guard tests use fictional inputs and a stub composition seam only. They are not a cloud
 smoke, a production-shaped import, or a release qualification. Keep any authorized private source
-capture evidence outside this repo. No data uploads, cloud mutations, `main` changes or app release
-are part of this checkpoint.
+capture evidence outside this repo. No personal data uploads, `main` changes or app release are
+part of this checkpoint.
