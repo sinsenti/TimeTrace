@@ -7,7 +7,7 @@
     "deploy/vercel/git_app.py": {
       "maxDuration": 30,
       "includeFiles": "deploy/vercel/workspace-assets/**",
-      "excludeFiles": "{frontend/**,scripts/**,src/timetrace/db/{migrations,hosted_migrations}/**,src/timetrace/interfaces/api/{static,templates}/**,**/hosted_migrate.py,**/hosted_rehearsal.py,**/preview_seed.py,deploy/vercel/*.sql}"
+      "excludeFiles": "{frontend/**,scripts/**,src/timetrace/db/{migrations,hosted_migrations}/**,src/timetrace/interfaces/api/{static,templates}/**,**/hosted_migrate.py,**/hosted_rehearsal.py,**/hosted_cutover_source.py,**/preview_seed.py,deploy/vercel/*.sql}"
     }
   },
   "git": { "deploymentEnabled": { "**": false, "dev": true } }

@@ -27,9 +27,13 @@ connecting personal data. Do not select the new factory on current `dev` or in m
 
 ## Cutover evidence still required
 
-- **Import:** start from a stopped, consistent source copy and explicit browser reporting context.
-  Refuse unresolved timer/receipt state, unsupported versions, or a nonempty or misidentified
-  destination. Ship a separate operator path; never loosen the synthetic loopback rehearsal flags.
+- **Import:** start from a stopped, consistent source archive and explicit browser reporting context.
+  The offline `prepare_sqlite_copy` seam takes authenticated archive bytes and upgrades only a new,
+  private SQLite copy to the pinned source revision. It has a fake `0032` fixture, checks SQLite
+  integrity before and after the migration, and never opens or changes the live source. It is an
+  operator-only module excluded from the web function. The remaining operator must refuse unresolved
+  timer/receipt state and a nonempty or misidentified destination; never loosen the synthetic loopback
+  rehearsal flags.
 - **Data ledger:** verify native records, exact intervals, recurrence anchors/exceptions, linked
   work, Preferences and receipts. Keep unsupported integrations, credentials and Assistant
   records archived; preserve saved SQL definitions without executing them. Protect the full source
@@ -41,5 +45,6 @@ connecting personal data. Do not select the new factory on current `dev` or in m
 
 See the [existing fake-data rehearsal](hosted-import-rehearsal-155.md) for lower-level evidence.
 The local guard tests use fictional inputs and a stub composition seam only. They are not a cloud
-smoke, a production-shaped import, or a release qualification. No personal source access, upload,
-cloud mutations, `main` changes or app release are part of this checkpoint.
+smoke, a production-shaped import, or a release qualification. Keep any authorized private source
+capture evidence outside this repo. No data uploads, cloud mutations, `main` changes or app release
+are part of this checkpoint.
