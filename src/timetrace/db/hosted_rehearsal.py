@@ -364,73 +364,94 @@ def backup_postgres(url, destination, key_file, *, stopped_synthetic=False):
     This is not a cluster/roles dump. Secrets and the complete excluded SQLite archive
     stay separately protected; neither runtime credentials nor signing keys enter this file.
     """
-    from sqlalchemy import text
-
-    from timetrace.db.hosted import HOSTED_REVISION, require_hosted_schema
-
     if stopped_synthetic is not True:
         raise RuntimeError("An explicitly stopped synthetic target is required.")
-    cipher = _cipher(key_file)
     engine = _target(url)
     try:
-        require_hosted_schema(engine)
-        with engine.begin() as conn:
-            conn.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
-            metadata = _tables(conn)
-            rows = {table.name: _rows(conn, table) for table in metadata.sorted_tables}
-        payload = {"format": 1, "synthetic": True, "revision": HOSTED_REVISION, "rows": rows}
-        data = json.dumps(payload, sort_keys=True, default=_encode).encode()
-        _private_write(destination, cipher.encrypt(data))
-        # Verify the actual written bytes, not just the pre-write plaintext.
-        if cipher.decrypt(Path(destination).read_bytes()) != data:
-            raise RuntimeError("Encrypted backup verification failed.")
-        return {name: _inventory(batch) for name, batch in rows.items()}
+        return _backup_native(engine, destination, key_file, identity={"synthetic": True})
     finally:
         engine.dispose()
 
 
-def _open_backup(backup, key_file):
+def _backup_native(engine, destination, key_file, *, identity, verify_target=None):
+    from sqlalchemy import text
+
+    from timetrace.db.hosted import HOSTED_REVISION, require_hosted_schema
+
+    cipher = _cipher(key_file)
+    require_hosted_schema(engine)
+    with engine.begin() as conn:
+        conn.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+        if verify_target is not None:
+            verify_target(conn)
+        metadata = _tables(conn)
+        rows = {table.name: _rows(conn, table) for table in metadata.sorted_tables}
+    if identity.get("production_source"):
+        _gate(rows["hosted_timer_state"][0]["state"], rows["mutation_operation"])
+    payload = {"format": 1, "revision": HOSTED_REVISION, "rows": rows, **identity}
+    data = json.dumps(payload, sort_keys=True, default=_encode).encode()
+    _private_write(destination, cipher.encrypt(data))
+    # Verify the actual written bytes, not just the pre-write plaintext.
+    if cipher.decrypt(Path(destination).read_bytes()) != data:
+        raise RuntimeError("Encrypted backup verification failed.")
+    return {name: _inventory(batch) for name, batch in rows.items()}
+
+
+def _open_native_backup(backup, key_file):
     from timetrace.db.hosted import HOSTED_REVISION
 
     payload = json.loads(_cipher(key_file).decrypt(Path(backup).read_bytes()))
-    if payload.get("format") != 1 or payload.get("synthetic") is not True or payload.get("revision") != HOSTED_REVISION:
+    if payload.get("format") != 1 or payload.get("revision") != HOSTED_REVISION:
+        raise RuntimeError("Backup format/release mismatch; use the exact qualified artifact.")
+    return payload
+
+
+def _open_backup(backup, key_file):
+    payload = _open_native_backup(backup, key_file)
+    if payload.get("synthetic") is not True or "production_source" in payload:
         raise RuntimeError("Backup format/release mismatch; use the exact qualified artifact.")
     return payload["rows"]
 
 
 def restore_postgres(backup, url, key_file, *, stopped_synthetic=False):
     """Restore to a fresh migrated isolated PG target, never overwrite a live authority."""
+    if stopped_synthetic is not True:
+        raise RuntimeError("An explicitly stopped synthetic replacement is required.")
+    rows = _open_backup(backup, key_file)
+    engine = _target(url)
+    try:
+        return _restore_native(engine, rows)
+    finally:
+        engine.dispose()
+
+
+def _restore_native(engine, rows, *, verify_target=None):
     from datetime import date, datetime
 
     from sqlalchemy import Date, DateTime
 
     from timetrace.db.hosted import require_hosted_schema
 
-    if stopped_synthetic is not True:
-        raise RuntimeError("An explicitly stopped synthetic replacement is required.")
-    rows = _open_backup(backup, key_file)
     _gate(rows["hosted_timer_state"][0]["state"], rows["mutation_operation"])
-    engine = _target(url)
-    try:
-        require_hosted_schema(engine)
-        with engine.begin() as conn:
-            metadata = _tables(conn)
-            if set(rows) != set(metadata.tables):
-                raise RuntimeError("Backup table inventory mismatch.")
-            for table in metadata.sorted_tables:
-                for row in rows[table.name]:
-                    if set(row) != set(table.c.keys()):
-                        raise RuntimeError("Backup column inventory mismatch.")
-                    for column in table.c:
-                        value = row[column.name]
-                        if value is not None and isinstance(column.type, DateTime):
-                            row[column.name] = datetime.fromisoformat(value["datetime"])
-                        elif value is not None and isinstance(column.type, Date):
-                            row[column.name] = date.fromisoformat(value["date"])
-            _install(conn, metadata, rows)
-        return {name: _inventory(batch) for name, batch in rows.items()}
-    finally:
-        engine.dispose()
+    require_hosted_schema(engine)
+    with engine.begin() as conn:
+        if verify_target is not None:
+            verify_target(conn)
+        metadata = _tables(conn)
+        if set(rows) != set(metadata.tables):
+            raise RuntimeError("Backup table inventory mismatch.")
+        for table in metadata.sorted_tables:
+            for row in rows[table.name]:
+                if set(row) != set(table.c.keys()):
+                    raise RuntimeError("Backup column inventory mismatch.")
+                for column in table.c:
+                    value = row[column.name]
+                    if value is not None and isinstance(column.type, DateTime):
+                        row[column.name] = datetime.fromisoformat(value["datetime"])
+                    elif value is not None and isinstance(column.type, Date):
+                        row[column.name] = date.fromisoformat(value["date"])
+        _install(conn, metadata, rows)
+    return {name: _inventory(batch) for name, batch in rows.items()}
 
 
 def rollback_accounting(baseline, latest, key_file):
@@ -439,7 +460,10 @@ def rollback_accounting(baseline, latest, key_file):
     Restore latest to a replacement PG authority and verify public readbacks before
     reopening writes. Baseline is for comparison only, not permission to lose changes.
     """
-    before, after = _open_backup(baseline, key_file), _open_backup(latest, key_file)
+    return _compare_native_rows(_open_backup(baseline, key_file), _open_backup(latest, key_file))
+
+
+def _compare_native_rows(before, after):
     result = {}
     for name in sorted(set(before) | set(after)):
 

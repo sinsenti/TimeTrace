@@ -9,8 +9,9 @@ This is not a deployment of the app or proof of unrelated signed-in non-member d
 
 ## Production guard (local only)
 
-`timetrace.hosted_production.create_production_app` is not selected by the Git entrypoint yet.
-It requires both Vercel environment fields to be `production`, GitHub `sinsenti/TimeTrace` on
+The Git entrypoint selects `timetrace.hosted_production.create_production_app` only for the
+Production environment. The placeholder project remains unlinked with builds ignored. The factory
+requires both Vercel environment fields to be `production`, GitHub `sinsenti/TimeTrace` on
 `main` with a full commit SHA, an explicit enable flag, and sealed assets. The configured
 `TIMETRACE_PRODUCTION_HOST` must match Vercel's `VERCEL_PROJECT_PRODUCTION_URL`. Reject other
 HTTP hosts, rather than forwarding them to a protected workspace or treating them as write origins.
@@ -19,7 +20,9 @@ Accept only the exact configured `TIMETRACE_PRODUCTION_POOLER_HOST` with the
 `timetrace_production` database, `timetrace_production_runtime` role and verified TLS through
 `TIMETRACE_PRODUCTION_DATABASE_URL`. Require a stable Production-only correction secret through
 `TIMETRACE_HOSTED_CORRECTION_SECRET`; refuse Preview settings and migration credentials even if
-empty. Provisioned project/database identity and the role's actual grants require provider-side
+empty. [`production-grants.sql`](../../deploy/vercel/production-grants.sql) keeps the workspace
+runtime, offline installer and SELECT-only backup logins separate. Verify there are no inherited
+role memberships and that runtime cannot change the schema revision. Provisioned project/database identity and the role's actual grants require provider-side
 verification; host syntax and configuration checks cannot prove project separation or membership.
 
 The runtime guard is not authentication. Before wiring a reachable Production build, verify the
@@ -46,8 +49,10 @@ connecting personal data. Do not select the new factory on current `dev` or in m
   archive and the separately held encryption/signing material.
 - **Rollback:** preserve the original SQLite file as an archive, not a second writer. After hosted
   writes begin, freeze hosted writes and restore the **latest** verified encrypted PostgreSQL
-  snapshot to a second compatible target; do not reopen stale SQLite. Rehearse this sequence and
-  verify new accepted work, active timers and receipts before any real-data cutover.
+  snapshot to a second compatible target; do not reopen stale SQLite. Production backups encode
+  the authenticated source endpoint and cannot be restored back over it or through a backup role.
+  The local Production-shaped recovery test verifies an exact post-switch saved interval and receipt
+  on a second disposable server. Still verify the live operator grants and app before real cutover.
 
 See the [existing fake-data rehearsal](hosted-import-rehearsal-155.md) for lower-level evidence.
 The local guard tests use fictional inputs and a stub composition seam only. They are not a cloud

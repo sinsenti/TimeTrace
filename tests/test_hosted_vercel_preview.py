@@ -178,6 +178,7 @@ def test_preview_schema_checked_before_first_request_without_lifespan_and_after_
         ("TIMETRACE_FULL_PREVIEW_DATABASE_URL", RUNTIME_URL.replace("-pooler", "")),
         ("TIMETRACE_HOSTED_CORRECTION_SECRET", ""),
         ("TIMETRACE_HOSTED_MIGRATION_URL", ""),
+        ("TIMETRACE_PRODUCTION_DATABASE_URL", ""),
     ],
 )
 def test_git_full_preview_requires_trusted_metadata_and_separate_settings(monkeypatch, assets, key, value):

@@ -81,6 +81,7 @@ def create_full_preview_app(assets: Path) -> FastAPI:
         or os.getenv("TIMETRACE_FULL_PREVIEW_ENABLED") != "1"
         or len(os.getenv("TIMETRACE_HOSTED_CORRECTION_SECRET", "").encode()) < 32
         or "TIMETRACE_HOSTED_MIGRATION_URL" in os.environ
+        or any(name.startswith("TIMETRACE_PRODUCTION_") for name in os.environ)
     ):
         return _disabled_preview()
     url = _runtime_url("TIMETRACE_FULL_PREVIEW_DATABASE_URL", database=FULL_PREVIEW_DATABASE, role=FULL_PREVIEW_ROLE)

@@ -1,4 +1,4 @@
-"""Fail-closed Production composition; the Git deployment does not select it yet.
+"""Fail-closed Production composition for the trusted Git entrypoint.
 
 Vercel Authentication (all deployments) must be verified outside the app. System
 metadata and the canonical host check here are not owner authentication.

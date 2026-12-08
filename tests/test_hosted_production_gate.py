@@ -1,10 +1,19 @@
 """Production configuration checks with fictional metadata and no database connections."""
 
+from datetime import date
+from pathlib import Path
+from runpy import run_path
+from zoneinfo import ZoneInfo
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from test_hosted_vercel_preview import assets as assets
+from test_postgres_spike import pg_engine as pg_engine
 
 import timetrace.hosted_production as production
+from timetrace.db.hosted_migrate import migrate_hosted
+from timetrace.preview_seed import _seed_postgres
 
 _HOST = "timetrace-production-test.vercel.app"
 _POOLER = "ep-synthetic-production-pooler.eu-central-1.aws.neon.tech"
@@ -12,7 +21,7 @@ _URL = f"postgresql://timetrace_production_runtime:synthetic@{_POOLER}/timetrace
 
 
 @pytest.fixture
-def gate(monkeypatch, tmp_path):
+def production_settings(monkeypatch):
     variables = {
         "VERCEL": "1",
         "VERCEL_ENV": "production",
@@ -33,6 +42,10 @@ def gate(monkeypatch, tmp_path):
         monkeypatch.delenv(key, raising=False)
     for key, value in variables.items():
         monkeypatch.setenv(key, value)
+
+
+@pytest.fixture
+def gate(monkeypatch, tmp_path, production_settings):
     monkeypatch.setattr(production, "workspace_assets_ready", lambda assets: assets == tmp_path)
     calls = []
 
@@ -106,3 +119,37 @@ def test_production_refuses_missing_seal(gate):
     assets, calls = gate
     assert TestClient(production.create_production_app(assets / "unsealed")).get("/health").status_code == 503
     assert not calls
+
+
+def test_git_entrypoint_dispatches_only_matching_production_configuration(gate, monkeypatch):
+    _, calls = gate
+    entrypoint = Path(__file__).resolve().parents[1] / "deploy/vercel/git_app.py"
+    monkeypatch.setattr(
+        production, "workspace_assets_ready", lambda assets: assets == entrypoint.with_name("workspace-assets")
+    )
+    app = run_path(str(entrypoint))["app"]
+    assert TestClient(app, base_url=f"https://{_HOST}").get("/health").status_code == 200
+    assert len(calls) == 1
+    monkeypatch.setenv("VERCEL_TARGET_ENV", "preview")
+    app = run_path(str(entrypoint))["app"]
+    assert TestClient(app).get("/health").status_code == 503
+    assert len(calls) == 1
+
+
+@pytest.mark.usefixtures("production_settings")
+def test_production_serves_the_sealed_workspace_and_real_schema_only_on_canonical_host(assets, pg_engine, monkeypatch):
+    from timetrace.db.hosted import hosted_engine
+
+    monkeypatch.setattr("timetrace.hosted.hosted_engine", lambda _url: hosted_engine(pg_engine.url))
+    app = run_path(str(assets.parent / "git_app.py"))["app"]
+    with TestClient(app, base_url=f"https://{_HOST}") as client:
+        assert client.get("/agenda-preview").status_code == 503
+        migrate_hosted(pg_engine.url)
+        _seed_postgres(pg_engine.url, date(2025, 1, 2), ZoneInfo("UTC"))
+        assert client.get("/health").status_code == 200
+        assert client.get("/agenda-preview").status_code == 200
+        assert client.get("/static/react-agenda/assets/lazy.js").status_code == 200
+        assert client.get("/api/workspace/preferences").status_code == 200
+        assert client.post("/timers", json={}, headers={"origin": "https://different.vercel.app"}).status_code == 403
+    with TestClient(app, base_url="https://immutable-deploy.vercel.app") as client:
+        assert client.get("/agenda-preview").status_code == 400
