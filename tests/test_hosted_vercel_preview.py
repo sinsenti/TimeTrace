@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 import shutil
 import subprocess
 import sys
@@ -204,8 +205,49 @@ def test_git_full_preview_refuses_incomplete_artifact(assets, missing):
 
 
 @pytest.mark.usefixtures("full_preview_settings")
+def test_preview_startup_timing_is_opt_in_and_does_not_repeat_warm_checks(monkeypatch, assets, capsys):
+    attempts = []
+
+    def check(_engine, *, require_starters, on_connect=None):
+        attempts.append(require_starters)
+        if on_connect is not None:
+            on_connect(3_500_000)
+        if len(attempts) == 1:
+            raise RuntimeError("Private failure detail must never enter timing logs.")
+
+    monkeypatch.setattr("timetrace.hosted.require_hosted_schema", check)
+    monkeypatch.setenv("TIMETRACE_PREVIEW_STARTUP_TIMING", "1")
+    entry = assets.parent / "git_app.py"
+    app = run_path(str(entry))["app"]
+    assert attempts == []
+    with TestClient(app, base_url=ORIGIN) as client:
+        assert client.get("/health").status_code == 503
+        assert client.get("/health").status_code == 200
+        assert client.get("/health").status_code == 200
+    assert attempts == [True, True]
+    printed = capsys.readouterr().out
+    events = [
+        json.loads(line.split(" ", 1)[1]) for line in printed.splitlines() if line.startswith("tt-preview-startup ")
+    ]
+    startup, failure, success = events
+    assert set(startup) == {"phase", "entry_to_factory_ms", "factory_ms"} and startup["phase"] == "construct"
+    assert set(success) == {"phase", "ok", "readiness_ms", "connect_ms"} and success["phase"] == "readiness"
+    assert [failure["ok"], success["ok"]] == [False, True]
+    assert [failure["connect_ms"], success["connect_ms"]] == [3.5, 3.5]
+    assert "Private failure detail" not in printed
+
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "main")
+    assert TestClient(run_path(str(entry))["app"]).get("/health").status_code == 503
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_REF", "dev")
+    monkeypatch.delenv("TIMETRACE_PREVIEW_STARTUP_TIMING")
+    with TestClient(run_path(str(entry))["app"], base_url=ORIGIN) as client:
+        assert client.get("/health").status_code == 200
+    assert "tt-preview-startup " not in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("full_preview_settings")
 @pytest.mark.parametrize("schema", ["missing", "wrong revision", "matching"])
-def test_git_artifact_checks_real_schema_before_serving_workspace(pg_engine, assets, monkeypatch, schema):
+def test_git_artifact_checks_real_schema_before_serving_workspace(pg_engine, assets, monkeypatch, schema, capsys):
     if schema != "missing":
         migrate_hosted(pg_engine.url)
         if schema == "wrong revision":
@@ -213,6 +255,7 @@ def test_git_artifact_checks_real_schema_before_serving_workspace(pg_engine, ass
                 conn.exec_driver_sql("UPDATE timetrace_hosted_version SET version_num = 'wrong'")
     if schema == "matching":
         _seed_postgres(pg_engine.url, date(2025, 1, 2), ZoneInfo("UTC"))
+        monkeypatch.setenv("TIMETRACE_PREVIEW_STARTUP_TIMING", "1")
     # Replace only the Neon connection boundary with our real disposable PostgreSQL fixture.
     monkeypatch.setattr("timetrace.hosted.hosted_engine", lambda _url: hosted_engine(pg_engine.url))
     app = run_path(str(assets.parent / "git_app.py"))["app"]
@@ -242,6 +285,13 @@ def test_git_artifact_checks_real_schema_before_serving_workspace(pg_engine, ass
         assert client.get("/static/workspace-manifest.json").status_code == 404
         for path in ("/google-calendar/status", "/api/ai/status", "/analytics/sql", "/docs", "/idle/status"):
             assert client.get(path).status_code == 404
+    records = [
+        json.loads(line.split(" ", 1)[1])
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("tt-preview-startup ")
+    ]
+    assert [row["phase"] for row in records] == ["construct", "readiness"]
+    assert records[1]["ok"] and 0 <= records[1]["connect_ms"] <= records[1]["readiness_ms"]
 
 
 @pytest.mark.usefixtures("full_preview_settings")

@@ -74,4 +74,27 @@ protected static document shell can make first paint earlier; authorizing data a
 still wait for the established readiness, capability and Preferences checks. Do not move those
 checks or split packaging until a controlled experiment justifies the additional complexity.
 
-Primary research and local profile only; no warm traffic scheduled or provider settings changed.
+## Optional cloud timing probe
+
+For an exact qualified Git-connected **dev Preview** diagnostic artifact, scope
+`TIMETRACE_PREVIEW_STARTUP_TIMING=1` to its synthetic Preview environment only. The production
+project and local daemon do not use this flag. No extra server routes or browser requests are
+introduced. Vercel Authentication, the synthetic database restriction, the asset seal and the
+schema prerequisite still apply. Capture only `tt-preview-startup` records and provider's
+invocation timings in a normal signed-in, read-only capture after verified natural idle:
+
+- `construct`: elapsed from Python entry module to the factory (includes imports), and factory
+  elapsed (includes metadata, asset seal, and app creation). There is no clock before entry into
+  Python inside this app; provider initialization may overlap these values.
+- `readiness`: elapsed schema gate, `engine.connect()` elapsed (driver/TLS/dialect initialization
+  can be included), and success flag; a pre-connect failure leaves connection timing null.
+  The connection duration is inside readiness; do not add them. Do not equate any remainder with
+  a Neon-management wake duration or subtract unlike clocks to infer exact platform overhead.
+- These events are server-log-only, contain fixed labels/booleans/durations and no request,
+  database, identity or exception contents, and do not change HTTP responses. The gate logs one
+  success per instance, and a failure may log once per retried attempt; warm requests emit none.
+
+Compare matched cold document → direct follow-up reload pairs and keep warm, verified-idle and
+phone evidence separate. Stop and discard if attribution is ambiguous or an authoritativeness,
+privacy or receipt check regresses. Remove the opt-in flag after the measurement window.
+No warm traffic scheduled or provider settings changed during local verification.

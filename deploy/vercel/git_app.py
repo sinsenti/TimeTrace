@@ -2,6 +2,9 @@
 
 import sys
 from pathlib import Path
+from time import perf_counter_ns
+
+entry_ns = perf_counter_ns()
 
 # Vercel bundles the source tree separately from its locked dependencies. Do not
 # install the project wheel into the function: it also carries operator tooling.
@@ -11,4 +14,4 @@ if source.is_dir():
 
 from timetrace.hosted_preview import create_full_preview_app  # noqa: E402
 
-app = create_full_preview_app(Path(__file__).with_name("workspace-assets"))
+app = create_full_preview_app(Path(__file__).with_name("workspace-assets"), entry_ns=entry_ns)

@@ -3,6 +3,7 @@
 import os
 import re
 from pathlib import Path
+from time import perf_counter_ns
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
@@ -68,8 +69,9 @@ def create_preview_app(*, require_git_branch: bool = False) -> FastAPI:
     return _disabled_preview()
 
 
-def create_full_preview_app(assets: Path) -> FastAPI:
+def create_full_preview_app(assets: Path, *, entry_ns: int | None = None) -> FastAPI:
     """Expose the qualified workspace only in protected Git-connected dev Preview."""
+    factory_ns = perf_counter_ns()
     origin = _vercel_preview_origin()
     if (
         origin is None
@@ -86,4 +88,12 @@ def create_full_preview_app(assets: Path) -> FastAPI:
     url = _runtime_url("TIMETRACE_FULL_PREVIEW_DATABASE_URL", database=FULL_PREVIEW_DATABASE, role=FULL_PREVIEW_ROLE)
     if url is None or not workspace_assets_ready(assets):
         return _disabled_preview()
+    if entry_ns is not None and os.getenv("TIMETRACE_PREVIEW_STARTUP_TIMING") == "1":
+        from timetrace.preview_startup_timing import record_construction
+
+        app = create_hosted_app(
+            url, preview_origin=origin, workspace_ui=True, workspace_assets=assets, preview_startup_timing=True
+        )
+        record_construction(entry_ns, factory_ns)
+        return app
     return create_hosted_app(url, preview_origin=origin, workspace_ui=True, workspace_assets=assets)
