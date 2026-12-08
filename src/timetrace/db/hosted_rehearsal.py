@@ -39,9 +39,10 @@ def snapshot_sqlite(source, timer, destination, *, stopped_synthetic=False):
     destination.mkdir(mode=0o700)
     with sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True) as db:
         revision = db.execute("SELECT version_num FROM alembic_version").fetchall()
-        if revision not in ([(SOURCE_REVISION,)], [(_PRE_STARTER_SOURCE_REVISION,)]) or db.execute(
-            "PRAGMA foreign_key_check"
-        ).fetchall():
+        if (
+            revision not in ([(SOURCE_REVISION,)], [(_PRE_STARTER_SOURCE_REVISION,)])
+            or db.execute("PRAGMA foreign_key_check").fetchall()
+        ):
             raise RuntimeError("Source revision/foreign keys require operator recovery; never stamp.")
         with sqlite3.connect(destination / "source.db") as backup:
             db.backup(backup)
