@@ -87,7 +87,7 @@ QUAL_PYTHON="$W/.venv/bin/python"''',
 step counted-plan "$QUAL_PYTHON" -P "$R/count_preflight.py" "$R/expected-collection.ids" \\
   "$R/reviewed-focus.ids" plan "$R/partition.json" "$R/live-full.ids" "$R/live-focus.ids" || exit 11
 cp "$R/counted-plan.stdout" "$R/promoted.json"
-step counted-materialize "$QUAL_PYTHON" -P "$R/emit-phase-ids.py" "$R" || exit 11
+step counted-materialize env PYTHONPATH="$R" "$QUAL_PYTHON" -P "$R/emit-phase-ids.py" "$R" || exit 11
 sha256sum "$R"/python-*.ids "$R/promoted.json" "$R/partition.json" "$R/collection-additions.ids" \\
   "$R/live-full.ids" "$R/live-focus.ids" > "$R/partition.sha256" || exit 11
 run_staged_wire() {
