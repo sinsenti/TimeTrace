@@ -1,11 +1,23 @@
 """Focused offline controls (no application imports or services)."""
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from count_preflight import EARLY, OLD_ORDER, PACKAGE, REST, SERIAL, InvalidReceipt, audit, junit_identity, promote
+from count_preflight import (
+    EARLY,
+    OLD_ORDER,
+    PACKAGE,
+    REST,
+    SERIAL,
+    InvalidReceipt,
+    audit,
+    audit_routing_and_order,
+    junit_identity,
+    promote,
+)
 
 
 class CountPreflightTests(unittest.TestCase):
@@ -102,6 +114,51 @@ class CountPreflightTests(unittest.TestCase):
         audit(self.root, plan, self.full, self.focus, early_only=True)
         with self.assertRaises(FileNotFoundError):
             audit(self.root, plan, self.full, self.focus)
+
+    def test_actual_ports_order_and_single_phone_capture(self):
+        for index, phase in enumerate((*EARLY, "staged-wire-181", *OLD_ORDER[1:])):
+            (self.root / f"{phase}.started.utc").write_text(f"2026-12-08T10:{index:02}:00Z")
+            (self.root / f"{phase}.finished.utc").write_text(f"2026-12-08T10:{index:02}:50Z")
+        (self.root / "staged-wire-181.exit").write_text("0")
+        (self.root / "primary.address").write_text("127.0.0.1:32109")
+        (self.root / "worker-ports").write_text("32110,32111")
+        for phase, rows in [
+            (EARLY[1], [(None, 32109)]),
+            (EARLY[2], [("gw1", 32111)]),
+            (REST, [("gw0", 32110), ("gw1", 32111)]),
+        ]:
+            log = self.root / "case-logs" / phase
+            log.mkdir(parents=True)
+            for i, (worker, port) in enumerate(rows):
+                (log / f"{i}.pg.json").write_text(json.dumps({"worker": worker, "port": port}))
+        receipt = self.root / f"{PACKAGE}-packaged-phone-browser.jsonl"
+        receipt.write_text(
+            "\n".join(
+                map(
+                    json.dumps,
+                    [
+                        {"event": "capture-start"},
+                        {"event": "navigation", "destination": "/revision-preview"},
+                        {"event": "capture-end"},
+                    ],
+                )
+            )
+        )
+        audit_routing_and_order(self.root)
+        duplicate = self.root / "extra-packaged-phone-browser.jsonl"
+        duplicate.write_text(receipt.read_text())
+        with self.assertRaisesRegex(InvalidReceipt, "one authoritative"):
+            audit_routing_and_order(self.root)
+        duplicate.unlink()
+        lost = self.root / "case-logs" / REST / "1.pg.json"
+        original = lost.read_text()
+        lost.unlink()
+        with self.assertRaisesRegex(InvalidReceipt, "both actual"):
+            audit_routing_and_order(self.root)
+        lost.write_text(original)
+        (self.root / "staged-wire-181.started.utc").write_text("2026-12-08T10:00:20Z")
+        with self.assertRaisesRegex(InvalidReceipt, "out-of-order"):
+            audit_routing_and_order(self.root)
 
     def test_junit_identity_retains_class_and_parameter_separator(self):
         self.assertEqual(junit_identity(self.serial), ("tests.test_ui.TestFocus", "test_browser[a::b]"))

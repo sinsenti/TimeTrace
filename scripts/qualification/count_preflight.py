@@ -6,6 +6,7 @@ This does not provision resources, execute tests, or replace the terminal audit.
 import argparse
 import json
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -94,6 +95,49 @@ def audit(root, plan, reviewed, reviewed_focus, *, early_only=False):
         audit_phase(root, phase, plan[phase], require_pass=phase in EARLY)
 
 
+def audit_routing_and_order(root):
+    """Independently verify the actual worker routes and disjoint staged order."""
+    previous_end = None
+    for phase in (*EARLY, "staged-wire-181", *OLD_ORDER[1:]):
+        start, end = [
+            datetime.fromisoformat((root / f"{phase}.{edge}.utc").read_text().strip())
+            for edge in ("started", "finished")
+        ]
+        if start > end or (previous_end is not None and previous_end > start):
+            raise InvalidReceipt(f"{phase}: overlapping or out-of-order execution")
+        previous_end = end
+    if (root / "staged-wire-181.exit").read_text().strip() != "0":
+        raise InvalidReceipt("staged wire probe did not pass")
+    primary = int((root / "primary.address").read_text().strip().removeprefix("127.0.0.1:"))
+    gw0, gw1 = map(int, (root / "worker-ports").read_text().strip().split(","))
+    if len({primary, gw0, gw1}) != 3 or not all(0 < port < 65536 for port in (primary, gw0, gw1)):
+        raise InvalidReceipt("invalid or shared PostgreSQL ports")
+    for phase in (EARLY[1], EARLY[2], REST):
+        rows = [json.loads(p.read_text()) for p in (root / "case-logs" / phase).glob("*.pg.json")]
+        routes = {(row["worker"], row["port"]) for row in rows}
+        allowed = {("gw0", gw0), ("gw1", gw1)}
+        if phase == EARLY[1] and routes != {(None, primary)}:
+            raise InvalidReceipt(f"{phase}: expected primary PostgreSQL only")
+        if phase == EARLY[2] and (len(rows) != 1 or not routes <= allowed):
+            raise InvalidReceipt(f"{phase}: expected one actual worker PostgreSQL route")
+        if phase == REST and routes != allowed:
+            raise InvalidReceipt(f"{phase}: expected both actual worker PostgreSQL routes")
+    capture = root / f"{PACKAGE}-packaged-phone-browser.jsonl"
+    if set(root.glob("*-packaged-phone-browser.jsonl")) != {capture}:
+        raise InvalidReceipt("expected exactly one authoritative package phone capture")
+    rows = [json.loads(line) for line in capture.read_text().splitlines()]
+    events = [row["event"] for row in rows]
+    if (
+        not events
+        or events[0] != "capture-start"
+        or events[-1] != "capture-end"
+        or events.count("capture-start") != 1
+        or events.count("capture-end") != 1
+        or not any(row["event"] == "navigation" and row.get("destination") == "/revision-preview" for row in rows)
+    ):
+        raise InvalidReceipt("package phone capture is incomplete")
+
+
 def read_ids(path):
     return path.read_text().splitlines()
 
@@ -110,7 +154,9 @@ def main():
     verify = sub.add_parser("audit")
     verify.add_argument("plan", type=Path)
     verify.add_argument("receipts", type=Path)
-    verify.add_argument("--early-only", action="store_true", help="audit the early gate, not the whole suite")
+    mode = verify.add_mutually_exclusive_group()
+    mode.add_argument("--early-only", action="store_true", help="audit the early gate, not the whole suite")
+    mode.add_argument("--routing-and-order", action="store_true", help="also require full routing and timing receipts")
     args = parser.parse_args()
     try:
         reviewed = read_ids(args.reviewed)
@@ -126,11 +172,13 @@ def main():
             print(json.dumps(plan, indent=2))
         else:
             audit(args.receipts, json.loads(args.plan.read_text()), reviewed, focus, early_only=args.early_only)
+            if args.routing_and_order:
+                audit_routing_and_order(args.receipts)
             if args.early_only:
                 print("Early JUnit coverage verified; full suite not established.")
             else:
                 print("Full JUnit identity and exit cross-check passed; terminal audit still required.")
-    except (InvalidReceipt, OSError, json.JSONDecodeError, ET.ParseError) as err:
+    except (ValueError, KeyError, OSError, ET.ParseError) as err:
         parser.exit(1, f"{err}\n")
 
 
