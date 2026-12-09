@@ -98,3 +98,37 @@ Compare matched cold document → direct follow-up reload pairs and keep warm, v
 phone evidence separate. Stop and discard if attribution is ambiguous or an authoritativeness,
 privacy or receipt check regresses. Remove the opt-in flag after the measurement window.
 No warm traffic scheduled or provider settings changed during local verification.
+
+## First hosted probe on `18f278cd`
+
+The protected Frankfurt synthetic `dev` deployment passed its signed local qualification
+(2,275 passing Python cases, three intended skips, 57 early IDs counted once), plus signed-out
+protection on both URLs. The branch-scoped timing flag was enabled on synthetic Preview only.
+One normally authenticated Preferences visit followed a management-only idle precheck, then the
+same tab reloaded once. The repeated hosted samples needed for a speed claim are not yet available.
+
+| Observation | Verified idle first open | Immediate reload |
+| --- | ---: | ---: |
+| Browser first byte | 19.20 s | 0.112 s |
+| Browser full HTML | 25.24 s | 0.173 s |
+| Browser visible readiness upper bound | 40.13 s | 9.53 s |
+| Matched Frankfurt Vercel start type | cold | hot |
+| Provider initialization | 5.22 s | not reported |
+| Provider handler | 778 ms | 5 ms |
+| Python entry to factory (primarily imports) | 4.04 s | no new construction |
+| App factory | 320 ms | no new construction |
+| Readiness gate, including connection | 727 ms | no new gate |
+| Driver connection inside readiness | 669 ms | no new connection in handler |
+
+Timed server events matched the document by provider request ID; no request IDs or private payloads
+are retained here. The first cold asset followed full HTML by about 6 ms. These timings are nested:
+Python construction is inside provider initialization, and driver connection is inside readiness.
+Neither the instrumented phases nor their naïve sum explains the 25-second document wait. The
+warm document was fast but visible readiness was also unusually slow. Treat the browser pair as an
+outlier: do not infer a regression, a deployment speedup, or a more specific network/provider
+cause. Neon was observed idle before the first request; follow-up compute events could not be
+retrieved in the same window and no wake duration is claimed.
+
+Next: collect matched natural-idle pairs on the same deployment in a quiet browser/network
+window, with an independent ordinary desktop check if the large gap recurs. Keep the protected
+static-shell option separate; neither it nor prior import experiments are a demonstrated fix.

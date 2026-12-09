@@ -2,6 +2,19 @@
 
 Base: `dev` at `4d6891fa`. Research only on the release harness; no cloud cold-start work.
 
+## Validated exact runs (supersedes the pilot-pending notes below)
+
+The counted supervisor passed its first signed run on unmodified `473c2898` in **91m 11s**.
+The combined application and test candidate `18f278cd` passed a separate signed run in **99m 36s**.
+Both reconciled **2,278 exact IDs**: **2,275 passing**, three intended skips with passing PostgreSQL
+counterparts, and all **57** promoted early IDs once (9 package, 46 serial, 2 isolated worker).
+Staged wire, normal least-privilege checks, one sealed package phone-layout capture, and complete
+cleanup also passed. The combined build went to protected synthetic `dev` only.
+
+This proves once-only execution and preservation of the gates, not a controlled end-to-end
+speed comparison. The host and frozen candidates were not identical across the historical
+runs. Keep the existing per-case evidence, exact partition audit and signed terminal result.
+
 ## Decision
 
 **Count the affected preflight once, at the front of the counted Python suite, preserving its real seams.** Start with this change, not more workers or fewer assertions. Keep independent readiness, staged wire, build/sterile rebuild and least-privilege checks. Keep the final full gate on the exact candidate that can deploy; a focused run is useful during iteration, not a release receipt. A passing run on a predecessor, diagnostic retry, developer defaults (which can skip opt-ins), or a build with different inputs does not substitute.
