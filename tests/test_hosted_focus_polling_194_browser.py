@@ -100,7 +100,15 @@ def test_hosted_passive_poll_reads_only_notices_alongside_independent_timer_read
 def test_hosted_editor_and_due_notice_recover_independently(focus_runtime_url, tmp_path):
     from playwright.sync_api import expect
 
-    with hosted_task_browser(focus_runtime_url, tmp_path) as (page, origin, _):
+    wall_clock = tmp_path / "focus-wall-clock"
+    wall_clock.write_text("2026-11-23T10:00:00+00:00")
+
+    def set_wall_clock(instant):
+        replacement = wall_clock.with_suffix(".next")
+        replacement.write_text(instant)
+        replacement.replace(wall_clock)
+
+    with hosted_task_browser(focus_runtime_url, tmp_path, focus_wall_clock=wall_clock) as (page, origin, _):
         page.add_init_script("""window.notificationCalls = [];
             window.Notification = class {
                 static get permission() { notificationCalls.push('permission'); return 'granted'; }
@@ -127,9 +135,17 @@ def test_hosted_editor_and_due_notice_recover_independently(focus_runtime_url, t
         started = page.request.post(origin + TIMERS, data={"operation_id": "194-browser-start"})
         assert started.ok, started.text()
         timer = started.json()["timer"]
-        # Only the actual visible notice evaluator can stage the new due notice. Do not call
-        # the evaluator endpoint with the test client until the browser has rendered it.
+        # Keep browser polling and the real evaluator. The test only advances the child
+        # process's wall clock, and observes an actual pre-boundary browser poll first.
         take_break = page.get_by_role("button", name="Take break", exact=True)
+        with page.expect_response(response_for(NOTICES), timeout=6000) as before_due:
+            set_wall_clock("2026-11-23T10:00:59+00:00")
+        assert before_due.value.ok
+        assert not [notice for notice in before_due.value.json()["notices"] if notice["timer_id"] == timer["id"]]
+        still_working = page.request.get(origin + TIMERS).json()["timers"][0]
+        assert (still_working["elapsed_seconds"], still_working["focus"]["phase"]) == (59, "work")
+        expect(take_break).to_have_count(0)
+        set_wall_clock("2026-11-23T10:01:00+00:00")
         expect(take_break).to_be_enabled(timeout=75000)
         dismiss = page.get_by_role("button", name="Dismiss notice", exact=True)
         expect(dismiss).to_be_visible()
