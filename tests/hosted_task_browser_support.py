@@ -36,9 +36,31 @@ def assert_hosted_navigation(page, current):
     )
 
 
+def focus_wall_clock_preamble(path: Path) -> str:
+    """Set only the timer services' wall clock inside an isolated test child."""
+    return f"""
+from datetime import datetime
+from pathlib import Path
+from timetrace.services import multiple_timer_service, timer_focus_service
+class Clock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        value = datetime.fromisoformat(Path({str(path)!r}).read_text())
+        return value.astimezone(tz) if tz else value.replace(tzinfo=None)
+multiple_timer_service.datetime = timer_focus_service.datetime = Clock
+"""
+
+
 @contextmanager
 def hosted_task_browser(
-    url, tmp_path, *, width=1440, has_touch=False, timezone_id="UTC", preview_stage: Path | None = None
+    url,
+    tmp_path,
+    *,
+    width=1440,
+    has_touch=False,
+    timezone_id="UTC",
+    preview_stage: Path | None = None,
+    focus_wall_clock: Path | None = None,
 ):
     if os.getenv("TIMETRACE_TASK_BROWSER") != "1":
         pytest.skip("set TIMETRACE_TASK_BROWSER=1 for the built React browser workflow")
@@ -63,7 +85,10 @@ def hosted_task_browser(
         app_options += f", preview_origin={origin!r}, workspace_assets=Path({str(assets)!r})"
         python = str(preview_stage / ".venv/bin/python")
         env["PYTHONPATH"] = str(preview_stage / "src")
-    script = (
+    if focus_wall_clock is not None:
+        assert preview_stage is None, "Never inject a test clock into a packaged Preview probe"
+        assert focus_wall_clock.is_file() and focus_wall_clock.resolve().is_relative_to(tmp_path.resolve())
+    script = (focus_wall_clock_preamble(focus_wall_clock) if focus_wall_clock is not None else "") + (
         "from pathlib import Path; import uvicorn; from timetrace.hosted import create_hosted_app; "
         f"uvicorn.run(create_hosted_app({app_options}), host='127.0.0.1', port={port})"
     )

@@ -10,6 +10,7 @@ from sqlmodel import Session, select, text
 from test_hosted_task_create import task_runtime_url as task_runtime_url
 from test_postgres_spike import pg_engine as pg_engine
 
+from timetrace.db.hosted_migrate import migrate_hosted
 from timetrace.db.models import ScheduledSession, Task
 from timetrace.db.models import Session as Work
 from timetrace.hosted import create_hosted_app
@@ -461,7 +462,9 @@ def test_task_evidence_and_delete_serialize_both_orderings(runtime_url, pg_engin
         event.remove(Engine, "before_cursor_execute", observe)
 
 
-def test_plan_create_and_task_delete_share_the_integrated_graph_lock(runtime_url, pg_engine):
+def test_plan_create_and_task_delete_share_the_integrated_graph_lock(pg_engine):
+    # This race uses the schema owner for both requests, not the restricted Preview role.
+    migrate_hosted(pg_engine.url)
     with TestClient(create_hosted_app(pg_engine.url, workspace_ui=True)) as app:
         task = create(app, "Plan/delete race")
         expected = headers(app)
