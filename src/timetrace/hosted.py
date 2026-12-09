@@ -79,6 +79,7 @@ def create_hosted_app(
     workspace_ui: bool = False,
     workspace_assets: Path | None = None,
     require_imported_workspace: bool = False,
+    preview_startup_timing: bool = False,
 ) -> FastAPI:
     if workspace_ui and preview_origin is not None and workspace_assets is None:
         raise RuntimeError("Without packaged assets the workspace is for local qualification only.")
@@ -94,6 +95,12 @@ def create_hosted_app(
             if not schema_ready:
                 if require_imported_workspace:
                     require_hosted_schema(engine, require_workspace_state=True)
+                elif workspace_ui and preview_startup_timing:
+                    from timetrace.preview_startup_timing import measure_readiness
+
+                    measure_readiness(
+                        lambda on_connect: require_hosted_schema(engine, require_starters=True, on_connect=on_connect)
+                    )
                 elif workspace_ui:
                     require_hosted_schema(engine, require_starters=True)
                 else:

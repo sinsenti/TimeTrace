@@ -3,6 +3,9 @@
 import os
 import sys
 from pathlib import Path
+from time import perf_counter_ns
+
+entry_ns = perf_counter_ns()
 
 # Vercel bundles the source tree separately from its locked dependencies. Do not
 # install the project wheel into the function: it also carries operator tooling.
@@ -18,4 +21,4 @@ if os.getenv("VERCEL_ENV") == "production":
 else:
     from timetrace.hosted_preview import create_full_preview_app
 
-    app = create_full_preview_app(assets)
+    app = create_full_preview_app(assets, entry_ns=entry_ns)

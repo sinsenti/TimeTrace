@@ -2,6 +2,8 @@
 
 import os
 import re
+from collections.abc import Callable
+from time import perf_counter_ns
 
 from certifi import where
 from sqlalchemy import inspect, text
@@ -102,9 +104,18 @@ def schema_tables(connection) -> set[str]:
     return set(inspect(connection).get_table_names(schema=schema))
 
 
-def require_hosted_schema(engine, *, require_starters: bool = False, require_workspace_state: bool = False) -> None:
+def require_hosted_schema(
+    engine,
+    *,
+    require_starters: bool = False,
+    require_workspace_state: bool = False,
+    on_connect: Callable[[int], None] | None = None,
+) -> None:
+    started = perf_counter_ns() if on_connect is not None else 0
     try:
         with engine.connect() as conn:
+            if on_connect is not None:
+                on_connect(perf_counter_ns() - started)
             if HOSTED_TABLES <= schema_tables(conn):
                 revisions = conn.execute(text(f"SELECT version_num FROM {HOSTED_VERSION_TABLE}")).scalars().all()
                 if revisions == [HOSTED_REVISION]:

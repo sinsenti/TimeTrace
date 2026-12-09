@@ -134,8 +134,9 @@ def test_production_refuses_missing_seal(gate):
     assert not calls
 
 
-def test_git_entrypoint_dispatches_only_matching_production_configuration(gate, monkeypatch):
+def test_git_entrypoint_dispatches_only_matching_production_configuration(gate, monkeypatch, capsys):
     _, calls = gate
+    monkeypatch.setenv("TIMETRACE_PREVIEW_STARTUP_TIMING", "1")
     entrypoint = Path(__file__).resolve().parents[1] / "deploy/vercel/git_app.py"
     monkeypatch.setattr(
         production, "workspace_assets_ready", lambda assets: assets == entrypoint.with_name("workspace-assets")
@@ -147,6 +148,7 @@ def test_git_entrypoint_dispatches_only_matching_production_configuration(gate, 
     app = run_path(str(entrypoint))["app"]
     assert TestClient(app).get("/health").status_code == 503
     assert len(calls) == 1
+    assert "tt-preview-startup " not in capsys.readouterr().out
 
 
 @pytest.mark.usefixtures("production_settings")
